@@ -74,6 +74,37 @@ function formatWait(until: number): string {
   return `in ${h}h${m ? ` ${m}m` : ""} (${when})`;
 }
 
+// A finished duel's result is persisted locally BEFORE it is sent, and
+// only cleared when the server confirms. If the request fails, the app
+// is closed, or the response is lost, the same resultId is resubmitted
+// on the next visit — the server recognizes it and never double-pays.
+// (A Fern win once vanished this way: the dialogue promised the pack,
+// the recording never landed, and nothing retried it.)
+interface PendingResult {
+  opponent: DuelOpponentKey;
+  won: boolean;
+  resultId: string;
+  // Save fingerprint so a stale pending result can never credit a
+  // different/new save.
+  playerName: string;
+  starter: string;
+}
+const PENDING_RESULT_KEY = "mcc-pending-result";
+function readPendingResult(): PendingResult | null {
+  try {
+    const raw = localStorage.getItem(PENDING_RESULT_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as PendingResult;
+    return p && typeof p.resultId === "string" ? p : null;
+  } catch { return null; }
+}
+function writePendingResult(p: PendingResult | null) {
+  try {
+    if (p) localStorage.setItem(PENDING_RESULT_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PENDING_RESULT_KEY);
+  } catch { /* storage unavailable: in-session retry still applies */ }
+}
+
 const OPPONENTS: Record<OpponentKey, {
   name: string; title: string; deck: string[]; skill: number; npc: NpcKind;
   pre: string; win: string; lose: string; spriteType: EnergyType;
@@ -135,6 +166,10 @@ export function App() {
   // Result of recording the last duel, shown on the game-over panel:
   // whether the pack+coins paid out or the 24h reward cooldown applies.
   const [lastReward, setLastReward] = useState<{ packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null>(null);
+  // Set when recording a duel result fails after retries; the battle
+  // panel shows it with a retry button instead of promising a pack
+  // that never landed.
+  const [rewardError, setRewardError] = useState("");
   const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "shop">("hub");
   const [battleKind, setBattleKind] = useState<"duel" | "tutorial">("duel");
   const [homeRoom, setHomeRoom] = useState<HomeRoom>("bedroom");
@@ -155,6 +190,8 @@ export function App() {
   const [battleOrigin, setBattleOrigin] = useState<"club" | "town" | "lab">("club");
   const saveRef = useRef<Save | null>(null);
   saveRef.current = save;
+  const screenRef = useRef<Screen>("title");
+  screenRef.current = screen;
   const storyStage = save ? (save.flags.story ?? 6) : 6;
   const needsStoryReset = !!save && !save.flags.storyResetV2;
 
@@ -167,7 +204,7 @@ export function App() {
   };
   const beginStory = useMutation({
     mutationFn: (args: { character: string; playerName: string }) => api.beginStory(args),
-    onSuccess: () => { invalidate(); goHome("bedroom", "bed"); },
+    onSuccess: () => { writePendingResult(null); invalidate(); goHome("bedroom", "bed"); },
     onError: (e) => setNotice(`Couldn't start: ${String(e)}`),
   });
   // One-time reset of pre-story saves into the bedroom opening. Keeps
@@ -276,8 +313,14 @@ export function App() {
     onError: (e) => setNotice(`Couldn't claim the gift: ${String(e)}`),
   });
   const recordResult = useMutation({
-    mutationFn: (args: { opponent: DuelOpponentKey; won: boolean }) => api.recordResult(args),
-    onSuccess: (res) => {
+    mutationFn: (args: { opponent: DuelOpponentKey; won: boolean; resultId: string }) =>
+      api.recordResult(args),
+    retry: 2,
+    retryDelay: (attempt) => 1000 * (attempt + 1),
+    onSuccess: (res, args) => {
+      // Server confirmed: the pending copy can go.
+      if (readPendingResult()?.resultId === args.resultId) writePendingResult(null);
+      setRewardError("");
       // Write the returned save straight into the cache so the club
       // menu (Skyler's lock, reward timers) updates in place — no
       // exit-to-town refresh needed.
@@ -285,9 +328,59 @@ export function App() {
         old ? { ...old, save: res.save } : old);
       invalidate();
       setLastReward(res.reward);
+      if (screenRef.current !== "battle" && args.won) {
+        setNotice(res.reward.packGranted
+          ? `Your earlier duel win was recorded: booster pack added to My Packs (${res.save.unopenedPacks} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
+          : `Your earlier duel win was recorded. The pack + coins reward pays again ${formatWait(res.reward.nextRewardAt)}.`);
+      }
     },
-    onError: (e) => setNotice(`Couldn't record result: ${String(e)}`),
+    onError: (e) => {
+      // Keep the pending result: it retries on the next visit (and via
+      // the panel's retry button) with the same resultId.
+      setRewardError(
+        `That duel result couldn't be recorded yet (${e instanceof Error ? e.message : String(e)}). ` +
+        "No pack or coins have been granted yet — tap Retry, or come back later and it will record itself.",
+      );
+    },
   });
+  const recordResultRef = useRef(recordResult);
+  recordResultRef.current = recordResult;
+
+  // Resubmit an unconfirmed duel result: on load, and every 20s while
+  // one is outstanding. Only for the save it belongs to.
+  useEffect(() => {
+    if (!save) return;
+    const submitPending = () => {
+      const pending = readPendingResult();
+      if (!pending || recordResultRef.current.isPending) return;
+      const current = saveRef.current;
+      if (!current) return;
+      if (pending.playerName !== current.playerName || pending.starter !== current.starter) {
+        writePendingResult(null); // belongs to a replaced save
+        return;
+      }
+      recordResultRef.current.mutate({
+        opponent: pending.opponent, won: pending.won, resultId: pending.resultId,
+      });
+    };
+    submitPending();
+    const timer = setInterval(submitPending, 20000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!save]);
+
+  // One-time heads-up when the Fern-reward repair landed on this save.
+  useEffect(() => {
+    if (!save?.flags.fernRewardRepairV1) return;
+    try {
+      if (localStorage.getItem("mcc-fern-repair-seen")) return;
+      localStorage.setItem("mcc-fern-repair-seen", "1");
+    } catch { return; }
+    setNotice(
+      "We found your missing Fern reward: her win is now recorded, +15 Club Coins and a booster pack are in My Packs, and Master Skyler is unlocked upstairs. Sorry about that!",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save?.flags.fernRewardRepairV1]);
   const buyPack = useMutation({
     mutationFn: () => api.buyPack({}),
     onSuccess: (res) => {
@@ -344,6 +437,7 @@ export function App() {
     recordedRef.current = false;
     setPendingPack(null);
     setLastReward(null);
+    setRewardError("");
     setBattle(createGame(save.deck, OPPONENTS[opp].deck, OPPONENTS[opp].name, OPPONENTS[opp].skill));
     setScreen("battle");
   };
@@ -411,15 +505,26 @@ export function App() {
     setScreen("character");
   };
 
-  // Record the result (and roll the booster) exactly once when a duel ends.
+  // Record the result exactly once when a duel ends. The result is
+  // persisted locally first, so a failed/lost request retries with the
+  // same resultId instead of vanishing; the server grants the pack
+  // (into the Packs inventory) + coins atomically, subject to the 24h
+  // per-opponent reward cooldown, and the panel only promises a pack
+  // after that confirmation returns.
   useEffect(() => {
     if (!battle || battle.phase !== "over" || recordedRef.current) return;
     if (battleKind !== "duel" || opponent === "professor") return;
     recordedRef.current = true;
     const won = battle.winner === 0;
-    // The server grants the pack (into the Packs inventory) + coins,
-    // subject to the 24h per-opponent reward cooldown.
-    recordResult.mutate({ opponent, won });
+    const pending: PendingResult = {
+      opponent,
+      won,
+      resultId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      playerName: saveRef.current?.playerName ?? "",
+      starter: saveRef.current?.starter ?? "",
+    };
+    writePendingResult(pending);
+    recordResult.mutate({ opponent, won, resultId: pending.resultId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battle?.phase, battle?.winner]);
 
@@ -590,6 +695,17 @@ export function App() {
             playerName={save?.playerName || "Trainer"}
             character={save?.character || "ace"}
             lastReward={lastReward}
+            rewardError={rewardError}
+            rewardPending={recordResult.isPending}
+            onRetryReward={() => {
+              const pending = readPendingResult();
+              if (pending) {
+                setRewardError("");
+                recordResult.mutate({
+                  opponent: pending.opponent, won: pending.won, resultId: pending.resultId,
+                });
+              }
+            }}
             unopenedPacks={save?.unopenedPacks ?? 0}
             tutorial={battleKind === "tutorial"}
             onOpenPacks={() => {
@@ -710,8 +826,8 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       setCloudStatus({ kind: "synced", at: Date.now(), email: session?.email ?? null });
       setConflict(null);
       onNotice("Cloud save restored on this device — collection, deck, coins, and progress are as you left them.");
-    } catch {
-      onNotice("Couldn't restore the cloud save — this device's save is untouched.");
+    } catch (e) {
+      onNotice(e instanceof Error ? e.message : "Couldn't restore the cloud save — this device's save is untouched.");
     } finally {
       setBusy(false);
     }
@@ -746,12 +862,27 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       }
       const localHash = saveHash(local);
       const meta = readSyncMeta();
+      // If this device is strictly ahead of the cloud on progress
+      // (wins, packs opened, collection) and behind on nothing, the
+      // cloud copy is simply stale — upload, never prompt to revert
+      // recorded progress (a Fern win + reward once looked lost this
+      // way). The server also refuses win-regressing restores.
+      const cloudState = cloud.state as Partial<Save>;
+      const progressOf = (s: Partial<Save>) => [
+        s.totalWins ?? 0, s.memberWins ?? 0, s.masterWins ?? 0, s.packsOpened ?? 0,
+        s.collection ? Object.values(s.collection).reduce((a, b) => a + (b as number), 0) : 0,
+      ];
+      const lp = progressOf(local);
+      const cp = progressOf(cloudState);
+      const localAhead = lp.every((v, i) => v >= (cp[i] ?? 0)) && lp.some((v, i) => v > (cp[i] ?? 0));
       if (localHash === cloudHash) {
         lastUploadedHashRef.current = localHash;
         writeSyncMeta({ lastSyncedHash: localHash, cloudUpdatedAt: cloud.updatedAt });
         setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
       } else if (meta && cloudHash === meta.lastSyncedHash) {
-        await uploadSave(local); // only this device changed
+        await uploadSave(saveRef.current ?? local); // only this device changed
+      } else if (localAhead) {
+        await uploadSave(saveRef.current ?? local); // cloud is stale; device wins
       } else {
         // Cloud changed since last sync (or first meeting with an
         // existing cloud save): the player decides, never silent.
@@ -870,11 +1001,11 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
         )}
       </div>
       <div className="mt-4 flex gap-2">
-        <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={busy}
+        <button type="button" className={`gbc-btn flex-1${save ? "" : " gbc-btn-primary"}`} disabled={busy}
           onClick={() => void restoreCloud(conflict.cloud, conflict.cloudHash)}>
           Use cloud save
         </button>
-        <button type="button" className="gbc-btn flex-1" disabled={busy}
+        <button type="button" className={`gbc-btn flex-1${save ? " gbc-btn-primary" : ""}`} disabled={busy}
           onClick={() => {
             setConflict(null);
             if (saveRef.current) void uploadSave(saveRef.current);
@@ -1977,7 +2108,7 @@ function PrizeStack({ left, label }: { left: number; label: string }) {
   );
 }
 
-function BattleScreen({ game, setGame, opponent, origin, playerName, character, lastReward, unopenedPacks, tutorial = false, onOpenPacks, onTutorialFinish, onTutorialRetry, onExit, onForfeit }: {
+function BattleScreen({ game, setGame, opponent, origin, playerName, character, lastReward, rewardError = "", rewardPending = false, onRetryReward, unopenedPacks, tutorial = false, onOpenPacks, onTutorialFinish, onTutorialRetry, onExit, onForfeit }: {
   game: Game;
   setGame: (g: Game | null) => void;
   opponent: OpponentKey;
@@ -1985,6 +2116,9 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   playerName: string;
   character: string;
   lastReward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null;
+  rewardError?: string;
+  rewardPending?: boolean;
+  onRetryReward?: () => void;
   unopenedPacks: number;
   tutorial?: boolean;
   onOpenPacks: () => void;
@@ -2787,7 +2921,15 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       {/* Game over */}
       {game.phase === "over" && (
         <div className="mt-3">
-          <DialogueBox speaker={oppInfo.name} npc={oppInfo.npc} text={game.winner === 0 ? oppInfo.win : oppInfo.lose} />
+          {/* The win line promises a pack in your Packs, so it only
+              shows once the server has confirmed the grant (or the
+              cooldown outcome). Until then, neutral text. */}
+          <DialogueBox speaker={oppInfo.name} npc={oppInfo.npc}
+            text={game.winner !== 0
+              ? oppInfo.lose
+              : tutorial || lastReward
+                ? oppInfo.win
+                : "You got me — fair and square! Let me record that win…"} />
           <div className="gbc-box mt-2 p-4 text-center">
             <div className="gbc-title flex items-center justify-center gap-2 text-xl">
               {game.winner === 0 ? <><PixelIcon kind="trophy" size={28} /> You win!</> : "Defeat"}
@@ -2822,8 +2964,19 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                       Win counted! The pack + coins reward pays again {formatWait(lastReward.nextRewardAt)} (once per opponent per 24 hours).
                     </span>
                   )}
-                  {game.winner === 0 && !lastReward && (
+                  {game.winner === 0 && !lastReward && !rewardError && (
                     <span className="text-sm font-bold" role="status">Recording your win and reward…</span>
+                  )}
+                  {game.winner === 0 && !lastReward && rewardError && (
+                    <>
+                      <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="alert" style={{ borderColor: "#c1121f" }}>
+                        {rewardError}
+                      </span>
+                      <button type="button" className="gbc-btn gbc-btn-primary text-base"
+                        disabled={rewardPending} onClick={onRetryReward}>
+                        {rewardPending ? "Recording…" : "Retry recording my win"}
+                      </button>
+                    </>
                   )}
                   <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" ? "Back to club" : "Back to town"}</button>
                 </>

@@ -57,6 +57,13 @@
       "when": 1798347995173,
       "tag": "0008_currency_and_pack_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798389571244,
+      "tag": "0009_repair_missing_fern_reward",
+      "breakpoints": true
     }
   ]
 }

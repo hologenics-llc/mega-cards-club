@@ -94,6 +94,17 @@ const REWARD_FLAG: Record<string, string> = {
 };
 const REWARD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+// FNV-1a hash of a client resultId, stored in flags (numbers only) so a
+// retried recordResult for the same duel is recognized and not re-paid.
+function hashResultId(resultId: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < resultId.length; i++) {
+    h ^= resultId.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) || 1;
+}
+
 function storyStartValues(key: string, character: string, playerName: string, presetsJson: string) {
   return {
     ownerKey: key,
@@ -408,10 +419,11 @@ export const Actions = {
 
   recordResult: defineAction({
     description:
-      "Records a duel result and updates wins/medal. A win pays 1 unopened booster pack (into the Packs inventory) plus Club Coins (Milo 5, Fern 15, Skyler 40), at most once per opponent per 24 hours; wins inside the cooldown still count but pay no pack or coins.",
+      "Records a duel result and updates wins/medal. A win pays 1 unopened booster pack (into the Packs inventory) plus Club Coins (Milo 5, Fern 15, Skyler 40), at most once per opponent per 24 hours; wins inside the cooldown still count but pay no pack or coins. Pass a stable resultId so a retried submission of the same duel never double-counts or double-pays.",
     request: z.object({
       opponent: z.enum(["member", "master", "milo"]),
       won: z.boolean(),
+      resultId: z.string().min(1).max(80).optional(),
     }),
     response: z.object({
       save: saveShape,
@@ -428,12 +440,36 @@ export const Actions = {
       if (!existing) throw new Error("No saved game yet.");
       const current = toSave(existing);
       const flags = { ...current.flags };
+      // Idempotency: the client persists an unconfirmed result and
+      // retries it (lost response, closed app, flaky connection). A
+      // resubmission of the same duel returns the stored outcome
+      // instead of counting/paying twice. The outcome lives in flags
+      // alongside a hash of the client's resultId.
+      const resultHash = args.resultId ? hashResultId(args.resultId) : 0;
+      if (resultHash !== 0 && flags.lastResultHash === resultHash) {
+        return {
+          save: current,
+          reward: {
+            packGranted: (flags.lastRewardPack ?? 0) === 1,
+            coinsGranted: flags.lastRewardCoins ?? 0,
+            nextRewardAt: flags.lastRewardUntil ?? 0,
+          },
+        };
+      }
       const flagKey = REWARD_FLAG[args.opponent] as string;
       const now = Date.now();
       const nextRewardAt = flags[flagKey] ?? 0;
       const paysOut = args.won && now >= nextRewardAt;
       const coinsGranted = paysOut ? (REWARD_COINS[args.opponent] ?? 0) : 0;
+      // Cooldown starts only on actual payment, in the same write as
+      // the coins + pack, so the three can never drift apart.
       if (paysOut) flags[flagKey] = now + REWARD_COOLDOWN_MS;
+      if (resultHash !== 0) {
+        flags.lastResultHash = resultHash;
+        flags.lastRewardPack = paysOut ? 1 : 0;
+        flags.lastRewardCoins = coinsGranted;
+        flags.lastRewardUntil = flags[flagKey] ?? 0;
+      }
       const [row] = await db
         .update(schema.saves)
         .set({
@@ -766,6 +802,23 @@ export const Actions = {
         updatedAt: new Date(),
       };
       const existing = await loadRow(ctx, key);
+      // Never let a stale cloud blob silently revert recorded
+      // progress: if this device's save is ahead on duel wins, the
+      // restore is refused and the local save stays canonical. (A
+      // fresh/reset local save has no wins to lose, so restoring a
+      // further-along cloud save still works.)
+      if (existing) {
+        const cur = toSave(existing);
+        if (
+          s.totalWins < cur.totalWins ||
+          s.memberWins < cur.memberWins ||
+          s.masterWins < cur.masterWins
+        ) {
+          throw new Error(
+            "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",
+          );
+        }
+      }
       const [row] = existing
         ? await db.update(schema.saves).set(values).where(eq(schema.saves.ownerKey, key)).returning()
         : await db.insert(schema.saves).values(values).returning();
