@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.space-build/
+.space-build-*/
+client/dist/
+server/dist/
+app.db
+app.db-shm
+app.db-wal
+blobs/
+audits/
+.harness/
+.env
+.env.*
+*.log
+.DS_Store
+# Bundled card art binaries live in Supabase Storage + workspace art
+# folders, not in git (see README). Keep the placeholder note only.
+client/src/assets/**/*.webp
+client/src/assets/**/*.png
+client/src/assets/**/*.jpg

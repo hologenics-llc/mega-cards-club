@@ -1,0 +1,8 @@
+{
+  "description": "A playable web prototype recreating the Game Boy Color Pokemon Trading Card Game with current Pokemon TCG cards and rules.",
+  "entry": "client/dist/index.html",
+  "name": "Pokemon TCG Prototype",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "pokemon-tcg-prototype"
+}

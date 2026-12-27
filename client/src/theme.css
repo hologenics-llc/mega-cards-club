@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+}
+
+/* Style Test v2 visual system: the whole game speaks the same pixel
+   language as the sprites — crisp dark navy selective outlines, cel
+   shading with a top highlight, saturated sky/grass town colors, and
+   chunky stepped frames. Text stays high-contrast on cream plates. */
+:root {
+  color-scheme: light;
+  --bg: #3a6bd8;
+  --surface: #fdf6df;
+  --text: #1b2340;
+  --dim: #4a4a63;
+  --border: #1b2340;
+  --accent: #d93a3a;
+  --on-accent: #ffffff;
+  --radius: 10px;
+  --ink: #1b2340;
+  --cream: #fdf6df;
+  --sky-top: #7ec8f7;
+  --sky-bottom: #cdeffd;
+  --grass-top: #8fe388;
+  --grass-bottom: #3d9e4d;
+  --space-surface: var(--surface);
+  --space-surface-alt: #f3e9c8;
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  background:
+    radial-gradient(rgba(255,255,255,.16) 1.2px, transparent 1.8px) 0 0 / 14px 14px,
+    linear-gradient(180deg, #2f5fc4 0%, #3a6bd8 34%, #2e7d5b 78%, #256b45 100%);
+  /* No background-attachment: fixed — it forces full-viewport
+     repaints on weaker GPUs/webviews while the town canvas animates. */
+  color: var(--text);
+  font-family: Verdana, Geneva, system-ui, sans-serif;
+}
+
+.gbc-title {
+  font-family: ui-monospace, "Courier New", monospace;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Town / title screen: sky over grass with a pixel-dot dither, like a
+   Gen 5 route backdrop behind the sprites. */
+.gbc-screen {
+  background:
+    radial-gradient(rgba(255,255,255,.35) 1.2px, transparent 1.8px) 0 0 / 12px 12px,
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 46%, var(--grass-top) 47%, var(--grass-bottom) 100%);
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.45), inset 0 -18px 0 rgba(20,80,40,.18), 6px 6px 0 rgba(10,16,40,.4);
+}
+
+/* Battle arena: stadium sky, mown grass stripes, center line. */
+.arena-screen {
+  background:
+    radial-gradient(rgba(255,255,255,.3) 1.2px, transparent 1.8px) 0 0 / 12px 12px,
+    repeating-linear-gradient(180deg, rgba(255,255,255,.10) 0 26px, transparent 26px 52px),
+    linear-gradient(180deg, #5aa9e6 0%, #a8dcf7 30%, #8fe388 31%, #46a854 100%);
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.45), inset 0 -18px 0 rgba(20,80,40,.2), 6px 6px 0 rgba(10,16,40,.4);
+}
+
+/* Dialogue / menu plate: cream with double frame and corner step. */
+.gbc-box {
+  background: linear-gradient(180deg, #fffdf2, var(--cream));
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #fffdf2, inset 0 0 0 4px var(--ink), 3px 3px 0 rgba(10,16,40,.4);
+  color: var(--ink);
+}
+
+.gbc-btn {
+  font-family: ui-monospace, "Courier New", monospace;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  background: linear-gradient(180deg, #ffffff, #f3e9c8);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-height: 44px;
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.9), inset 0 -4px 0 rgba(27,35,64,.14), 3px 3px 0 var(--ink);
+  cursor: pointer;
+  text-align: center;
+}
+.gbc-btn:active { transform: translate(2px, 2px); box-shadow: inset 0 3px 0 rgba(255,255,255,.9), 1px 1px 0 var(--ink); }
+.gbc-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.gbc-btn-primary { background: linear-gradient(180deg, #ffe873, #ffd60a); }
+.gbc-btn-danger { background: linear-gradient(180deg, #f26d8d, #ef476f); color: #fff; }
+.gbc-btn-dark { background: linear-gradient(180deg, #2b3358, var(--ink)); color: #fdf6df; }
+
+/* Gen 5-style HP name plate under battle sprites. */
+.hp-plate {
+  background: linear-gradient(180deg, #fffdf2, #f3e9c8);
+  border: 3px solid var(--ink);
+  border-radius: 6px 14px 6px 6px;
+  box-shadow: 2px 2px 0 rgba(10,16,40,.4);
+}
+
+@keyframes gbc-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0; } }
+.gbc-blink { animation: gbc-blink 1s steps(1) infinite; }
+
+@keyframes gbc-flip { from { transform: rotateY(90deg) scale(.9); } to { transform: rotateY(0) scale(1); } }
+.gbc-flip { animation: gbc-flip .35s ease-out; }
+
+@keyframes gbc-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.gbc-bob { animation: gbc-bob 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gbc-blink, .gbc-flip, .gbc-bob { animation: none; }
+}
+
+/* Town/house canvases get their own compositor layer so a canvas
+   repaint never re-rasters the page gradients and box-shadows
+   around them (a real cost on weaker webviews). */
+.town-canvas {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+  min-height: 2.25rem;
+}
+
+/* Keyboard focus shows an outline only — it never selects (selection
+   menus are click/tap-to-select, then Confirm). */
+button:focus-visible, [role="button"]:focus-visible {
+  outline: 3px dashed #4361ee;
+  outline-offset: 2px;
+}

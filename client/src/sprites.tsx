@@ -1,0 +1,1429 @@
+// Style Test v2 — original Gen 5-inspired pixel sprites.
+//
+// Technique: each sprite is an original pose drawn from scratch with
+// vector shapes onto a 48×48 canvas, then upscaled with nearest-neighbor
+// (image-rendering: pixelated). That quantizes the drawing into clean,
+// detailed pixels with crisp dark selective outlines, cel shading in
+// 3–4 tones per color plus a highlight, saturated colors, dynamic
+// three-quarter action poses, and a soft ground shadow over a subtle
+// type-tinted backdrop. Nothing is copied, traced, pixelated, or
+// recreated from any official sprite or card illustration — the user's
+// Gen 1 → Gen 3 → Gen 5 reference image was a style reference only.
+
+import { useLayoutEffect, useRef } from "react";
+
+const K = "#1b2340"; // selective outline navy
+
+type Ctx = CanvasRenderingContext2D;
+type Pt = [number, number];
+
+function poly(ctx: Ctx, pts: Pt[], fill: string, outline: string | null = K) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.1;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+}
+
+function ell(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, outline: string | null = K) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+}
+
+function limb(ctx: Ctx, pts: Pt[], fill: string, w: number) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.strokeStyle = K;
+  ctx.lineWidth = w + 2;
+  ctx.stroke();
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+
+function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
+  ell(ctx, x, y, r, r, fill, null);
+}
+
+function line(ctx: Ctx, pts: Pt[], fill: string, w = 1) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+
+// Clean sprite eye: white sclera block, colored iris, dark pupil, glint.
+function eye(ctx: Ctx, x: number, y: number, iris: string) {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x - 1.6, y - 2, 3.2, 4);
+  ctx.fillStyle = iris;
+  ctx.fillRect(x - 1, y - 1.4, 2, 2.8);
+  ctx.fillStyle = "#16213e";
+  ctx.fillRect(x - 0.5, y - 0.7, 1, 1.6);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x - 1, y - 1.4, 0.9, 0.9);
+}
+
+// Gold chase printings share the pose with a gold palette swap.
+function goldSwap(gold: boolean, normal: string, goldColor: string): string {
+  return gold ? goldColor : normal;
+}
+
+// First attempt, kept only for the gallery before/after comparison.
+function drawLucarioLegacy(ctx: Ctx, gold: boolean) {
+  const B = goldSwap(gold, "#2f6fd0", "#d9a514");
+  const DB = goldSwap(gold, "#1d4480", "#8a6508");
+  const LB = goldSwap(gold, "#8fc0f5", "#ffe873");
+  const CR = goldSwap(gold, "#f7e8c3", "#fff3b0");
+  const DC = goldSwap(gold, "#dec493", "#e8c95a");
+  const R = "#d93a3a";
+  const SILVER = "#cfd8e3";
+  poly(ctx, [[20, 30], [8, 36], [5, 42], [14, 40], [21, 35]], CR); // tail
+  poly(ctx, [[8, 36], [5, 42], [10, 41]], DB, null);
+  limb(ctx, [[22, 31], [14, 37], [10, 42]], DB, 5); // back leg
+  ell(ctx, 9, 43, 5, 3, R);
+  limb(ctx, [[20, 21], [12, 25], [9, 30]], B, 5); // back arm
+  ell(ctx, 8, 31, 4, 4, B);
+  poly(ctx, [[8, 28], [6, 22], [11, 27]], SILVER);
+  for (const x of [13, 17, 32, 36]) { // aura appendages, red tips
+    poly(ctx, [[x, 10], [x - 2, 23], [x + 1, 25], [x + 2, 11]], DB);
+    dot(ctx, x, 24, 1.6, R);
+  }
+  poly(ctx, [[18, 9], [15, 0], [22, 5]], B); // ears
+  poly(ctx, [[28, 5], [33, 0], [34, 9]], B);
+  poly(ctx, [[18, 7], [17, 3], [20, 6]], LB, null);
+  poly(ctx, [[30, 6], [32, 2], [32, 7]], LB, null);
+  poly(ctx, [[18, 17], [31, 16], [34, 27], [29, 34], [19, 34], [16, 25]], CR); // torso
+  poly(ctx, [[29, 16], [34, 27], [29, 34], [27, 20]], DC, null);
+  poly(ctx, [[18, 17], [22, 17], [21, 34], [19, 34], [16, 25]], B, null);
+  poly(ctx, [[24, 21], [26, 25], [22, 25]], SILVER); // chest spike
+  limb(ctx, [[27, 32], [34, 36], [36, 42]], B, 6); // front leg
+  ell(ctx, 37.5, 43, 5.5, 3, R);
+  poly(ctx, [[37, 41], [39, 36], [41, 42]], SILVER);
+  limb(ctx, [[30, 20], [37, 21], [41, 20]], B, 6); // punching arm
+  ell(ctx, 42, 20.5, 5, 5.5, B);
+  ell(ctx, 41, 18.5, 3, 2.2, LB, null);
+  poly(ctx, [[42, 16], [44, 9], [46, 17]], SILVER);
+  dot(ctx, 45, 23.5, 1.8, R);
+  ell(ctx, 25, 11.5, 9, 7.5, B); // head
+  ell(ctx, 22, 7.5, 4.5, 2.6, LB, null);
+  ell(ctx, 29, 15.5, 6, 3.5, CR); // snout
+  dot(ctx, 33.5, 14, 1.1, K);
+  line(ctx, [[28, 17.5], [33, 17.5]], "#8a6d3b", 1);
+  poly(ctx, [[17, 10], [30, 9], [31, 13.5], [18, 14.5]], "#16213e", null); // mask
+  eye(ctx, 21.5, 11.8, R);
+  eye(ctx, 27.5, 11.8, R);
+}
+
+// --- Lucario line redo (2026-12-26, Lucario-first) ---
+// Lessons from the user's references, applied to original poses:
+// instantly readable silhouette, bold blue/black/cream color blocking,
+// confident fighting stance, crisp selective outline, simple cel
+// shading. Drawn on a larger 64x64 canvas for cleaner detail than the
+// first 48x48 attempt (kept below as drawLucarioLegacy for the
+// gallery before/after only).
+
+function eyeBig(ctx: Ctx, x: number, y: number, iris: string) {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x - 2.2, y - 2.8, 4.4, 5.6);
+  ctx.strokeStyle = K;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 2.2, y - 2.8, 4.4, 5.6);
+  ctx.fillStyle = iris;
+  ctx.fillRect(x - 1.4, y - 2, 2.8, 4);
+  ctx.fillStyle = "#16213e";
+  ctx.fillRect(x - 0.7, y - 1, 1.4, 2.2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x - 1.4, y - 2, 1.2, 1.2);
+}
+
+function arcLine(ctx: Ctx, x: number, y: number, r: number, a0: number, a1: number, fill: string, w: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, a0, a1);
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = w;
+  ctx.lineCap = "round";
+  ctx.stroke();
+}
+
+function drawMegaLucario(ctx: Ctx, gold: boolean) {
+  const B = goldSwap(gold, "#1f7fc1", "#d9a514"); // teal-blue fur
+  const DB = goldSwap(gold, "#14406e", "#8a6508");
+  const LB = goldSwap(gold, "#7fd0f2", "#ffe873");
+  const CR = goldSwap(gold, "#f7e3b0", "#fff3b0"); // long cream torso fur
+  const DC = goldSwap(gold, "#dfb978", "#e8c95a");
+  const BLK = goldSwap(gold, "#20263a", "#5e4706"); // black markings
+  const R = "#c12745"; // crimson spikes / appendage tips
+  const SILVER = "#d7dee8";
+  const AURA = goldSwap(gold, "#54d8f0", "#ffe873");
+
+  // Aura wisps behind the guard stance.
+  ctx.globalAlpha = 0.55;
+  arcLine(ctx, 14, 44, 10, Math.PI * 0.7, Math.PI * 1.75, AURA, 2.4);
+  arcLine(ctx, 50, 41, 9, Math.PI * 1.15, Math.PI * 2.2, AURA, 2.4);
+  ctx.globalAlpha = 1;
+
+  // Long aura appendages with crimson tips, behind the head.
+  for (const [x0, x1, y1] of [[21, 13, 37], [26, 19, 40], [38, 45, 40], [43, 51, 37]] as const) {
+    limb(ctx, [[x0, 15], [(x0 + x1) / 2, 27], [x1, y1]], DB, 5.5);
+    ell(ctx, x1, y1 + 1, 2.6, 3.4, R);
+  }
+  // Tail.
+  poly(ctx, [[40, 43], [57, 48], [59, 55], [46, 52], [39, 49]], CR);
+  poly(ctx, [[50, 49], [59, 55], [50, 53]], DC, null);
+  // Back leg (right, straight) then front leg (left, bent).
+  limb(ctx, [[39, 45], [47, 52], [50, 59]], B, 8);
+  limb(ctx, [[47, 52], [50, 59]], BLK, 7);
+  ell(ctx, 50, 60.5, 6, 3, BLK);
+  poly(ctx, [[52, 58], [59, 52], [58, 60]], R); // crimson foot spike
+  limb(ctx, [[26, 45], [19, 52], [17, 59]], B, 8);
+  limb(ctx, [[19, 52], [17, 59]], BLK, 7);
+  ell(ctx, 16, 60.5, 6, 3, BLK);
+  poly(ctx, [[13, 58], [6, 53], [8, 61]], R);
+  // Hips + long cream torso fur.
+  poly(ctx, [[21, 39], [43, 39], [45, 48], [20, 48]], B);
+  poly(ctx, [[36, 39], [43, 39], [45, 48], [37, 48]], DB, null);
+  poly(ctx, [[23, 24], [41, 24], [44, 41], [38, 51], [32, 45], [26, 51], [20, 41]], CR);
+  poly(ctx, [[36, 24], [41, 24], [44, 41], [38, 51], [35, 38]], DC, null);
+  poly(ctx, [[23, 24], [27.5, 24], [25, 42], [20, 41]], B, null);
+  poly(ctx, [[41, 24], [44, 41], [40, 43], [38, 27]], DB, null);
+  poly(ctx, [[24, 23], [40, 23], [38, 28.5], [26, 28.5]], DB); // collar
+  poly(ctx, [[32, 29], [35.5, 34], [32, 40], [28.5, 34]], SILVER); // chest spike
+  line(ctx, [[32, 31], [32, 38]], "#8d99ae", 1.2);
+  // Back arm (right, guarding high).
+  limb(ctx, [[41, 27], [52, 32], [50, 41]], B, 7);
+  ell(ctx, 50, 42, 5.5, 5.5, B);
+  ell(ctx, 48.5, 40, 2.6, 2, LB, null);
+  poly(ctx, [[52, 38], [59, 31], [58, 41]], R); // crimson paw spike
+  // Front arm (left, fist forward and larger).
+  limb(ctx, [[23, 27], [12, 34], [14, 43]], B, 8);
+  ell(ctx, 14, 44, 6.5, 6.5, B);
+  ell(ctx, 12, 41.5, 3, 2.4, LB, null);
+  poly(ctx, [[11, 39], [4, 32], [6, 43]], R);
+  // Ears.
+  poly(ctx, [[22, 14], [17, 1], [28, 8]], B);
+  poly(ctx, [[42, 14], [47, 1], [36, 8]], B);
+  poly(ctx, [[22, 11], [20, 4], [25, 8]], LB, null);
+  poly(ctx, [[42, 11], [44, 4], [39, 8]], LB, null);
+  // Head with cheek spikes, black mask, orange eyes, cream snout.
+  poly(ctx, [[21, 18], [15, 22], [21, 24]], B);
+  poly(ctx, [[43, 18], [49, 22], [43, 24]], B);
+  ell(ctx, 32, 16, 12.5, 10.5, B);
+  ell(ctx, 27, 9.5, 5.5, 3, LB, null);
+  ell(ctx, 33, 21.5, 7, 4.2, CR);
+  dot(ctx, 38.5, 20.5, 1.4, K);
+  line(ctx, [[31, 24], [37, 24]], "#8a6d3b", 1.2);
+  poly(ctx, [[20, 12.5], [44, 12.5], [42.5, 19], [36, 17], [32, 19.5], [28, 17], [21.5, 19]], BLK, null);
+  for (const x of [27, 37]) {
+    ell(ctx, x, 15.5, 2.9, 3.6, "#f08a1d");
+    ell(ctx, x, 15.9, 1.3, 2.1, "#3a1c05", null);
+    dot(ctx, x - 0.9, 13.8, 0.9, "#ffffff");
+  }
+}
+
+function drawRiolu(ctx: Ctx, gold: boolean) {
+  const B = goldSwap(gold, "#1f8fd0", "#d9a514"); // vivid blue
+  const DB = goldSwap(gold, "#1463a0", "#8a6508");
+  const LB = goldSwap(gold, "#7fd0f2", "#ffe873");
+  const BLK = goldSwap(gold, "#2b2f38", "#5e4706"); // mask / appendages / legs
+  const Y = "#ffd60a"; // small collar knot
+  const R = "#d93a3a"; // red eyes
+  // Long blue tail sweeping left.
+  poly(ctx, [[26, 47], [8, 50], [3, 55], [7, 59], [24, 55]], B);
+  poly(ctx, [[14, 52], [7, 59], [20, 55]], DB, null);
+  ell(ctx, 10, 53, 3, 1.8, LB, null);
+  // Black legs and feet, wide stance.
+  limb(ctx, [[28, 50], [23, 57], [22, 61]], BLK, 7);
+  limb(ctx, [[38, 50], [44, 57], [45, 61]], BLK, 7);
+  ell(ctx, 21, 62, 6, 2.8, BLK);
+  ell(ctx, 46, 62, 6, 2.8, BLK);
+  // Blue shorts-like thighs.
+  poly(ctx, [[23, 42], [43, 42], [45, 52], [36, 52], [33, 47], [30, 52], [21, 52]], B);
+  poly(ctx, [[37, 42], [43, 42], [45, 52], [37, 52]], DB, null);
+  ell(ctx, 27, 45, 3.4, 2.2, LB, null);
+  // Torso: blue sides, black chest stripe.
+  poly(ctx, [[25, 32], [41, 32], [43, 44], [23, 44]], B);
+  poly(ctx, [[30, 32], [36, 32], [37, 44], [29, 44]], BLK, null);
+  poly(ctx, [[25, 32], [28, 32], [27, 44], [23, 44]], LB, null);
+  // Arms out in a guard, blue with pale paw backs.
+  limb(ctx, [[26, 36], [15, 38], [9, 42]], B, 6.5);
+  ell(ctx, 8.5, 43, 4.4, 4.4, B);
+  ell(ctx, 9.5, 40.5, 2.8, 2, "#cfd8e3", null);
+  limb(ctx, [[40, 36], [51, 37], [56, 41]], B, 6.5);
+  ell(ctx, 56.5, 42, 4.4, 4.4, B);
+  ell(ctx, 55.5, 39.5, 2.8, 2, "#cfd8e3", null);
+  // Big floppy black aura appendages hanging from the head sides.
+  poly(ctx, [[22, 14], [9, 15], [4, 21], [7, 28], [16, 29], [22, 24]], BLK);
+  poly(ctx, [[44, 14], [57, 15], [62, 21], [59, 28], [50, 29], [44, 24]], BLK);
+  ell(ctx, 12, 19, 3.4, 2.2, "#4a505c", null);
+  ell(ctx, 54, 19, 3.4, 2.2, "#4a505c", null);
+  // Small yellow collar knot at the throat.
+  poly(ctx, [[29, 30], [37, 30], [35, 34], [31, 34]], Y);
+  dot(ctx, 33, 32, 1.4, "#e8b90f");
+  // Big blue head with small top points.
+  poly(ctx, [[25, 10], [23, 3], [30, 7]], B);
+  poly(ctx, [[41, 10], [43, 3], [36, 7]], B);
+  ell(ctx, 33, 18, 13.5, 11.5, B);
+  ell(ctx, 27.5, 11, 5.5, 3, LB, null);
+  // Wide black mask, blue snout, red eyes.
+  poly(ctx, [[20, 14.5], [46, 14.5], [45, 22], [38, 20], [33, 22.5], [28, 20], [21, 22]], BLK, null);
+  ell(ctx, 33.5, 24.5, 6.5, 4, B);
+  ell(ctx, 31, 23, 3, 1.8, LB, null);
+  dot(ctx, 38.5, 23.5, 1.4, K);
+  line(ctx, [[31, 27], [36.5, 27]], DB, 1.2);
+  eyeBig(ctx, 27.5, 18, R);
+  eyeBig(ctx, 38.5, 18, R);
+}
+
+// Mega Lucario Z: original dancing/parrying composition (aura ribbon
+// arcs overhead; not the reference sheet's staff pose). Gunmetal head,
+// ears, arms, thighs and tail; teal forearms and legs; bright blue
+// eyes; silver circle/crescent face pattern; two long clumped head
+// appendages reaching toward the knees; long cream torso fur flaring
+// to one side; fan-shaped tail; steel-hardened hand/shin backs.
+function drawMegaLucarioZ(ctx: Ctx, gold: boolean) {
+  const GM = goldSwap(gold, "#3d4654", "#a87b0a"); // gunmetal
+  const DGM = goldSwap(gold, "#232a35", "#6e5106");
+  const TEAL = goldSwap(gold, "#1597a5", "#e8b90f");
+  const LTEAL = goldSwap(gold, "#6fe3e8", "#ffe873");
+  const CR = goldSwap(gold, "#f7e3b0", "#fff3b0");
+  const DC = goldSwap(gold, "#dfb978", "#e8c95a");
+  const SILVER = "#d7dee8";
+  const AURA = goldSwap(gold, "#54d8f0", "#ffe873");
+
+  // Aura ribbon sweeping overhead, behind the body.
+  ctx.globalAlpha = 0.8;
+  line(ctx, [[7, 16], [20, 6], [40, 5], [54, 14], [57, 27]], AURA, 3);
+  line(ctx, [[7, 16], [20, 6], [40, 5], [54, 14], [57, 27]], "#ffffff", 1.2);
+  ctx.globalAlpha = 1;
+  // Fan-shaped tail.
+  poly(ctx, [[41, 42], [60, 32], [57, 42]], TEAL);
+  poly(ctx, [[41, 44], [61, 42], [56, 50]], GM);
+  poly(ctx, [[41, 46], [57, 52], [48, 55]], TEAL);
+  // Long clumped appendages reaching toward the knees.
+  limb(ctx, [[25, 15], [16, 33], [18, 52]], GM, 6);
+  ell(ctx, 18, 53.5, 3, 4, TEAL);
+  limb(ctx, [[29, 14], [24, 35], [27, 54]], DGM, 5.5);
+  ell(ctx, 27, 55.5, 2.8, 3.8, TEAL);
+  limb(ctx, [[39, 15], [47, 32], [45, 50]], GM, 6);
+  ell(ctx, 45, 51.5, 3, 4, TEAL);
+  // Extended leg (right): gunmetal thigh, teal shin, steel shin back.
+  limb(ctx, [[38, 44], [50, 50]], GM, 8);
+  limb(ctx, [[50, 50], [59, 55]], TEAL, 6.5);
+  poly(ctx, [[50, 47], [58, 52], [55, 56], [48, 51]], SILVER);
+  ell(ctx, 60, 56.5, 4.5, 2.8, GM);
+  // Bent leg (left).
+  limb(ctx, [[29, 44], [20, 50]], GM, 8);
+  limb(ctx, [[20, 50], [18, 59]], TEAL, 6.5);
+  poly(ctx, [[17, 49], [23, 51], [21, 59], [15, 57]], SILVER);
+  ell(ctx, 17, 60.5, 5.5, 2.8, GM);
+  // Long cream torso fur flaring to the left.
+  poly(ctx, [[25, 25], [40, 24], [43, 40], [34, 50], [24, 55], [15, 48], [21, 37]], CR);
+  poly(ctx, [[35, 24], [40, 24], [43, 40], [34, 50], [33, 36]], DC, null);
+  poly(ctx, [[25, 25], [29, 25], [26, 44], [21, 37]], LTEAL, null);
+  poly(ctx, [[24, 42], [42, 42], [43, 47], [25, 47]], GM); // hip band
+  ell(ctx, 32.5, 31, 3.2, 3.2, SILVER); // chest circle
+  ell(ctx, 32.5, 31, 1.6, 1.6, TEAL, null);
+  // Raised parrying arm (right): gunmetal upper, teal forearm, steel hand back.
+  limb(ctx, [[39, 27], [50, 20]], GM, 7);
+  limb(ctx, [[50, 20], [54, 12]], TEAL, 6);
+  ell(ctx, 55, 10.5, 4.6, 4.6, TEAL);
+  ell(ctx, 56, 9, 3.2, 3.2, SILVER);
+  line(ctx, [[53, 6], [52, 3.5]], GM, 1.6);
+  line(ctx, [[56.5, 6], [57, 3.5]], GM, 1.6);
+  // Low sweeping arm (left).
+  limb(ctx, [[26, 28], [15, 36]], GM, 7);
+  limb(ctx, [[15, 36], [12, 45]], TEAL, 6);
+  ell(ctx, 11.5, 46.5, 4.6, 4.6, TEAL);
+  ell(ctx, 10.5, 45, 3.2, 3.2, SILVER);
+  // Ears (gunmetal, teal inner).
+  poly(ctx, [[23, 13], [17, 0], [30, 7]], GM);
+  poly(ctx, [[41, 13], [47, 0], [34, 7]], GM);
+  poly(ctx, [[23, 10], [20.5, 3], [27, 7.5]], LTEAL, null);
+  poly(ctx, [[41, 10], [43.5, 3], [37, 7.5]], LTEAL, null);
+  // Head: gunmetal, silver circle/crescent pattern, bright blue eyes.
+  poly(ctx, [[22, 18], [16, 22], [22, 24]], GM);
+  poly(ctx, [[42, 18], [48, 22], [42, 24]], GM);
+  ell(ctx, 32, 16, 11.5, 10.5, GM);
+  ell(ctx, 27, 9.5, 5, 2.8, "#5a6678", null);
+  ell(ctx, 32, 21.5, 6.5, 4.2, CR);
+  dot(ctx, 37, 20.5, 1.3, K);
+  line(ctx, [[29.5, 24], [35, 24]], "#8a6d3b", 1.2);
+  // Silver crescent on the forehead.
+  arcLine(ctx, 32, 9.5, 5, Math.PI * 0.1, Math.PI * 1.9, SILVER, 2.8);
+  arcLine(ctx, 34.2, 9.5, 3.8, Math.PI * 0.25, Math.PI * 1.75, GM, 2.4);
+  dot(ctx, 31.5, 9.5, 1.3, LTEAL);
+  // Bright blue eyes with thick black outline.
+  for (const x of [27, 37]) {
+    ell(ctx, x, 16, 2.9, 3.6, "#35b6ff");
+    ell(ctx, x, 16.4, 1.3, 2, "#0b2a4a", null);
+    dot(ctx, x - 0.9, 14.2, 0.9, "#ffffff");
+  }
+  // Ribbon tail in front, low.
+  ctx.globalAlpha = 0.8;
+  line(ctx, [[9, 52], [24, 60], [42, 60]], AURA, 2.6);
+  line(ctx, [[9, 52], [24, 60], [42, 60]], "#ffffff", 1.1);
+  ctx.globalAlpha = 1;
+}
+
+// Makuhita (Lucario deck supporting line): round yellow body, cream
+// head with two leaf-like topknot tufts, closed determined eyes, pink
+// cheek marks, dark gray chest patch and boxing-glove hands, tiny
+// feet, sumo stance with one glove thrust forward. Original pose.
+function drawMakuhita(ctx: Ctx, gold: boolean) {
+  const Y = goldSwap(gold, "#f2d24b", "#e8b90f");
+  const DY = goldSwap(gold, "#d9a92e", "#a87b0a");
+  const CR = goldSwap(gold, "#f7e38b", "#fff3b0");
+  const GRAY = goldSwap(gold, "#4a505c", "#6e5106");
+  const LGRAY = "#8d99ae";
+  const PINK = "#f28ba0";
+  // Tiny feet.
+  ell(ctx, 24, 59.5, 6, 3, Y);
+  ell(ctx, 41, 59.5, 6, 3, Y);
+  line(ctx, [[21, 58], [21, 61]], DY, 1.2);
+  line(ctx, [[38, 58], [38, 61]], DY, 1.2);
+  // Round body.
+  ell(ctx, 32, 40, 17, 19, Y);
+  ell(ctx, 41, 44, 9, 13, DY, null);
+  ell(ctx, 25, 34, 6, 8, CR, null);
+  // Dark gray chest patch.
+  poly(ctx, [[26, 31], [38, 31], [36.5, 40], [27.5, 40]], GRAY);
+  poly(ctx, [[33, 31], [38, 31], [36.5, 40], [33, 40]], "#343a45", null);
+  // Arms into big glove hands; left glove thrust forward, larger.
+  limb(ctx, [[20, 38], [15, 41]], Y, 7);
+  ell(ctx, 13, 42, 8.5, 8.5, GRAY);
+  ell(ctx, 10, 38.5, 3.4, 2.6, LGRAY, null);
+  limb(ctx, [[44, 37], [50, 36]], Y, 7);
+  ell(ctx, 52, 36, 7.5, 7.5, GRAY);
+  ell(ctx, 49.5, 33, 3, 2.2, LGRAY, null);
+  // Head merged with body, cream-yellow.
+  ell(ctx, 32, 21, 14.5, 11.5, CR);
+  ell(ctx, 26, 14.5, 5.5, 3, "#fff3b0", null);
+  // Topknot: two leaf-like tufts.
+  poly(ctx, [[31, 12], [23, 3], [27, 1], [33, 8]], Y);
+  poly(ctx, [[33, 12], [41, 3], [37, 1], [31, 8]], Y);
+  poly(ctx, [[28, 7], [25, 3.5], [30, 8]], DY, null);
+  poly(ctx, [[36, 7], [39, 3.5], [34, 8]], DY, null);
+  ell(ctx, 32, 11, 3.4, 2.6, DY);
+  // Pink cheek marks.
+  ell(ctx, 20.5, 25, 3.4, 3.4, PINK, "#d96a82");
+  ell(ctx, 43.5, 25, 3.4, 3.4, PINK, "#d96a82");
+  // Closed, determined eyes and a firm mouth.
+  line(ctx, [[23.5, 19.5], [28.5, 22.5]], K, 2.2);
+  line(ctx, [[40.5, 19.5], [35.5, 22.5]], K, 2.2);
+  line(ctx, [[28, 27.5], [36, 27.5]], "#8a6d3b", 1.8);
+}
+
+// Hariyama (Makuhita's evolution): bulky sumo body, cream/tan head
+// with a dark blue V stripe, small determined eyes, orange neck
+// marking, yellow skirt-like lower body over dark blue legs, and
+// oversized orange three-fingered hands raised in a palm-strike
+// stance — the hands are the silhouette. Original pose.
+function hariyamaHand(ctx: Ctx, cx: number, cy: number, flip: number, fill: string, shade: string) {
+  // Three thick fingers fanning from a big palm.
+  for (const [dx, dy] of [[-8, -9], [0, -12], [8, -9]] as const) {
+    limb(ctx, [[cx, cy - 2], [cx + flip * dx, cy + dy]], fill, 6.5);
+  }
+  ell(ctx, cx, cy + 2, 9, 8.5, fill);
+  ell(ctx, cx + flip * 3.5, cy + 5, 5, 4.5, shade, null);
+  ell(ctx, cx - flip * 3, cy - 2, 3.4, 2.6, "#f0a868", null);
+}
+
+function drawHariyama(ctx: Ctx, gold: boolean) {
+  const CREAM = goldSwap(gold, "#f0dcb0", "#fff3b0");
+  const TAN = goldSwap(gold, "#dfc08a", "#e8c95a");
+  const NAVY = goldSwap(gold, "#2e3a7a", "#6e5106");
+  const Y = goldSwap(gold, "#f2c94b", "#e8b90f"); // skirt
+  const DY = goldSwap(gold, "#d9a92e", "#a87b0a");
+  const OR = "#d97b3f"; // hands / feet / neck marking
+  const DOR = "#b85a28";
+  // Dark blue legs and orange feet under the skirt.
+  poly(ctx, [[16, 48], [29, 48], [28, 59], [15, 59]], NAVY);
+  poly(ctx, [[36, 48], [49, 48], [50, 59], [37, 59]], NAVY);
+  ell(ctx, 21, 60.5, 7, 3, OR);
+  ell(ctx, 44, 60.5, 7, 3, OR);
+  line(ctx, [[18, 58.5], [18, 62]], DOR, 1.4);
+  line(ctx, [[41, 58.5], [41, 62]], DOR, 1.4);
+  // Yellow skirt-like lower body with fold shading.
+  poly(ctx, [[19, 35], [45, 35], [53, 54], [44, 57], [32, 53], [20, 57], [11, 54]], Y);
+  poly(ctx, [[38, 35], [45, 35], [53, 54], [44, 57], [38, 50]], DY, null);
+  for (const x of [22, 30, 40]) line(ctx, [[x, 40], [x - 2, 53]], DY, 1.4);
+  ell(ctx, 24, 39, 5, 3, "#f7e38b", null);
+  // Bulky cream torso.
+  ell(ctx, 32, 31, 14, 11, CREAM);
+  ell(ctx, 39, 34, 7, 8, TAN, null);
+  // Orange neck/chest marking.
+  poly(ctx, [[27, 29], [37, 29], [34, 36], [30, 36]], OR);
+  // Arms behind the hands.
+  limb(ctx, [[21, 33], [14, 31]], TAN, 8);
+  limb(ctx, [[43, 33], [50, 28]], TAN, 8);
+  // Head: cream, side ears, dark blue V stripe, determined eyes.
+  ell(ctx, 20.5, 19, 3.6, 4.4, TAN);
+  ell(ctx, 43.5, 19, 3.6, 4.4, TAN);
+  ell(ctx, 32, 17, 12.5, 10.5, CREAM);
+  ell(ctx, 27, 10.5, 5, 2.8, "#fff6da", null);
+  poly(ctx, [[20.5, 10], [26.5, 10], [32, 19.5], [37.5, 10], [43.5, 10], [34.5, 23.5], [29.5, 23.5]], NAVY);
+  ell(ctx, 32, 24.5, 6, 3.6, TAN);
+  line(ctx, [[25.5, 21.5], [28.5, 23]], K, 1.8);
+  line(ctx, [[38.5, 21.5], [35.5, 23]], K, 1.8);
+  dot(ctx, 27.5, 22.8, 1.1, K);
+  dot(ctx, 36.5, 22.8, 1.1, K);
+  line(ctx, [[29, 27], [35, 27]], "#8a6d3b", 1.6);
+  // Oversized palm-strike hands, front and center.
+  hariyamaHand(ctx, 13, 29, 1, OR, DOR);
+  hariyamaHand(ctx, 51, 25, -1, OR, DOR);
+}
+
+// Lunatone (Lucario deck): pale yellow crescent-moon body with crater
+// ring markings, one large red eye with a vertical slit pupil inside
+// a thick black ring, and a small pointed beak on the inner curve.
+// Original orientation: crescent opening to the upper left.
+function drawLunatone(ctx: Ctx, gold: boolean) {
+  const Y = goldSwap(gold, "#e8d98a", "#e8b90f");
+  const DY = goldSwap(gold, "#c9b45e", "#a87b0a");
+  const LY = goldSwap(gold, "#f7eec0", "#fff3b0");
+  const R = "#d93a3a";
+  // Crescent body: outer arc bulging right, inner arc carving the
+  // opening on the left, tips at upper-left and lower-left.
+  const pts: Pt[] = [];
+  for (let a = -135; a <= 135; a += 9) {
+    const t = (a * Math.PI) / 180;
+    pts.push([35 + 27 * Math.cos(t), 32 + 27 * Math.sin(t)]);
+  }
+  for (let a = 125; a >= -125; a -= 10) {
+    const t = (a * Math.PI) / 180;
+    pts.push([19 + 21.5 * Math.cos(t), 32 + 21.5 * Math.sin(t)]);
+  }
+  poly(ctx, pts, Y);
+  // Shading along the outer edge + top highlight.
+  arcLine(ctx, 35, 32, 24.5, -1.1, 1.1, DY, 3.4);
+  arcLine(ctx, 35, 32, 25.5, -2.2, -1.2, LY, 3);
+  // Crater ring markings.
+  for (const [x, y, r] of [[48, 16, 3.4], [54, 42, 4], [42, 52, 3], [30, 55, 2.4]] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = DY;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    dot(ctx, x - r * 0.3, y - r * 0.3, 0.8, LY);
+  }
+  // Beak-like protrusion on the inner curve, pointing into the opening.
+  poly(ctx, [[34, 32], [17, 28.5], [19, 32], [17, 35.5]], Y);
+  line(ctx, [[33, 32], [18, 32]], K, 1.8);
+  // The eye: thick black ring, red iris, vertical slit pupil.
+  ell(ctx, 42, 32, 10, 10, "#16213e");
+  ell(ctx, 42, 32, 7, 7, R, null);
+  ell(ctx, 44.5, 34.5, 4, 4, "#a31f2e", null);
+  ctx.fillStyle = "#16213e";
+  ctx.fillRect(40.8, 27.5, 2.4, 9);
+  dot(ctx, 39.5, 28.5, 1.3, "#ffffff");
+}
+
+// Solrock (Lunatone's partner): round orange sun-rock body with small
+// pale shards, eight large pale-yellow pointed rock spikes radiating
+// around it, and pale-yellow eyes with black ring markings,
+// horizontal black bands, and small red pupils. Original spike angle.
+function drawSolrock(ctx: Ctx, gold: boolean) {
+  const OR = goldSwap(gold, "#e07b2e", "#d9a514");
+  const DOR = goldSwap(gold, "#b85a1e", "#8a6508");
+  const PALE = goldSwap(gold, "#f2dc8a", "#ffe873");
+  const DPALE = goldSwap(gold, "#d9b95e", "#e8c95a");
+  const R = "#d93a3a";
+  // Eight radiating rock spikes, offset angle, slight bend.
+  for (let i = 0; i < 8; i++) {
+    const t = ((i * 45 + 14) * Math.PI) / 180;
+    const ux = Math.cos(t);
+    const uy = Math.sin(t);
+    const px = -uy;
+    const py = ux;
+    const base: Pt = [32 + 15 * ux, 32 + 15 * uy];
+    const tip: Pt = [32 + 31 * ux + 2.5 * px, 32 + 31 * uy + 2.5 * py];
+    poly(ctx, [
+      [base[0] + 4.6 * px, base[1] + 4.6 * py],
+      tip,
+      [base[0] - 4.6 * px, base[1] - 4.6 * py],
+      [32 + 10 * ux, 32 + 10 * uy],
+    ], PALE);
+    line(ctx, [[base[0], base[1]], tip], DPALE, 1.6);
+  }
+  // Round orange body.
+  ell(ctx, 32, 32, 19, 19, OR);
+  ell(ctx, 40, 38, 11, 12, DOR, null);
+  ell(ctx, 25, 23, 7, 5, "#f09a4e", null);
+  // Small pale rock shards on the surface.
+  for (const [x, y, s] of [[27, 20, 3], [46, 24, 2.6], [24, 44, 2.8], [44, 46, 3.2], [32, 49, 2.2]] as const) {
+    poly(ctx, [[x, y - s], [x + s, y + s * 0.6], [x - s * 0.7, y + s * 0.8]], PALE);
+  }
+  // Side eye (smaller, on the curve).
+  ell(ctx, 20.5, 33, 4, 6.5, PALE);
+  ctx.beginPath();
+  ctx.ellipse(20.5, 33, 4, 6.5, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = K;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = K;
+  ctx.fillRect(16.8, 31.8, 7.4, 2.4);
+  ctx.fillStyle = R;
+  ctx.fillRect(19.6, 32.2, 1.8, 1.6);
+  // Main eye: black ring with tick marks, horizontal band, red pupil.
+  for (let i = 0; i < 8; i++) {
+    const t = (i * Math.PI) / 4 + 0.4;
+    line(ctx, [
+      [38 + 7.6 * Math.cos(t), 33 + 7.6 * Math.sin(t)],
+      [38 + 9.6 * Math.cos(t), 33 + 9.6 * Math.sin(t)],
+    ], K, 1.8);
+  }
+  ell(ctx, 38, 33, 7.4, 7.4, PALE);
+  ctx.beginPath();
+  ctx.arc(38, 33, 7.4, 0, Math.PI * 2);
+  ctx.strokeStyle = K;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.fillStyle = K;
+  ctx.fillRect(31, 31.6, 14, 2.8);
+  ctx.fillStyle = R;
+  ctx.fillRect(36.6, 32.1, 2.8, 1.8);
+  dot(ctx, 34.5, 28.5, 1.1, "#ffffff");
+}
+
+// Sudowoodo (Lucario deck): brown tree-trunk body with lighter spots,
+// forked branch on top of the head, thin branch arms ending in three
+// green spherical "leaf" balls each, dot eyes, straight mouth, and
+// root-like feet in a waddling lean. Original pose.
+function drawSudowoodo(ctx: Ctx, gold: boolean) {
+  const BROWN = goldSwap(gold, "#a9743f", "#d9a514");
+  const DBROWN = goldSwap(gold, "#7a4a21", "#8a6508");
+  const LBROWN = goldSwap(gold, "#c98d54", "#ffe873");
+  const GREEN = goldSwap(gold, "#2e9e5b", "#c9a83a");
+  const DGREEN = goldSwap(gold, "#1c6b3a", "#8a6508");
+  const LGREEN = "#7fd6a4";
+  const ball = (x: number, y: number, r: number) => {
+    ell(ctx, x, y, r, r, GREEN);
+    ell(ctx, x + r * 0.35, y + r * 0.4, r * 0.55, r * 0.5, DGREEN, null);
+    ell(ctx, x - r * 0.35, y - r * 0.4, r * 0.34, r * 0.3, LGREEN, null);
+  };
+  // Branch arms (behind the leaf balls).
+  limb(ctx, [[27, 35], [15, 29]], DBROWN, 4.5);
+  limb(ctx, [[38, 35], [50, 30]], DBROWN, 4.5);
+  // Root-like feet, splayed in a waddle.
+  poly(ctx, [[27, 52], [18, 58], [10, 60], [11, 63], [24, 62], [29, 57]], BROWN);
+  poly(ctx, [[38, 52], [46, 58], [54, 60], [53, 63], [41, 62], [36, 57]], BROWN);
+  line(ctx, [[16, 59], [15, 62]], DBROWN, 1.4);
+  line(ctx, [[48, 59], [49, 62]], DBROWN, 1.4);
+  // Trunk body, leaning slightly.
+  poly(ctx, [[26, 17], [39, 16], [42, 34], [43, 54], [23, 54], [24, 34]], BROWN);
+  poly(ctx, [[36, 16], [39, 16], [42, 34], [43, 54], [37, 54], [36, 34]], DBROWN, null);
+  poly(ctx, [[26, 17], [29, 17], [28, 54], [23, 54], [24, 34]], LBROWN, null);
+  // Lighter spots.
+  for (const [x, y] of [[29, 38], [35, 44], [28, 48], [37, 35]] as const) {
+    ell(ctx, x, y, 1.8, 2.6, "#f2dc8a", null);
+  }
+  // Forked branch on top of the head.
+  limb(ctx, [[32, 17], [27, 9], [22, 5]], BROWN, 4.5);
+  limb(ctx, [[32, 17], [37, 8], [42, 4]], BROWN, 4.5);
+  dot(ctx, 21.5, 4.5, 2, LBROWN);
+  dot(ctx, 42.5, 3.5, 2, LBROWN);
+  // Dot eyes and straight mouth.
+  dot(ctx, 29, 26, 1.5, K);
+  dot(ctx, 36, 26, 1.5, K);
+  line(ctx, [[28, 30.5], [37, 30.5]], K, 1.8);
+  // Three green leaf balls per arm.
+  ball(10, 21, 6.5);
+  ball(17, 29, 6);
+  ball(8, 34, 5.5);
+  ball(54, 22, 6.5);
+  ball(47, 31, 6);
+  ball(56, 35, 5.5);
+}
+
+// Stonjourner (legacy card ID "terrakion"): trilithon stone arch on two
+// pillar legs, one fist pumped higher than the other.
+function drawStonjourner(ctx: Ctx, gold: boolean) {
+  const STONE = goldSwap(gold, "#9aa79b", "#d9a514");
+  const LSTONE = goldSwap(gold, "#c9d4c4", "#ffe873");
+  const DSTONE = goldSwap(gold, "#67766a", "#8a6508");
+  const MOSS = goldSwap(gold, "#5e7d5a", "#a8842a");
+  const BROWN = goldSwap(gold, "#8a5a33", "#b8860f");
+  const DBROWN = goldSwap(gold, "#6b4020", "#7a5a08");
+  const PALE = "#f2ecd8";
+  // Thin arms raised, left pumped higher (behind the fists).
+  limb(ctx, [[14, 20], [8, 12]], DSTONE, 4.5);
+  limb(ctx, [[50, 20], [56, 14]], DSTONE, 4.5);
+  // Pillar legs with the arch gap between them.
+  poly(ctx, [[10, 24], [27, 24], [28, 62], [7, 62], [8, 40]], STONE);
+  poly(ctx, [[37, 24], [54, 24], [57, 40], [57, 62], [36, 62]], STONE);
+  // Cel shade: light left faces, dark right faces.
+  poly(ctx, [[10, 24], [15, 24], [14, 62], [7, 62], [8, 40]], LSTONE, null);
+  poly(ctx, [[50, 24], [54, 24], [57, 40], [57, 62], [51, 62]], DSTONE, null);
+  poly(ctx, [[23, 24], [27, 24], [28, 62], [24, 62]], DSTONE, null);
+  // Brown lower legs with pale X markings.
+  poly(ctx, [[8, 47], [28, 47], [28, 62], [7, 62]], BROWN);
+  poly(ctx, [[36, 47], [57, 47], [57, 62], [36, 62]], BROWN);
+  poly(ctx, [[50, 47], [57, 47], [57, 62], [51, 62]], DBROWN, null);
+  for (const cx of [17.5, 46.5]) {
+    line(ctx, [[cx - 4, 50], [cx + 4, 59]], PALE, 2.6);
+    line(ctx, [[cx + 4, 50], [cx - 4, 59]], PALE, 2.6);
+  }
+  // Lintel across the top of the arch.
+  poly(ctx, [[8, 26], [7, 18], [14, 13], [50, 13], [57, 18], [56, 26]], STONE);
+  poly(ctx, [[8, 26], [7, 18], [14, 13], [24, 13], [22, 26]], LSTONE, null);
+  poly(ctx, [[46, 13], [50, 13], [57, 18], [56, 26], [47, 26]], DSTONE, null);
+  line(ctx, [[9, 26], [55, 26]], DSTONE, 1.4);
+  // Mossy spots and stone flecks.
+  for (const [x, y, r] of [[16, 33, 2.2], [45, 36, 2.6], [20, 42, 1.8], [41, 29, 1.6], [30, 18, 2], [52, 42, 1.8]] as const) {
+    ell(ctx, x, y, r, r * 0.75, MOSS, null);
+  }
+  for (const [x, y] of [[24, 37], [39, 43], [13, 20]] as const) dot(ctx, x, y, 1.1, DSTONE);
+  // Small head mound on top of the arch, pale rectangular eyes.
+  poly(ctx, [[25, 14], [27, 7], [37, 7], [39, 14]], STONE);
+  poly(ctx, [[25, 14], [27, 7], [31, 7], [30, 14]], LSTONE, null);
+  ctx.fillStyle = PALE;
+  ctx.fillRect(28.5, 9.5, 2.4, 3.4);
+  ctx.fillRect(33.5, 9.5, 2.4, 3.4);
+  ctx.strokeStyle = K;
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(28.5, 9.5, 2.4, 3.4);
+  ctx.strokeRect(33.5, 9.5, 2.4, 3.4);
+  line(ctx, [[30.5, 12.5], [33.5, 12.5]], K, 1.2);
+  // Round rock fists.
+  ell(ctx, 7, 7, 6, 5.5, STONE);
+  ell(ctx, 5, 5, 2.6, 2.2, LSTONE, null);
+  ell(ctx, 9.5, 9.5, 2.4, 2, DSTONE, null);
+  ell(ctx, 57, 11, 6, 5.5, STONE);
+  ell(ctx, 55, 9, 2.6, 2.2, LSTONE, null);
+  ell(ctx, 59.5, 13.5, 2.4, 2, DSTONE, null);
+}
+
+function drawGardevoir(ctx: Ctx, gold: boolean) {
+  const G = goldSwap(gold, "#2e9e5b", "#d9a514");
+  const DG = goldSwap(gold, "#1c6b3a", "#8a6508");
+  const LG = goldSwap(gold, "#7fd6a4", "#ffe873");
+  const W = goldSwap(gold, "#fdfdf8", "#fff8d6");
+  const SW = goldSwap(gold, "#dfe6d8", "#f0dc9a");
+  const R = "#d93a3a";
+  limb(ctx, [[20, 20], [12, 25], [8, 31]], G, 4); // glove arms
+  limb(ctx, [[28, 20], [36, 24], [41, 29]], G, 4);
+  ell(ctx, 7.5, 32.5, 3.5, 3.5, G);
+  ell(ctx, 41.5, 30.5, 3.5, 3.5, G);
+  poly(ctx, [[20, 21], [28, 21], [34, 32], [42, 44], [6, 44], [13, 32]], W); // gown
+  poly(ctx, [[28, 21], [34, 32], [42, 44], [30, 44], [27, 30]], SW, null);
+  poly(ctx, [[20, 21], [17, 32], [12, 44], [6, 44], [13, 32]], goldSwap(gold, "#eef2e6", "#fff3b0"), null);
+  for (const x of [16, 24, 32]) line(ctx, [[x, 28], [x - 2, 43]], goldSwap(gold, "#b9c4b2", "#c9a83a"), 1);
+  poly(ctx, [[6, 44], [42, 44], [40, 47], [8, 47]], G); // green underside
+  poly(ctx, [[14, 47], [20, 44], [24, 47]], DG, null);
+  poly(ctx, [[28, 47], [34, 44], [38, 47]], DG, null);
+  poly(ctx, [[20, 15], [28, 15], [29, 23], [19, 23]], W); // torso
+  poly(ctx, [[24, 16], [27, 20], [24, 24], [21, 20]], R); // chest horn
+  poly(ctx, [[24, 16], [27, 20], [24, 20]], "#f28b8b", null);
+  ell(ctx, 24, 10, 7, 7, W); // head
+  poly(ctx, [[16, 10], [16, 4], [24, 1], [32, 4], [32, 10], [28, 6], [24, 8], [20, 6]], G); // hair
+  poly(ctx, [[24, 4], [21, 9], [27, 9]], G, null);
+  poly(ctx, [[16, 8], [13, 14], [15, 19], [18, 14]], G);
+  poly(ctx, [[32, 8], [35, 14], [33, 19], [30, 14]], G);
+  ell(ctx, 22, 4, 4, 1.8, LG, null);
+  dot(ctx, 15, 18.5, 1.8, DG);
+  dot(ctx, 33, 18.5, 1.8, DG);
+  // Gardevoir's eyes are solid red ovals.
+  ell(ctx, 21.5, 12, 1.6, 2.4, R, null);
+  ell(ctx, 26.5, 12, 1.6, 2.4, R, null);
+  dot(ctx, 21, 10.8, 0.6, "#ffffff");
+  dot(ctx, 26, 10.8, 0.6, "#ffffff");
+  line(ctx, [[23, 15.5], [25, 15.5]], "#c98a94", 1);
+  dot(ctx, 19, 14.5, 0.9, "#f6c9d4");
+  dot(ctx, 29, 14.5, 0.9, "#f6c9d4");
+}
+
+function drawCharizard(ctx: Ctx, gold: boolean) {
+  const N = goldSwap(gold, "#343a47", "#c9930a");
+  const LN = goldSwap(gold, "#6b7488", "#ffe873");
+  const BL = goldSwap(gold, "#7fd4f7", "#fff3b0");
+  const DB = goldSwap(gold, "#2e9fd8", "#e8b90f");
+  const R = "#d93a3a";
+  poly(ctx, [[20, 21], [2, 2], [1, 13], [7, 12], [6, 20], [12, 17], [13, 25], [20, 25]], N); // wings
+  poly(ctx, [[18, 20], [6, 7], [5, 14], [10, 13], [10, 19], [14, 18]], DB, null);
+  poly(ctx, [[29, 19], [45, 1], [47, 11], [41, 10], [43, 18], [36, 15], [35, 23], [29, 23]], N);
+  poly(ctx, [[31, 18], [42, 6], [43, 12], [38, 11], [38, 17], [34, 16]], DB, null);
+  limb(ctx, [[20, 34], [10, 40], [6, 44]], N, 6); // tail
+  poly(ctx, [[6, 44], [1, 40], [3, 35], [7, 39], [10, 35], [10, 42]], BL); // blue tail flame
+  poly(ctx, [[5, 42], [3, 38], [7, 40]], DB, null);
+  limb(ctx, [[21, 33], [16, 40], [15, 45]], N, 6); // legs
+  limb(ctx, [[28, 33], [34, 39], [36, 44]], N, 6);
+  for (const [x, y] of [[13, 45], [35, 44]] as Pt[]) {
+    poly(ctx, [[x, y], [x - 3, y + 2], [x + 1, y + 2]], "#ffffff");
+    poly(ctx, [[x + 3, y], [x + 2, y + 3], [x + 6, y + 1]], "#ffffff");
+  }
+  ell(ctx, 24.5, 27.5, 7.5, 9.5, N); // torso
+  ell(ctx, 25, 29, 5, 7, BL); // belly
+  for (const y of [26, 30, 34]) line(ctx, [[21, y], [29, y]], DB, 1);
+  ell(ctx, 22, 21.5, 3, 2.4, LN, null);
+  limb(ctx, [[19, 23], [12, 28], [10, 33]], N, 5); // arms
+  limb(ctx, [[30, 23], [37, 27], [39, 32]], N, 5);
+  for (const [x, y] of [[10, 33], [39, 32]] as Pt[]) {
+    poly(ctx, [[x, y], [x - 3, y + 3], [x, y + 3]], "#ffffff");
+    poly(ctx, [[x + 2, y], [x + 2, y + 4], [x + 5, y + 2]], "#ffffff");
+  }
+  poly(ctx, [[18, 20], [14, 15], [21, 17]], N); // shoulder spikes
+  poly(ctx, [[31, 20], [35, 15], [28, 17]], N);
+  limb(ctx, [[27, 20], [31, 15]], N, 7); // neck
+  ell(ctx, 33.5, 11, 6.5, 6, N); // head
+  poly(ctx, [[35, 10], [45, 11], [44, 15], [35, 15]], N); // snout
+  poly(ctx, [[36, 15], [43, 15], [42, 18], [36, 17]], "#8a2a35", null); // mouth
+  for (const x of [38, 41]) poly(ctx, [[x, 15], [x + 1, 17], [x + 2, 15]], "#ffffff", null);
+  poly(ctx, [[29, 6], [25, 1], [33, 4]], N); // horns
+  poly(ctx, [[34, 5], [33, 0], [38, 4]], N);
+  eye(ctx, 33.5, 9.5, R);
+  dot(ctx, 43, 12, 0.9, K);
+  poly(ctx, [[44, 12], [48, 9], [47, 13], [48, 16], [43, 15]], BL); // mouth flame wisps
+  poly(ctx, [[36, 17], [34, 21], [38, 19]], BL, null);
+}
+
+function drawGreninja(ctx: Ctx, gold: boolean) {
+  const B = goldSwap(gold, "#2f6fd0", "#d9a514");
+  const DB = goldSwap(gold, "#1d4480", "#8a6508");
+  const LB = goldSwap(gold, "#8fc0f5", "#ffe873");
+  const CR = goldSwap(gold, "#f7e8c3", "#fff3b0");
+  const R = "#e0506b";
+  const DR = "#b02a44";
+  const T = goldSwap(gold, "#7ce7ff", "#fff3b0");
+  // Water shuriken, mid-throw.
+  const cx = 41;
+  const cy = 7;
+  for (let a = 0; a < 4; a++) {
+    const ang = (a * Math.PI) / 2 + 0.4;
+    poly(ctx, [
+      [cx + 2.6 * Math.cos(ang + 0.9), cy + 2.6 * Math.sin(ang + 0.9)],
+      [cx + 7 * Math.cos(ang), cy + 7 * Math.sin(ang)],
+      [cx + 2.6 * Math.cos(ang - 0.9), cy + 2.6 * Math.sin(ang - 0.9)],
+    ], T);
+  }
+  dot(ctx, cx, cy, 1.6, "#ffffff");
+  limb(ctx, [[16, 24], [8, 28], [5, 34]], B, 5); // back arm
+  ell(ctx, 5, 35.5, 4, 3.5, B);
+  limb(ctx, [[24, 33], [33, 36], [39, 39]], DB, 6); // extended leg
+  poly(ctx, [[38, 37], [47, 38], [46, 42], [38, 42]], B); // webbed foot
+  line(ctx, [[43, 38], [43, 42]], DB, 1);
+  limb(ctx, [[19, 34], [13, 40], [10, 44]], B, 6); // bent leg
+  poly(ctx, [[4, 43], [14, 43], [14, 47], [4, 47]], B);
+  line(ctx, [[8, 43], [8, 47]], DB, 1);
+  poly(ctx, [[15, 20], [26, 20], [28, 30], [24, 36], [17, 36], [13, 28]], B); // torso
+  ell(ctx, 21, 29, 5, 6, CR);
+  poly(ctx, [[24, 20], [28, 30], [24, 36], [23, 26]], goldSwap(gold, "#dec493", "#e8c95a"), null);
+  limb(ctx, [[25, 22], [32, 16], [37, 11]], B, 5); // throwing arm
+  ell(ctx, 37.5, 10.5, 3.5, 3.5, B);
+  // Tongue scarf flowing behind the throw.
+  poly(ctx, [[20, 17], [30, 12], [43, 13], [45, 17], [32, 18], [22, 20]], R);
+  poly(ctx, [[30, 12], [43, 13], [41, 15], [30, 15]], "#f28ba0", null);
+  line(ctx, [[22, 19.5], [34, 17.5], [44, 16.5]], DR, 1);
+  poly(ctx, [[13, 10], [10, 3], [17, 7]], B); // fin ears
+  poly(ctx, [[22, 7], [26, 1], [27, 9]], B);
+  poly(ctx, [[13, 8], [12, 5], [15, 7]], LB, null);
+  poly(ctx, [[23, 6], [25, 3], [25, 7]], LB, null);
+  ell(ctx, 19.5, 14, 8.5, 7, B); // head
+  ell(ctx, 17, 10, 4, 2.2, LB, null);
+  eye(ctx, 15, 14, "#d93a3a");
+  eye(ctx, 24, 14, "#d93a3a");
+  line(ctx, [[17, 19], [22, 19]], DB, 1);
+  poly(ctx, [[13, 19], [27, 19], [26, 23], [14, 23]], R); // scarf wrap
+  line(ctx, [[14, 22], [26, 22]], DR, 1);
+}
+
+const SPRITE_DRAW: Record<string, (ctx: Ctx, gold: boolean) => void> = {
+  riolu: drawRiolu,
+  makuhita: drawMakuhita,
+  hariyama: drawHariyama,
+  lunatone: drawLunatone,
+  solrock: drawSolrock,
+  sudowoodo: drawSudowoodo,
+  terrakion: drawStonjourner, // Stonjourner, legacy ID kept for saves
+  "mega-lucario-ex": drawMegaLucario,
+  "mega-lucario-z-ex": drawMegaLucarioZ,
+  "mega-gardevoir-ex": drawGardevoir,
+  "mega-charizard-x-ex": drawCharizard,
+  "mega-greninja-ex": drawGreninja,
+};
+
+export const SPRITE_IDS = Object.keys(SPRITE_DRAW);
+
+export function hasSpriteArt(cardId: string): boolean {
+  return cardId.replace(/-gold$/, "") in SPRITE_DRAW;
+}
+
+// The Lucario line is drawn on a larger 64x64 canvas for cleaner detail.
+const SPRITE_GRID: Record<string, number> = {
+  riolu: 64,
+  makuhita: 64,
+  hariyama: 64,
+  lunatone: 64,
+  solrock: 64,
+  sudowoodo: 64,
+  terrakion: 64,
+  "mega-lucario-ex": 64,
+  "mega-lucario-z-ex": 64,
+};
+
+const BACKDROPS: Record<string, [string, string]> = {
+  riolu: ["#cdeffd", "#7ec8f7"],
+  makuhita: ["#fdf0c0", "#e8c95a"],
+  hariyama: ["#f7d9a8", "#d98a4b"],
+  lunatone: ["#2b3358", "#5e6bb0"],
+  solrock: ["#f7d9a8", "#e07b2e"],
+  sudowoodo: ["#d8f3c8", "#7fb069"],
+  terrakion: ["#e8e4d0", "#a8a888"],
+  "mega-lucario-ex": ["#f7d9a8", "#e8a35c"],
+  "mega-lucario-z-ex": ["#c8f2f0", "#3d8b96"],
+  "mega-gardevoir-ex": ["#e6d7f7", "#b794e0"],
+  "mega-charizard-x-ex": ["#f7c4a8", "#e0684a"],
+  "mega-greninja-ex": ["#bfe6f7", "#5aa9d6"],
+};
+
+export function SpritePortrait({ cardId, size = 64, backdrop = true, label }: {
+  cardId: string; size?: number; backdrop?: boolean; label?: string;
+}) {
+  const base = cardId.replace(/-gold$/, "");
+  const gold = cardId.endsWith("-gold");
+  const grid = SPRITE_GRID[base] ?? 48;
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    const draw = SPRITE_DRAW[base];
+    if (!canvas || !draw) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, grid, grid);
+    draw(ctx, gold);
+  }, [base, gold, grid]);
+  const [top, bottom] = BACKDROPS[base] ?? ["#dfe6f2", "#a8b8d0"];
+  const canvas = (
+    <canvas
+      ref={ref}
+      width={grid}
+      height={grid}
+      role="img"
+      aria-label={label ?? `${base.replace(/-/g, " ")} pixel sprite`}
+      style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }}
+    />
+  );
+  if (!backdrop) return canvas;
+  return (
+    <span
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        width: size,
+        height: size,
+        borderRadius: Math.max(4, size * 0.08),
+        overflow: "hidden",
+        flex: "0 0 auto",
+        background: gold
+          ? "linear-gradient(180deg,#fff3b0,#e8b90f)"
+          : `linear-gradient(180deg, ${top}, ${bottom})`,
+      }}
+    >
+      {/* pixel dot pattern + soft ground shadow, Gen 5 battle style */}
+      <span aria-hidden="true" style={{
+        position: "absolute", inset: 0,
+        backgroundImage: "radial-gradient(rgba(255,255,255,.35) 1px, transparent 1.4px)",
+        backgroundSize: `${Math.max(6, size / 8)}px ${Math.max(6, size / 8)}px`,
+      }} />
+      <span aria-hidden="true" style={{
+        position: "absolute", left: "14%", right: "14%", bottom: "4%", height: "9%",
+        borderRadius: "50%", background: "rgba(20,26,48,.28)",
+      }} />
+      <span style={{ position: "relative" }}>{canvas}</span>
+    </span>
+  );
+}
+
+
+// The retired first Mega Lucario sprite, gallery comparison only.
+export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 48, 48);
+    drawLucarioLegacy(ctx, false);
+  }, []);
+  return (
+    <span style={{
+      position: "relative", display: "inline-flex", width: size, height: size,
+      borderRadius: Math.max(4, size * 0.08), overflow: "hidden", flex: "0 0 auto",
+      background: "linear-gradient(180deg, #e8e3d3, #b8b0a0)", filter: "grayscale(.45)",
+    }}>
+      <canvas ref={ref} width={48} height={48} role="img"
+        aria-label="Retired first Mega Lucario ex pixel sprite"
+        style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />
+    </span>
+  );
+}
+
+// ---------- Chibi NPC sprites (same pixel language) ----------
+
+export type NpcKind = "player" | "professor" | "fern" | "skyler" | "milo";
+
+function drawNpc(ctx: Ctx, kind: NpcKind) {
+  const skin = "#f6c89f";
+  const palettes: Record<NpcKind, { hair: string; top: string; bottom: string; accent: string }> = {
+    player: { hair: "#5a3a22", top: "#2f6fd0", bottom: "#33415c", accent: "#d93a3a" },
+    professor: { hair: "#cfd8e3", top: "#fdfdf8", bottom: "#7a5a3a", accent: "#2e9e8b" },
+    fern: { hair: "#2e9e5b", top: "#f7e8c3", bottom: "#5a7a3a", accent: "#2e9e5b" },
+    skyler: { hair: "#2b2f4a", top: "#3a3f66", bottom: "#23263f", accent: "#ffd60a" },
+    milo: { hair: "#e85d04", top: "#4361ee", bottom: "#6a4c93", accent: "#ffd60a" },
+  };
+  const p = palettes[kind];
+  if (kind === "skyler") poly(ctx, [[9, 16], [23, 16], [26, 34], [6, 34]], "#5e3a8c"); // cape
+  // legs + shoes
+  limb(ctx, [[14, 27], [13, 33]], p.bottom, 4);
+  limb(ctx, [[18, 27], [19, 33]], p.bottom, 4);
+  ell(ctx, 12.5, 34, 3, 1.6, kind === "player" ? "#d93a3a" : "#4a3220");
+  ell(ctx, 19.5, 34, 3, 1.6, kind === "player" ? "#d93a3a" : "#4a3220");
+  // arms
+  limb(ctx, [[11, 19], [7, 25]], p.top, 4);
+  limb(ctx, [[21, 19], [25, 24]], p.top, 4);
+  dot(ctx, 7, 26, 1.8, skin);
+  dot(ctx, 25.5, 25, 1.8, skin);
+  // body
+  poly(ctx, [[11, 17], [21, 17], [22, 28], [10, 28]], p.top);
+  if (kind === "player") {
+    poly(ctx, [[14, 17], [18, 17], [18, 28], [14, 28]], "#ffffff", null);
+    line(ctx, [[11, 18], [21, 26]], "#8a5a33", 2); // bag strap
+  }
+  if (kind === "professor") {
+    poly(ctx, [[14, 17], [18, 17], [17, 28], [15, 28]], p.accent, null);
+    ctx.fillStyle = "#d93a3a";
+    ctx.fillRect(23, 22, 5, 6); // book
+    ctx.strokeStyle = K;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(23, 22, 5, 6);
+  }
+  if (kind === "fern") {
+    poly(ctx, [[13, 19], [19, 19], [20, 28], [12, 28]], p.accent); // apron
+    dot(ctx, 16, 23, 1.6, "#ffd60a");
+  }
+  if (kind === "milo") {
+    poly(ctx, [[11, 21], [21, 21], [21, 24], [11, 24]], p.accent, null); // belt stripe
+    dot(ctx, 16, 19, 1.8, "#ffffff");
+  }
+  if (kind === "skyler") {
+    poly(ctx, [[14, 17], [18, 17], [16, 22]], "#ffffff", null);
+    dot(ctx, 16, 23, 2.2, p.accent); // medal
+    dot(ctx, 16, 23, 1.1, "#2e9e5b");
+  }
+  // head
+  ell(ctx, 16, 10, 7, 6.5, skin);
+  dot(ctx, 13.5, 10.5, 1, K);
+  dot(ctx, 18.5, 10.5, 1, K);
+  dot(ctx, 13.8, 10.1, 0.35, "#ffffff");
+  dot(ctx, 18.8, 10.1, 0.35, "#ffffff");
+  line(ctx, [[14.5, 13.5], [17.5, 13.5]], "#b06a4a", 1);
+  dot(ctx, 11.5, 12.5, 1, "#f2a7a7");
+  dot(ctx, 20.5, 12.5, 1, "#f2a7a7");
+  if (kind === "player") {
+    poly(ctx, [[9, 8], [10, 3], [22, 3], [23, 8]], "#d93a3a"); // cap
+    poly(ctx, [[14, 3], [18, 3], [18, 8], [14, 8]], "#ffffff", null);
+    poly(ctx, [[8, 8], [24, 8], [25, 10], [7, 10]], "#b02a44"); // brim
+    poly(ctx, [[9, 10], [9, 15], [11, 13]], p.hair, null);
+    poly(ctx, [[23, 10], [23, 15], [21, 13]], p.hair, null);
+  } else if (kind === "professor") {
+    poly(ctx, [[9, 9], [10, 3], [22, 3], [23, 9], [19, 6], [13, 6]], p.hair);
+    poly(ctx, [[9, 9], [8, 15], [11, 13]], p.hair);
+    poly(ctx, [[23, 9], [24, 15], [21, 13]], p.hair);
+    ctx.strokeStyle = K; // glasses
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(11, 8.6, 4.4, 3.6);
+    ctx.strokeRect(16.6, 8.6, 4.4, 3.6);
+    line(ctx, [[15.4, 10], [16.6, 10]], K, 0.9);
+  } else if (kind === "fern") {
+    poly(ctx, [[9, 10], [9, 4], [23, 4], [23, 10], [19, 6], [13, 6]], p.hair);
+    poly(ctx, [[9, 9], [8, 17], [11, 15]], p.hair);
+    poly(ctx, [[23, 9], [24, 17], [21, 15]], p.hair);
+    dot(ctx, 16, 2.5, 2.6, p.hair); // bun
+    poly(ctx, [[18, 1], [23, 0], [20, 4]], "#7fd6a4"); // leaf
+  } else if (kind === "milo") {
+    poly(ctx, [[9, 9], [9, 5], [12, 1.4], [14.4, 4.6], [17, 1], [19, 4.6], [22.4, 2.4], [23, 9], [19, 6.4], [13, 6.4]], p.hair); // spiky hair
+    poly(ctx, [[8.8, 7.6], [23.2, 7.6], [23.2, 9.6], [8.8, 9.6]], p.accent, null); // headband
+  } else {
+    poly(ctx, [[9, 11], [9, 3], [20, 2], [24, 6], [23, 12], [19, 6], [12, 7]], p.hair); // swept hair
+    poly(ctx, [[9, 10], [8, 16], [11, 14]], p.hair);
+    poly(ctx, [[20, 2], [26, 4], [22, 7]], p.hair);
+  }
+}
+
+export function NpcSprite({ kind, size = 48, label }: { kind: NpcKind; size?: number; label?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 32, 36);
+    drawNpc(ctx, kind);
+  }, [kind]);
+  return (
+    <canvas
+      ref={ref}
+      width={32}
+      height={36}
+      role="img"
+      aria-label={label ?? `${kind} pixel sprite`}
+      style={{ width: size, height: (size * 36) / 32, imageRendering: "pixelated", display: "block", flex: "0 0 auto" }}
+    />
+  );
+}
+
+// ---------- Pixel icons & scenery (SVG, stepped edges) ----------
+
+export type IconKind = "medal" | "trophy" | "pack" | "cards" | "leaf" | "lock" | "star" | "ball" | "flask" | "book" | "sparkle" | "swords" | "gear" | "coin";
+
+export function PixelIcon({ kind, size = 20 }: { kind: IconKind; size?: number }) {
+  const common = {
+    width: size, height: size, viewBox: "0 0 24 24", role: "img" as const,
+    "aria-label": kind, style: { imageRendering: "pixelated" as const, flex: "0 0 auto" as const },
+  };
+  switch (kind) {
+    case "medal":
+      return (<svg {...common}><polygon points="7,2 11,2 12,8 9,8" fill="#d93a3a" stroke={K} /><polygon points="17,2 13,2 12,8 15,8" fill="#2f6fd0" stroke={K} /><circle cx="12" cy="15" r="7" fill="#ffd60a" stroke={K} strokeWidth="1.6" /><circle cx="12" cy="15" r="3.4" fill="#2e9e5b" stroke={K} /></svg>);
+    case "trophy":
+      return (<svg {...common}><path d="M6 3h12v4a6 6 0 0 1-12 0z" fill="#ffd60a" stroke={K} strokeWidth="1.6" /><path d="M6 5H3a3 3 0 0 0 3 4M18 5h3a3 3 0 0 1-3 4" fill="none" stroke={K} strokeWidth="1.6" /><rect x="10.5" y="13" width="3" height="4" fill="#e8b90f" stroke={K} /><rect x="7" y="17" width="10" height="3" fill="#8a5a33" stroke={K} /></svg>);
+    case "pack":
+      return (<svg {...common}><rect x="6" y="3" width="12" height="18" fill="#4361ee" stroke={K} strokeWidth="1.6" /><rect x="6" y="3" width="12" height="3" fill="#ffd60a" stroke={K} /><polygon points="12,9 14,13 18,13 15,16 16,20 12,17 8,20 9,16 6,13 10,13" fill="#ffd60a" stroke={K} /></svg>);
+    case "cards":
+      return (<svg {...common}><rect x="3" y="6" width="11" height="15" fill="#90e0ef" stroke={K} strokeWidth="1.6" transform="rotate(-8 8 13)" /><rect x="10" y="3" width="11" height="15" fill="#f8f7ee" stroke={K} strokeWidth="1.6" transform="rotate(8 15 10)" /><circle cx="15.5" cy="9" r="2.6" fill="#d93a3a" stroke={K} /></svg>);
+    case "leaf":
+      return (<svg {...common}><path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16z" fill="#2e9e5b" stroke={K} strokeWidth="1.6" /><path d="M4 20C8 14 13 9 19 5" fill="none" stroke={K} strokeWidth="1.4" /></svg>);
+    case "lock":
+      return (<svg {...common}><rect x="5" y="10" width="14" height="10" fill="#8d99ae" stroke={K} strokeWidth="1.6" /><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke={K} strokeWidth="2.2" /><circle cx="12" cy="15" r="2" fill={K} /></svg>);
+    case "star":
+      return (<svg {...common}><polygon points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9" fill="#ffd60a" stroke={K} strokeWidth="1.6" /></svg>);
+    case "ball":
+      return (<svg {...common}><circle cx="12" cy="12" r="9" fill="#f8f7ee" stroke={K} strokeWidth="1.8" /><path d="M3 12a9 9 0 0 1 18 0z" fill="#d93a3a" stroke={K} strokeWidth="1.4" /><circle cx="12" cy="12" r="3" fill="#f8f7ee" stroke={K} strokeWidth="1.6" /></svg>);
+    case "flask":
+      return (<svg {...common}><rect x="10" y="2" width="4" height="5" fill="#cfd8e3" stroke={K} /><path d="M10 7l-5 11a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L14 7z" fill="#7ce7ff" stroke={K} strokeWidth="1.6" /><circle cx="10" cy="16" r="1.6" fill="#ffffff" /><circle cx="14.5" cy="18" r="1.2" fill="#ffffff" /></svg>);
+    case "book":
+      return (<svg {...common}><path d="M5 4h13v16H5z" fill="#2e9e8b" stroke={K} strokeWidth="1.6" /><path d="M5 4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2z" fill="#1c6b5e" stroke={K} /><rect x="9" y="8" width="6" height="2" fill="#f8f7ee" /><rect x="9" y="12" width="6" height="2" fill="#f8f7ee" /></svg>);
+    case "sparkle":
+      return (<svg {...common}><polygon points="12,2 14,10 22,12 14,14 12,22 10,14 2,12 10,10" fill="#ffe873" stroke={K} strokeWidth="1.4" /></svg>);
+    case "gear":
+      return (<svg {...common}><circle cx="12" cy="12" r="3.4" fill="#f8f7ee" stroke={K} strokeWidth="1.6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8" stroke="#8d99ae" strokeWidth="3.2" /></svg>);
+    case "coin":
+      return (<svg {...common}><circle cx="12" cy="12" r="9" fill="#ffd60a" stroke={K} strokeWidth="1.8" /><circle cx="12" cy="12" r="6" fill="#ffe873" stroke="#b8860b" strokeWidth="1.4" /><polygon points="12,8 13.2,10.8 16,11 13.9,12.8 14.6,15.6 12,14.2 9.4,15.6 10.1,12.8 8,11 10.8,10.8" fill="#b8860b" /></svg>);
+    case "swords":
+      return (<svg {...common}><path d="M5 3l11 11M19 3L8 14" stroke="#cfd8e3" strokeWidth="2.6" /><path d="M14 12l5 5M10 12l-5 5" stroke="#8a5a33" strokeWidth="2.6" /><circle cx="20" cy="18" r="1.8" fill="#ffd60a" stroke={K} /><circle cx="4" cy="18" r="1.8" fill="#ffd60a" stroke={K} /></svg>);
+  }
+}
+
+export function PixelTree({ size = 44, apples = true }: { size?: number; apples?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ imageRendering: "pixelated" }}>
+      <rect x="11" y="16" width="3" height="6" fill="#7a4a21" stroke={K} />
+      <rect x="5" y="9" width="14" height="8" fill="#2e9e5b" stroke={K} strokeWidth="1.4" />
+      <rect x="7" y="5" width="10" height="6" fill="#35b567" stroke={K} strokeWidth="1.4" />
+      <rect x="9" y="2" width="6" height="5" fill="#7fd6a4" stroke={K} strokeWidth="1.4" />
+      {apples && (<><circle cx="8" cy="12" r="1.3" fill="#d93a3a" /><circle cx="15" cy="10" r="1.3" fill="#d93a3a" /><circle cx="12" cy="14.5" r="1.3" fill="#ffd60a" /></>)}
+    </svg>
+  );
+}
+
+export type BuildingSign = "leaf" | "cards" | "book" | "flask";
+
+export function TownBuilding({ color, roof, sign }: { color: string; roof: string; sign: BuildingSign }) {
+  return (
+    <svg viewBox="0 0 84 66" className="mx-auto w-full max-w-[170px]" role="img" aria-label="Town building" style={{ imageRendering: "pixelated" }}>
+      {/* stepped pixel roof with tile shading */}
+      <polygon points="6,26 42,6 78,26" fill={roof} stroke={K} strokeWidth="2.5" strokeLinejoin="round" />
+      <polygon points="42,6 78,26 66,26 42,12" fill="rgba(0,0,0,.18)" />
+      <path d="M18 19h48M26 14h32" stroke="rgba(255,255,255,.45)" strokeWidth="2" />
+      <rect x="13" y="26" width="58" height="36" fill={color} stroke={K} strokeWidth="2.5" />
+      <rect x="57" y="26" width="14" height="36" fill="rgba(0,0,0,.14)" />
+      {/* awning stripes */}
+      <g stroke={K} strokeWidth="1.2">
+        <rect x="17" y="31" width="7" height="5" fill="#f8f7ee" /><rect x="24" y="31" width="7" height="5" fill="#d93a3a" />
+        <rect x="53" y="31" width="7" height="5" fill="#d93a3a" /><rect x="60" y="31" width="7" height="5" fill="#f8f7ee" />
+      </g>
+      {/* lit windows with cross frames */}
+      <g fill="#fff3a6" stroke={K} strokeWidth="1.8">
+        <rect x="18" y="38" width="11" height="11" /><rect x="55" y="38" width="11" height="11" />
+      </g>
+      <path d="M23.5 38v11M18 43.5h11M60.5 38v11M55 43.5h11" stroke={K} strokeWidth="1.4" />
+      {/* door */}
+      <rect x="36" y="42" width="12" height="20" fill="#5a3a22" stroke={K} strokeWidth="2.2" />
+      <rect x="38.5" y="44.5" width="7" height="7" fill="#fff3a6" stroke={K} strokeWidth="1.2" />
+      <circle cx="45.5" cy="54" r="1.4" fill="#ffd60a" />
+      {/* sign plaque */}
+      <rect x="34" y="27" width="16" height="13" rx="2" fill="#f8f7ee" stroke={K} strokeWidth="2" />
+      <g transform="translate(37,29) scale(0.42)">
+        {sign === "leaf" && <path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16z" fill="#2e9e5b" stroke={K} strokeWidth="2" />}
+        {sign === "cards" && (<><rect x="4" y="5" width="11" height="15" fill="#90e0ef" stroke={K} strokeWidth="2" /><rect x="10" y="3" width="11" height="15" fill="#ffffff" stroke={K} strokeWidth="2" /><circle cx="15.5" cy="9" r="2.6" fill="#d93a3a" stroke={K} /></>)}
+        {sign === "book" && (<><path d="M5 4h13v16H5z" fill="#4361ee" stroke={K} strokeWidth="2" /><rect x="9" y="8" width="6" height="2" fill="#f8f7ee" /><rect x="9" y="12" width="6" height="2" fill="#f8f7ee" /></>)}
+        {sign === "flask" && (<><rect x="10" y="2" width="4" height="5" fill="#cfd8e3" stroke={K} /><path d="M10 7l-5 11a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L14 7z" fill="#7ce7ff" stroke={K} strokeWidth="2" /></>)}
+      </g>
+      {/* foundation + flowers */}
+      <rect x="11" y="60" width="62" height="4" fill="#8d99ae" stroke={K} strokeWidth="1.6" />
+      <circle cx="16" cy="59" r="2" fill="#f28ba0" /><circle cx="68" cy="59" r="2" fill="#ffd60a" />
+    </svg>
+  );
+}
+
+export function BoosterPackArt({ size = 92 }: { size?: number }) {
+  return (
+    <svg width={size} height={size * 1.35} viewBox="0 0 60 81" role="img" aria-label="Mega Card Clubs booster pack" style={{ imageRendering: "pixelated" }}>
+      <defs>
+        <linearGradient id="packFoil" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#4361ee" /><stop offset="0.45" stopColor="#7b2ff7" />
+          <stop offset="0.7" stopColor="#2e9fd8" /><stop offset="1" stopColor="#3a0ca3" />
+        </linearGradient>
+      </defs>
+      <polygon points="8,6 12,2 16,6 20,2 24,6 28,2 32,6 36,2 40,6 44,2 48,6 52,2 52,74 48,78 44,74 40,78 36,74 32,78 28,74 24,78 20,74 16,78 12,74 8,78" fill="url(#packFoil)" stroke={K} strokeWidth="2.4" strokeLinejoin="round" />
+      <polygon points="14,8 26,8 16,72 10,72" fill="rgba(255,255,255,.28)" />
+      <rect x="10" y="12" width="40" height="9" fill="#ffd60a" stroke={K} strokeWidth="1.8" />
+      <text x="30" y="19.5" textAnchor="middle" fontFamily="ui-monospace, monospace" fontWeight="900" fontSize="8.5" fill={K}>MEGA</text>
+      <circle cx="30" cy="38" r="13" fill="#f8f7ee" stroke={K} strokeWidth="2.2" />
+      <path d="M17 38a13 13 0 0 1 26 0z" fill="#d93a3a" stroke={K} strokeWidth="1.6" />
+      <circle cx="30" cy="38" r="4.4" fill="#f8f7ee" stroke={K} strokeWidth="2" />
+      <polygon points="30,52 32,57 37,57 33,60.5 34.5,65.5 30,62.5 25.5,65.5 27,60.5 23,57 28,57" fill="#ffe873" stroke={K} strokeWidth="1.4" />
+      <text x="30" y="73" textAnchor="middle" fontFamily="ui-monospace, monospace" fontWeight="900" fontSize="6.5" fill="#ffffff">10 CARDS</text>
+    </svg>
+  );
+}
+
+// ---------- Trainer characters (player select + overworld) ----------
+// Original chibi trainers in the same pixel language as the NPCs. Each
+// appearance is data (skin/hair/outfit/hair style) so future characters
+// and multiplayer avatars are new entries, not new drawing code. Drawn
+// in a 32x36 box with 4-direction facing and a 2-frame walk cycle.
+
+export type Facing = "up" | "down" | "left" | "right";
+export type HairStyle = "cap" | "long" | "beanie" | "ponytail" | "bun" | "spiky" | "bob" | "bucket" | "swept";
+
+export interface Appearance {
+  skin: string; hair: string; top: string; bottom: string; accent: string; shoes: string;
+  hairStyle: HairStyle; glasses?: boolean; dress?: boolean;
+}
+
+export interface TrainerCharacter {
+  id: string; name: string; tagline: string; appearance: Appearance;
+}
+
+export const CHARACTERS: TrainerCharacter[] = [
+  {
+    id: "ace", name: "Ace", tagline: "Red cap, blue jacket — always first through the club door.",
+    appearance: { skin: "#f6c89f", hair: "#5a3a22", top: "#2f6fd0", bottom: "#33415c", accent: "#d93a3a", shoes: "#d93a3a", hairStyle: "cap" },
+  },
+  {
+    id: "nova", name: "Nova", tagline: "Violet hair, teal hoodie — reads every card twice before playing it.",
+    appearance: { skin: "#ffd9b8", hair: "#7b2ff7", top: "#2e9e8b", bottom: "#2b2f4a", accent: "#ffd60a", shoes: "#f8f7ee", hairStyle: "long" },
+  },
+  {
+    id: "rowan", name: "Rowan", tagline: "Green beanie, orange vest — pockets permanently full of booster packs.",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#f4842c", bottom: "#5a4632", accent: "#2e9e5b", shoes: "#4a3220", hairStyle: "beanie" },
+  },
+  {
+    id: "skye", name: "Skye", tagline: "Blonde ponytail, pink jacket — here for the gold chase cards.",
+    appearance: { skin: "#c98a5e", hair: "#f2c418", top: "#ef6aa5", bottom: "#f8f7ee", accent: "#2e9fd8", shoes: "#2e9fd8", hairStyle: "ponytail" },
+  },
+  {
+    id: "jun", name: "Jun", tagline: "Black bob, round glasses — has a spreadsheet for every deck.",
+    appearance: { skin: "#f2c49b", hair: "#23263f", top: "#f2b705", bottom: "#1c6b5e", accent: "#4361ee", shoes: "#f8f7ee", hairStyle: "bob", glasses: true },
+  },
+];
+
+export function characterById(id: string): TrainerCharacter {
+  return CHARACTERS.find((c) => c.id === id) ?? (CHARACTERS[0] as TrainerCharacter);
+}
+
+// frame: 0 = standing, 1/2 = walk steps.
+export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number) {
+  if (dir === "right") {
+    ctx.save();
+    ctx.translate(32, 0);
+    ctx.scale(-1, 1);
+    drawTrainer(ctx, a, "left", frame);
+    ctx.restore();
+    return;
+  }
+  const step = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+  const bob = frame === 0 ? 0 : -0.6;
+  const side = dir === "left";
+  const cx = side ? 15 : 16;
+  // legs + shoes (walk cycle swings them fore/aft)
+  if (a.dress) {
+    limb(ctx, [[cx - 2, 28], [cx - 2 - step * 1.6, 33.4]], a.skin, 3.4);
+    limb(ctx, [[cx + 2, 28], [cx + 2 + step * 1.6, 33.4]], a.skin, 3.4);
+  } else if (side) {
+    limb(ctx, [[cx, 27], [cx - 2.6 * step - 0.5, 33]], a.bottom, 4);
+    limb(ctx, [[cx + 1, 27], [cx + 2.6 * step + 0.5, 33]], a.bottom, 4);
+  } else {
+    limb(ctx, [[14, 27], [13 - step * 0.8, 33 + Math.max(0, step) * 0.8]], a.bottom, 4);
+    limb(ctx, [[18, 27], [19 + step * 0.8, 33 + Math.max(0, -step) * 0.8]], a.bottom, 4);
+  }
+  ell(ctx, side ? cx - 2.6 * step - 1 : 12.5 - step * 0.8, 34.2, 3, 1.6, a.shoes);
+  ell(ctx, side ? cx + 2.6 * step + 1 : 19.5 + step * 0.8, 34.2, 3, 1.6, a.shoes);
+  // arms swing opposite the legs
+  if (side) {
+    limb(ctx, [[cx, 19 + bob], [cx + 3.4 * step, 25 + bob]], a.top, 4);
+    dot(ctx, cx + 3.6 * step, 26 + bob, 1.8, a.skin);
+  } else {
+    limb(ctx, [[11, 19 + bob], [7.5, 25 + bob - step * 1.4]], a.top, 4);
+    limb(ctx, [[21, 19 + bob], [24.5, 25 + bob + step * 1.4]], a.top, 4);
+    dot(ctx, 7.2, 26 + bob - step * 1.4, 1.8, a.skin);
+    dot(ctx, 24.8, 26 + bob + step * 1.4, 1.8, a.skin);
+  }
+  // body
+  if (a.dress) {
+    poly(ctx, [[11, 17 + bob], [21, 17 + bob], [24, 29 + bob], [8, 29 + bob]], a.top);
+    poly(ctx, [[11, 24 + bob], [21, 24 + bob], [22.4, 29 + bob], [9.6, 29 + bob]], a.accent, null);
+  } else if (side) {
+    poly(ctx, [[cx - 3.4, 17 + bob], [cx + 3.4, 17 + bob], [cx + 4, 28 + bob], [cx - 4, 28 + bob]], a.top);
+  } else {
+    poly(ctx, [[11, 17 + bob], [21, 17 + bob], [22, 28 + bob], [10, 28 + bob]], a.top);
+    if (dir === "down") {
+      poly(ctx, [[14.4, 17 + bob], [17.6, 17 + bob], [17.6, 28 + bob], [14.4, 28 + bob]], "#ffffff", null);
+      dot(ctx, 16, 22 + bob, 1.7, a.accent);
+    } else {
+      // backpack seen from behind
+      poly(ctx, [[12.4, 18.4 + bob], [19.6, 18.4 + bob], [19.6, 26.6 + bob], [12.4, 26.6 + bob]], a.accent);
+      poly(ctx, [[14, 21 + bob], [18, 21 + bob], [18, 24.6 + bob], [14, 24.6 + bob]], "#f8f7ee", null);
+    }
+  }
+  // head
+  const hy = 10 + bob;
+  ell(ctx, cx, hy, 7, 6.5, a.skin);
+  if (dir === "down") {
+    dot(ctx, 13.5, hy + 0.5, 1.05, K);
+    dot(ctx, 18.5, hy + 0.5, 1.05, K);
+    dot(ctx, 13.8, hy + 0.1, 0.35, "#ffffff");
+    dot(ctx, 18.8, hy + 0.1, 0.35, "#ffffff");
+    line(ctx, [[14.6, hy + 3.4], [17.4, hy + 3.4]], "#b06a4a", 1);
+    dot(ctx, 11.4, hy + 2.4, 1, "#f2a7a7");
+    dot(ctx, 20.6, hy + 2.4, 1, "#f2a7a7");
+    if (a.glasses) {
+      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeRect(11, hy - 1.4, 4.4, 3.6);
+      ctx.strokeRect(16.6, hy - 1.4, 4.4, 3.6);
+      line(ctx, [[15.4, hy], [16.6, hy]], K, 0.9);
+    }
+  } else if (side) {
+    dot(ctx, cx - 3.4, hy + 0.5, 1.05, K);
+    dot(ctx, cx - 3.1, hy + 0.1, 0.35, "#ffffff");
+    dot(ctx, cx - 6.8, hy + 1.8, 1.1, a.skin); // nose
+    dot(ctx, cx - 4.6, hy + 2.6, 0.9, "#f2a7a7");
+    if (a.glasses) {
+      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeRect(cx - 6, hy - 1.4, 4.4, 3.6);
+    }
+  }
+  // hair / headwear per style; from behind, hair covers the head
+  const back = dir === "up";
+  switch (a.hairStyle) {
+    case "cap":
+      poly(ctx, [[9, hy - 2], [10, hy - 7], [22, hy - 7], [23, hy - 2]], a.accent);
+      poly(ctx, [[14, hy - 7], [18, hy - 7], [18, hy - 2], [14, hy - 2]], "#ffffff", null);
+      if (!back) poly(ctx, side ? [[6, hy - 2], [16, hy - 2], [16, hy], [5, hy]] : [[8, hy - 2], [24, hy - 2], [25, hy], [7, hy]], a.accent);
+      poly(ctx, [[9, hy], [9, hy + 5], [11, hy + 3]], a.hair, null);
+      poly(ctx, [[23, hy], [23, hy + 5], [21, hy + 3]], a.hair, null);
+      if (back) poly(ctx, [[10, hy - 1], [22, hy - 1], [21, hy + 5], [11, hy + 5]], a.hair, null);
+      break;
+    case "long":
+      poly(ctx, [[8.6, hy + 8], [8.6, hy - 6], [23.4, hy - 6], [23.4, hy + 8], [20, hy + 8], [20, hy - 3], [12, hy - 3], [12, hy + 8]], a.hair);
+      if (back) poly(ctx, [[9.4, hy - 5], [22.6, hy - 5], [22.6, hy + 9], [9.4, hy + 9]], a.hair, null);
+      if (!back && !side) dot(ctx, 21.4, hy - 4.4, 1.5, a.accent); // star clip
+      break;
+    case "beanie":
+      poly(ctx, [[8.8, hy - 1.6], [9.6, hy - 7.4], [22.4, hy - 7.4], [23.2, hy - 1.6]], a.accent);
+      poly(ctx, [[8.6, hy - 2.6], [23.4, hy - 2.6], [23.4, hy - 0.4], [8.6, hy - 0.4]], a.hair, null);
+      dot(ctx, 16, hy - 8.2, 2, "#f8f7ee");
+      if (back) poly(ctx, [[10, hy - 0.4], [22, hy - 0.4], [21, hy + 4.6], [11, hy + 4.6]], a.hair, null);
+      break;
+    case "ponytail":
+      poly(ctx, [[9, hy - 1], [10, hy - 7], [22, hy - 7], [23, hy - 1], [19, hy - 4], [13, hy - 4]], a.hair);
+      poly(ctx, side ? [[19, hy - 6], [25, hy - 2], [23, hy + 8], [19, hy + 2]] : [[21, hy - 6], [26.4, hy - 1], [24.6, hy + 9], [20.6, hy + 2]], a.hair);
+      dot(ctx, side ? 19.6 : 21.6, hy - 5.4, 1.7, a.accent);
+      if (back) poly(ctx, [[10, hy - 3], [22, hy - 3], [21, hy + 4], [11, hy + 4]], a.hair, null);
+      break;
+    case "bun":
+      poly(ctx, [[9, hy - 1], [10, hy - 6.4], [22, hy - 6.4], [23, hy - 1], [19, hy - 4], [13, hy - 4]], a.hair);
+      dot(ctx, 16, hy - 7.6, 2.7, a.hair);
+      poly(ctx, [[9, hy - 1], [8.4, hy + 6], [11, hy + 4]], a.hair, null);
+      poly(ctx, [[23, hy - 1], [23.6, hy + 6], [21, hy + 4]], a.hair, null);
+      if (back) poly(ctx, [[10, hy - 3], [22, hy - 3], [21.4, hy + 5], [10.6, hy + 5]], a.hair, null);
+      break;
+    case "spiky":
+      poly(ctx, [[9, hy - 1], [9, hy - 5], [12, hy - 8.6], [14.4, hy - 5.4], [17, hy - 9], [19, hy - 5.4], [22.4, hy - 7.6], [23, hy - 1], [19, hy - 3.6], [13, hy - 3.6]], a.hair);
+      if (back) poly(ctx, [[10, hy - 3], [22, hy - 3], [21, hy + 4.4], [11, hy + 4.4]], a.hair, null);
+      break;
+    case "bob":
+      poly(ctx, [[8.6, hy + 4.6], [8.6, hy - 6], [23.4, hy - 6], [23.4, hy + 4.6], [20.4, hy + 4.6], [20.4, hy - 3.4], [11.6, hy - 3.4], [11.6, hy + 4.6]], a.hair);
+      if (back) poly(ctx, [[9.4, hy - 5], [22.6, hy - 5], [22.6, hy + 5.4], [9.4, hy + 5.4]], a.hair, null);
+      break;
+    case "bucket":
+      poly(ctx, [[10, hy - 2], [11, hy - 7.6], [21, hy - 7.6], [22, hy - 2]], a.accent);
+      poly(ctx, [[7.4, hy - 2.4], [24.6, hy - 2.4], [25.4, hy + 0.4], [6.6, hy + 0.4]], a.accent);
+      poly(ctx, [[10, hy - 3.4], [22, hy - 3.4], [22, hy - 2.2], [10, hy - 2.2]], a.hair, null);
+      if (back) poly(ctx, [[10.4, hy], [21.6, hy], [20.6, hy + 4.6], [11.4, hy + 4.6]], a.hair, null);
+      break;
+    case "swept":
+      poly(ctx, [[9, hy + 1], [9, hy - 7], [20, hy - 8], [24, hy - 4], [23, hy + 2], [19, hy - 4], [12, hy - 3]], a.hair);
+      poly(ctx, [[9, hy], [8, hy + 6], [11, hy + 4]], a.hair, null);
+      if (back) poly(ctx, [[10, hy - 4], [22, hy - 4], [21, hy + 5], [11, hy + 5]], a.hair, null);
+      break;
+  }
+}
+
+// Draw a trainer into an arbitrary canvas rect (overworld tiles).
+export function drawTrainerAt(ctx: Ctx, a: Appearance, x: number, y: number, w: number, dir: Facing, frame: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 32, w / 32);
+  drawTrainer(ctx, a, dir, frame);
+  ctx.restore();
+}
+
+export function TrainerSprite({ character, appearance, size = 48, dir = "down", frame = 0, label }: {
+  character?: string; appearance?: Appearance; size?: number; dir?: Facing; frame?: number; label?: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const app = appearance ?? characterById(character ?? "ace").appearance;
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    // Rendered at 4x and scaled down by CSS: crisp at any display
+    // size, never a smeared/chunky upscale of the 32x36 source.
+    ctx.setTransform(4, 0, 0, 4, 0, 0);
+    ctx.clearRect(0, 0, 32, 36);
+    drawTrainer(ctx, app, dir, frame);
+  }, [app, dir, frame]);
+  return (
+    <canvas
+      ref={ref}
+      width={128}
+      height={144}
+      role="img"
+      aria-label={label ?? "Trainer sprite"}
+      style={{ width: size, height: (size * 36) / 32, display: "block", flex: "0 0 auto" }}
+    />
+  );
+}

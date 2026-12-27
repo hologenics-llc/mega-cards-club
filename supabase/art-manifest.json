@@ -1,0 +1,1055 @@
+[
+  {
+    "slug": "bulbasaur",
+    "name": "Bulbasaur",
+    "kind": "base",
+    "full": "v1/full/bulbasaur.webp",
+    "thumb": "v1/thumb/bulbasaur.webp",
+    "bytes_full": 168424,
+    "bytes_thumb": 36164
+  },
+  {
+    "slug": "charmander",
+    "name": "Charmander",
+    "kind": "base",
+    "full": "v1/full/charmander.webp",
+    "thumb": "v1/thumb/charmander.webp",
+    "bytes_full": 148318,
+    "bytes_thumb": 31128
+  },
+  {
+    "slug": "charmeleon",
+    "name": "Charmeleon",
+    "kind": "base",
+    "full": "v1/full/charmeleon.webp",
+    "thumb": "v1/thumb/charmeleon.webp",
+    "bytes_full": 132732,
+    "bytes_thumb": 28822
+  },
+  {
+    "slug": "dragapult-ex",
+    "name": "Dragapult ex",
+    "kind": "base",
+    "full": "v1/full/dragapult-ex.webp",
+    "thumb": "v1/thumb/dragapult-ex.webp",
+    "bytes_full": 89514,
+    "bytes_thumb": 20840
+  },
+  {
+    "slug": "drakloak",
+    "name": "Drakloak",
+    "kind": "base",
+    "full": "v1/full/drakloak.webp",
+    "thumb": "v1/thumb/drakloak.webp",
+    "bytes_full": 109480,
+    "bytes_thumb": 23446
+  },
+  {
+    "slug": "dreepy",
+    "name": "Dreepy",
+    "kind": "base",
+    "full": "v1/full/dreepy.webp",
+    "thumb": "v1/thumb/dreepy.webp",
+    "bytes_full": 111168,
+    "bytes_thumb": 24304
+  },
+  {
+    "slug": "drifblim",
+    "name": "Drifblim",
+    "kind": "base",
+    "full": "v1/full/drifblim.webp",
+    "thumb": "v1/thumb/drifblim.webp",
+    "bytes_full": 96780,
+    "bytes_thumb": 22558
+  },
+  {
+    "slug": "drifloon",
+    "name": "Drifloon",
+    "kind": "base",
+    "full": "v1/full/drifloon.webp",
+    "thumb": "v1/thumb/drifloon.webp",
+    "bytes_full": 149848,
+    "bytes_thumb": 29376
+  },
+  {
+    "slug": "dudunsparce",
+    "name": "Dudunsparce",
+    "kind": "base",
+    "full": "v1/full/dudunsparce.webp",
+    "thumb": "v1/thumb/dudunsparce.webp",
+    "bytes_full": 129278,
+    "bytes_thumb": 27896
+  },
+  {
+    "slug": "dunsparce",
+    "name": "Dunsparce",
+    "kind": "base",
+    "full": "v1/full/dunsparce.webp",
+    "thumb": "v1/thumb/dunsparce.webp",
+    "bytes_full": 147588,
+    "bytes_thumb": 30732
+  },
+  {
+    "slug": "eevee",
+    "name": "Eevee",
+    "kind": "base",
+    "full": "v1/full/eevee.webp",
+    "thumb": "v1/thumb/eevee.webp",
+    "bytes_full": 168658,
+    "bytes_thumb": 35252
+  },
+  {
+    "slug": "electabuzz",
+    "name": "Electabuzz",
+    "kind": "base",
+    "full": "v1/full/electabuzz.webp",
+    "thumb": "v1/thumb/electabuzz.webp",
+    "bytes_full": 152362,
+    "bytes_thumb": 30050
+  },
+  {
+    "slug": "electivire",
+    "name": "Electivire",
+    "kind": "base",
+    "full": "v1/full/electivire.webp",
+    "thumb": "v1/thumb/electivire.webp",
+    "bytes_full": 158482,
+    "bytes_thumb": 33142
+  },
+  {
+    "slug": "fezandipiti-ex",
+    "name": "Fezandipiti ex",
+    "kind": "base",
+    "full": "v1/full/fezandipiti-ex.webp",
+    "thumb": "v1/thumb/fezandipiti-ex.webp",
+    "bytes_full": 135920,
+    "bytes_thumb": 26402
+  },
+  {
+    "slug": "froakie",
+    "name": "Froakie",
+    "kind": "base",
+    "full": "v1/full/froakie.webp",
+    "thumb": "v1/thumb/froakie.webp",
+    "bytes_full": 134604,
+    "bytes_thumb": 27932
+  },
+  {
+    "slug": "frogadier",
+    "name": "Frogadier",
+    "kind": "base",
+    "full": "v1/full/frogadier.webp",
+    "thumb": "v1/thumb/frogadier.webp",
+    "bytes_full": 167166,
+    "bytes_thumb": 35756
+  },
+  {
+    "slug": "gardevoir-ex",
+    "name": "Gardevoir ex",
+    "kind": "base",
+    "full": "v1/full/gardevoir-ex.webp",
+    "thumb": "v1/thumb/gardevoir-ex.webp",
+    "bytes_full": 123630,
+    "bytes_thumb": 27016
+  },
+  {
+    "slug": "gastly",
+    "name": "Gastly",
+    "kind": "base",
+    "full": "v1/full/gastly.webp",
+    "thumb": "v1/thumb/gastly.webp",
+    "bytes_full": 121194,
+    "bytes_thumb": 23526
+  },
+  {
+    "slug": "greninja-ex",
+    "name": "Greninja ex",
+    "kind": "base",
+    "full": "v1/full/greninja-ex.webp",
+    "thumb": "v1/thumb/greninja-ex.webp",
+    "bytes_full": 146428,
+    "bytes_thumb": 31508
+  },
+  {
+    "slug": "hariyama",
+    "name": "Hariyama",
+    "kind": "base",
+    "full": "v1/full/hariyama.webp",
+    "thumb": "v1/thumb/hariyama.webp",
+    "bytes_full": 152608,
+    "bytes_thumb": 29970
+  },
+  {
+    "slug": "haunter",
+    "name": "Haunter",
+    "kind": "base",
+    "full": "v1/full/haunter.webp",
+    "thumb": "v1/thumb/haunter.webp",
+    "bytes_full": 127632,
+    "bytes_thumb": 23158
+  },
+  {
+    "slug": "ivysaur",
+    "name": "Ivysaur",
+    "kind": "base",
+    "full": "v1/full/ivysaur.webp",
+    "thumb": "v1/thumb/ivysaur.webp",
+    "bytes_full": 154830,
+    "bytes_thumb": 31786
+  },
+  {
+    "slug": "kirlia",
+    "name": "Kirlia",
+    "kind": "base",
+    "full": "v1/full/kirlia.webp",
+    "thumb": "v1/thumb/kirlia.webp",
+    "bytes_full": 157872,
+    "bytes_thumb": 31064
+  },
+  {
+    "slug": "latias-ex",
+    "name": "Latias ex",
+    "kind": "base",
+    "full": "v1/full/latias-ex.webp",
+    "thumb": "v1/thumb/latias-ex.webp",
+    "bytes_full": 140952,
+    "bytes_thumb": 29040
+  },
+  {
+    "slug": "leafeon",
+    "name": "Leafeon",
+    "kind": "base",
+    "full": "v1/full/leafeon.webp",
+    "thumb": "v1/thumb/leafeon.webp",
+    "bytes_full": 158102,
+    "bytes_thumb": 34944
+  },
+  {
+    "slug": "lunatone",
+    "name": "Lunatone",
+    "kind": "base",
+    "full": "v1/full/lunatone.webp",
+    "thumb": "v1/thumb/lunatone.webp",
+    "bytes_full": 124656,
+    "bytes_thumb": 23042
+  },
+  {
+    "slug": "magmar",
+    "name": "Magmar",
+    "kind": "base",
+    "full": "v1/full/magmar.webp",
+    "thumb": "v1/thumb/magmar.webp",
+    "bytes_full": 120486,
+    "bytes_thumb": 25892
+  },
+  {
+    "slug": "magmortar",
+    "name": "Magmortar",
+    "kind": "base",
+    "full": "v1/full/magmortar.webp",
+    "thumb": "v1/thumb/magmortar.webp",
+    "bytes_full": 124888,
+    "bytes_thumb": 28238
+  },
+  {
+    "slug": "makuhita",
+    "name": "Makuhita",
+    "kind": "base",
+    "full": "v1/full/makuhita.webp",
+    "thumb": "v1/thumb/makuhita.webp",
+    "bytes_full": 159336,
+    "bytes_thumb": 31468
+  },
+  {
+    "slug": "mantine",
+    "name": "Mantine",
+    "kind": "base",
+    "full": "v1/full/mantine.webp",
+    "thumb": "v1/thumb/mantine.webp",
+    "bytes_full": 152404,
+    "bytes_thumb": 31830
+  },
+  {
+    "slug": "mega-charizard-x-ex",
+    "name": "Mega Charizard X ex",
+    "kind": "base",
+    "full": "v1/full/mega-charizard-x-ex.webp",
+    "thumb": "v1/thumb/mega-charizard-x-ex.webp",
+    "bytes_full": 130750,
+    "bytes_thumb": 28088
+  },
+  {
+    "slug": "mega-gardevoir-ex",
+    "name": "Mega Gardevoir ex",
+    "kind": "base",
+    "full": "v1/full/mega-gardevoir-ex.webp",
+    "thumb": "v1/thumb/mega-gardevoir-ex.webp",
+    "bytes_full": 143798,
+    "bytes_thumb": 30216
+  },
+  {
+    "slug": "mega-gengar-ex",
+    "name": "Mega Gengar ex",
+    "kind": "base",
+    "full": "v1/full/mega-gengar-ex.webp",
+    "thumb": "v1/thumb/mega-gengar-ex.webp",
+    "bytes_full": 105500,
+    "bytes_thumb": 19252
+  },
+  {
+    "slug": "mega-greninja-ex",
+    "name": "Mega Greninja ex",
+    "kind": "base",
+    "full": "v1/full/mega-greninja-ex.webp",
+    "thumb": "v1/thumb/mega-greninja-ex.webp",
+    "bytes_full": 167018,
+    "bytes_thumb": 33732
+  },
+  {
+    "slug": "mega-lucario-ex",
+    "name": "Mega Lucario ex",
+    "kind": "base",
+    "full": "v1/full/mega-lucario-ex.webp",
+    "thumb": "v1/thumb/mega-lucario-ex.webp",
+    "bytes_full": 140870,
+    "bytes_thumb": 30334
+  },
+  {
+    "slug": "mega-lucario-z-ex",
+    "name": "Mega Lucario Z ex",
+    "kind": "base",
+    "full": "v1/full/mega-lucario-z-ex.webp",
+    "thumb": "v1/thumb/mega-lucario-z-ex.webp",
+    "bytes_full": 147092,
+    "bytes_thumb": 30730
+  },
+  {
+    "slug": "mega-rayquaza-ex",
+    "name": "Mega Rayquaza ex",
+    "kind": "base",
+    "full": "v1/full/mega-rayquaza-ex.webp",
+    "thumb": "v1/thumb/mega-rayquaza-ex.webp",
+    "bytes_full": 119858,
+    "bytes_thumb": 24946
+  },
+  {
+    "slug": "mega-starmie-ex",
+    "name": "Mega Starmie ex",
+    "kind": "base",
+    "full": "v1/full/mega-starmie-ex.webp",
+    "thumb": "v1/thumb/mega-starmie-ex.webp",
+    "bytes_full": 156470,
+    "bytes_thumb": 32344
+  },
+  {
+    "slug": "mega-venusaur-ex",
+    "name": "Mega Venusaur ex",
+    "kind": "base",
+    "full": "v1/full/mega-venusaur-ex.webp",
+    "thumb": "v1/thumb/mega-venusaur-ex.webp",
+    "bytes_full": 167484,
+    "bytes_thumb": 33338
+  },
+  {
+    "slug": "meowth-ex",
+    "name": "Meowth ex",
+    "kind": "base",
+    "full": "v1/full/meowth-ex.webp",
+    "thumb": "v1/thumb/meowth-ex.webp",
+    "bytes_full": 172098,
+    "bytes_thumb": 32358
+  },
+  {
+    "slug": "mimikyu",
+    "name": "Mimikyu",
+    "kind": "base",
+    "full": "v1/full/mimikyu.webp",
+    "thumb": "v1/thumb/mimikyu.webp",
+    "bytes_full": 72060,
+    "bytes_thumb": 15566
+  },
+  {
+    "slug": "munkidori",
+    "name": "Munkidori",
+    "kind": "base",
+    "full": "v1/full/munkidori.webp",
+    "thumb": "v1/thumb/munkidori.webp",
+    "bytes_full": 125014,
+    "bytes_thumb": 23936
+  },
+  {
+    "slug": "oricorio-ex",
+    "name": "Oricorio ex",
+    "kind": "base",
+    "full": "v1/full/oricorio-ex.webp",
+    "thumb": "v1/thumb/oricorio-ex.webp",
+    "bytes_full": 143372,
+    "bytes_thumb": 29518
+  },
+  {
+    "slug": "pidgeot-ex",
+    "name": "Pidgeot ex",
+    "kind": "base",
+    "full": "v1/full/pidgeot-ex.webp",
+    "thumb": "v1/thumb/pidgeot-ex.webp",
+    "bytes_full": 121166,
+    "bytes_thumb": 26124
+  },
+  {
+    "slug": "pidgeotto",
+    "name": "Pidgeotto",
+    "kind": "base",
+    "full": "v1/full/pidgeotto.webp",
+    "thumb": "v1/thumb/pidgeotto.webp",
+    "bytes_full": 160400,
+    "bytes_thumb": 34200
+  },
+  {
+    "slug": "pidgey",
+    "name": "Pidgey",
+    "kind": "base",
+    "full": "v1/full/pidgey.webp",
+    "thumb": "v1/thumb/pidgey.webp",
+    "bytes_full": 152934,
+    "bytes_thumb": 29264
+  },
+  {
+    "slug": "pikachu",
+    "name": "Pikachu",
+    "kind": "base",
+    "full": "v1/full/pikachu.webp",
+    "thumb": "v1/thumb/pikachu.webp",
+    "bytes_full": 178422,
+    "bytes_thumb": 36648
+  },
+  {
+    "slug": "raichu",
+    "name": "Raichu",
+    "kind": "base",
+    "full": "v1/full/raichu.webp",
+    "thumb": "v1/thumb/raichu.webp",
+    "bytes_full": 167330,
+    "bytes_thumb": 35732
+  },
+  {
+    "slug": "ralts",
+    "name": "Ralts",
+    "kind": "base",
+    "full": "v1/full/ralts.webp",
+    "thumb": "v1/thumb/ralts.webp",
+    "bytes_full": 153422,
+    "bytes_thumb": 30760
+  },
+  {
+    "slug": "riolu",
+    "name": "Riolu",
+    "kind": "base",
+    "full": "v1/full/riolu.webp",
+    "thumb": "v1/thumb/riolu.webp",
+    "bytes_full": 150158,
+    "bytes_thumb": 30634
+  },
+  {
+    "slug": "shaymin",
+    "name": "Shaymin",
+    "kind": "base",
+    "full": "v1/full/shaymin.webp",
+    "thumb": "v1/thumb/shaymin.webp",
+    "bytes_full": 176622,
+    "bytes_thumb": 37216
+  },
+  {
+    "slug": "snorlax",
+    "name": "Snorlax",
+    "kind": "base",
+    "full": "v1/full/snorlax.webp",
+    "thumb": "v1/thumb/snorlax.webp",
+    "bytes_full": 149362,
+    "bytes_thumb": 30830
+  },
+  {
+    "slug": "solrock",
+    "name": "Solrock",
+    "kind": "base",
+    "full": "v1/full/solrock.webp",
+    "thumb": "v1/thumb/solrock.webp",
+    "bytes_full": 120278,
+    "bytes_thumb": 25236
+  },
+  {
+    "slug": "staryu",
+    "name": "Staryu",
+    "kind": "base",
+    "full": "v1/full/staryu.webp",
+    "thumb": "v1/thumb/staryu.webp",
+    "bytes_full": 158488,
+    "bytes_thumb": 31732
+  },
+  {
+    "slug": "stonjourner",
+    "name": "Stonjourner",
+    "kind": "base",
+    "full": "v1/full/stonjourner.webp",
+    "thumb": "v1/thumb/stonjourner.webp",
+    "bytes_full": 143336,
+    "bytes_thumb": 27004
+  },
+  {
+    "slug": "sudowoodo",
+    "name": "Sudowoodo",
+    "kind": "base",
+    "full": "v1/full/sudowoodo.webp",
+    "thumb": "v1/thumb/sudowoodo.webp",
+    "bytes_full": 185240,
+    "bytes_thumb": 36770
+  },
+  {
+    "slug": "teal-mask-ogerpon-ex",
+    "name": "Teal Mask Ogerpon ex",
+    "kind": "base",
+    "full": "v1/full/teal-mask-ogerpon-ex.webp",
+    "thumb": "v1/thumb/teal-mask-ogerpon-ex.webp",
+    "bytes_full": 171814,
+    "bytes_thumb": 34584
+  },
+  {
+    "slug": "tropius",
+    "name": "Tropius",
+    "kind": "base",
+    "full": "v1/full/tropius.webp",
+    "thumb": "v1/thumb/tropius.webp",
+    "bytes_full": 141688,
+    "bytes_thumb": 28524
+  },
+  {
+    "slug": "umbreon-ex",
+    "name": "Umbreon ex",
+    "kind": "base",
+    "full": "v1/full/umbreon-ex.webp",
+    "thumb": "v1/thumb/umbreon-ex.webp",
+    "bytes_full": 120810,
+    "bytes_thumb": 24604
+  },
+  {
+    "slug": "volcanion",
+    "name": "Volcanion",
+    "kind": "base",
+    "full": "v1/full/volcanion.webp",
+    "thumb": "v1/thumb/volcanion.webp",
+    "bytes_full": 139110,
+    "bytes_thumb": 29652
+  },
+  {
+    "slug": "dragapult-ex-gold",
+    "name": "Dragapult ex Gold",
+    "kind": "gold",
+    "full": "v1/full/dragapult-ex-gold.webp",
+    "thumb": "v1/thumb/dragapult-ex-gold.webp",
+    "bytes_full": 166130,
+    "bytes_thumb": 33160
+  },
+  {
+    "slug": "fezandipiti-ex-gold",
+    "name": "Fezandipiti ex Gold",
+    "kind": "gold",
+    "full": "v1/full/fezandipiti-ex-gold.webp",
+    "thumb": "v1/thumb/fezandipiti-ex-gold.webp",
+    "bytes_full": 182086,
+    "bytes_thumb": 32530
+  },
+  {
+    "slug": "gardevoir-ex-gold",
+    "name": "Gardevoir ex Gold",
+    "kind": "gold",
+    "full": "v1/full/gardevoir-ex-gold.webp",
+    "thumb": "v1/thumb/gardevoir-ex-gold.webp",
+    "bytes_full": 187872,
+    "bytes_thumb": 37036
+  },
+  {
+    "slug": "greninja-ex-gold",
+    "name": "Greninja ex Gold",
+    "kind": "gold",
+    "full": "v1/full/greninja-ex-gold.webp",
+    "thumb": "v1/thumb/greninja-ex-gold.webp",
+    "bytes_full": 207436,
+    "bytes_thumb": 39812
+  },
+  {
+    "slug": "latias-ex-gold",
+    "name": "Latias ex Gold",
+    "kind": "gold",
+    "full": "v1/full/latias-ex-gold.webp",
+    "thumb": "v1/thumb/latias-ex-gold.webp",
+    "bytes_full": 161510,
+    "bytes_thumb": 33106
+  },
+  {
+    "slug": "mega-charizard-x-ex-gold",
+    "name": "Mega Charizard X ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-charizard-x-ex-gold.webp",
+    "thumb": "v1/thumb/mega-charizard-x-ex-gold.webp",
+    "bytes_full": 198132,
+    "bytes_thumb": 39810
+  },
+  {
+    "slug": "mega-gardevoir-ex-gold",
+    "name": "Mega Gardevoir ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-gardevoir-ex-gold.webp",
+    "thumb": "v1/thumb/mega-gardevoir-ex-gold.webp",
+    "bytes_full": 193852,
+    "bytes_thumb": 38054
+  },
+  {
+    "slug": "mega-gengar-ex-gold",
+    "name": "Mega Gengar ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-gengar-ex-gold.webp",
+    "thumb": "v1/thumb/mega-gengar-ex-gold.webp",
+    "bytes_full": 175626,
+    "bytes_thumb": 31688
+  },
+  {
+    "slug": "mega-greninja-ex-gold",
+    "name": "Mega Greninja ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-greninja-ex-gold.webp",
+    "thumb": "v1/thumb/mega-greninja-ex-gold.webp",
+    "bytes_full": 196840,
+    "bytes_thumb": 39114
+  },
+  {
+    "slug": "mega-lucario-ex-gold",
+    "name": "Mega Lucario ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-lucario-ex-gold.webp",
+    "thumb": "v1/thumb/mega-lucario-ex-gold.webp",
+    "bytes_full": 200666,
+    "bytes_thumb": 40190
+  },
+  {
+    "slug": "mega-lucario-z-ex-gold",
+    "name": "Mega Lucario Z ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-lucario-z-ex-gold.webp",
+    "thumb": "v1/thumb/mega-lucario-z-ex-gold.webp",
+    "bytes_full": 205758,
+    "bytes_thumb": 39626
+  },
+  {
+    "slug": "mega-rayquaza-ex-gold",
+    "name": "Mega Rayquaza ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-rayquaza-ex-gold.webp",
+    "thumb": "v1/thumb/mega-rayquaza-ex-gold.webp",
+    "bytes_full": 192084,
+    "bytes_thumb": 36406
+  },
+  {
+    "slug": "mega-starmie-ex-gold",
+    "name": "Mega Starmie ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-starmie-ex-gold.webp",
+    "thumb": "v1/thumb/mega-starmie-ex-gold.webp",
+    "bytes_full": 195276,
+    "bytes_thumb": 39266
+  },
+  {
+    "slug": "mega-venusaur-ex-gold",
+    "name": "Mega Venusaur ex Gold",
+    "kind": "gold",
+    "full": "v1/full/mega-venusaur-ex-gold.webp",
+    "thumb": "v1/thumb/mega-venusaur-ex-gold.webp",
+    "bytes_full": 186416,
+    "bytes_thumb": 36238
+  },
+  {
+    "slug": "meowth-ex-gold",
+    "name": "Meowth ex Gold",
+    "kind": "gold",
+    "full": "v1/full/meowth-ex-gold.webp",
+    "thumb": "v1/thumb/meowth-ex-gold.webp",
+    "bytes_full": 182542,
+    "bytes_thumb": 34740
+  },
+  {
+    "slug": "oricorio-ex-gold",
+    "name": "Oricorio ex Gold",
+    "kind": "gold",
+    "full": "v1/full/oricorio-ex-gold.webp",
+    "thumb": "v1/thumb/oricorio-ex-gold.webp",
+    "bytes_full": 165828,
+    "bytes_thumb": 34522
+  },
+  {
+    "slug": "pidgeot-ex-gold",
+    "name": "Pidgeot ex Gold",
+    "kind": "gold",
+    "full": "v1/full/pidgeot-ex-gold.webp",
+    "thumb": "v1/thumb/pidgeot-ex-gold.webp",
+    "bytes_full": 170066,
+    "bytes_thumb": 33806
+  },
+  {
+    "slug": "teal-mask-ogerpon-ex-gold",
+    "name": "Teal Mask Ogerpon ex Gold",
+    "kind": "gold",
+    "full": "v1/full/teal-mask-ogerpon-ex-gold.webp",
+    "thumb": "v1/thumb/teal-mask-ogerpon-ex-gold.webp",
+    "bytes_full": 233352,
+    "bytes_thumb": 43752
+  },
+  {
+    "slug": "umbreon-ex-gold",
+    "name": "Umbreon ex Gold",
+    "kind": "gold",
+    "full": "v1/full/umbreon-ex-gold.webp",
+    "thumb": "v1/thumb/umbreon-ex-gold.webp",
+    "bytes_full": 179048,
+    "bytes_thumb": 34582
+  },
+  {
+    "slug": "air-balloon",
+    "name": "Air Balloon",
+    "kind": "trainer-energy",
+    "full": "v1/full/air-balloon.webp",
+    "thumb": "v1/thumb/air-balloon.webp",
+    "bytes_full": 140734,
+    "bytes_thumb": 29992
+  },
+  {
+    "slug": "artazon",
+    "name": "Artazon",
+    "kind": "trainer-energy",
+    "full": "v1/full/artazon.webp",
+    "thumb": "v1/thumb/artazon.webp",
+    "bytes_full": 196382,
+    "bytes_thumb": 37802
+  },
+  {
+    "slug": "arven",
+    "name": "Arven",
+    "kind": "trainer-energy",
+    "full": "v1/full/arven.webp",
+    "thumb": "v1/thumb/arven.webp",
+    "bytes_full": 162288,
+    "bytes_thumb": 31808
+  },
+  {
+    "slug": "basic-darkness-energy",
+    "name": "Basic Darkness Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-darkness-energy.webp",
+    "thumb": "v1/thumb/basic-darkness-energy.webp",
+    "bytes_full": 120354,
+    "bytes_thumb": 22084
+  },
+  {
+    "slug": "basic-fighting-energy",
+    "name": "Basic Fighting Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-fighting-energy.webp",
+    "thumb": "v1/thumb/basic-fighting-energy.webp",
+    "bytes_full": 180674,
+    "bytes_thumb": 36630
+  },
+  {
+    "slug": "basic-fire-energy",
+    "name": "Basic Fire Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-fire-energy.webp",
+    "thumb": "v1/thumb/basic-fire-energy.webp",
+    "bytes_full": 132398,
+    "bytes_thumb": 27956
+  },
+  {
+    "slug": "basic-grass-energy",
+    "name": "Basic Grass Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-grass-energy.webp",
+    "thumb": "v1/thumb/basic-grass-energy.webp",
+    "bytes_full": 183894,
+    "bytes_thumb": 36988
+  },
+  {
+    "slug": "basic-lightning-energy",
+    "name": "Basic Lightning Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-lightning-energy.webp",
+    "thumb": "v1/thumb/basic-lightning-energy.webp",
+    "bytes_full": 156764,
+    "bytes_thumb": 31404
+  },
+  {
+    "slug": "basic-metal-energy",
+    "name": "Basic Metal Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-metal-energy.webp",
+    "thumb": "v1/thumb/basic-metal-energy.webp",
+    "bytes_full": 172110,
+    "bytes_thumb": 32514
+  },
+  {
+    "slug": "basic-psychic-energy",
+    "name": "Basic Psychic Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-psychic-energy.webp",
+    "thumb": "v1/thumb/basic-psychic-energy.webp",
+    "bytes_full": 164480,
+    "bytes_thumb": 30436
+  },
+  {
+    "slug": "basic-water-energy",
+    "name": "Basic Water Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/basic-water-energy.webp",
+    "thumb": "v1/thumb/basic-water-energy.webp",
+    "bytes_full": 160418,
+    "bytes_thumb": 31464
+  },
+  {
+    "slug": "bosss-orders",
+    "name": "Boss's Orders",
+    "kind": "trainer-energy",
+    "full": "v1/full/bosss-orders.webp",
+    "thumb": "v1/thumb/bosss-orders.webp",
+    "bytes_full": 96848,
+    "bytes_thumb": 18578
+  },
+  {
+    "slug": "bravery-charm",
+    "name": "Bravery Charm",
+    "kind": "trainer-energy",
+    "full": "v1/full/bravery-charm.webp",
+    "thumb": "v1/thumb/bravery-charm.webp",
+    "bytes_full": 142134,
+    "bytes_thumb": 31334
+  },
+  {
+    "slug": "buddy-buddy-poffin",
+    "name": "Buddy-Buddy Poffin",
+    "kind": "trainer-energy",
+    "full": "v1/full/buddy-buddy-poffin.webp",
+    "thumb": "v1/thumb/buddy-buddy-poffin.webp",
+    "bytes_full": 123906,
+    "bytes_thumb": 29200
+  },
+  {
+    "slug": "dawn",
+    "name": "Dawn",
+    "kind": "trainer-energy",
+    "full": "v1/full/dawn.webp",
+    "thumb": "v1/thumb/dawn.webp",
+    "bytes_full": 149486,
+    "bytes_thumb": 33828
+  },
+  {
+    "slug": "earthen-vessel",
+    "name": "Earthen Vessel",
+    "kind": "trainer-energy",
+    "full": "v1/full/earthen-vessel.webp",
+    "thumb": "v1/thumb/earthen-vessel.webp",
+    "bytes_full": 163608,
+    "bytes_thumb": 33280
+  },
+  {
+    "slug": "energy-retrieval",
+    "name": "Energy Retrieval",
+    "kind": "trainer-energy",
+    "full": "v1/full/energy-retrieval.webp",
+    "thumb": "v1/thumb/energy-retrieval.webp",
+    "bytes_full": 164334,
+    "bytes_thumb": 34328
+  },
+  {
+    "slug": "heros-cape",
+    "name": "Hero's Cape",
+    "kind": "trainer-energy",
+    "full": "v1/full/heros-cape.webp",
+    "thumb": "v1/thumb/heros-cape.webp",
+    "bytes_full": 121044,
+    "bytes_thumb": 25230
+  },
+  {
+    "slug": "iono",
+    "name": "Iono",
+    "kind": "trainer-energy",
+    "full": "v1/full/iono.webp",
+    "thumb": "v1/thumb/iono.webp",
+    "bytes_full": 162230,
+    "bytes_thumb": 37896
+  },
+  {
+    "slug": "jet-energy",
+    "name": "Jet Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/jet-energy.webp",
+    "thumb": "v1/thumb/jet-energy.webp",
+    "bytes_full": 146378,
+    "bytes_thumb": 32510
+  },
+  {
+    "slug": "lillies-determination",
+    "name": "Lillie's Determination",
+    "kind": "trainer-energy",
+    "full": "v1/full/lillies-determination.webp",
+    "thumb": "v1/thumb/lillies-determination.webp",
+    "bytes_full": 157946,
+    "bytes_thumb": 31646
+  },
+  {
+    "slug": "luminous-energy",
+    "name": "Luminous Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/luminous-energy.webp",
+    "thumb": "v1/thumb/luminous-energy.webp",
+    "bytes_full": 157038,
+    "bytes_thumb": 32200
+  },
+  {
+    "slug": "mist-energy",
+    "name": "Mist Energy",
+    "kind": "trainer-energy",
+    "full": "v1/full/mist-energy.webp",
+    "thumb": "v1/thumb/mist-energy.webp",
+    "bytes_full": 156038,
+    "bytes_thumb": 30020
+  },
+  {
+    "slug": "muscle-band",
+    "name": "Muscle Band",
+    "kind": "trainer-energy",
+    "full": "v1/full/muscle-band.webp",
+    "thumb": "v1/thumb/muscle-band.webp",
+    "bytes_full": 157906,
+    "bytes_thumb": 33830
+  },
+  {
+    "slug": "nest-ball",
+    "name": "Nest Ball",
+    "kind": "trainer-energy",
+    "full": "v1/full/nest-ball.webp",
+    "thumb": "v1/thumb/nest-ball.webp",
+    "bytes_full": 145360,
+    "bytes_thumb": 33594
+  },
+  {
+    "slug": "night-stretcher",
+    "name": "Night Stretcher",
+    "kind": "trainer-energy",
+    "full": "v1/full/night-stretcher.webp",
+    "thumb": "v1/thumb/night-stretcher.webp",
+    "bytes_full": 154924,
+    "bytes_thumb": 26752
+  },
+  {
+    "slug": "poke-pad",
+    "name": "Poké Pad",
+    "kind": "trainer-energy",
+    "full": "v1/full/poke-pad.webp",
+    "thumb": "v1/thumb/poke-pad.webp",
+    "bytes_full": 163358,
+    "bytes_thumb": 32222
+  },
+  {
+    "slug": "pokemon-center",
+    "name": "Pokémon Center",
+    "kind": "trainer-energy",
+    "full": "v1/full/pokemon-center.webp",
+    "thumb": "v1/thumb/pokemon-center.webp",
+    "bytes_full": 123074,
+    "bytes_thumb": 27194
+  },
+  {
+    "slug": "potion",
+    "name": "Potion",
+    "kind": "trainer-energy",
+    "full": "v1/full/potion.webp",
+    "thumb": "v1/thumb/potion.webp",
+    "bytes_full": 150256,
+    "bytes_thumb": 33030
+  },
+  {
+    "slug": "prime-catcher",
+    "name": "Prime Catcher",
+    "kind": "trainer-energy",
+    "full": "v1/full/prime-catcher.webp",
+    "thumb": "v1/thumb/prime-catcher.webp",
+    "bytes_full": 171186,
+    "bytes_thumb": 35104
+  },
+  {
+    "slug": "professors-research",
+    "name": "Professor's Research",
+    "kind": "trainer-energy",
+    "full": "v1/full/professors-research.webp",
+    "thumb": "v1/thumb/professors-research.webp",
+    "bytes_full": 177606,
+    "bytes_thumb": 32318
+  },
+  {
+    "slug": "rare-candy",
+    "name": "Rare Candy",
+    "kind": "trainer-energy",
+    "full": "v1/full/rare-candy.webp",
+    "thumb": "v1/thumb/rare-candy.webp",
+    "bytes_full": 153310,
+    "bytes_thumb": 30510
+  },
+  {
+    "slug": "rescue-board",
+    "name": "Rescue Board",
+    "kind": "trainer-energy",
+    "full": "v1/full/rescue-board.webp",
+    "thumb": "v1/thumb/rescue-board.webp",
+    "bytes_full": 141160,
+    "bytes_thumb": 27876
+  },
+  {
+    "slug": "spikemuth-gym",
+    "name": "Spikemuth Gym",
+    "kind": "trainer-energy",
+    "full": "v1/full/spikemuth-gym.webp",
+    "thumb": "v1/thumb/spikemuth-gym.webp",
+    "bytes_full": 131636,
+    "bytes_thumb": 24050
+  },
+  {
+    "slug": "super-rod",
+    "name": "Super Rod",
+    "kind": "trainer-energy",
+    "full": "v1/full/super-rod.webp",
+    "thumb": "v1/thumb/super-rod.webp",
+    "bytes_full": 182854,
+    "bytes_thumb": 36506
+  },
+  {
+    "slug": "surfing-beach",
+    "name": "Surfing Beach",
+    "kind": "trainer-energy",
+    "full": "v1/full/surfing-beach.webp",
+    "thumb": "v1/thumb/surfing-beach.webp",
+    "bytes_full": 163186,
+    "bytes_thumb": 33254
+  },
+  {
+    "slug": "switch",
+    "name": "Switch",
+    "kind": "trainer-energy",
+    "full": "v1/full/switch.webp",
+    "thumb": "v1/thumb/switch.webp",
+    "bytes_full": 179450,
+    "bytes_thumb": 33554
+  },
+  {
+    "slug": "ultra-ball",
+    "name": "Ultra Ball",
+    "kind": "trainer-energy",
+    "full": "v1/full/ultra-ball.webp",
+    "thumb": "v1/thumb/ultra-ball.webp",
+    "bytes_full": 146490,
+    "bytes_thumb": 31624
+  }
+]

@@ -1,0 +1,1 @@
+ALTER TABLE saves ADD COLUMN lucario_z_unlocked INTEGER NOT NULL DEFAULT 0;

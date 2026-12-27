@@ -1,0 +1,3572 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
+import { api, type ApiResponse } from "./api";
+import {
+  CARDS, GRENINJA_DECK, LUCARIO_Z_DECK, LUCARIO_Z_PRESET_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
+  TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
+  encodeDeckCode, parseDeckCode,
+  type CardDef, type EnergyType,
+} from "./game/cards";
+import {
+  abilityUsable, aiStep, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
+  createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
+  nameOf, playBasic, playTrainer, promote, rareCandyTargets, remainingHp,
+  retreat, retreatCostOf, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
+  type Choice, type Game, type InPlay, type Inst,
+} from "./game/engine";
+import { CardFace, DialogueBox, EnergyPip, PokemonArt } from "./components";
+import { CustomArtProvider, useCustomArt, CUSTOM_ART_QUERY_KEY } from "./custom-art";
+import {
+  backupCustomArtToCloud, ensureCloudSession, fetchCloudArtRows, fetchCloudSave,
+  linkEmailToCloudAccount, loadArtManifest, readSyncMeta, saveHash, setCloudStatus,
+  signedUserArtUrl, updateCloudProfile, upsertCloudSave, useCloudStatus, writeSyncMeta,
+  type CloudSaveRow,
+} from "./supabase";
+import { ArtStudioScreen } from "./ArtStudio";
+import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, TrainerSprite, characterById, type Facing, type NpcKind } from "./sprites";
+import { Overworld, DOOR_FRONT, type BuildingDest, type MenuDest } from "./Overworld";
+import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
+import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
+
+type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
+type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
+type OpponentKey = "member" | "master" | "milo" | "professor";
+type DuelOpponentKey = "member" | "master" | "milo";
+
+interface PendingPack {
+  cards: string[];
+  source: string;
+  // Collection counts before this pack was granted, so the reveal can
+  // show NEW! badges and owned-count changes.
+  ownedBefore: Record<string, number>;
+}
+
+// ---- Economy: Club Coins + pack inventory ----
+// Sell values by rarity; a booster pack costs 60 coins and coins buy
+// nothing else. Only copies beyond 4 owned of a printing can be sold
+// (and never copies the active deck uses — Basic Energy decks run
+// more than 4). The server re-validates every sale/buy/open.
+const SELL_VALUE: Record<CardDef["rarity"], number> = {
+  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
+};
+const PACK_PRICE = 60;
+const REWARD_COINS: Record<DuelOpponentKey, number> = { milo: 5, member: 15, master: 40 };
+const REWARD_FLAG: Record<DuelOpponentKey, string> = {
+  milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
+};
+function sellableCount(save: Save, cardId: string): number {
+  const owned = save.collection[cardId] ?? 0;
+  const inDeck = save.deck.filter((id) => id === cardId).length;
+  return Math.max(0, owned - Math.max(4, inDeck));
+}
+function rewardReadyAt(save: Save, opp: DuelOpponentKey): number {
+  return save.flags[REWARD_FLAG[opp]] ?? 0;
+}
+function formatWait(until: number): string {
+  const ms = until - Date.now();
+  if (ms <= 0) return "now";
+  const mins = Math.ceil(ms / 60000);
+  if (mins < 60) return `in ${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const when = new Date(until).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+  return `in ${h}h${m ? ` ${m}m` : ""} (${when})`;
+}
+
+const OPPONENTS: Record<OpponentKey, {
+  name: string; title: string; deck: string[]; skill: number; npc: NpcKind;
+  pre: string; win: string; lose: string; spriteType: EnergyType;
+}> = {
+  member: {
+    name: "Fern", title: "Club Member", deck: MEMBER_DECK, skill: 1, npc: "fern", spriteType: "Grass",
+    pre: "Welcome to the Verdant Club! Mega Venusaur ex's Solar Transfer, Ogerpon's Teal Dance, Shaymin's Flower Curtain — my garden runs on Abilities. Think you can keep up?",
+    win: "Wow, you really know the current format. Your booster pack and Club Coins are in your Packs — and the Club Master is waiting upstairs!",
+    lose: "Heh, the garden wins this round. Tweak your deck and try again!",
+  },
+  master: {
+    name: "Master Skyler", title: "Club Master", deck: MASTER_DECK, skill: 2, npc: "skyler", spriteType: "Colorless",
+    pre: "So you beat Fern. I guard the Verdant Medal with Mega Rayquaza ex's Ruler's Roar, Pidgeot ex's Quick Search, and Latias ex's Skyliner. Show me a real duel!",
+    win: "Incredible… the Verdant Medal is yours. Your pack and coins are waiting in your Packs — you earned every card in it.",
+    lose: "The sky is unforgiving. Come back when your deck is ready.",
+  },
+  milo: {
+    name: "Milo", title: "Town Duelist", deck: MEMBER_DECK, skill: 1, npc: "milo", spriteType: "Grass",
+    pre: "Town rules: winner takes a booster pack and Club Coins! My Grass deck, your best 60. Let's go!",
+    win: "Oof, you got me. Pack and coins are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
+    lose: "Ha! Town champ stays champ. Tweak that deck and come back any time.",
+  },
+  professor: {
+    name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Grass",
+    pre: "A loaner deck for you, a gentle Grass deck for me. We'll learn by dueling: coin toss first, then setup, Energy, evolving, attacking — and Prize cards. Ready?",
+    win: "Splendid! You Knocked Out my Pokémon and took Prize cards into your hand like a natural. Now — your very own starter deck.",
+    lose: "No shame in that — every duelist starts somewhere. Shall we run it back, or skip ahead to your starter deck?",
+  },
+};
+
+interface ChoiceOption {
+  key: string; label: string; sub?: string; cardId?: string;
+  // Set when the option is a Pokémon already in play: the choice menu then
+  // shows a rich mini-card (position, HP, Energy, conditions, Tool) and
+  // uses tap-to-preview + Confirm so duplicates are never confused.
+  inPlay?: { ip: InPlay; position: string };
+}
+interface ChoiceRequest {
+  title: string;
+  hint?: string;
+  options: ChoiceOption[];
+  multiCount?: number;
+  // Mandatory choices (promoting after a KO) can't be cancelled.
+  mandatory?: boolean;
+  onPick: (keys: string[]) => void;
+}
+
+
+export function App() {
+  const queryClient = useQueryClient();
+  const saveQuery = useQuery({ queryKey: ["save"], queryFn: () => api.getSave({}) });
+  const save = saveQuery.data?.save ?? null;
+  const guest = saveQuery.data?.guest ?? false;
+  const [screen, setScreen] = useState<Screen>("title");
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [battle, setBattle] = useState<Game | null>(null);
+  const [opponent, setOpponent] = useState<OpponentKey>("member");
+  const [pendingPack, setPendingPack] = useState<PendingPack | null>(null);
+  // Result of recording the last duel, shown on the game-over panel:
+  // whether the pack+coins paid out or the 24h reward cooldown applies.
+  const [lastReward, setLastReward] = useState<{ packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null>(null);
+  const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "shop">("hub");
+  const [battleKind, setBattleKind] = useState<"duel" | "tutorial">("duel");
+  const [homeRoom, setHomeRoom] = useState<HomeRoom>("bedroom");
+  const [homeSpawn, setHomeSpawn] = useState<HomeSpawn>("bed");
+  const [homeKey, setHomeKey] = useState(0);
+  const [deckReturn, setDeckReturn] = useState<"hub" | "home">("hub");
+  const [notice, setNotice] = useState("");
+  const recordedRef = useRef(false);
+  // Character select flow: "new" (before starter), "existing" (one-time
+  // pick for saves that predate it), "edit" (change later at the Lab/house).
+  const [characterMode, setCharacterMode] = useState<"new" | "existing" | "edit">("new");
+  const [characterReturn, setCharacterReturn] = useState<Screen>("hub");
+  const [pendingIdentity, setPendingIdentity] = useState<{ character: string; playerName: string } | null>(null);
+  // Where the player re-enters town: a building's door front, or where
+  // they were standing when they opened the quick menu / dueled Milo.
+  const [spawnOverride, setSpawnOverride] = useState<{ x: number; y: number; facing: Facing } | null>(null);
+  const lastPosRef = useRef<{ x: number; y: number; facing: Facing } | null>(null);
+  const [battleOrigin, setBattleOrigin] = useState<"club" | "town" | "lab">("club");
+  const saveRef = useRef<Save | null>(null);
+  saveRef.current = save;
+  const storyStage = save ? (save.flags.story ?? 6) : 6;
+  const needsStoryReset = !!save && !save.flags.storyResetV2;
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["save"] });
+  const goHome = (room: HomeRoom, spawn: HomeSpawn) => {
+    setHomeRoom(room);
+    setHomeSpawn(spawn);
+    setHomeKey((k) => k + 1);
+    setScreen("home");
+  };
+  const beginStory = useMutation({
+    mutationFn: (args: { character: string; playerName: string }) => api.beginStory(args),
+    onSuccess: () => { invalidate(); goHome("bedroom", "bed"); },
+    onError: (e) => setNotice(`Couldn't start: ${String(e)}`),
+  });
+  // One-time reset of pre-story saves into the bedroom opening. Keeps
+  // character/name/presets/custom art; deck and collection wait for
+  // the Professor's starter pick.
+  const resetForStory = useMutation({
+    mutationFn: () => api.resetForStory({}),
+    onSuccess: (res) => {
+      invalidate();
+      if (res.reset) {
+        setNotice("A new journey begins! Your old deck is set aside — wake up, talk to Mom, and earn your starter deck from the Professor. Your character, presets, and custom art are kept.");
+      }
+    },
+    onError: (e) => setNotice(`Couldn't reset for the new opening: ${String(e)}`),
+  });
+  const resetTriedRef = useRef(false);
+  useEffect(() => {
+    if (needsStoryReset && !resetTriedRef.current) {
+      resetTriedRef.current = true;
+      resetForStory.mutate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsStoryReset]);
+  const advanceStory = useMutation({
+    mutationFn: (stage: number) => api.advanceStory({ stage }),
+    onSuccess: invalidate,
+    onError: (e) => setNotice(`Couldn't save story progress: ${String(e)}`),
+  });
+  const chooseStarterMutation = useMutation({
+    mutationFn: (args: { starter: string; collection: Record<string, number>; deck: string[] }) => api.chooseStarter(args),
+    onSuccess: (_res, args) => {
+      invalidate();
+      const starter = STARTERS.find((st) => st.key === args.starter);
+      setNotice(`The ${starter?.name ?? "starter deck"} is yours! Free roam: duel Fern at the Verdant Club, Milo by the shop, and don't forget Granny Bea's welcome pack by the pond. Won packs land in My Packs — open them to strengthen your deck.`);
+      setSpawnOverride(DOOR_FRONT.lab);
+      setScreen("hub");
+    },
+    onError: (e) => setNotice(`Couldn't choose starter: ${String(e)}`),
+  });
+  const saveDeck = useMutation({
+    mutationFn: (deck: string[]) => api.saveDeck({ deck }),
+    onSuccess: () => { invalidate(); setNotice("Deck saved!"); if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); },
+    onError: (e) => setNotice(`Couldn't save deck: ${String(e)}`),
+  });
+  const unlockGreninja = useMutation({
+    mutationFn: () => api.unlockGreninja({ deck: GRENINJA_DECK }),
+    onSuccess: () => {
+      invalidate();
+      setNotice("New deck unlocked: Mega Greninja ex (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
+    },
+    onError: (e) => setNotice(`Couldn't unlock the Greninja deck: ${String(e)}`),
+  });
+  const unlockTriedRef = useRef(false);
+  useEffect(() => {
+    if (save && storyStage >= 6 && !save.greninjaUnlocked && !unlockTriedRef.current) {
+      unlockTriedRef.current = true;
+      unlockGreninja.mutate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save?.greninjaUnlocked]);
+  const unlockLucarioZ = useMutation({
+    mutationFn: () => api.unlockLucarioZ({ deck: LUCARIO_Z_DECK }),
+    onSuccess: () => {
+      invalidate();
+      setNotice("Flowing Fists preview unlocked: Mega Lucario Z ex (Metal) + the “Aura Seeker” preset deck in the Deck Lab — your current deck is untouched.");
+    },
+    onError: (e) => setNotice(`Couldn't unlock the Mega Lucario Z preview: ${String(e)}`),
+  });
+  const lucarioZTriedRef = useRef(false);
+  useEffect(() => {
+    // Sequenced after the Greninja unlock so the two one-time unlocks
+    // never race on the collection/presets.
+    if (save && storyStage >= 6 && save.greninjaUnlocked && !save.lucarioZUnlocked && !lucarioZTriedRef.current) {
+      lucarioZTriedRef.current = true;
+      unlockLucarioZ.mutate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save?.greninjaUnlocked, save?.lucarioZUnlocked]);
+  const savePreset = useMutation({
+    mutationFn: (args: { name: string; deck: string[] }) => api.savePreset(args),
+    onSuccess: invalidate,
+    onError: (e) => setNotice(`Couldn't save preset: ${String(e)}`),
+  });
+  const setCharacter = useMutation({
+    mutationFn: (args: { character: string; playerName: string }) => api.setCharacter(args),
+    onSuccess: () => invalidate(),
+    onError: (e) => setNotice(`Couldn't save character: ${String(e)}`),
+  });
+  const savePosition = useMutation({
+    mutationFn: (args: { posX: number; posY: number; facing: Facing }) => api.savePosition(args),
+  });
+  const claimGift = useMutation({
+    mutationFn: () => api.claimGift({}),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      if (res.claimed) {
+        setNotice("Booster pack added to your Packs! Open it whenever you're ready.");
+        setPacksReturn("hub");
+        setScreen("packs");
+      } else {
+        setNotice("Granny Bea already gave you her welcome pack — check your Packs or Collection.");
+      }
+    },
+    onError: (e) => setNotice(`Couldn't claim the gift: ${String(e)}`),
+  });
+  const recordResult = useMutation({
+    mutationFn: (args: { opponent: DuelOpponentKey; won: boolean }) => api.recordResult(args),
+    onSuccess: (res) => {
+      // Write the returned save straight into the cache so the club
+      // menu (Skyler's lock, reward timers) updates in place — no
+      // exit-to-town refresh needed.
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      setLastReward(res.reward);
+    },
+    onError: (e) => setNotice(`Couldn't record result: ${String(e)}`),
+  });
+  const buyPack = useMutation({
+    mutationFn: () => api.buyPack({}),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      setNotice(`Booster pack bought for ${PACK_PRICE} Club Coins — it's in your Packs below.`);
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
+  });
+  const openPack = useMutation({
+    mutationFn: () => api.openPack({}),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      setPendingPack({
+        cards: res.cards,
+        source: "Booster pack",
+        ownedBefore: openOwnedBeforeRef.current,
+      });
+      setScreen("booster");
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
+  });
+  const openOwnedBeforeRef = useRef<Record<string, number>>({});
+  const sellCards = useMutation({
+    mutationFn: (items: { cardId: string; count: number }[]) => api.sellCards({ items }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      setNotice(`Sold ${res.cardsSold} spare card${res.cardsSold === 1 ? "" : "s"} for ${res.coinsGained} Club Coins. Balance: ${res.save.currency}.`);
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
+  });
+
+  const chooseStarter = (key: string) => {
+    const starter = STARTERS.find((s) => s.key === key);
+    if (!starter) return;
+    const collection: Record<string, number> = {};
+    for (const id of starter.deck) collection[id] = (collection[id] ?? 0) + 1;
+    chooseStarterMutation.mutate({ starter: key, collection, deck: starter.deck });
+  };
+
+  const startDuel = (opp: DuelOpponentKey, origin: "club" | "town" = "club") => {
+    if (!save || save.deck.length !== 60) {
+      setNotice("You don't have a deck yet — visit the Professor at his Lab first.");
+      return;
+    }
+    setOpponent(opp);
+    setBattleKind("duel");
+    setBattleOrigin(origin);
+    recordedRef.current = false;
+    setPendingPack(null);
+    setLastReward(null);
+    setBattle(createGame(save.deck, OPPONENTS[opp].deck, OPPONENTS[opp].name, OPPONENTS[opp].skill));
+    setScreen("battle");
+  };
+
+  // Professor tutorial: stacked loaner decks, scripted coin toss
+  // (YOU go first, so turn one teaches the first-player restrictions
+  // live: draw, but no attack / Supporter / evolution), guided tips
+  // in the battle screen. No pack, no recorded result — finishing
+  // (or skipping) unlocks the starter pick.
+  const startTutorial = () => {
+    setOpponent("professor");
+    setBattleKind("tutorial");
+    setBattleOrigin("lab");
+    recordedRef.current = true; // never record a tutorial result
+    setPendingPack(null);
+    setLastReward(null);
+    setBattle(createGame(
+      TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK,
+      OPPONENTS.professor.name, OPPONENTS.professor.skill,
+      { stacked: true, firstPlayer: 0 },
+    ));
+    setScreen("battle");
+  };
+  const finishTutorial = () => {
+    advanceStory.mutate(5);
+    setBattle(null);
+    setScreen("starter");
+  };
+
+  // Saves from before character select get the one-time pick on load —
+  // collection, deck, wins, and medal all stay exactly as they were.
+  useEffect(() => {
+    if (save && !needsStoryReset && !save.character && screen === "title") {
+      setCharacterMode("existing");
+      setScreen("character");
+    }
+  }, [save, screen, needsStoryReset]);
+
+  const confirmCharacter = (character: string, playerName: string) => {
+    if (characterMode === "new") {
+      setPendingIdentity({ character, playerName });
+      // Wake up in the bedroom; the deck comes from the Professor.
+      beginStory.mutate({ character, playerName });
+      return;
+    }
+    setCharacter.mutate({ character, playerName });
+    if (characterMode === "existing") {
+      if (storyStage < 6) {
+        setNotice(`Welcome to Card Club Town, ${playerName}! Time to wake up — Mom's calling.`);
+        goHome("bedroom", "bed");
+      } else {
+        setNotice(`Welcome to Card Club Town, ${playerName}! Your collection, deck, and progress are right where you left them.`);
+        setSpawnOverride(null);
+        setScreen("hub");
+      }
+    } else {
+      setNotice(`Character updated — looking sharp, ${playerName}!`);
+      setScreen(characterReturn);
+    }
+  };
+  const skipCharacter = () => confirmCharacter("ace", "Trainer");
+  const editCharacter = (from: Screen) => {
+    setCharacterMode("edit");
+    setCharacterReturn(from);
+    setScreen("character");
+  };
+
+  // Record the result (and roll the booster) exactly once when a duel ends.
+  useEffect(() => {
+    if (!battle || battle.phase !== "over" || recordedRef.current) return;
+    if (battleKind !== "duel" || opponent === "professor") return;
+    recordedRef.current = true;
+    const won = battle.winner === 0;
+    // The server grants the pack (into the Packs inventory) + coins,
+    // subject to the 24h per-opponent reward cooldown.
+    recordResult.mutate({ opponent, won });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battle?.phase, battle?.winner]);
+
+  return (
+    <CustomArtProvider>
+    <div className="min-h-screen">
+      <SafeAreaTopScrim backgroundColor="#2f5fc4" />
+      <main className="mx-auto w-full max-w-3xl px-3 pb-44 pt-2">
+        {notice && (
+          <div className="gbc-box mb-3 flex items-center justify-between gap-2 px-3 py-2" role="status">
+            <span className="text-sm font-bold">{notice}</span>
+            <button type="button" aria-label="Dismiss notice" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 32, whiteSpace: "nowrap", flex: "0 0 auto" }} onClick={() => setNotice("")}>OK</button>
+          </div>
+        )}
+
+        {screen === "title" && (
+          <TitleScreen
+            save={save}
+            guest={guest}
+            loading={saveQuery.isPending || needsStoryReset}
+            onContinue={() => {
+              if (storyStage <= 2) goHome("bedroom", "bed");
+              else if (storyStage === 5) setScreen("starter");
+              else { setSpawnOverride(null); setScreen("hub"); }
+            }}
+            onNew={() => (save ? setConfirmNew(true) : (setCharacterMode("new"), setScreen("character")))}
+            onHelp={() => setScreen("help")}
+          />
+        )}
+        {screen === "character" && (
+          <CharacterScreen
+            mode={characterMode}
+            initialCharacter={characterMode === "new" ? (pendingIdentity?.character ?? "ace") : (save?.character || "ace")}
+            initialName={characterMode === "new" ? (pendingIdentity?.playerName ?? "") : (save?.playerName ?? "")}
+            busy={setCharacter.isPending || beginStory.isPending}
+            onConfirm={confirmCharacter}
+            onSkip={characterMode === "existing" ? skipCharacter : undefined}
+            onBack={() => setScreen(characterMode === "new" ? "title" : characterMode === "edit" ? characterReturn : "hub")}
+          />
+        )}
+        {screen === "starter" && (
+          <StarterScreen onChoose={chooseStarter} busy={chooseStarterMutation.isPending}
+            playerName={save?.playerName || pendingIdentity?.playerName}
+            character={save?.character || pendingIdentity?.character} />
+        )}
+        {screen === "home" && save && (
+          <Interior
+            key={homeKey}
+            playerName={save.playerName || "Trainer"}
+            character={save.character || "ace"}
+            storyStage={storyStage}
+            hasDeck={save.deck.length === 60}
+            initialRoom={homeRoom}
+            spawn={homeSpawn}
+            onAdvanceStory={(stage) => advanceStory.mutate(stage)}
+            onExitTown={() => { setSpawnOverride(DOOR_FRONT.house); setScreen("hub"); }}
+            onOpenDeckLab={() => { setDeckReturn("home"); setScreen("deck"); }}
+            onOpenProfile={() => setScreen("house")}
+          />
+        )}
+        {screen === "lab" && save && (
+          <LabScreen
+            save={save}
+            onStartTutorial={startTutorial}
+            onSkipTutorial={finishTutorial}
+            onHelp={() => setScreen("help")}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.lab); setScreen("hub"); }}
+          />
+        )}
+        {screen === "hub" && save && (
+          <Overworld
+            playerName={save.playerName || "Trainer"}
+            character={save.character || "ace"}
+            medal={save.medal}
+            memberWins={save.memberWins}
+            giftClaimed={!!save.flags.beaGift}
+            miloRewardUntil={rewardReadyAt(save, "milo")}
+            storyStage={storyStage}
+            stats={{
+              wins: save.totalWins,
+              cards: Object.values(save.collection).reduce((a, b) => a + b, 0),
+              unique: Object.values(save.collection).filter((n) => n > 0).length,
+              packs: save.packsOpened,
+              unopenedPacks: save.unopenedPacks,
+              coins: save.currency,
+            }}
+            spawn={spawnOverride ?? {
+              x: save.posX, y: save.posY,
+              facing: (["up", "down", "left", "right"].includes(save.facing) ? save.facing : "down") as Facing,
+            }}
+            onEnter={(dest: BuildingDest) => {
+              setSpawnOverride(DOOR_FRONT[dest]);
+              if (dest === "house") { goHome("downstairs", "door"); return; }
+              if (dest === "lab") {
+                setScreen(storyStage >= 6 ? "help" : storyStage === 5 ? "starter" : "lab");
+                return;
+              }
+              if (storyStage < 6) {
+                setNotice("No deck yet — the Professor at his Lab (west, red roof) teaches you first, then you pick a starter deck.");
+                setScreen("hub");
+                return;
+              }
+              setScreen(dest);
+            }}
+            onNavigate={(dest: MenuDest) => {
+              if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
+              if (dest === "packs") setPacksReturn("hub");
+              setScreen(dest);
+            }}
+            onDuelMilo={() => {
+              if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
+              startDuel("milo", "town");
+            }}
+            onClaimGift={() => {
+              if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
+              claimGift.mutate();
+            }}
+            onSavePosition={(x, y, facing) => {
+              lastPosRef.current = { x, y, facing };
+              savePosition.mutate({ posX: x, posY: y, facing });
+            }}
+          />
+        )}
+        {screen === "club" && save && (
+          <ClubScreen save={save} onDuel={(o) => startDuel(o, "club")}
+            onPacks={() => { setPacksReturn("club"); setScreen("packs"); }}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); }} />
+        )}
+        {screen === "house" && save && (
+          <HouseScreen save={save}
+            go={(dest) => { if (dest === "deck") setDeckReturn("home"); setScreen(dest); }}
+            onEditCharacter={() => editCharacter("house")}
+            onBack={() => goHome("downstairs", "door")} />
+        )}
+        {screen === "shop" && save && (
+          <ShopScreen save={save}
+            onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.shop); startDuel("milo", "town"); }}
+            onCollection={() => setScreen("collection")}
+            onPacks={() => { setPacksReturn("shop"); setScreen("packs"); }}
+            onBuyPack={() => buyPack.mutate()} buyBusy={buyPack.isPending}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.shop); setScreen("hub"); }} />
+        )}
+        {screen === "packs" && save && (
+          <PacksScreen save={save}
+            onOpenPack={() => {
+              openOwnedBeforeRef.current = { ...(saveRef.current?.collection ?? {}) };
+              openPack.mutate();
+            }}
+            openBusy={openPack.isPending}
+            onBuyPack={() => buyPack.mutate()} buyBusy={buyPack.isPending}
+            onCollection={() => setScreen("collection")}
+            onBack={() => {
+              if (packsReturn === "club") setScreen("club");
+              else if (packsReturn === "shop") setScreen("shop");
+              else setScreen("hub");
+            }} />
+        )}
+        {screen === "center" && save && (
+          <CenterScreen save={save} go={(dest) => { if (dest === "deck") setDeckReturn("hub"); if (dest === "packs") setPacksReturn("hub"); setScreen(dest); }}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.center); setScreen("hub"); }} />
+        )}
+        {screen === "battle" && battle && (
+          <BattleScreen
+            game={battle}
+            setGame={setBattle}
+            opponent={opponent}
+            origin={battleOrigin}
+            playerName={save?.playerName || "Trainer"}
+            character={save?.character || "ace"}
+            lastReward={lastReward}
+            unopenedPacks={save?.unopenedPacks ?? 0}
+            tutorial={battleKind === "tutorial"}
+            onOpenPacks={() => {
+              setBattle(null);
+              setPacksReturn(battleOrigin === "club" ? "club" : "hub");
+              setScreen("packs");
+            }}
+            onTutorialFinish={finishTutorial}
+            onTutorialRetry={startTutorial}
+            onExit={() => { setBattle(null); setScreen(battleOrigin === "club" ? "club" : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" ? "club" : battleOrigin === "lab" ? "lab" : "hub"); }}
+          />
+        )}
+        {screen === "booster" && pendingPack && (
+          <BoosterScreen pack={pendingPack} playerName={save?.playerName || "Trainer"}
+            onViewCollection={() => { setPendingPack(null); setBattle(null); setScreen("collection"); }}
+            onDone={() => { setPendingPack(null); setBattle(null); setScreen("packs"); }} />
+        )}
+        {screen === "collection" && save && (
+          <CollectionScreen save={save} onArt={() => setScreen("art")}
+            onSell={(items) => sellCards.mutate(items)} sellBusy={sellCards.isPending}
+            onPacks={() => { setPacksReturn("hub"); setScreen("packs"); }}
+            onBack={() => setScreen("hub")} />
+        )}
+        {screen === "deck" && save && (
+          <DeckScreen save={save} onSave={(deck) => saveDeck.mutate(deck)} busy={saveDeck.isPending}
+            onSavePreset={(name, deck) => savePreset.mutate({ name, deck })}
+            onArt={() => setScreen("art")}
+            onBack={() => { if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); }} />
+        )}
+        {screen === "art" && <ArtStudioScreen onBack={() => setScreen(save ? "hub" : "title")} />}
+        {screen === "help" && (
+          <HelpScreen
+            save={save}
+            onEditCharacter={save ? () => editCharacter("help") : undefined}
+            onBack={() => setScreen(save ? "hub" : "title")}
+          />
+        )}
+        {(screen === "hub" || screen === "club" || screen === "house" || screen === "shop" || screen === "packs" || screen === "center" || screen === "collection" || screen === "deck") && !save && !saveQuery.isPending && (
+          <div className="gbc-box p-4">
+            <p className="font-bold">No saved game yet.</p>
+            <button type="button" className="gbc-btn gbc-btn-primary mt-3" onClick={() => { setCharacterMode("new"); setScreen("character"); }}>Choose your character</button>
+          </div>
+        )}
+      </main>
+
+      <CloudSync
+        save={save}
+        saveLoaded={!saveQuery.isPending}
+        blocked={needsStoryReset}
+        onNotice={setNotice}
+      />
+
+      {confirmNew && (
+        <Modal title="Start over?" onClose={() => setConfirmNew(false)}>
+          <p className="text-sm leading-relaxed">
+            Starting a new game erases your collection, deck, club wins, medal, and character, and restarts the story: wake up in your bedroom, talk to Mom, learn from the Professor, then pick a starter deck. This can't be undone. Your custom card art in the Art Studio is kept.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="gbc-btn gbc-btn-danger flex-1" onClick={() => { setConfirmNew(false); setCharacterMode("new"); setPendingIdentity(null); setScreen("character"); }}>
+              Erase &amp; start new
+            </button>
+            <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmNew(false)}>Keep my save</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+    </CustomArtProvider>
+  );
+}
+
+// ---- Supabase cloud sync ----
+// Local save is canonical; this mirrors it to Supabase (anonymous guest
+// account) and reconciles on boot. Never silently overwrites: if both
+// sides changed since the last sync, the player picks. Any failure =
+// offline mode, game plays locally, retry on next boot/change.
+function CloudSync({ save, saveLoaded, blocked, onNotice }: {
+  save: Save | null; saveLoaded: boolean; blocked: boolean; onNotice: (msg: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { list: artList } = useCustomArt();
+  const [conflict, setConflict] = useState<{ cloud: CloudSaveRow; cloudHash: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const bootDoneRef = useRef(false);
+  const bootTriedRef = useRef(false);
+  const lastUploadedHashRef = useRef<string | null>(null);
+  const artReconciledRef = useRef(false);
+  const saveRef = useRef<Save | null>(null);
+  saveRef.current = save;
+  const conflictRef = useRef(false);
+  conflictRef.current = !!conflict;
+
+  const uploadSave = async (state: Save): Promise<boolean> => {
+    const session = await ensureCloudSession();
+    if (!session) { setCloudStatus({ kind: "offline" }); return false; }
+    const hash = saveHash(state);
+    const updatedAt = await upsertCloudSave(
+      session, state as unknown as Record<string, unknown>, state.currency, state.medal ? 1 : 0,
+    );
+    if (!updatedAt) { setCloudStatus({ kind: "offline" }); return false; }
+    lastUploadedHashRef.current = hash;
+    writeSyncMeta({ lastSyncedHash: hash, cloudUpdatedAt: updatedAt });
+    setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
+    void updateCloudProfile(session, state.playerName || "Trainer", state.character || "ace");
+    return true;
+  };
+
+  const restoreCloud = async (cloud: CloudSaveRow, cloudHash: string) => {
+    setBusy(true);
+    try {
+      const res = await api.importSave({ save: cloud.state as unknown as Save });
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : { save: res.save, guest: false });
+      void queryClient.invalidateQueries({ queryKey: ["save"] });
+      lastUploadedHashRef.current = cloudHash;
+      writeSyncMeta({ lastSyncedHash: cloudHash, cloudUpdatedAt: cloud.updatedAt });
+      const session = await ensureCloudSession();
+      setCloudStatus({ kind: "synced", at: Date.now(), email: session?.email ?? null });
+      setConflict(null);
+      onNotice("Cloud save restored on this device — collection, deck, coins, and progress are as you left them.");
+    } catch {
+      onNotice("Couldn't restore the cloud save — this device's save is untouched.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Boot reconciliation, once the local save has loaded.
+  useEffect(() => {
+    void loadArtManifest();
+    if (!saveLoaded || blocked || bootTriedRef.current) return;
+    bootTriedRef.current = true;
+    void (async () => {
+      const session = await ensureCloudSession();
+      if (!session) { setCloudStatus({ kind: "offline" }); bootDoneRef.current = true; return; }
+      const cloud = await fetchCloudSave(session);
+      if (cloud === "error") { setCloudStatus({ kind: "offline" }); bootDoneRef.current = true; return; }
+      const local = saveRef.current;
+      if (!cloud) {
+        // First sync: upload the current local save verbatim.
+        if (local) await uploadSave(local);
+        else setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
+        bootDoneRef.current = true;
+        return;
+      }
+      const cloudHash = saveHash(cloud.state);
+      if (!local) {
+        // Cloud save exists but this device has none: offer restore.
+        lastUploadedHashRef.current = cloudHash;
+        setConflict({ cloud, cloudHash });
+        setCloudStatus({ kind: "conflict" });
+        bootDoneRef.current = true;
+        return;
+      }
+      const localHash = saveHash(local);
+      const meta = readSyncMeta();
+      if (localHash === cloudHash) {
+        lastUploadedHashRef.current = localHash;
+        writeSyncMeta({ lastSyncedHash: localHash, cloudUpdatedAt: cloud.updatedAt });
+        setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
+      } else if (meta && cloudHash === meta.lastSyncedHash) {
+        await uploadSave(local); // only this device changed
+      } else {
+        // Cloud changed since last sync (or first meeting with an
+        // existing cloud save): the player decides, never silent.
+        setConflict({ cloud, cloudHash });
+        setCloudStatus({ kind: "conflict" });
+      }
+      bootDoneRef.current = true;
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveLoaded, blocked]);
+
+  // Debounced upload whenever the local save changes after boot.
+  useEffect(() => {
+    if (!save || blocked || conflict) return;
+    const hash = saveHash(save);
+    if (hash === lastUploadedHashRef.current) return;
+    const timer = setTimeout(() => {
+      if (!bootDoneRef.current || conflictRef.current) return;
+      const current = saveRef.current;
+      if (current && saveHash(current) !== lastUploadedHashRef.current) void uploadSave(current);
+    }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save, blocked, conflict]);
+
+  // Custom-art reconcile: back up local uploads missing from the cloud,
+  // restore cloud uploads missing locally (new device). Once per boot.
+  useEffect(() => {
+    if (!artList || artReconciledRef.current) return;
+    artReconciledRef.current = true;
+    void (async () => {
+      const session = await ensureCloudSession();
+      if (!session) return;
+      const cloudRows = await fetchCloudArtRows(session);
+      const cloudIds = new Set(cloudRows.map((r) => r.card_id));
+      const localIds = new Set(artList.entries.map((e) => e.cardId));
+      for (const entry of artList.entries) {
+        if (cloudIds.has(entry.cardId)) continue;
+        try {
+          const res = await fetch(entry.url);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          const dataBase64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? "").split(",")[1] ?? "");
+            reader.onerror = () => reject(new Error("read failed"));
+            reader.readAsDataURL(blob);
+          });
+          await backupCustomArtToCloud({
+            cardIds: [entry.cardId], dataBase64,
+            mimeType: entry.contentType,
+            fit: entry.fit, zoom: entry.zoom, panX: entry.panX, panY: entry.panY,
+          });
+        } catch { /* retry next boot */ }
+      }
+      let restored = 0;
+      for (const row of cloudRows) {
+        if (localIds.has(row.card_id) || !CARDS.some((c) => c.id === row.card_id)) continue;
+        try {
+          const url = await signedUserArtUrl(session, row.storage_path);
+          if (!url) continue;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          const mimeType = (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(blob.type)
+            ? blob.type : "image/webp") as "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+          const dataBase64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? "").split(",")[1] ?? "");
+            reader.onerror = () => reject(new Error("read failed"));
+            reader.readAsDataURL(blob);
+          });
+          if (!dataBase64 || dataBase64.length > 4_200_000) continue;
+          await api.setCustomArt({
+            cardIds: [row.card_id], dataBase64, mimeType,
+            fit: row.fit, zoom: Math.min(3, Math.max(1, Number(row.zoom) || 1)),
+            panX: Math.min(100, Math.max(0, Number(row.pan_x) || 50)),
+            panY: Math.min(100, Math.max(0, Number(row.pan_y) || 50)),
+          });
+          restored += 1;
+        } catch { /* local art untouched */ }
+      }
+      if (restored > 0) {
+        void queryClient.invalidateQueries({ queryKey: CUSTOM_ART_QUERY_KEY });
+        onNotice(`Restored ${restored} custom card art upload${restored === 1 ? "" : "s"} from your cloud backup.`);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artList]);
+
+  if (!conflict) return null;
+  const cloudState = conflict.cloud.state as Partial<Save>;
+  const cloudCards = cloudState.collection
+    ? Object.values(cloudState.collection).reduce((a, b) => a + (b as number), 0) : 0;
+  const localCards = save ? Object.values(save.collection).reduce((a, b) => a + b, 0) : 0;
+  const cloudWhen = new Date(conflict.cloud.updatedAt).toLocaleString([], {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+  return (
+    <Modal title="Cloud save found" onClose={() => undefined} hideClose>
+      <p className="text-sm leading-relaxed">
+        {save
+          ? "Your cloud save and this device's save have both changed since they last synced. Pick which one to keep — the other will be replaced."
+          : "A cloud save exists for your account, but this device has no save yet. Restore it, or start fresh here (starting fresh replaces the cloud save once you play)."}
+      </p>
+      <div className="mt-3 grid gap-2 text-sm font-bold">
+        <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
+          ☁ Cloud — {cloudState.playerName || "Trainer"}, updated {cloudWhen}
+          <div className="font-normal">{cloudCards} cards · {conflict.cloud.coins} Club Coins · {cloudState.totalWins ?? 0} duel wins{cloudState.medal ? " · Verdant Medal" : ""}</div>
+        </div>
+        {save && (
+          <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
+            This device — {save.playerName || "Trainer"}
+            <div className="font-normal">{localCards} cards · {save.currency} Club Coins · {save.totalWins} duel wins{save.medal ? " · Verdant Medal" : ""}</div>
+          </div>
+        )}
+      </div>
+      <div className="mt-4 flex gap-2">
+        <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={busy}
+          onClick={() => void restoreCloud(conflict.cloud, conflict.cloudHash)}>
+          Use cloud save
+        </button>
+        <button type="button" className="gbc-btn flex-1" disabled={busy}
+          onClick={() => {
+            setConflict(null);
+            if (saveRef.current) void uploadSave(saveRef.current);
+            else setCloudStatus({ kind: "synced", at: Date.now(), email: null });
+          }}>
+          {save ? "Keep this device" : "Start fresh here"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// Cloud status + optional email upgrade, shown in Help (Professor's Lab).
+function CloudSaveSection() {
+  const status = useCloudStatus();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const statusLine =
+    status.kind === "synced"
+      ? `Cloud save: synced ${new Date(status.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${status.email ? ` · account: ${status.email}` : " · guest account"}`
+      : status.kind === "conflict"
+        ? "Cloud save: waiting for you to pick which save to keep."
+        : status.kind === "offline"
+          ? "Cloud save: offline — playing on this device's save. It will sync when the cloud is reachable."
+          : "Cloud save: connecting…";
+  const link = async () => {
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes("@")) { setMessage("Enter a valid email address first."); return; }
+    setBusy(true);
+    const res = await linkEmailToCloudAccount(trimmed);
+    setMessage(res.message);
+    setBusy(false);
+  };
+  return (
+    <section className="gbc-box mt-3 p-4" aria-label="Cloud save">
+      <h2 className="gbc-title text-sm">Cloud save &amp; card art</h2>
+      <p className="mt-2 text-sm font-black" role="status">{statusLine}</p>
+      <p className="mt-2 text-sm leading-relaxed">
+        Card art loads from the cloud (Supabase) so the game starts lighter, with the
+        bundled art as an automatic fallback if you're offline. Your save syncs to a
+        guest cloud account automatically — no signup. This device's save always comes
+        first: if the cloud is unreachable, you keep playing and it syncs later.
+      </p>
+      <p className="mt-2 text-sm leading-relaxed">
+        A guest account lives in this browser — clearing browser data before linking an
+        email would orphan the cloud copy (this device's save is separate and stays).
+        Link an email to make the same account recoverable on another device; your
+        save carries over, nothing resets.
+      </p>
+      {status.kind === "synced" && status.email ? (
+        <p className="mt-2 text-sm font-bold">Email linked: {status.email}</p>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <label className="min-w-[220px] flex-1 text-sm font-black">
+            Email for account recovery
+            <input
+              type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com" autoComplete="email"
+              className="mt-1 w-full rounded-lg border-[3px] border-[#1b2340] bg-white px-3 py-2 text-sm font-bold"
+            />
+          </label>
+          <button type="button" className="gbc-btn gbc-btn-primary self-end" disabled={busy} onClick={() => void link()}>
+            {busy ? "Sending…" : "Link email"}
+          </button>
+        </div>
+      )}
+      {message && <p className="mt-2 text-sm font-bold" role="status">{message}</p>}
+    </section>
+  );
+}
+
+function Modal({ title, children, onClose, hideClose = false }: {
+  title: string; children: React.ReactNode; onClose: () => void; hideClose?: boolean;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center" style={{ background: "rgba(10,10,30,.65)" }}
+      role="dialog" aria-modal="true" aria-label={title}>
+      <div className="gbc-box max-h-[88vh] w-full max-w-lg overflow-y-auto p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="gbc-title text-base">{title}</h2>
+          {!hideClose && (
+            <button type="button" aria-label="Close" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 36 }} onClick={onClose}>✕</button>
+          )}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Energy attached to a Pokémon in play, as type pips. Special Energy is
+// labeled by name (its pip alone doesn't say which card it is), and an
+// empty stack says so — "no Energy" is exactly what distinguishes two
+// copies of the same Pokémon on a Bench.
+function AttachedEnergy({ ip, pipSize = 16, specialFull = false, emptyLabel = "No Energy attached" }: {
+  ip: InPlay; pipSize?: number; specialFull?: boolean; emptyLabel?: string;
+}) {
+  if (ip.energy.length === 0) {
+    return <span className="text-[11px] font-bold" style={{ color: "#6b6b7d" }}>{emptyLabel}</span>;
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="text-[11px] font-black">×{ip.energy.length}</span>
+      {ip.energy.map((e) => {
+        const d = cardDef(e.cardId);
+        const provides = d.energyProvides ?? [];
+        const pipType = (provides.length === 1 ? provides[0] : "Colorless") as EnergyType;
+        const special = d.sub === "Special Energy";
+        return (
+          <span key={e.uid} className="inline-flex items-center gap-0.5" title={d.name}>
+            <EnergyPip type={pipType} size={pipSize} />
+            {special && (
+              <span className="text-[10px] font-black" style={{ color: "#7a5b00" }}>
+                {specialFull ? d.name : d.name.replace(" Energy", "")} ★
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function inPlaySummary(ip: InPlay, position: string): string {
+  const d = defOf(ip);
+  const energyNames = ip.energy.map((e) => cardDef(e.cardId).name);
+  return [
+    `${d.name}, ${position}`,
+    `${remainingHp(ip)} of ${maxHp(ip)} HP${ip.damage > 0 ? ` (${ip.damage} damage taken)` : ""}`,
+    ip.energy.length ? `${ip.energy.length} Energy attached: ${energyNames.join(", ")}` : "no Energy attached",
+    ip.statuses.length ? `Special Conditions: ${ip.statuses.join(", ")}` : "",
+    ip.tool ? `Tool: ${cardDef(ip.tool.cardId).name}` : "",
+    d.prize >= 2 ? `worth ${d.prize} Prize cards` : "",
+  ].filter(Boolean).join("; ");
+}
+
+// One selectable Pokémon in play: artwork, position, HP bar, Energy,
+// conditions, Tool, and Prize value — enough to tell two copies of the
+// same Pokémon apart at a glance.
+function InPlayChoiceRow({ opt, selected, onPreview }: {
+  opt: ChoiceOption; selected: boolean; onPreview: () => void;
+}) {
+  const info = opt.inPlay as { ip: InPlay; position: string };
+  const ip = info.ip;
+  const d = defOf(ip);
+  return (
+    <button type="button" aria-label={inPlaySummary(ip, info.position)} aria-pressed={selected}
+      onClick={onPreview}
+      style={{
+        width: "100%", textAlign: "left", cursor: "pointer", padding: 8, flexShrink: 0,
+        display: "flex", gap: 10, alignItems: "flex-start",
+        background: selected ? "linear-gradient(180deg,#fff3b0,#ffe873)" : "linear-gradient(180deg,#fffdf2,#fdf6df)",
+        border: selected ? "4px solid #d90429" : "3px solid #1b2340",
+        borderRadius: 10, boxShadow: selected ? "3px 3px 0 #d90429" : "3px 3px 0 rgba(10,16,40,.4)",
+        color: "#1b2340",
+      }}>
+      <span style={{
+        flex: "0 0 auto", border: "2px solid #1b2340", borderRadius: 8, overflow: "hidden",
+        background: "linear-gradient(180deg,#bfe6f7,#e8f7d8)", lineHeight: 0,
+      }}>
+        <PokemonArt cardId={d.id} size={62} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[15px] font-black leading-tight">{d.name}</span>
+          <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#1b2340", color: "#fdf6df" }}>
+            {info.position}
+          </span>
+          {d.prize >= 2 && (
+            <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#ffd60a", border: "2px solid #1b2340" }}>
+              {d.prize} Prizes
+            </span>
+          )}
+          {opt.sub && (
+            <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#d90429", color: "#fff" }}>
+              {opt.sub}
+            </span>
+          )}
+        </span>
+        <span className="block text-xs font-bold" style={{ color: "#4a4a63" }}>
+          {d.sub}{d.type ? ` · ${d.type}` : ""}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}
+        </span>
+        <span className="mt-1 block"><HpBar ip={ip} /></span>
+        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-black">Energy</span>
+          <AttachedEnergy ip={ip} pipSize={18} specialFull />
+        </span>
+        {(ip.statuses.length > 0 || ip.tool || ip.shield > 0) && (
+          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+            {ip.statuses.map((st) => (
+              <span key={st} className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#9d0208", color: "#fff" }}>{st}</span>
+            ))}
+            {ip.tool && (
+              <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#e8e3d3", border: "2px solid #1b2340" }}>
+                <PixelIcon kind="gear" size={12} /> {cardDef(ip.tool.cardId).name}
+              </span>
+            )}
+            {ip.shield > 0 && (
+              <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#4361ee", color: "#fff" }}>
+                Shield −{ip.shield} damage
+              </span>
+            )}
+          </span>
+        )}
+        {selected && (
+          <span className="mt-1 block text-xs font-black" style={{ color: "#d90429" }}>
+            ✓ Previewing — highlighted on the board. Tap Confirm below to choose it.
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function ChoiceModal({ request, onCancel, onPreview }: {
+  request: ChoiceRequest; onCancel: () => void; onPreview?: (uid: string | null) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const multi = (request.multiCount ?? 1) > 1;
+  // Choosing a Pokémon in play is preview-then-confirm: a click/tap
+  // only highlights it (on the board too), so scrolling or a stray tap
+  // can never commit the wrong copy. Selection is click-only — hover
+  // and keyboard focus never change the preview (focus just shows its
+  // outline; Enter/Space activates like a click).
+  const previewMode = !multi && request.options.some((o) => o.inPlay);
+  const previewRef = useRef(onPreview);
+  previewRef.current = onPreview;
+  useEffect(() => () => previewRef.current?.(null), []);
+  const setPreview = (key: string) => {
+    setPreviewKey(key);
+    const opt = request.options.find((o) => o.key === key);
+    previewRef.current?.(opt?.inPlay?.ip.uid ?? null);
+  };
+  const previewOpt = request.options.find((o) => o.key === previewKey);
+  const toggle = (key: string) => {
+    if (!multi) { request.onPick([key]); return; }
+    setSelected((prev) => prev.includes(key) ? prev.filter((k) => k !== key)
+      : prev.length < (request.multiCount ?? 1) ? [...prev, key] : prev);
+  };
+
+  if (previewMode) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end justify-center"
+        style={{ background: "rgba(10,10,30,.38)" }}
+        role="dialog" aria-modal="true" aria-label={request.title}>
+        <div className="gbc-box flex max-h-[74vh] w-full max-w-2xl flex-col px-4 pt-4 pb-safe"
+          style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+          <div className="mb-1 flex items-start justify-between gap-2">
+            <h2 className="gbc-title text-base leading-snug">{request.title}</h2>
+            {!request.mandatory && (
+              <button type="button" aria-label="Cancel choice" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 36 }} onClick={onCancel}>✕</button>
+            )}
+          </div>
+          <p className="mb-2 text-[13px] font-bold leading-snug">
+            {request.hint ? `${request.hint} ` : ""}
+            Tap a Pokémon to preview it — it highlights on the board so you can check its HP and Energy.
+            Nothing is chosen until you tap Confirm.
+          </p>
+          {request.options.length === 0 && <p className="text-sm font-bold">No valid choices.</p>}
+          <div className="flex min-h-0 flex-col gap-2 overflow-y-auto pr-1 sm:grid sm:grid-cols-2">
+            {request.options.map((opt) => opt.inPlay ? (
+              <InPlayChoiceRow key={opt.key} opt={opt} selected={previewKey === opt.key}
+                onPreview={() => setPreview(opt.key)} />
+            ) : (
+              <button key={opt.key} type="button" aria-label={opt.label} aria-pressed={previewKey === opt.key}
+                onClick={() => setPreview(opt.key)}
+                className="gbc-btn" style={{
+                  textAlign: "left", minHeight: 56, flexShrink: 0,
+                  border: previewKey === opt.key ? "4px solid #d90429" : undefined,
+                  background: previewKey === opt.key ? "linear-gradient(180deg,#fff3b0,#ffe873)" : undefined,
+                }}>
+                {opt.label}
+                {opt.sub && <span className="block text-xs normal-case">{opt.sub}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="mb-3 mt-3 flex gap-2">
+            {!request.mandatory && (
+              <button type="button" className="gbc-btn flex-1" onClick={onCancel}>Cancel</button>
+            )}
+            <button type="button" className="gbc-btn gbc-btn-primary flex-[2] text-base"
+              disabled={!previewOpt}
+              aria-label={previewOpt ? `Confirm ${previewOpt.inPlay ? inPlaySummary(previewOpt.inPlay.ip, previewOpt.inPlay.position) : previewOpt.label}` : "Confirm choice"}
+              onClick={() => previewOpt && request.onPick([previewOpt.key])}>
+              {previewOpt
+                ? `Confirm — ${previewOpt.label}${previewOpt.inPlay ? ` (${previewOpt.inPlay.position})` : ""}`
+                : "Tap a Pokémon above first"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Modal title={request.title} onClose={onCancel} hideClose={request.mandatory}>
+      {request.hint && <p className="mb-2 text-[13px] font-bold leading-snug">{request.hint}</p>}
+      {multi && <p className="mb-2 text-sm font-bold">Choose {request.multiCount} ({selected.length} selected)</p>}
+      {request.options.length === 0 && <p className="text-sm">No valid choices.</p>}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {request.options.map((opt) => (
+          <button key={opt.key} type="button" aria-label={opt.label} aria-pressed={selected.includes(opt.key)}
+            onClick={() => toggle(opt.key)}
+            style={{
+              textAlign: "left", border: selected.includes(opt.key) ? "4px solid #d90429" : "3px solid transparent",
+              borderRadius: 12, padding: 0, background: "transparent", cursor: "pointer",
+            }}>
+            {opt.cardId ? <CardFace cardId={opt.cardId} compact /> : (
+              <span className="gbc-box block p-3">
+                <span className="block font-black">{opt.label}</span>
+                {opt.sub && <span className="block text-xs">{opt.sub}</span>}
+              </span>
+            )}
+            {opt.cardId && opt.sub && <span className="block px-1 text-xs font-bold" style={{ color: "#1b2340" }}>{opt.sub}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 flex gap-2">
+        {!request.mandatory && (
+          <button type="button" className="gbc-btn flex-1" onClick={onCancel}>Cancel</button>
+        )}
+        {multi && (
+          <button type="button" className="gbc-btn gbc-btn-primary flex-[2]"
+            disabled={selected.length !== request.multiCount}
+            onClick={() => request.onPick(selected)}>
+            Confirm choices
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------- Title / Starter ----------------
+
+function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
+  save: Save | null; guest: boolean; loading: boolean; onContinue: () => void; onNew: () => void; onHelp: () => void;
+}) {
+  return (
+    <div className="pt-4">
+      <div className="gbc-screen relative overflow-hidden p-4 text-center sm:p-6">
+        {/* pixel sun + clouds */}
+        <svg viewBox="0 0 320 60" className="pointer-events-none absolute left-0 top-0 w-full" aria-hidden="true" style={{ imageRendering: "pixelated" }}>
+          <circle cx="286" cy="20" r="13" fill="#ffd60a" stroke="#1b2340" strokeWidth="2.5" />
+          <circle cx="286" cy="20" r="8" fill="#ffe873" />
+          <g fill="#ffffff" stroke="#1b2340" strokeWidth="2">
+            <rect x="10" y="16" width="36" height="11" rx="5" /><rect x="20" y="9" width="20" height="11" rx="5" />
+            <rect x="246" y="38" width="34" height="10" rx="5" /><rect x="255" y="32" width="18" height="10" rx="5" />
+          </g>
+        </svg>
+        <div className="gbc-title relative text-xs" style={{ color: "#1b2340" }}>A fan-made prototype</div>
+        <h1 className="gbc-title relative mt-2" style={{ fontSize: "clamp(28px,7vw,46px)", lineHeight: 1.12, color: "#ffd60a", textShadow: "3px 3px 0 #1b2340, -1px -1px 0 #1b2340, 1px -1px 0 #1b2340, -1px 1px 0 #1b2340" }}>
+          Mega Card<br />Clubs
+        </h1>
+        <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
+          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Greninja, Charizard, or Lucario — then walk Card Club Town and duel with today's Mega Evolution Pokémon ex.
+        </p>
+        <div className="relative mt-3 grid grid-cols-3 items-end justify-center gap-1 sm:gap-2">
+          {STARTERS.map((s, i) => {
+            const headlineId = s.deck.find((id) => cardDef(id).name === s.headline) ?? (s.deck[0] as string);
+            return (
+              <div key={s.key} className={i === 1 ? "gbc-bob" : ""}>
+                <div className="flex justify-center">
+                  <PokemonArt cardId={headlineId} size={60} />
+                </div>
+                <div className="mt-1 inline-block rounded-md border-2 border-[#1b2340] bg-[#fdf6df] px-1 text-[10px] font-black leading-tight sm:text-[11px]" style={{ color: "#1b2340" }}>
+                  {s.headline}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="relative mt-2 hidden items-end justify-center gap-3 sm:flex" aria-hidden="true">
+          <PixelTree size={40} />
+          <TrainerSprite character={save?.character || "ace"} size={44} label="" />
+          <PixelTree size={34} apples={false} />
+        </div>
+      </div>
+      {guest && (
+        <p className="gbc-box mt-3 px-3 py-2 text-center text-sm font-bold" role="status">
+          You're playing as a guest with your own save — the owner's collection and deck stay private.
+        </p>
+      )}
+      <div className="mt-3 grid gap-2">
+        {save && (
+          <button type="button" className="gbc-btn gbc-btn-primary text-lg" onClick={onContinue}>
+            <span className="inline-flex items-center gap-2">
+              ▶ Continue{save.playerName ? ` as ${save.playerName}` : ""}
+              {(save.flags.story ?? 6) < 6
+                ? ` — ${objectiveFor(save.flags.story ?? 1).replace("Objective: ", "")}`
+                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}</>}
+            </span>
+          </button>
+        )}
+        <button type="button" className="gbc-btn text-lg" disabled={loading} onClick={onNew}>
+          {loading ? "Loading…" : "New Game"}
+        </button>
+        <button type="button" className="gbc-btn" onClick={onHelp}>How to Play</button>
+      </div>
+      <p className="mt-4 text-center text-xs font-bold text-white/85">
+        Unofficial fan prototype. Every card ships with generated art — Pokémon, Trainers, and Energy, gold chases in gold/rainbow — and every card can take your own art in the Art Studio. No official card scans or sprites are bundled.
+      </p>
+    </div>
+  );
+}
+
+function StarterScreen({ onChoose, busy, onBack, playerName, character }: {
+  onChoose: (key: string) => void; busy: boolean; onBack?: () => void;
+  playerName?: string; character?: string;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const starter = STARTERS.find((s) => s.key === picked);
+  return (
+    <div className="pt-2">
+      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Trainer"} — your very own deck. Three starter decks: Mega Greninja ex, Mega Charizard X ex, or regular Mega Lucario ex. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
+      {character && (
+        <div className="mt-3 flex items-center gap-2">
+          <TrainerSprite character={character} size={40} label="Your trainer" />
+          <span className="gbc-box px-2.5 py-1 text-sm font-black">{playerName || characterById(character).name} · {characterById(character).name}</span>
+        </div>
+      )}
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {STARTERS.map((s) => {
+          const headlineId = s.deck.find((id) => cardDef(id).name === s.headline) ?? (s.deck[0] as string);
+          return (
+            <button key={s.key} type="button" aria-label={`Inspect ${s.name}`}
+              onClick={() => setPicked(s.key)}
+              style={{
+                textAlign: "left", padding: 0, background: "transparent", cursor: "pointer",
+                border: picked === s.key ? "4px solid #ffd60a" : "4px solid transparent", borderRadius: 14,
+              }}>
+              <CardFace cardId={headlineId} />
+              <span className="gbc-box mt-2 block p-3">
+                <span className="gbc-title block text-sm">{s.name}</span>
+                <span className="mt-1 flex items-center gap-1 text-xs font-black"><EnergyPip type={s.type} size={16} /> {s.type} · 60 cards · starter strength</span>
+                <span className="mt-1 block text-xs leading-relaxed">{s.style}</span>
+                <span className="mt-1 block text-xs font-bold">Key cards: {s.keyCards.join(", ")}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex gap-2">
+        {onBack && <button type="button" className="gbc-btn" onClick={onBack}>Back</button>}
+        <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={!starter || busy}
+          onClick={() => starter && onChoose(starter.key)}>
+          {starter ? `Choose the ${starter.name}!` : "Pick a deck above"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
+// ---------------- Character select ----------------
+
+function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm, onSkip, onBack }: {
+  mode: "new" | "existing" | "edit";
+  initialCharacter: string;
+  initialName: string;
+  busy: boolean;
+  onConfirm: (character: string, playerName: string) => void;
+  onSkip?: () => void;
+  onBack: () => void;
+}) {
+  const [picked, setPicked] = useState(initialCharacter);
+  const [name, setName] = useState(initialName);
+  const character = characterById(picked);
+  const displayName = name.trim() || character.name;
+  return (
+    <div className="pt-2">
+      <DialogueBox speaker="Professor" npc="professor" text={
+        mode === "existing"
+          ? "Ah, there you are! A new journey is starting — bedroom, Mom, my tutorial, then your starter deck. First: who are you, exactly? Pick your trainer and name."
+          : mode === "edit"
+            ? "The Lab mirror! New look, new name, same duelist. Your progress doesn't move an inch."
+            : "Welcome to Card Club Town! First things first: who are you? Pick your trainer and tell me your name — then you'll wake up at home, talk to your mom, and come see me for a tutorial duel and your starter deck."
+      } />
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {CHARACTERS.map((c) => (
+          <button key={c.id} type="button" aria-label={`Choose ${c.name}: ${c.tagline}`}
+            aria-pressed={picked === c.id}
+            onClick={() => setPicked(c.id)}
+            style={{
+              textAlign: "center", padding: 10, cursor: "pointer", borderRadius: 14,
+              background: picked === c.id ? "linear-gradient(180deg,#fff3b0,#ffe873)" : "linear-gradient(180deg,#fffdf2,#fdf6df)",
+              border: picked === c.id ? "4px solid #d90429" : "3px solid #1b2340",
+              boxShadow: picked === c.id ? "3px 3px 0 #d90429" : "3px 3px 0 rgba(10,16,40,.4)",
+              color: "#1b2340",
+            }}>
+            <span className="flex items-end justify-center gap-1">
+              <TrainerSprite character={c.id} size={56} label={`${c.name} front`} />
+              <TrainerSprite character={c.id} size={36} dir="left" frame={1} label={`${c.name} walking`} />
+            </span>
+            <span className="gbc-title mt-1 block text-sm">{c.name}</span>
+            <span className="mt-1 block text-[11px] font-bold leading-snug">{c.tagline}</span>
+            {picked === c.id && <span className="mt-1 block text-xs font-black" style={{ color: "#d90429" }}>✓ Selected</span>}
+          </button>
+        ))}
+      </div>
+      <div className="gbc-box mt-4 p-4">
+        <label htmlFor="player-name" className="gbc-title block text-sm">Your name</label>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <TrainerSprite character={picked} size={48} label={`${character.name} preview`} />
+          <input
+            id="player-name"
+            type="text"
+            value={name}
+            maxLength={12}
+            placeholder={character.name}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            className="min-w-[180px] flex-1 rounded-lg px-3 py-2 text-lg font-black"
+            style={{ border: "3px solid #1b2340", background: "#fffdf2", color: "#1b2340" }}
+          />
+        </div>
+        <p className="mt-2 text-sm font-bold">
+          “Hi, I'm {displayName}! {character.tagline}” — you can change both later at the Professor's Lab.
+        </p>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {mode !== "existing" && (
+          <button type="button" className="gbc-btn" onClick={onBack}>Back</button>
+        )}
+        {onSkip && (
+          <button type="button" className="gbc-btn" disabled={busy} onClick={onSkip}>
+            Skip for now (Ace · “Trainer”)
+          </button>
+        )}
+        <button type="button" className="gbc-btn gbc-btn-primary flex-1 text-base" disabled={busy}
+          onClick={() => onConfirm(picked, displayName)}>
+          {mode === "new" ? `That's me — I'm ${displayName}! Wake up at home`
+            : mode === "existing" ? `That's me — I'm ${displayName}! Wake up at home`
+            : `Save — I'm ${displayName}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Building interiors ----------------
+
+// ---------------- Professor's Lab (tutorial intro) ----------------
+
+function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
+  save: Save;
+  onStartTutorial: () => void;
+  onSkipTutorial: () => void;
+  onHelp: () => void;
+  onBack: () => void;
+}) {
+  const name = save.playerName || "Trainer";
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="flask" size={26} /> Professor's Lab
+        </h1>
+        <div className="mt-4">
+          <DialogueBox speaker="Professor" npc="professor"
+            text={`${name}! Your mother said today was the day. Before I hand you a deck of your own, let me teach you how a duel actually works — we'll learn by playing. I'll lend you a simple Fire deck; you bring the enthusiasm.`} />
+        </div>
+        <div className="gbc-box mt-3 p-4">
+          <h2 className="gbc-title text-sm">What the tutorial duel teaches</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
+            <li>The coin toss: who goes first. The first player draws, but can't attack or play a Supporter on turn one — and neither player can evolve on their own first turn (unless a card says so).</li>
+            <li>Setup: 1 Active Pokémon + up to 5 on the Bench, then 6 Prize cards face-down from the top of your own deck.</li>
+            <li>Your turn: draw, Bench Basics, attach 1 Energy, evolve (from your second turn), play Trainers, use Abilities, then attack.</li>
+            <li>Weakness doubles damage — your Fire Pokémon hit my Grass Pokémon for ×2.</li>
+            <li>Prize cards: Knock Out a Pokémon, take Prize card(s) from your face-down stack into your hand (1 regular · 2 ex · 3 Mega). Take all 6 to win — or Knock Out every opposing Pokémon.</li>
+          </ul>
+          <p className="mt-2 text-sm font-bold">
+            After the duel you pick your starter deck: Mega Greninja ex, Mega Charizard X ex, or
+            regular Mega Lucario ex. Returning duelists can skip straight to the pick.
+          </p>
+        </div>
+        <div className="mt-4 grid gap-2">
+          <button type="button" className="gbc-btn gbc-btn-primary text-lg" onClick={onStartTutorial}>
+            <span className="inline-flex items-center gap-2"><PixelIcon kind="swords" size={20} /> Start the tutorial duel</span>
+          </button>
+          <button type="button" className="gbc-btn" onClick={onSkipTutorial}>
+            Skip tutorial — straight to starter deck
+          </button>
+          <div className="flex gap-2">
+            <button type="button" className="gbc-btn flex-1" onClick={onHelp}>How to Play</button>
+            <button type="button" className="gbc-btn flex-1" onClick={onBack}>← Back to town</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HouseScreen({ save, go, onEditCharacter, onBack }: {
+  save: Save; go: (s: Screen) => void; onEditCharacter: () => void; onBack: () => void;
+}) {
+  const [rested, setRested] = useState(false);
+  const cloudStatus = useCloudStatus();
+  const starter = STARTERS.find((st) => st.key === save.starter);
+  const unique = Object.values(save.collection).filter((n) => n > 0).length;
+  const total = Object.values(save.collection).reduce((a, b) => a + b, 0);
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{save.playerName || "Trainer"}'s House</h1>
+        <div className="gbc-box mx-auto mt-4 flex max-w-md flex-wrap items-center gap-4 p-4">
+          <TrainerSprite character={save.character || "ace"} size={76} label="Your trainer" />
+          <div className="min-w-[200px] flex-1">
+            <div className="gbc-title text-base">{save.playerName || "Trainer"}</div>
+            <div className="text-sm font-bold">
+              {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Professor first!" : "Custom deck")}
+              {save.medal ? " · Verdant Medal holder" : ""}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-1 text-[13px] font-black">
+              <span>{save.totalWins} duel wins</span>
+              <span>{save.packsOpened} packs opened</span>
+              <span>{total} cards owned</span>
+              <span>{unique} unique printings</span>
+              <span>vs Fern: {save.memberWins} wins</span>
+              <span>vs Skyler: {save.masterWins} wins</span>
+              <span>{save.currency} Club Coins</span>
+              <span>{save.unopenedPacks} unopened pack{save.unopenedPacks === 1 ? "" : "s"}</span>
+            </div>
+          </div>
+        </div>
+        <p className="mx-auto mt-3 max-w-md text-center text-sm font-bold" style={{ color: "#26330a" }}>
+          Save status: all progress — collection, deck, presets, medal, character, and town position — saves itself as you play.
+          {" "}{cloudStatus.kind === "synced"
+            ? `Cloud save synced ${new Date(cloudStatus.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+            : cloudStatus.kind === "offline"
+              ? "Cloud save offline — playing locally, will sync later."
+              : cloudStatus.kind === "conflict"
+                ? "Cloud save needs your pick (see the prompt)."
+                : "Cloud save connecting…"}
+        </p>
+        {rested && (
+          <div className="mx-auto mt-3 max-w-md">
+            <DialogueBox speaker={save.playerName || "Trainer"} text="A quick rest, a shuffled deck, and the town sounds like booster packs. Fully rested — back to dueling!" />
+          </div>
+        )}
+        <div className="mx-auto mt-4 grid max-w-md gap-2">
+          <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setRested(true)}>Rest a while</button>
+          <button type="button" className="gbc-btn" onClick={onEditCharacter}>Change character / name</button>
+          <div className="flex gap-2">
+            <button type="button" className="gbc-btn flex-1" onClick={() => go("deck")}>Deck Lab</button>
+            <button type="button" className="gbc-btn flex-1" onClick={() => go("collection")}>Collection</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to town</button>
+    </div>
+  );
+}
+
+function ShopScreen({ save, onDuelMilo, onCollection, onPacks, onBuyPack, buyBusy, onBack }: {
+  save: Save; onDuelMilo: () => void; onCollection: () => void; onPacks: () => void;
+  onBuyPack: () => void; buyBusy: boolean; onBack: () => void;
+}) {
+  const miloRewardAt = rewardReadyAt(save, "milo");
+  const miloRewardReady = Date.now() >= miloRewardAt;
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="pack" size={26} /> Card Shop
+        </h1>
+        <div className="mt-3">
+          <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Trainer"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
+        </div>
+        <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="coin" size={20} /> {save.currency} Club Coins</div>
+            <p className="mt-1 text-sm font-bold">
+              Booster pack: {PACK_PRICE} coins · Unopened packs: {save.unopenedPacks}
+              {save.currency < PACK_PRICE ? ` · ${PACK_PRICE - save.currency} more coins to buy one` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < PACK_PRICE || buyBusy}
+              aria-label={`Buy a booster pack for ${PACK_PRICE} Club Coins`} onClick={onBuyPack}>
+              Buy pack · {PACK_PRICE} coins
+            </button>
+            <button type="button" className="gbc-btn" onClick={onPacks}>
+              My Packs ({save.unopenedPacks} unopened)
+            </button>
+          </div>
+        </div>
+        <div className="gbc-box mt-3 p-4">
+          <h2 className="gbc-title text-sm">Booster pack odds (10 cards)</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
+            <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — Pokémon, Trainers, Tools, Stadiums, and Energy.</li>
+            <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, 8% of the time, a gold/rainbow Mega Hyper Rare printing.</li>
+            <li>19 gold chases exist: every Mega ex plus the other ex chases, etched gold on deep rainbow. Gold printings play exactly like their regular versions.</li>
+            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
+            <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40. Rematches inside the cooldown still count as wins.</li>
+          </ul>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <button type="button" className="gbc-btn gbc-btn-primary" onClick={onDuelMilo}>
+            {miloRewardReady
+              ? `Duel Milo — win a pack + ${REWARD_COINS.milo} coins`
+              : `Duel Milo (reward back ${formatWait(miloRewardAt)})`}
+          </button>
+          <button type="button" className="gbc-btn" onClick={onCollection}>Browse my collection</button>
+        </div>
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to town</button>
+    </div>
+  );
+}
+
+// ---------------- Packs inventory ----------------
+
+function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollection, onBack }: {
+  save: Save; onOpenPack: () => void; openBusy: boolean;
+  onBuyPack: () => void; buyBusy: boolean; onCollection: () => void; onBack: () => void;
+}) {
+  const n = save.unopenedPacks;
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="pack" size={26} /> My Packs
+        </h1>
+        <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
+          Every booster pack you win, get gifted, or buy lands here unopened — open them whenever you're ready.
+        </p>
+        <div className="gbc-box mx-auto mt-4 max-w-md p-4 text-center">
+          <div className="flex items-end justify-center gap-1" aria-hidden="true">
+            {Array.from({ length: Math.min(Math.max(n, 1), 5) }).map((_, i) => (
+              <span key={i} style={{ opacity: n === 0 ? 0.35 : 1, transform: `rotate(${(i - 2) * 4}deg)` }}>
+                <BoosterPackArt size={64} />
+              </span>
+            ))}
+          </div>
+          <div className="gbc-title mt-2 text-lg" role="status">
+            {n} unopened booster pack{n === 1 ? "" : "s"}
+          </div>
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-sm font-black">
+            <PixelIcon kind="coin" size={18} /> {save.currency} Club Coins · pack price {PACK_PRICE}
+          </p>
+          <p className="mt-1 text-[13px] font-bold">
+            {save.packsOpened} pack{save.packsOpened === 1 ? "" : "s"} opened so far.
+            {n === 0 ? " Win a duel against Milo, Fern, or Skyler — or buy a pack with coins." : " The last slot can hide an Ultra Rare — or a gold chase (8%)!"}
+          </p>
+          <div className="mt-3 grid gap-2">
+            <button type="button" className="gbc-btn gbc-btn-primary text-base" disabled={n < 1 || openBusy}
+              aria-label="Open a booster pack" onClick={onOpenPack}>
+              {openBusy ? "Opening…" : n < 1 ? "No packs to open" : `Open a booster pack (${n} unopened)`}
+            </button>
+            <button type="button" className="gbc-btn" disabled={save.currency < PACK_PRICE || buyBusy}
+              aria-label={`Buy a booster pack for ${PACK_PRICE} Club Coins`} onClick={onBuyPack}>
+              Buy a pack · {PACK_PRICE} coins{save.currency < PACK_PRICE ? ` (need ${PACK_PRICE - save.currency} more)` : ""}
+            </button>
+            <button type="button" className="gbc-btn" onClick={onCollection}>
+              Sell spare cards in Collection
+            </button>
+          </div>
+        </div>
+        <div className="gbc-box mx-auto mt-3 max-w-md p-3 text-[13px] font-bold leading-relaxed">
+          <span className="gbc-title block text-xs">How coins work</span>
+          Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
+          Ultra Rare 30 · Gold Chase 150), and win duels for a pack + coins — Milo 5, Fern 15,
+          Skyler 40, once per opponent per 24 hours. Coins only buy booster packs.
+        </div>
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
+    </div>
+  );
+}
+
+function CenterScreen({ save, go, onBack }: {
+  save: Save; go: (s: Screen) => void; onBack: () => void;
+}) {
+  const unique = Object.values(save.collection).filter((n) => n > 0).length;
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>Card Center</h1>
+        <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
+          Everything your cards need, {save.playerName || "Trainer"} — three counters, one roof.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="gbc-box p-3 text-center">
+            <div className="flex justify-center"><PixelIcon kind="book" size={34} /></div>
+            <div className="gbc-title mt-1 text-sm">Collection</div>
+            <p className="text-xs font-bold">{unique} of {CARDS.length} printings found</p>
+            <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("collection")}>Open binder</button>
+          </div>
+          <div className="gbc-box p-3 text-center">
+            <div className="flex justify-center"><PixelIcon kind="cards" size={34} /></div>
+            <div className="gbc-title mt-1 text-sm">Deck Lab</div>
+            <p className="text-xs font-bold">Edit your 60, presets &amp; deck codes</p>
+            <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("deck")}>Build deck</button>
+          </div>
+          <div className="gbc-box p-3 text-center">
+            <div className="flex justify-center"><PixelIcon kind="pack" size={34} /></div>
+            <div className="gbc-title mt-1 text-sm">My Packs</div>
+            <p className="text-xs font-bold">{save.unopenedPacks} unopened · {save.currency} Club Coins</p>
+            <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("packs")}>Open packs</button>
+          </div>
+          <div className="gbc-box p-3 text-center">
+            <div className="flex justify-center"><PixelIcon kind="sparkle" size={34} /></div>
+            <div className="gbc-title mt-1 text-sm">Art Studio</div>
+            <p className="text-xs font-bold">Your own art on any card printing</p>
+            <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("art")}>Make art</button>
+          </div>
+        </div>
+        {save.presets[LUCARIO_Z_PRESET_NAME] && (save.collection["mega-lucario-z-ex"] ?? 0) > 0 && (
+          <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff6f3" }}>
+            <PokemonArt cardId="mega-lucario-z-ex" size={64} />
+            <div className="min-w-[200px] flex-1">
+              <div className="gbc-title text-sm">Flowing Fists preview: Mega Lucario Z ex</div>
+              <p className="text-sm font-bold">
+                Aura Seeker fetches a Supporter every turn from the Active Spot, and Dancing Fist hits
+                Pokémon ex for 240. Load the “Aura Seeker” preset in the Deck Lab — your active deck
+                stays as-is until you save.
+              </p>
+            </div>
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Lab</button>
+          </div>
+        )}
+        {save.presets["Mega Greninja"] && (save.collection["mega-greninja-ex"] ?? 0) > 0 && (
+          <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff3fb" }}>
+            <PokemonArt cardId="mega-greninja-ex" size={64} />
+            <div className="min-w-[200px] flex-1">
+              <div className="gbc-title text-sm">Mortal Shuriken Deck</div>
+              <p className="text-sm font-bold">
+                Mega Greninja ex + Mega Starmie ex. Load the preset in the Deck Lab and save to make
+                it your active deck.
+              </p>
+            </div>
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Lab</button>
+          </div>
+        )}
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to town</button>
+    </div>
+  );
+}
+
+// ---------------- Club ----------------
+
+function ClubScreen({ save, onDuel, onPacks, onBack }: { save: Save; onDuel: (o: DuelOpponentKey) => void; onPacks: () => void; onBack: () => void }) {
+  const [talking, setTalking] = useState<OpponentKey>("member");
+  const masterUnlocked = save.memberWins > 0;
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}><PixelIcon kind="leaf" size={26} /> Verdant Club</h1>
+        <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
+          Win a duel, earn a booster pack + Club Coins into your Packs (once per opponent per 24 hours).
+          Beat the Master for the Verdant Medal.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
+            My Packs ({save.unopenedPacks} unopened)
+          </button>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {(["member", "master"] as DuelOpponentKey[]).map((key) => {
+            const opp = OPPONENTS[key];
+            const locked = key === "master" && !masterUnlocked;
+            const wins = key === "member" ? save.memberWins : save.masterWins;
+            const rewardAt = rewardReadyAt(save, key);
+            const rewardReady = Date.now() >= rewardAt;
+            return (
+              <div key={key} className="gbc-box p-3" style={{ opacity: locked ? 0.75 : 1 }}>
+                <div className="flex items-center gap-3">
+                  <NpcSprite kind={key === "member" ? "fern" : "skyler"} size={52} label={`${opp.name} sprite`} />
+                  <div>
+                    <div className="gbc-title text-sm">{opp.name}</div>
+                    <div className="flex items-center gap-1 text-xs font-black">{opp.title}{key === "master" && save.medal && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
+                    <div className="text-xs font-bold">Your wins vs them: {wins}</div>
+                    <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
+                      {rewardReady
+                        ? `Win reward ready: pack + ${REWARD_COINS[key]} coins`
+                        : `Next win reward ${formatWait(rewardAt)} (rematch any time)`}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="gbc-btn flex-1" aria-label={`Talk to ${opp.name}`} onClick={() => setTalking(key)}>Talk</button>
+                  <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={locked}
+                    aria-label={`Duel ${opp.name}`} onClick={() => onDuel(key)}>
+                    {locked
+                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> Locked</span>
+                      : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
+                  </button>
+                </div>
+                {locked && <p className="mt-2 text-xs font-bold">Beat Fern first to challenge the Master.</p>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-3">
+        <DialogueBox speaker={OPPONENTS[talking].name} npc={OPPONENTS[talking].npc}
+          text={talking === "master"
+            ? save.medal
+              ? `The medal holder returns! ${save.playerName || "Trainer"}, my win reward (pack + ${REWARD_COINS.master} coins) pays again ${Date.now() >= rewardReadyAt(save, "master") ? "right now" : formatWait(rewardReadyAt(save, "master"))}. The sky never gets boring.`
+              : !masterUnlocked
+                ? "Fern first, challenger. Beat my Club Member and the Verdant Medal duel is yours to attempt."
+                : OPPONENTS.master.pre
+            : save.memberWins > 0
+              ? `Back for more, ${save.playerName || "Trainer"}? Skyler's unlocked upstairs if you want the medal — and my win reward (pack + ${REWARD_COINS.member} coins) pays again ${Date.now() >= rewardReadyAt(save, "member") ? "right now" : formatWait(rewardReadyAt(save, "member"))}.`
+              : OPPONENTS.member.pre} />
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to town</button>
+    </div>
+  );
+}
+
+// ---------------- Booster ----------------
+
+function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
+  pack: PendingPack; onDone: () => void; onViewCollection: () => void; playerName?: string;
+}) {
+  const cards = pack.cards;
+  const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
+  const allFlipped = flipped.every(Boolean);
+  const best = cards.map(cardDef).sort((a, b) => {
+    const rank = (r: CardDef["rarity"]) => ["Common", "Uncommon", "Rare", "Ultra Rare", "Mega Hyper Rare"].indexOf(r);
+    return rank(b.rarity) - rank(a.rarity);
+  })[0];
+  const packCounts: Record<string, number> = {};
+  for (const id of cards) packCounts[id] = (packCounts[id] ?? 0) + 1;
+  const newCount = Object.keys(packCounts).filter((id) => !(pack.ownedBefore[id] ?? 0)).length;
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4 text-center">
+        <div className="flex justify-center"><BoosterPackArt size={76} /></div>
+        <h1 className="gbc-title mt-1 text-xl" style={{ color: "#1b2340" }}>{pack.source}!</h1>
+        <p className="text-sm font-bold" style={{ color: "#26330a" }}>
+          {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
+          The last slot can hide an Ultra Rare — or a gold Mega Hyper Rare!
+        </p>
+        <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
+          ✓ Added to your collection{newCount > 0 ? ` · ${newCount} new printing${newCount === 1 ? "" : "s"}!` : " · all duplicates — deck-building fuel!"}
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {cards.map((cardId, i) => {
+            const before = pack.ownedBefore[cardId] ?? 0;
+            const after = before + (packCounts[cardId] ?? 0);
+            const isNew = before === 0;
+            return (
+              <button key={i} type="button"
+                aria-label={flipped[i] ? `${cardDef(cardId).name}${isNew ? ", new" : ""}, owned ${after}` : `Reveal card ${i + 1}`}
+                onClick={() => setFlipped((f) => f.map((v, j) => (j === i ? true : v)))}
+                style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", minHeight: 150 }}>
+                {flipped[i] ? (
+                  <div className="gbc-flip h-full">
+                    <CardFace cardId={cardId} compact owned={after} />
+                    <span className="mt-1 block text-[11px] font-black" style={{ color: isNew ? "#c1121f" : "#26330a" }}>
+                      {isNew ? "★ NEW! " : ""}Owned ×{after}{before > 0 ? ` (was ×${before})` : ""}
+                    </span>
+                  </div>
+                ) : (
+                  <div style={{
+                    height: "100%", minHeight: 150, borderRadius: 10, border: "3px solid #1b2340",
+                    background: "radial-gradient(rgba(255,255,255,.25) 1.2px, transparent 1.8px) 0 0 / 10px 10px, linear-gradient(160deg,#4361ee,#7b2ff7 55%,#3a0ca3)",
+                    display: "flex", flexDirection: "column", gap: 4, alignItems: "center", justifyContent: "center",
+                    color: "#ffd60a", fontWeight: 900, fontSize: 13, boxShadow: "3px 3px 0 rgba(10,16,40,.4)",
+                  }}>
+                    <PixelIcon kind="ball" size={40} />
+                    TAP TO REVEAL
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {allFlipped && best && (
+          <p className="mt-3 font-black" style={{ color: "#1a1c2c" }}>
+            Best pull: {best.name} ({best.rarity}){best.rarity === "Mega Hyper Rare" ? " — GOLD CHASE!" : ""}
+          </p>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!allFlipped && (
+          <button type="button" className="gbc-btn flex-1" onClick={() => setFlipped(cards.map(() => true))}>Flip all</button>
+        )}
+        <button type="button" className="gbc-btn flex-1" disabled={!allFlipped} onClick={onViewCollection}>
+          View in collection
+        </button>
+        <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={!allFlipped} onClick={onDone}>
+          Done — cards are in my collection
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Battle ----------------
+
+function HpBar({ ip }: { ip: InPlay }) {
+  const max = maxHp(ip);
+  const left = remainingHp(ip);
+  const pct = Math.max(0, Math.min(100, (left / max) * 100));
+  const color = pct > 50 ? "#2d9d4e" : pct > 25 ? "#f2c418" : "#d90429";
+  return (
+    <div>
+      <div style={{ height: 10, border: "2px solid #1a1c2c", borderRadius: 5, background: "#f8f7ee", overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: color, transition: "width .4s" }} />
+      </div>
+      <div className="text-[11px] font-black leading-tight">{left}/{max} HP</div>
+      {ip.damage > 0 && <div className="text-[11px] font-black leading-tight" style={{ color: "#9d0208" }}>{ip.damage} dmg taken</div>}
+    </div>
+  );
+}
+
+function InPlayView({ ip, size, onClick, label, position, highlighted = false, abilityReady = false }: {
+  ip: InPlay; size: number; onClick?: () => void; label: string;
+  position?: string; highlighted?: boolean; abilityReady?: boolean;
+}) {
+  const d = defOf(ip);
+  return (
+    <button type="button" data-inplay-uid={ip.uid}
+      aria-label={`${label}${position ? `, ${position}` : ""}; ${inPlaySummary(ip, position ?? "in play")}`}
+      onClick={onClick}
+      style={{
+        background: highlighted ? "rgba(255,214,10,.45)" : "transparent",
+        border: highlighted ? "4px solid #d90429" : "4px solid transparent",
+        borderRadius: 12,
+        padding: 2, cursor: onClick ? "pointer" : "default",
+        width: size >= 80 ? size + 38 : size + 50, flex: "0 0 auto", textAlign: "center",
+        transform: highlighted ? "scale(1.06)" : undefined,
+        boxShadow: highlighted ? "0 0 0 3px #ffd60a, 4px 4px 0 rgba(10,16,40,.45)" : undefined,
+        position: "relative", zIndex: highlighted ? 2 : undefined,
+        transition: "transform .15s, background .15s",
+      }}>
+      {highlighted && (
+        <span className="gbc-blink block text-[11px] font-black" style={{ color: "#d90429" }}>▼ SELECTED ▼</span>
+      )}
+      <span className="relative flex justify-center">
+        <span aria-hidden="true" style={{
+          position: "absolute", bottom: 1, width: size * 0.78, height: Math.max(6, size * 0.13),
+          borderRadius: "50%", background: "rgba(20,60,30,.35)",
+        }} />
+        <span className="relative">
+          <PokemonArt cardId={d.id} size={size} backdrop={false} />
+        </span>
+      </span>
+      <span className="hp-plate mt-0.5 block px-1.5 py-1">
+        {position && (
+          <span className="mb-0.5 inline-block rounded px-1 text-[10px] font-black leading-tight"
+            style={{ background: highlighted ? "#d90429" : "#1b2340", color: "#fdf6df" }}>
+            {position.replace("Your ", "").replace("Opponent's ", "")}{d.prize >= 2 ? ` · ${d.prize} Prizes` : ""}
+          </span>
+        )}
+        <span className="block font-black leading-tight" style={{ overflowWrap: "break-word", fontSize: size >= 80 ? 11 : 10 }}>{d.name}</span>
+        <HpBar ip={ip} />
+        <span className="mt-0.5 flex flex-wrap items-center justify-center gap-0.5">
+          <AttachedEnergy ip={ip} pipSize={14} emptyLabel="No Energy" />
+          {ip.tool && (
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-black" title={cardDef(ip.tool.cardId).name}>
+              <PixelIcon kind="gear" size={12} />{cardDef(ip.tool.cardId).name}
+            </span>
+          )}
+        </span>
+        {d.ability && (
+          <span className="mt-0.5 block text-[10px] font-black" style={{
+            color: abilityReady ? "#fff" : "#c1121f",
+            background: abilityReady ? "#c1121f" : "rgba(193,18,31,.12)",
+            border: "2px solid #c1121f", borderRadius: 5, padding: "0 3px", lineHeight: 1.25,
+          }}>
+            ★ {d.ability.name}{abilityReady ? " — ready!" : ""}
+          </span>
+        )}
+        {d.tera && <span className="block text-[10px] font-black" style={{ color: "#4361ee" }}>Tera</span>}
+        {ip.statuses.length > 0 && (
+          <span className="block text-[10px] font-black" style={{ color: "#9d0208" }}>{ip.statuses.join(" · ")}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+// Face-down Prize stack: 6 cards set aside from the top of that
+// player's own deck at setup. Taken Prizes flip face-up into hand.
+function PrizeStack({ left, label }: { left: number; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5" title={`${label}: ${left} of 6 Prize cards left`}>
+      <span aria-label={`${label}: ${left} Prize cards left`} className="inline-flex gap-0.5">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <span key={i} style={{
+            width: 13, height: 18, borderRadius: 2, border: "2px solid #1a1c2c",
+            background: i < left
+              ? "radial-gradient(rgba(255,255,255,.35) 1px, transparent 1.6px) 0 0 / 6px 6px, linear-gradient(160deg,#4361ee,#7b2ff7)"
+              : "rgba(255,255,255,.3)",
+            boxShadow: i < left ? "1px 1px 0 rgba(10,16,40,.4)" : undefined,
+          }} />
+        ))}
+      </span>
+      <span className="text-[11px] font-black">{left}/6 Prizes</span>
+    </span>
+  );
+}
+
+function BattleScreen({ game, setGame, opponent, origin, playerName, character, lastReward, unopenedPacks, tutorial = false, onOpenPacks, onTutorialFinish, onTutorialRetry, onExit, onForfeit }: {
+  game: Game;
+  setGame: (g: Game | null) => void;
+  opponent: OpponentKey;
+  origin: "club" | "town" | "lab";
+  playerName: string;
+  character: string;
+  lastReward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null;
+  unopenedPacks: number;
+  tutorial?: boolean;
+  onOpenPacks: () => void;
+  onTutorialFinish?: () => void;
+  onTutorialRetry?: () => void;
+  onExit: () => void;
+  onForfeit: () => void;
+}) {
+  const [choice, setChoice] = useState<ChoiceRequest | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "hand" | "own" | "opp"; uid: string } | null>(null);
+  const [setupActive, setSetupActive] = useState<string | null>(null);
+  const [setupBench, setSetupBench] = useState<string[]>([]);
+  const [showLog, setShowLog] = useState(false);
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
+  const [highlightUid, setHighlightUid] = useState<string | null>(null);
+  const [dismissedTips, setDismissedTips] = useState<string[]>([]);
+  const [dismissedPrizeSeq, setDismissedPrizeSeq] = useState(0);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  const me = game.players[0];
+  const opp = game.players[1];
+  const myTurn = game.phase === "main" && game.turn === 0;
+  // Turn counter: each player's own turns count up (your Turn 1,
+  // their Turn 1, your Turn 2…). turnCount is global half-turns.
+  const ownTurn = Math.ceil(game.turnCount / 2);
+  const turnLabel = game.phase === "over" ? `Duel over · Turn ${ownTurn}`
+    : game.turn === 0 ? `Turn ${ownTurn} — Your turn`
+    : `Turn ${ownTurn} — ${opp.name}'s turn`;
+  const firstTurnHint = game.phase !== "main" ? ""
+    : game.turnCount === 1 ? "Turn 1: first player can't attack, play a Supporter, or evolve"
+    : game.turnCount === 2 ? "Turn 1: no evolving on your first turn (attacking is fine)"
+    : "";
+  const oppInfo = OPPONENTS[opponent];
+
+  // AI driver: step the opponent (or its promotion) on a timer.
+  useEffect(() => {
+    const aiActs = (game.phase === "main" && game.turn === 1) ||
+      (game.phase === "promote" && game.promoteQueue.includes(1) && !game.promoteQueue.includes(0));
+    if (!aiActs) return;
+    const t = setTimeout(() => setGame(aiStep(game)), 750);
+    return () => clearTimeout(t);
+  }, [game, setGame]);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+  }, [game.log.length, showLog]);
+
+  const ask = (req: ChoiceRequest) => { setSheet(null); setChoice(req); };
+  const ownInPlay = [...(me.active ? [me.active] : []), ...me.bench];
+  // Where a Pokémon sits, in words — the label that tells two copies of
+  // the same Pokémon apart in every selection menu and on the board.
+  const positionOf = (ip: InPlay): string => {
+    if (me.active?.uid === ip.uid) return "Your Active";
+    const mi = me.bench.findIndex((b) => b.uid === ip.uid);
+    if (mi >= 0) return `Your Bench ${mi + 1}`;
+    if (opp.active?.uid === ip.uid) return "Opponent's Active";
+    const oi = opp.bench.findIndex((b) => b.uid === ip.uid);
+    if (oi >= 0) return `Opponent's Bench ${oi + 1}`;
+    return "In play";
+  };
+  const inPlayOptions = (list: InPlay[], sub?: (ip: InPlay) => string | undefined): ChoiceOption[] =>
+    list.map((ip) => ({
+      key: ip.uid, label: nameOf(ip), cardId: defOf(ip).id, sub: sub?.(ip),
+      inPlay: { ip, position: positionOf(ip) },
+    }));
+  // Previewing a choice option highlights that exact Pokémon on the
+  // board; scroll it into the strip above the choice sheet if needed.
+  const handlePreview = (uid: string | null) => {
+    setHighlightUid(uid);
+    if (!uid) return;
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-inplay-uid="${uid}"]`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > window.innerHeight * 0.3 || r.top < 8) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      }
+    });
+  };
+
+  // ----- choice flows -----
+  const searchOptions = (predicate: (d: CardDef) => boolean, alreadyPicked: string[] = []): ChoiceOption[] => {
+    const counts = new Map<string, number>();
+    for (const c of me.deck) {
+      if (predicate(cardDef(c.cardId))) counts.set(c.cardId, (counts.get(c.cardId) ?? 0) + 1);
+    }
+    const opts: ChoiceOption[] = [];
+    for (const [cardId, inDeck] of counts) {
+      const picked = alreadyPicked.filter((id) => id === cardId).length;
+      const left = inDeck - picked;
+      if (left <= 0) continue;
+      opts.push({
+        key: cardId, label: cardDef(cardId).name, cardId,
+        sub: `×${left} in deck${picked ? ` · ${picked} chosen` : ""}`,
+      });
+    }
+    return opts;
+  };
+
+  // Sequential "up to N" picker: choose one card at a time (click to
+  // choose, copies in deck respected), or stop early with Done. Used
+  // for every multi-card search so the PLAYER picks — Call for
+  // Family, Buddy-Buddy Poffin, Earthen Vessel, Gather Strength,
+  // Summoning Jutsu, and discard recovery.
+  const askPicks = (cfg: {
+    title: string;
+    max: number;
+    options: (picks: string[]) => ChoiceOption[];
+    onDone: (picks: string[]) => void;
+  }) => {
+    const picks: string[] = [];
+    const step = () => {
+      if (picks.length >= cfg.max) { cfg.onDone(picks); return; }
+      const opts = cfg.options(picks);
+      ask({
+        title: `${cfg.title} (${picks.length}/${cfg.max} chosen)`,
+        hint: picks.length
+          ? `Chosen so far: ${picks.map((k) => {
+              const opt = opts.find((o) => o.key === k);
+              return opt?.label ?? cardDef(k).name;
+            }).join(", ")}. Pick another, or Done.`
+          : "Tap a card to choose it. You may choose fewer than the max.",
+        options: [
+          ...opts,
+          { key: "__done", label: picks.length ? "Done — that's my pick" : "Choose none" },
+        ],
+        onPick: ([k]) => {
+          if (!k || k === "__done") { setChoice(null); cfg.onDone(picks); return; }
+          picks.push(k);
+          step();
+        },
+      });
+    };
+    step();
+  };
+
+  const playTrainerFlow = (card: Inst) => {
+    const def = cardDef(card.cardId);
+    const needs = trainerNeedsChoice(def);
+    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(playTrainer(game, 0, card.uid, ch)); };
+    const withDiscard = (ch: Choice) => {
+      const e = def.trainerEffect;
+      const cost = e && "discardCost" in e ? (e.discardCost ?? 0) : 0;
+      if (cost <= 0) { finish(ch); return; }
+      ask({
+        title: `${def.name}: discard ${cost} card(s)`,
+        options: me.hand.filter((c) => c.uid !== card.uid)
+          .map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+        multiCount: cost,
+        onPick: (keys) => finish({ ...ch, discardUids: keys }),
+      });
+    };
+    if (needs === "targetOwn") {
+      const targets = def.sub === "Tool" ? ownInPlay.filter((ip) => !ip.tool)
+        : def.trainerEffect?.kind === "healPokemon" ? ownInPlay.filter((ip) => ip.damage > 0)
+        : me.bench;
+      const title = def.sub === "Tool" ? `Attach ${def.name} to which of your Pokémon?`
+        : def.trainerEffect?.kind === "healPokemon" ? `${def.name}: heal which of your Pokémon?`
+        : `${def.name}: switch your Active with which Benched Pokémon?`;
+      ask({ title, options: inPlayOptions(targets), onPick: ([k]) => withDiscard({ targetUid: k }) });
+    } else if (needs === "targetOpponentBench") {
+      ask({
+        title: `${def.name} — choose an opponent's Benched Pokémon to switch into the Active Spot`,
+        options: inPlayOptions(opp.bench),
+        onPick: ([k]) => {
+          if (def.trainerEffect?.kind === "gustAndSwitch" && me.bench.length > 0) {
+            ask({
+              title: "Prime Catcher — now switch your Active with which of your Benched Pokémon?",
+              options: inPlayOptions(me.bench),
+              onPick: ([own]) => withDiscard({ targetUid: k, secondaryUid: own }),
+            });
+          } else withDiscard({ targetUid: k });
+        },
+      });
+    } else if (needs === "search") {
+      const e = def.trainerEffect;
+      const predicate = e?.kind === "searchPokemon"
+        ? (d: CardDef) => d.category === "Pokemon" && (
+            e.filter === "any" ? true
+            : e.filter === "basic" ? d.sub === "Basic"
+            : e.filter === "noRuleBox" ? d.prize === 1
+            : d.sub !== "Basic")
+        : (d: CardDef) => d.category === "Trainer" && (d.sub === "Item" || d.sub === "Tool");
+      ask({
+        title: `${def.name}: search your deck`,
+        options: searchOptions(predicate),
+        onPick: ([k]) => withDiscard({ cardId: k }),
+      });
+    } else if (needs === "searchBasicsBench") {
+      const e = def.trainerEffect;
+      const maxHp = e?.kind === "searchBasicsBench" ? e.maxHp : 70;
+      const max = Math.min(e?.kind === "searchBasicsBench" ? e.n : 2, 5 - me.bench.length);
+      askPicks({
+        title: `${def.name}: choose Basic Pokémon (${maxHp} HP or less) for your Bench`,
+        max: Math.max(max, 0),
+        options: (picks) => searchOptions(
+          (d) => d.category === "Pokemon" && d.sub === "Basic" && (d.hp ?? 0) <= maxHp, picks),
+        onDone: (picks) => withDiscard({ cardIds: picks }),
+      });
+    } else if (needs === "searchEnergy") {
+      const e = def.trainerEffect;
+      askPicks({
+        title: `${def.name}: choose Basic Energy cards`,
+        max: e?.kind === "searchEnergy" ? e.n : 2,
+        options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
+        onDone: (picks) => withDiscard({ cardIds: picks }),
+      });
+    } else if (needs === "recover") {
+      const e = def.trainerEffect;
+      const eligible = (c: Inst) => e?.kind === "energyFromDiscard"
+        ? cardDef(c.cardId).sub === "Basic Energy"
+        : cardDef(c.cardId).category === "Pokemon" || cardDef(c.cardId).sub === "Basic Energy";
+      askPicks({
+        title: e?.kind === "recoverFromDiscard" && e.mode === "shuffleDeck"
+          ? `${def.name}: choose cards to shuffle into your deck`
+          : `${def.name}: choose a card to put into your hand`,
+        max: e && "n" in e ? e.n : 1,
+        options: (picks) => me.discard
+          .filter((c) => eligible(c) && !picks.includes(c.uid))
+          .map((c) => ({
+            key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in your discard pile",
+          })),
+        onDone: (picks) => withDiscard({ recoverUids: picks }),
+      });
+    } else if (needs === "rareCandy") {
+      const targets = rareCandyTargets(game, 0);
+      ask({
+        title: "Rare Candy: evolve which Basic?",
+        options: targets.map((t) => ({
+          key: t.basic.uid, label: nameOf(t.basic), cardId: defOf(t.basic).id,
+          sub: `→ ${cardDef(t.stage2.cardId).name}`,
+          inPlay: { ip: t.basic, position: positionOf(t.basic) },
+        })),
+        onPick: ([k]) => {
+          const t = targets.find((x) => x.basic.uid === k);
+          finish({ targetUid: k, secondaryUid: t?.stage2.uid });
+        },
+      });
+    } else {
+      withDiscard({});
+    }
+  };
+
+  const attackFlow = (attackIndex: number) => {
+    if (!me.active) return;
+    const attack = defOf(me.active).attacks[attackIndex];
+    if (!attack) return;
+    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(doAttack(game, 0, attackIndex, ch)); };
+    const effects = attack.effects ?? [];
+    const discardEffect = effects.find((e) => e.kind === "discardEnergyForDamage" || e.kind === "discardSelfEnergyForDamage");
+    const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
+    const needsBenchTarget = effects.some((e) => e.kind === "benchDamage" || e.kind === "countersBench" || e.kind === "gust") && opp.bench.length > 0;
+    const needsAnyTarget = effects.some((e) => e.kind === "damageAnyOpponent");
+    const needsTwoTargets = effects.some((e) => e.kind === "damageTwoOpponent");
+    const needsSearch = effects.some((e) => e.kind === "searchAnyCard");
+    const needsOwnBench = effects.some((e) => e.kind === "attachGrassHealBench" || e.kind === "moveEnergySelfToBench") && me.bench.length > 0;
+    const bonusEffect = effects.find((e) => e.kind === "returnEnergyForBonus");
+    const summonEffect = effects.find((e) => e.kind === "searchPokemonToHand");
+    const benchSearchEffect = effects.find((e) => e.kind === "searchBenchBasics");
+    const energySearchEffect = effects.find((e) => e.kind === "searchEnergyToHand");
+    const stepOwnBench = (ch: Choice) => {
+      if (needsOwnBench) {
+        ask({
+          title: `${attack.name}: choose 1 of your Benched Pokémon`,
+          options: inPlayOptions(me.bench),
+          onPick: ([k]) => finish({ ...ch, targetUid: ch.targetUid ?? k, secondaryUid: k }),
+        });
+      } else finish(ch);
+    };
+    const stepSearch = (ch: Choice) => {
+      if (needsSearch) {
+        ask({
+          title: `${attack.name}: search your deck (optional)`,
+          options: [...searchOptions(() => true), { key: "__skip", label: "Don't search" }],
+          onPick: ([k]) => stepOwnBench({ ...ch, cardId: k === "__skip" ? undefined : k }),
+        });
+      } else stepOwnBench(ch);
+    };
+    const stepTargets = (ch: Choice) => {
+      if (needsTwoTargets) {
+        ask({
+          title: `${attack.name}: choose the first target (120 damage)`,
+          options: inPlayOptions(oppInPlay),
+          onPick: ([k]) => ask({
+            title: `${attack.name}: choose the second target`,
+            options: inPlayOptions(oppInPlay.filter((x) => x.uid !== k)),
+            onPick: ([k2]) => stepSearch({ ...ch, targetUid: k, secondaryUid: k2 }),
+          }),
+        });
+      } else if (needsAnyTarget) {
+        ask({
+          title: `${attack.name}: choose a target`,
+          options: inPlayOptions(oppInPlay),
+          onPick: ([k]) => stepSearch({ ...ch, targetUid: k }),
+        });
+      } else if (needsBenchTarget) {
+        ask({
+          title: `${attack.name}: choose a Benched target`,
+          options: inPlayOptions(opp.bench),
+          onPick: ([k]) => stepSearch({ ...ch, targetUid: k }),
+        });
+      } else stepSearch(ch);
+    };
+    const stepBonus = (ch: Choice) => {
+      if (bonusEffect && me.active?.energy.some((en) => (cardDef(en.cardId).energyProvides ?? []).includes(bonusEffect.energy))) {
+        ask({
+          title: `${attack.name}: return a ${bonusEffect.energy} Energy to hand for +${bonusEffect.bonus} damage?`,
+          options: [
+            { key: "1", label: `Yes — ${attack.damage + bonusEffect.bonus} damage`, sub: "Energy goes back to your hand" },
+            { key: "0", label: `No — ${attack.damage} damage`, sub: "Keep Energy attached" },
+          ],
+          onPick: ([k]) => stepTargets({ ...ch, count: Number(k) }),
+        });
+      } else if (benchSearchEffect) {
+        // Call for Family (Mantine / Electabuzz): YOU choose which
+        // Basics come out of your deck, up to Bench space.
+        const max = Math.min(benchSearchEffect.n, 5 - me.bench.length);
+        askPicks({
+          title: `${attack.name}: choose Basic Pokémon for your Bench`,
+          max: Math.max(max, 0),
+          options: (picks) => searchOptions(
+            (d) => d.category === "Pokemon" && d.sub === "Basic" &&
+              (!benchSearchEffect.name || d.name === benchSearchEffect.name), picks),
+          onDone: (picks) => finish({ ...ch, cardIds: picks }),
+        });
+      } else if (energySearchEffect) {
+        askPicks({
+          title: `${attack.name}: choose Basic Energy cards`,
+          max: energySearchEffect.n,
+          options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
+          onDone: (picks) => finish({ ...ch, cardIds: picks }),
+        });
+      } else if (summonEffect) {
+        askPicks({
+          title: `${attack.name}: choose Pokémon to put into your hand`,
+          max: summonEffect.n,
+          options: (picks) => searchOptions((d) => d.category === "Pokemon", picks),
+          onDone: (picks) => finish({ ...ch, cardIds: picks }),
+        });
+      } else stepTargets(ch);
+    };
+    if (discardEffect) {
+      const available = discardEffect.kind === "discardEnergyForDamage"
+        ? ownInPlay.reduce((s, ip) => s + ip.energy.filter(
+          (en) => cardDef(en.cardId).sub === "Basic Energy" && cardDef(en.cardId).type === discardEffect.energy).length, 0)
+        : (me.active?.energy.filter((en) => cardDef(en.cardId).sub === "Basic Energy").length ?? 0);
+      ask({
+        title: `${attack.name}: discard how much Energy?`,
+        options: Array.from({ length: available + 1 }).map((_, n) => ({
+          key: String(n), label: `${n} Energy`, sub: `${n * discardEffect.per} damage`,
+        })),
+        onPick: ([k]) => stepTargets({ count: Number(k) }),
+      });
+    } else stepBonus({});
+  };
+
+  const abilityFlow = (ip: InPlay) => {
+    const ab = defOf(ip).ability;
+    if (!ab) return;
+    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(useAbility(game, 0, ip.uid, ch)); };
+    const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
+    switch (ab.effect.kind) {
+      case "quickSearch":
+        ask({ title: `${ab.name}: search your deck`, options: searchOptions(() => true), onPick: ([k]) => finish({ cardId: k }) });
+        break;
+      case "auraSeeker":
+        ask({
+          title: `${ab.name}: search your deck for a Supporter`,
+          options: searchOptions((d) => d.category === "Trainer" && d.sub === "Supporter"),
+          onPick: ([k]) => finish({ cardId: k }),
+        });
+        break;
+      case "psychicEmbrace": {
+        const targets = ownInPlay.filter((x) => defOf(x).type === "Psychic" && x.damage + 20 < maxHp(x));
+        ask({
+          title: `${ab.name}: attach Psychic Energy to… (2 damage counters)`,
+          options: inPlayOptions(targets),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      }
+      case "excitedTurbo": {
+        const targets = me.bench.filter((b) => defOf(b).type === "Fire");
+        ask({ title: `${ab.name}: attach Fire Energy to which Benched Fire Pokémon?`, options: inPlayOptions(targets), onPick: ([k]) => finish({ targetUid: k }) });
+        break;
+      }
+      case "buddyBoost": {
+        const targets = ownInPlay.filter((x) => ["Electivire", "Magmortar"].includes(nameOf(x)));
+        const hasFire = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Fire");
+        const hasLightning = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Lightning");
+        const stepLightning = (ch: Choice) => {
+          if (hasLightning) {
+            ask({
+              title: `${ab.name}: attach Lightning Energy to…`,
+              options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Lightning" }],
+              onPick: ([k]) => finish({ ...ch, secondaryUid: k }),
+            });
+          } else finish(ch);
+        };
+        if (hasFire) {
+          ask({
+            title: `${ab.name}: attach Fire Energy to…`,
+            options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Fire" }],
+            onPick: ([k]) => stepLightning({ targetUid: k }),
+          });
+        } else stepLightning({});
+        break;
+      }
+      case "solarTransfer": {
+        const sources = ownInPlay.filter((x) => x.energy.some(
+          (e) => cardDef(e.cardId).sub === "Basic Energy" && cardDef(e.cardId).type === "Grass"));
+        ask({
+          title: `${ab.name}: move Grass Energy from…`,
+          options: inPlayOptions(sources),
+          onPick: ([k]) => ask({
+            title: `${ab.name}: move it to…`,
+            options: inPlayOptions(ownInPlay.filter((x) => x.uid !== k)),
+            onPick: ([k2]) => finish({ targetUid: k, secondaryUid: k2 }),
+          }),
+        });
+        break;
+      }
+      case "moveDamage": {
+        const sources = ownInPlay.filter((x) => x.damage > 0);
+        ask({
+          title: `${ab.name}: move damage counters from…`,
+          options: inPlayOptions(sources, (x) => `${x.damage} damage on it — move up to 30`),
+          onPick: ([k]) => ask({
+            title: `${ab.name}: move up to 3 counters to…`,
+            options: inPlayOptions(oppInPlay),
+            onPick: ([k2]) => finish({ targetUid: k, secondaryUid: k2 }),
+          }),
+        });
+        break;
+      }
+      case "discardDraw":
+        ask({
+          title: `${ab.name}: discard a card to draw 2`,
+          options: me.hand.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+          onPick: ([k]) => finish({ discardUids: [k as string] }),
+        });
+        break;
+      case "reconDirective": {
+        const top = me.deck.slice(0, 2);
+        const seen = new Set<string>();
+        const options: ChoiceOption[] = [];
+        for (const c of top) {
+          if (seen.has(c.cardId)) continue;
+          seen.add(c.cardId);
+          options.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "Put into hand" });
+        }
+        ask({ title: `${ab.name}: top of deck — take which card?`, options, onPick: ([k]) => finish({ cardId: k }) });
+        break;
+      }
+      case "mortalShuriken":
+        ask({
+          title: `${ab.name}: place 6 damage counters on… (discard a Water Energy)`,
+          options: inPlayOptions(oppInPlay, (x) => remainingHp(x) <= 60 ? "6 counters = KO!" : undefined),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      default:
+        finish({});
+    }
+  };
+
+  const stadiumFlow = () => {
+    if (!game.stadium) return;
+    const def = cardDef(game.stadium.inst.cardId);
+    const finish = (ch: Choice) => { setChoice(null); setGame(useStadium(game, 0, ch)); };
+    if (def.stadiumEffect?.kind === "searchBasicBench") {
+      ask({ title: `${def.name}: search a Basic`, options: searchOptions((d) => d.category === "Pokemon" && d.sub === "Basic"), onPick: ([k]) => finish({ cardId: k }) });
+    } else if (def.stadiumEffect?.kind === "searchTypeHand") {
+      ask({ title: `${def.name}: search a Darkness Pokémon`, options: searchOptions((d) => d.category === "Pokemon" && d.type === "Darkness"), onPick: ([k]) => finish({ cardId: k }) });
+    } else if (def.stadiumEffect?.kind === "switchWater") {
+      ask({
+        title: `${def.name}: switch your Active Water Pokémon with…`,
+        options: inPlayOptions(me.bench.filter((b) => defOf(b).type === "Water")),
+        onPick: ([k]) => finish({ targetUid: k }),
+      });
+    } else finish({});
+  };
+
+  // ----- setup phase -----
+  if (game.phase === "setup") {
+    const basics = me.hand.filter((c) => cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).sub === "Basic");
+    return (
+      <div className="pt-2">
+        <DialogueBox speaker={oppInfo.name} npc={oppInfo.npc} text={oppInfo.pre} />
+        <div className="gbc-screen mt-3 p-4">
+          <div className="flex items-center justify-center gap-3">
+            <TrainerSprite character={character} size={44} label={`${playerName} sprite`} />
+            <span className="gbc-title text-base" style={{ color: "#1a1c2c" }}>{playerName} vs {oppInfo.name}</span>
+            <NpcSprite kind={oppInfo.npc} size={44} label={`${oppInfo.name} sprite`} />
+          </div>
+          <div className="mt-2 flex justify-center" role="status" aria-label={`Setup. ${game.firstPlayer === 0 ? "You go" : `${oppInfo.name} goes`} first, then Turn 1 begins.`}>
+            <span className="gbc-box px-3 py-1 text-sm font-black">
+              Setup — {game.firstPlayer === 0 ? "you go" : `${oppInfo.name} goes`} first · Turn 1 next
+            </span>
+          </div>
+          <h2 className="gbc-title mt-2 text-center text-base" style={{ color: "#1a1c2c" }}>Set up your side</h2>
+          <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
+            {game.coinFlip} Tap a Basic Pokémon to make it Active, tap others to Bench them (up to 5).
+          </p>
+          <div className="gbc-box mx-auto mt-2 max-w-lg p-3 text-left text-[13px] font-bold leading-relaxed">
+            {tutorial ? (
+              <>
+                <span className="gbc-title block text-xs">Professor's lesson — setup</span>
+                The coin toss decided who goes first: heads, so YOU go first. Going first
+                has a price — on your first turn you draw as usual, but you can't attack
+                or play a Supporter, and neither of us can evolve on our own first turn
+                (unless a card specifically says so). That gives the second player a fair
+                start. Pick 1 Active Pokémon (it does the fighting) and Bench
+                the rest (backups, up to 5). When we start, 6 Prize cards go face-down from
+                the top of each deck — Knock Out a Pokémon and you take Prize card(s) from
+                your own stack into your hand.
+              </>
+            ) : (
+              <>
+                After setup, 6 Prize cards go face-down from the top of each deck. Knock Out
+                a Pokémon to take Prize card(s) into your hand (1 regular · 2 ex · 3 Mega) —
+                take all 6 to win.
+              </>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {me.hand.map((c) => {
+              const d = cardDef(c.cardId);
+              const isBasicCard = d.category === "Pokemon" && d.sub === "Basic";
+              const role = setupActive === c.uid ? "ACTIVE" : setupBench.includes(c.uid) ? "BENCH" : "";
+              return (
+                <button key={c.uid} type="button" disabled={!isBasicCard}
+                  aria-label={`${d.name}${role ? ` (${role})` : ""}`}
+                  onClick={() => {
+                    if (!setupActive || setupActive === c.uid) {
+                      setSetupActive(setupActive === c.uid ? null : c.uid);
+                      setSetupBench((b) => b.filter((u) => u !== c.uid));
+                    } else if (setupBench.includes(c.uid)) {
+                      setSetupBench((b) => b.filter((u) => u !== c.uid));
+                    } else if (setupBench.length < 5) {
+                      setSetupBench((b) => [...b, c.uid]);
+                    }
+                  }}
+                  style={{
+                    width: 104, padding: 0, background: "transparent", cursor: isBasicCard ? "pointer" : "default",
+                    border: role === "ACTIVE" ? "4px solid #d90429" : role === "BENCH" ? "4px solid #4361ee" : "4px solid transparent",
+                    borderRadius: 12, opacity: isBasicCard ? 1 : 0.55,
+                  }}>
+                  <CardFace cardId={c.cardId} compact />
+                  {role && <span className="block text-center text-xs font-black text-white">{role}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {basics.length === 0 && <p className="mt-2 text-center font-bold">No Basic Pokémon?! (Mulligans should have fixed this.)</p>}
+          <button type="button" className="gbc-btn gbc-btn-primary mt-4 w-full text-lg" disabled={!setupActive}
+            onClick={() => setupActive && setGame(confirmSetup(game, setupActive, setupBench))}>
+            {tutorial ? "Start the tutorial duel!" : "Start the duel!"}
+          </button>
+          <button type="button" className="gbc-btn mt-2 w-full" onClick={onForfeit}>{origin === "club" ? "Leave club" : origin === "lab" ? "Back to the Lab" : "Walk away"}</button>
+        </div>
+        <LogPanel game={game} logRef={logRef} />
+      </div>
+    );
+  }
+
+  const sheetHand = sheet?.kind === "hand" ? me.hand.find((c) => c.uid === sheet.uid) : undefined;
+  const sheetOwn = sheet?.kind === "own" ? ownInPlay.find((ip) => ip.uid === sheet.uid) : undefined;
+  const sheetOpp = sheet?.kind === "opp"
+    ? [...(opp.active ? [opp.active] : []), ...opp.bench].find((ip) => ip.uid === sheet.uid) : undefined;
+  const promoteNeeded = game.phase === "promote" && game.promoteQueue.includes(0);
+
+  return (
+    <div className="pt-2">
+      {/* Opponent side */}
+      <div className="arena-screen p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-2" role="status" aria-label={`Turn counter: ${turnLabel}${firstTurnHint ? `. ${firstTurnHint}` : ""}`}>
+          <span className="gbc-box px-3 py-1 text-sm font-black" style={{
+            background: game.phase !== "over" && game.turn === 0
+              ? "linear-gradient(180deg,#ffe873,#ffd60a)" : "linear-gradient(180deg,#fffdf2,#f3e9c8)",
+          }}>{turnLabel}</span>
+          {firstTurnHint && (
+            <span className="gbc-box px-2.5 py-1 text-xs font-black" style={{ background: "linear-gradient(180deg,#ffd6d6,#ffb3b3)" }}>
+              {firstTurnHint}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black" style={{ color: "#1a1c2c" }}>
+          <span>{opp.name} · Hand {opp.hand.length} · Deck {opp.deck.length} · Discard {opp.discard.length}</span>
+          <PrizeStack left={opp.prizes.length} label="Opponent Prizes" />
+        </div>
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {opp.bench.map((ip, i) => (
+            <InPlayView key={ip.uid} ip={ip} size={46} label={`Opponent Benched ${nameOf(ip)}`}
+              position={`Opponent's Bench ${i + 1}`} highlighted={highlightUid === ip.uid}
+              onClick={() => setSheet({ kind: "opp", uid: ip.uid })} />
+          ))}
+          {opp.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched Pokémon</span>}
+        </div>
+        <div className="mt-2 flex items-center justify-center gap-3">
+          {opp.active
+            ? <InPlayView ip={opp.active} size={92} label={`Opponent Active ${nameOf(opp.active)}`}
+                position="Opponent's Active" highlighted={highlightUid === opp.active.uid}
+                onClick={() => setSheet({ kind: "opp", uid: opp.active?.uid ?? "" })} />
+            : <span className="gbc-box px-3 py-2 font-black">No Active Pokémon</span>}
+        </div>
+        {game.stadium && (
+          <div className="mt-2 text-center">
+            <button type="button" className="gbc-btn" style={{ padding: "4px 10px", minHeight: 36 }}
+              aria-label={`Stadium ${cardDef(game.stadium.inst.cardId).name}${stadiumUsable(game, 0) ? " — use it" : ""}`}
+              disabled={!stadiumUsable(game, 0)} onClick={stadiumFlow}>
+              <span className="inline-flex items-center gap-1.5"><PixelIcon kind="leaf" size={17} /> {cardDef(game.stadium.inst.cardId).name}{stadiumUsable(game, 0) ? " — use!" : ""}</span>
+            </button>
+          </div>
+        )}
+        <div className="my-2 border-t-4 border-dashed" style={{ borderColor: "#26330a" }} />
+        {/* Player side */}
+        <div className="flex items-center justify-center gap-3">
+          {me.active
+            ? <InPlayView ip={me.active} size={92} label={`Your Active ${nameOf(me.active)}`}
+                position="Your Active" highlighted={highlightUid === me.active.uid}
+                abilityReady={myTurn && abilityUsable(game, 0, me.active)} onClick={() => setSheet({ kind: "own", uid: me.active?.uid ?? "" })} />
+            : <span className="gbc-box px-3 py-2 font-black">No Active Pokémon</span>}
+        </div>
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {me.bench.map((ip, i) => (
+            <InPlayView key={ip.uid} ip={ip} size={46} label={`Your Benched ${nameOf(ip)}`}
+              position={`Your Bench ${i + 1}`} highlighted={highlightUid === ip.uid}
+              abilityReady={myTurn && abilityUsable(game, 0, ip)}
+              onClick={() => setSheet({ kind: "own", uid: ip.uid })} />
+          ))}
+          {me.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched Pokémon</span>}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black" style={{ color: "#1a1c2c" }}>
+          <span>{playerName} · Deck {me.deck.length} · Discard {me.discard.length}</span>
+          <PrizeStack left={me.prizes.length} label="Your Prizes" />
+        </div>
+      </div>
+
+      {/* Prize reveal: YOUR taken Prizes flip face-up into your hand.
+          The opponent's Prize cards are hidden information — count
+          only, never which cards they took. */}
+      {game.lastPrizeTaken && game.lastPrizeTaken.seq > dismissedPrizeSeq && (
+        <div className="gbc-box mt-2 p-3" role="status" style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-black">
+              {game.lastPrizeTaken.player === 0
+                ? `You took ${game.lastPrizeTaken.count} Prize card${game.lastPrizeTaken.count === 1 ? "" : "s"} into your hand! (${game.lastPrizeTaken.left} left — take all 6 to win)`
+                : `${opp.name} took ${game.lastPrizeTaken.count} Prize card${game.lastPrizeTaken.count === 1 ? "" : "s"} into their hand. (${game.lastPrizeTaken.left} left)`}
+            </span>
+            <button type="button" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 36 }}
+              aria-label="Dismiss Prize reveal"
+              onClick={() => setDismissedPrizeSeq(game.lastPrizeTaken?.seq ?? 0)}>Got it</button>
+          </div>
+          {game.lastPrizeTaken.player === 0 ? (
+            <>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {game.lastPrizeTaken.cardIds.map((cardId, i) => (
+                  <div key={i} style={{ width: 104 }}>
+                    <CardFace cardId={cardId} compact />
+                  </div>
+                ))}
+              </div>
+              <p className="mt-1 text-[13px] font-bold">
+                Prize cards come from your own deck and are playable from your hand, just like drawn cards.
+                Your opponent doesn't get to see which ones you took — and you don't see theirs.
+              </p>
+            </>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Opponent Prize cards stay face-down">
+              {Array.from({ length: game.lastPrizeTaken.count }).map((_, i) => (
+                <span key={i} style={{
+                  width: 52, height: 72, borderRadius: 6, border: "3px solid #1a1c2c",
+                  background: "radial-gradient(rgba(255,255,255,.35) 1.2px, transparent 1.8px) 0 0 / 9px 9px, linear-gradient(160deg,#4361ee,#7b2ff7)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  boxShadow: "2px 2px 0 rgba(10,16,40,.4)",
+                }}>
+                  <PixelIcon kind="ball" size={26} />
+                </span>
+              ))}
+              <span className="text-[13px] font-bold">Face-down — what {opp.name} took stays their secret.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Professor tutorial tips, in-flow at the right moments */}
+      {tutorial && game.phase !== "over" && (() => {
+        const tip = (() => {
+          if (game.phase === "main" && me.prizes.length === 6 && opp.prizes.length === 6 && !dismissedTips.includes("prizes")) {
+            return {
+              id: "prizes",
+              text: "See the face-down stacks? Those are our Prize cards — 6 each, set aside from the top of our own decks. They're not extra cards: they're part of your 60, locked away until you earn them. Knock Out one of my Pokémon and you take a Prize into your hand. Regular Pokémon are worth 1 Prize, Pokémon ex 2, Mega Evolution ex 3. Take all 6 and you win on the spot!",
+            };
+          }
+          if (myTurn && game.turnCount === 1 && !dismissedTips.includes("firstTurn")) {
+            return {
+              id: "firstTurn",
+              text: "Your first turn — and you went first, so the first-turn rules bite: you drew a card (Charmeleon!), but you CAN'T attack, play a Supporter, or evolve this turn. No, not even Charmeleon onto Charmander — neither player evolves on their own first turn. So: Bench your Basics, attach 1 Energy to Charmander (tap the Energy card), then End turn. I'll get the first attack — that's the trade for going first.",
+            };
+          }
+          if (myTurn && game.turnCount === 3 && !dismissedTips.includes("secondTurn")) {
+            return {
+              id: "secondTurn",
+              text: "Your second turn — now everything unlocks. Evolve Charmander into Charmeleon, attach another Energy, and attack: Steady Firebreathing does 40, and Bulbasaur is Grass, weak to Fire, so Weakness doubles it to 80. That's a Knock Out… and a Prize card!",
+            };
+          }
+          // Only once evolving is actually legal — never on either
+          // player's first turn (turnCount 1–2), so this can't fire on
+          // turn one right after the Energy attach.
+          if (myTurn && me.hand.some((c) => c.cardId === "charmeleon") && me.active && nameOf(me.active) === "Charmander" && me.active.energy.length >= 1 && canEvolveNow(game, 0, me.active, "charmeleon") && !dismissedTips.includes("evolve")) {
+            return {
+              id: "evolve",
+              text: "Charmeleon time — now that we're past the first turns, evolving is legal. Tap it in your hand and evolve Charmander: evolution keeps its Energy and damage, but gains HP and a stronger attack. (We waited because nobody evolves on their own first turn, and a Pokémon can't evolve the turn it comes into play.) Then attach another Energy and hit Bulbasaur for 40 ×2 Weakness = 80. That's a Knock Out… and a Prize card!",
+            };
+          }
+          if (me.prizes.length < 6 && !dismissedTips.includes("prizeTaken")) {
+            return {
+              id: "prizeTaken",
+              text: "That's a Prize card, straight from your face-down stack into your hand — and it's playable, just like a drawn card. Keep Knocking Out my Pokémon to take the rest. You can also win by Knocking Out every Pokémon I have in play, which is how this lesson will likely end.",
+            };
+          }
+          return null;
+        })();
+        if (!tip) return null;
+        return (
+          <div className="mt-2">
+            <DialogueBox speaker="Professor" npc="professor" text={tip.text} />
+            <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full"
+              aria-label="Got it, Professor"
+              onClick={() => setDismissedTips((d) => [...d, tip.id])}>
+              Got it, Professor!
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Turn banner + actions */}
+      <div className="gbc-box mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <span className="text-sm font-black">
+          {game.phase === "over" ? "Duel over"
+            : promoteNeeded ? "Choose your new Active Pokémon!"
+            : myTurn && game.turnCount === 1 && game.firstPlayer === 0
+              ? `Your first turn, ${playerName} — you went first, so no attacking, Supporter, or evolving yet. Bench Basics${me.energyAttached ? "" : ", attach Energy"}, then end turn.`
+            : myTurn && game.turnCount === 2 && game.firstPlayer === 1
+              ? `Your first turn, ${playerName} — you can attack, but no evolving on your first turn. Tap a card${me.energyAttached ? "" : ", attach Energy"}, then attack or end turn.`
+            : myTurn ? `Your turn, ${playerName} — tap a card${me.energyAttached ? "" : ", attach Energy"}, then attack or end turn.`
+            : `${opp.name} is thinking…`}
+        </span>
+        <span className="flex gap-1">
+          <button type="button" className="gbc-btn" style={{ padding: "4px 10px", minHeight: 38 }} aria-label="Toggle battle log"
+            onClick={() => setShowLog((v) => !v)}>{showLog ? "Hide log" : "Log"}</button>
+          {myTurn && (
+            <button type="button" className="gbc-btn gbc-btn-primary" style={{ padding: "4px 12px", minHeight: 38 }}
+              onClick={() => setGame(endTurn(game, 0))}>End turn</button>
+          )}
+          {game.phase !== "over" && (
+            <button type="button" className="gbc-btn" style={{ padding: "4px 10px", minHeight: 38 }}
+              onClick={() => setConfirmForfeit(true)}>Forfeit</button>
+          )}
+        </span>
+      </div>
+
+      {myTurn && ownInPlay.some((ip) => abilityUsable(game, 0, ip)) && (
+        <div className="gbc-box mt-2 px-3 py-2" style={{ borderColor: "#c1121f" }}>
+          <div className="text-xs font-black" style={{ color: "#c1121f" }}>★ Abilities ready — use them before you attack:</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {ownInPlay.filter((ip) => abilityUsable(game, 0, ip)).map((ip) => (
+              <button key={ip.uid} type="button" className="gbc-btn"
+                style={{ padding: "5px 10px", minHeight: 40, background: "#c1121f", color: "#fff" }}
+                aria-label={`Use ${defOf(ip).ability?.name} Ability of ${nameOf(ip)}`}
+                onClick={() => abilityFlow(ip)}>
+                ★ {defOf(ip).ability?.name} · {nameOf(ip)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showLog && <LogPanel game={game} logRef={logRef} />}
+
+      {/* Hand */}
+      {game.phase !== "over" && (
+        <div className="mt-2">
+          <div className="mb-1 text-xs font-black text-white">Your hand ({me.hand.length}) — tap a card to play it</div>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {me.hand.map((c) => (
+              <button key={c.uid} type="button" aria-label={`Hand card ${cardDef(c.cardId).name}`}
+                onClick={() => setSheet({ kind: "hand", uid: c.uid })}
+                style={{ width: 104, flex: "0 0 auto", padding: 0, background: "transparent", border: "none", cursor: "pointer" }}>
+                <CardFace cardId={c.cardId} compact />
+              </button>
+            ))}
+            {me.hand.length === 0 && <span className="font-bold text-white">No cards in hand.</span>}
+          </div>
+        </div>
+      )}
+
+      {/* Game over */}
+      {game.phase === "over" && (
+        <div className="mt-3">
+          <DialogueBox speaker={oppInfo.name} npc={oppInfo.npc} text={game.winner === 0 ? oppInfo.win : oppInfo.lose} />
+          <div className="gbc-box mt-2 p-4 text-center">
+            <div className="gbc-title flex items-center justify-center gap-2 text-xl">
+              {game.winner === 0 ? <><PixelIcon kind="trophy" size={28} /> You win!</> : "Defeat"}
+            </div>
+            <p className="mt-1 text-sm font-bold">{game.winReason}</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {tutorial ? (
+                <>
+                  {game.winner !== 0 && onTutorialRetry && (
+                    <button type="button" className="gbc-btn" onClick={onTutorialRetry}>Run the tutorial back</button>
+                  )}
+                  <button type="button" className="gbc-btn gbc-btn-primary text-base" onClick={onTutorialFinish}>
+                    {game.winner === 0 ? "Choose your starter deck!" : "Skip ahead to starter deck"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {game.winner === 0 && lastReward?.packGranted && (
+                    <>
+                      <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
+                        <PixelIcon kind="pack" size={20} />
+                        Booster pack added to your Packs ({unopenedPacks} unopened) · +{lastReward.coinsGranted} Club Coins
+                      </span>
+                      <button type="button" className="gbc-btn gbc-btn-primary text-base" onClick={onOpenPacks}>
+                        <span className="inline-flex items-center gap-2"><PixelIcon kind="pack" size={20} /> Open packs</span>
+                      </button>
+                    </>
+                  )}
+                  {game.winner === 0 && lastReward && !lastReward.packGranted && (
+                    <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
+                      <PixelIcon kind="coin" size={20} />
+                      Win counted! The pack + coins reward pays again {formatWait(lastReward.nextRewardAt)} (once per opponent per 24 hours).
+                    </span>
+                  )}
+                  {game.winner === 0 && !lastReward && (
+                    <span className="text-sm font-bold" role="status">Recording your win and reward…</span>
+                  )}
+                  <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" ? "Back to club" : "Back to town"}</button>
+                </>
+              )}
+            </div>
+          </div>
+          <LogPanel game={game} logRef={logRef} />
+        </div>
+      )}
+
+      {/* Promotion picker */}
+      {promoteNeeded && (
+        <ChoiceModal
+          request={{
+            title: "Your Active Pokémon was Knocked Out — choose your new Active Pokémon",
+            hint: "Promotion is required before the duel continues.",
+            mandatory: true,
+            options: inPlayOptions(me.bench),
+            onPick: ([k]) => { if (k) setGame(promote(game, 0, k)); },
+          }}
+          onCancel={() => { /* promotion is mandatory */ }}
+          onPreview={handlePreview}
+        />
+      )}
+
+      {choice && (
+        <ChoiceModal
+          key={`${choice.title}|${choice.options.map((o) => o.key).join(",")}`}
+          request={choice} onCancel={() => setChoice(null)} onPreview={handlePreview} />
+      )}
+
+      {confirmForfeit && (
+        <Modal title="Forfeit this duel?" onClose={() => setConfirmForfeit(false)}>
+          <p className="text-sm">{tutorial ? "You'll leave the tutorial duel. You can restart it or skip to your starter deck from the Lab." : "You'll leave the duel with no reward. Your collection, coins, and packs stay as they are."}</p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="gbc-btn gbc-btn-danger flex-1" onClick={onForfeit}>Forfeit</button>
+            <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmForfeit(false)}>Keep dueling</button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Hand card sheet */}
+      {sheetHand && (
+        <Modal title={cardDef(sheetHand.cardId).name} onClose={() => setSheet(null)}>
+          <div className="mx-auto max-w-[260px]"><CardFace cardId={sheetHand.cardId} /></div>
+          <HandActions
+            game={game} card={sheetHand} myTurn={myTurn}
+            onPlayBasic={() => {
+              if (cardDef(sheetHand.cardId).ability?.effect.kind === "rulersRoar" && me.active) {
+                const topEnergies = me.deck.slice(0, 4)
+                  .filter((c) => cardDef(c.cardId).sub === "Basic Energy");
+                const seen = new Set<string>();
+                const opts: ChoiceOption[] = [];
+                for (const c of topEnergies) {
+                  if (seen.has(c.cardId)) continue;
+                  seen.add(c.cardId);
+                  opts.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in the top 4 — attach to Mega Rayquaza ex" });
+                }
+                ask({
+                  title: "Ruler's Roar: attach a Basic Energy from the top 4 cards?",
+                  options: [...opts, { key: "__skip", label: "Don't attach" }],
+                  onPick: ([k]) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: k })); },
+                });
+              } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "lastDitchCatch" && me.active) {
+                ask({
+                  title: "Last-Ditch Catch: search your deck for a Supporter",
+                  options: [
+                    ...searchOptions((d) => d.category === "Trainer" && d.sub === "Supporter"),
+                    { key: "__skip", label: "Don't use Last-Ditch Catch" },
+                  ],
+                  onPick: ([k]) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: k })); },
+                });
+              } else {
+                setSheet(null);
+                setGame(playBasic(game, 0, sheetHand.uid));
+              }
+            }}
+            onEvolve={() => ask({
+              title: `Evolve into ${cardDef(sheetHand.cardId).name} — onto which Pokémon?`,
+              options: inPlayOptions(ownInPlay.filter((ip) => canEvolveNow(game, 0, ip, sheetHand.cardId))),
+              onPick: ([k]) => {
+                if (!k) { setChoice(null); return; }
+                // Heave-Ho Catcher triggers on evolving into Hariyama.
+                if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoCatcher" && opp.bench.length > 0) {
+                  ask({
+                    title: "Heave-Ho Catcher — drag which opponent's Benched Pokémon into the Active Spot? (optional)",
+                    options: [...inPlayOptions(opp.bench), { key: "__skip", label: "Don't use Heave-Ho Catcher" }],
+                    onPick: ([g]) => {
+                      setChoice(null);
+                      setGame(evolve(game, 0, sheetHand.uid, k, g === "__skip" ? {} : { targetUid: g }));
+                    },
+                  });
+                } else {
+                  setChoice(null);
+                  setGame(evolve(game, 0, sheetHand.uid, k));
+                }
+              },
+            })}
+            onAttach={() => ask({
+              title: `Attach ${cardDef(sheetHand.cardId).name} to which of your Pokémon?`,
+              options: inPlayOptions(ownInPlay),
+              onPick: ([k]) => { setChoice(null); if (k) setGame(attachEnergy(game, 0, sheetHand.uid, k)); },
+            })}
+            onPlayTrainer={() => playTrainerFlow(sheetHand)}
+          />
+        </Modal>
+      )}
+
+      {/* Own Pokémon sheet */}
+      {sheetOwn && (
+        <Modal title={nameOf(sheetOwn)} onClose={() => setSheet(null)}>
+          <div className="mx-auto max-w-[260px]"><CardFace cardId={defOf(sheetOwn).id} /></div>
+          <div className="mt-2 text-center">
+            <div className="text-sm font-black">
+              {positionOf(sheetOwn)} · {remainingHp(sheetOwn)}/{maxHp(sheetOwn)} HP
+              {sheetOwn.damage > 0 ? ` (${sheetOwn.damage} damage taken)` : ""}
+              {sheetOwn.statuses.length ? ` · ${sheetOwn.statuses.join(", ")}` : ""}
+              {sheetOwn.tool ? ` · Tool: ${cardDef(sheetOwn.tool.cardId).name}` : ""}
+            </div>
+            <div className="mt-1 flex items-center justify-center gap-1.5">
+              <span className="text-xs font-black">Energy</span>
+              <AttachedEnergy ip={sheetOwn} pipSize={18} specialFull />
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2">
+            {defOf(sheetOwn).ability?.kind === "activated" && (
+              <button type="button" className="gbc-btn" disabled={!myTurn || !abilityUsable(game, 0, sheetOwn)}
+                style={{ background: "#c1121f", color: "#fff" }}
+                onClick={() => abilityFlow(sheetOwn)}>
+                ★ Ability: {defOf(sheetOwn).ability?.name}
+                {!defOf(sheetOwn).ability?.asOften && sheetOwn.abilityUsedTurn === game.turnCount ? " (used)" : ""}
+              </button>
+            )}
+            {me.active?.uid === sheetOwn.uid && defOf(sheetOwn).attacks.map((attack, i) => {
+              const usable = attackUsable(game, 0, attack);
+              return (
+                <button key={attack.name} type="button" className="gbc-btn gbc-btn-primary"
+                  disabled={!usable.ok} aria-label={`Attack with ${attack.name}`}
+                  onClick={() => attackFlow(i)}>
+                  <span className="flex items-center justify-center gap-1">
+                    {attack.cost.map((c, j) => <EnergyPip key={j} type={c} size={16} />)}
+                    {attack.name} — ~{estimateAttackDamage(game, 0, attack)} dmg
+                  </span>
+                  {!usable.ok && <span className="block text-xs normal-case">({usable.reason})</span>}
+                </button>
+              );
+            })}
+            {me.active?.uid === sheetOwn.uid && (
+              <button type="button" className="gbc-btn"
+                disabled={!myTurn || me.retreated || me.bench.length === 0 ||
+                  sheetOwn.energy.length < retreatCostOf(game, 0, sheetOwn) ||
+                  game.turnCount <= sheetOwn.cantRetreatUntilTurn ||
+                  sheetOwn.statuses.includes("Asleep") || sheetOwn.statuses.includes("Paralyzed")}
+                onClick={() => ask({
+                  title: `Retreat ${nameOf(sheetOwn)} (discard ${retreatCostOf(game, 0, sheetOwn)} Energy) — choose which Benched Pokémon becomes your Active`,
+                  options: inPlayOptions(me.bench),
+                  onPick: ([k]) => { setChoice(null); if (k) setGame(retreat(game, 0, k)); },
+                })}>
+                Retreat (cost {retreatCostOf(game, 0, sheetOwn)}){me.retreated ? " — already retreated" : game.turnCount <= sheetOwn.cantRetreatUntilTurn ? " — Bind Down: can't retreat" : ""}
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {sheetOpp && (
+        <Modal title={nameOf(sheetOpp)} onClose={() => setSheet(null)}>
+          <div className="mx-auto max-w-[260px]"><CardFace cardId={defOf(sheetOpp).id} /></div>
+          <div className="mt-2 text-center">
+            <div className="text-sm font-black">
+              {positionOf(sheetOpp)} · {remainingHp(sheetOpp)}/{maxHp(sheetOpp)} HP
+              {sheetOpp.damage > 0 ? ` (${sheetOpp.damage} damage taken)` : ""}
+              {sheetOpp.statuses.length ? ` · ${sheetOpp.statuses.join(", ")}` : ""}
+              {sheetOpp.tool ? ` · Tool: ${cardDef(sheetOpp.tool.cardId).name}` : ""}
+            </div>
+            <div className="mt-1 flex items-center justify-center gap-1.5">
+              <span className="text-xs font-black">Energy</span>
+              <AttachedEnergy ip={sheetOpp} pipSize={18} specialFull />
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function HandActions({ game, card, myTurn, onPlayBasic, onEvolve, onAttach, onPlayTrainer }: {
+  game: Game; card: Inst; myTurn: boolean;
+  onPlayBasic: () => void; onEvolve: () => void; onAttach: () => void; onPlayTrainer: () => void;
+}) {
+  const def = cardDef(card.cardId);
+  const me = game.players[0];
+  const buttons: React.ReactNode[] = [];
+  if (!myTurn) {
+    return <p className="mt-3 text-center text-sm font-bold">Wait for your turn to play cards.</p>;
+  }
+  if (def.category === "Pokemon" && def.sub === "Basic") {
+    buttons.push(
+      <button key="bench" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={me.bench.length >= 5 && !!me.active} onClick={onPlayBasic}>
+        Play to Bench{me.bench.length >= 5 ? " (Bench full)" : ""}
+      </button>,
+    );
+  }
+  if (def.category === "Pokemon" && def.sub !== "Basic") {
+    const targets = [...(me.active ? [me.active] : []), ...me.bench]
+      .filter((ip) => canEvolveNow(game, 0, ip, card.cardId));
+    buttons.push(
+      <button key="evo" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={targets.length === 0} onClick={onEvolve}>
+        Evolve{targets.length === 0
+          ? game.turnCount <= 2 ? " (not on the first turns)" : ` (needs ${def.evolvesFrom} in play since last turn)`
+          : ""}
+      </button>,
+    );
+  }
+  if (def.category === "Energy") {
+    buttons.push(
+      <button key="energy" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={me.energyAttached} onClick={onAttach}>
+        Attach Energy{me.energyAttached ? " (already attached this turn)" : ""}
+      </button>,
+    );
+  }
+  if (def.category === "Trainer") {
+    const supporterBlocked = def.sub === "Supporter" &&
+      (me.supporterUsed || (game.turnCount === 1 && game.firstPlayer === 0));
+    buttons.push(
+      <button key="trainer" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={supporterBlocked} onClick={onPlayTrainer}>
+        Play {def.name}
+        {supporterBlocked ? (me.supporterUsed ? " (Supporter already played)" : " (no Supporter on first turn)") : ""}
+      </button>,
+    );
+  }
+  return <div className="mt-3 grid gap-2">{buttons}</div>;
+}
+
+function LogPanel({ game, logRef }: { game: Game; logRef: React.RefObject<HTMLDivElement | null> }) {
+  return (
+    <div ref={logRef} className="gbc-box mt-2 max-h-44 overflow-y-auto p-3" aria-label="Battle log">
+      {game.log.map((line, i) => (
+        <div key={i} className="text-[13px] leading-snug" style={{ fontWeight: line.startsWith("—") ? 900 : 400 }}>{line}</div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------- Collection / Deck / Help ----------------
+
+function useCardFilters(save: Save) {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
+  const [type, setType] = useState("All");
+  const [rarity, setRarity] = useState("All");
+  const [ownedOnly, setOwnedOnly] = useState(false);
+  const [abilityOnly, setAbilityOnly] = useState(false);
+  const filtered = useMemo(() => CARDS.filter((d) => {
+    if (ownedOnly && !(save.collection[d.id] ?? 0)) return false;
+    if (abilityOnly && !d.ability) return false;
+    if (category !== "All" && d.category !== category) return false;
+    if (type !== "All" && d.type !== type) return false;
+    if (rarity !== "All" && d.rarity !== rarity) return false;
+    if (query && !`${d.name} ${d.ability?.name ?? ""} ${d.setLabel} ${d.type ?? ""}`.toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  }), [query, category, type, rarity, ownedOnly, abilityOnly, save.collection]);
+  const controls = (
+    <div className="gbc-box grid gap-2 p-3 sm:grid-cols-2">
+      <label className="text-xs font-black">
+        Search
+        <input aria-label="Search cards" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder="Card name…" className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm" />
+      </label>
+      <label className="text-xs font-black">
+        Category
+        <select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}
+          className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
+          {["All", "Pokemon", "Trainer", "Energy"].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="text-xs font-black">
+        Type
+        <select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}
+          className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
+          {["All", "Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal", "Dragon", "Colorless"].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="text-xs font-black">
+        Rarity
+        <select aria-label="Filter by rarity" value={rarity} onChange={(e) => setRarity(e.target.value)}
+          className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
+          {["All", "Common", "Uncommon", "Rare", "Ultra Rare", "Mega Hyper Rare"].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm font-black">
+        <input type="checkbox" aria-label="Owned only" checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)}
+          style={{ width: 22, height: 22 }} />
+        Owned only
+      </label>
+      <label className="flex items-center gap-2 text-sm font-black">
+        <input type="checkbox" aria-label="Has Ability" checked={abilityOnly} onChange={(e) => setAbilityOnly(e.target.checked)}
+          style={{ width: 22, height: 22 }} />
+        ★ Has Ability
+      </label>
+    </div>
+  );
+  return { filtered, controls };
+}
+
+function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
+  save: Save; onArt: () => void;
+  onSell: (items: { cardId: string; count: number }[]) => void; sellBusy: boolean;
+  onPacks: () => void; onBack: () => void;
+}) {
+  const { filtered, controls } = useCardFilters(save);
+  const [detail, setDetail] = useState<string | null>(null);
+  const [sellCount, setSellCount] = useState(1);
+  const [confirmSellAll, setConfirmSellAll] = useState(false);
+  const unique = Object.values(save.collection).filter((n) => n > 0).length;
+  const extras = CARDS
+    .map((d) => ({ d, n: sellableCount(save, d.id) }))
+    .filter((x) => x.n > 0);
+  const extrasCards = extras.reduce((a, x) => a + x.n, 0);
+  const extrasValue = extras.reduce((a, x) => a + x.n * SELL_VALUE[x.d.rarity], 0);
+  const detailDef = detail ? cardDef(detail) : null;
+  const detailOwned = detail ? (save.collection[detail] ?? 0) : 0;
+  const detailSellable = detail ? sellableCount(save, detail) : 0;
+  const detailInDeck = detail ? save.deck.filter((id) => id === detail).length : 0;
+  return (
+    <div className="pt-2">
+      <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>
+        Collection — {unique}/{CARDS.length}
+      </h1>
+      <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-3">
+        <div>
+          <div className="gbc-title flex items-center gap-2 text-sm">
+            <PixelIcon kind="coin" size={20} /> {save.currency} Club Coins
+          </div>
+          <p className="mt-1 text-[13px] font-bold">
+            Sell copies beyond 4 of a printing (your deck's copies are always kept):
+            Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.
+            Coins only buy booster packs ({PACK_PRICE}).
+          </p>
+          <p className="text-[13px] font-black" role="status">
+            {extrasCards > 0
+              ? `${extrasCards} spare card${extrasCards === 1 ? "" : "s"} sellable for ${extrasValue} coins.`
+              : "No spare copies beyond 4 to sell yet — win packs and duplicates become coins."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="gbc-btn gbc-btn-primary" disabled={extrasCards === 0 || sellBusy}
+            aria-label={`Sell all ${extrasCards} spare cards for ${extrasValue} Club Coins`}
+            onClick={() => setConfirmSellAll(true)}>
+            Sell all extras · {extrasValue} coins
+          </button>
+          <button type="button" className="gbc-btn" onClick={onPacks}>
+            My Packs ({save.unopenedPacks} unopened)
+          </button>
+        </div>
+      </div>
+      <button type="button" className="gbc-btn gbc-btn-primary mt-3 w-full" onClick={onArt}>
+        <span className="inline-flex items-center gap-2"><PixelIcon kind="sparkle" size={18} /> Art Studio — add your own card art</span>
+      </button>
+      <div className="mt-3">{controls}</div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+        {filtered.map((d) => {
+          const owned = save.collection[d.id] ?? 0;
+          const sellable = sellableCount(save, d.id);
+          return (
+            <button key={d.id} type="button"
+              aria-label={`${d.name}, owned ${owned}${sellable ? `, ${sellable} sellable for ${sellable * SELL_VALUE[d.rarity]} coins` : ""}`}
+              onClick={() => { setDetail(d.id); setSellCount(Math.max(1, sellable)); }}
+              style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", opacity: owned ? 1 : 0.45, filter: owned ? "none" : "grayscale(.7)" }}>
+              <CardFace cardId={d.id} compact owned={owned} />
+              {sellable > 0 && (
+                <span className="mt-0.5 block text-[11px] font-black" style={{ color: "#ffe873" }}>
+                  {sellable} spare · sells for {sellable * SELL_VALUE[d.rarity]} coins
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {filtered.length === 0 && <p className="gbc-box mt-3 p-3 font-bold">No cards match those filters.</p>}
+      <button type="button" className="gbc-btn mt-4 w-full" onClick={onBack}>← Back to town</button>
+      {detail && detailDef && (
+        <Modal title={detailDef.name} onClose={() => setDetail(null)}>
+          <div className="mx-auto max-w-[280px]">
+            <CardFace cardId={detail} owned={detailOwned} />
+          </div>
+          <p className="mt-2 text-center text-xs font-bold">Prototype card text — effects simplified for this fan game.</p>
+          <div className="gbc-box mt-3 p-3">
+            <div className="gbc-title flex items-center gap-2 text-sm">
+              <PixelIcon kind="coin" size={18} /> Sell spare copies
+            </div>
+            <p className="mt-1 text-[13px] font-bold">
+              Owned ×{detailOwned} · in your deck ×{detailInDeck} · {detailDef.rarity} sells for{" "}
+              {SELL_VALUE[detailDef.rarity]} coin{SELL_VALUE[detailDef.rarity] === 1 ? "" : "s"} each.
+              {detailSellable > 0
+                ? ` You can sell up to ${detailSellable} (keeping ${detailOwned - detailSellable}).`
+                : ` Nothing sellable — only copies beyond ${Math.max(4, detailInDeck)} can be sold.`}
+            </p>
+            {detailSellable > 0 && (
+              <>
+                <div className="mt-2 flex items-center justify-center gap-2">
+                  <button type="button" className="gbc-btn" aria-label="Sell one fewer"
+                    style={{ padding: "6px 14px" }} disabled={sellCount <= 1}
+                    onClick={() => setSellCount((n) => Math.max(1, n - 1))}>−</button>
+                  <span className="min-w-[120px] text-center font-black" role="status">
+                    Sell {Math.min(sellCount, detailSellable)} for {Math.min(sellCount, detailSellable) * SELL_VALUE[detailDef.rarity]} coins
+                  </span>
+                  <button type="button" className="gbc-btn" aria-label="Sell one more"
+                    style={{ padding: "6px 14px" }} disabled={sellCount >= detailSellable}
+                    onClick={() => setSellCount((n) => Math.min(detailSellable, n + 1))}>+</button>
+                </div>
+                <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" disabled={sellBusy}
+                  aria-label={`Confirm selling ${Math.min(sellCount, detailSellable)} copies of ${detailDef.name}`}
+                  onClick={() => {
+                    onSell([{ cardId: detail, count: Math.min(sellCount, detailSellable) }]);
+                    setDetail(null);
+                  }}>
+                  Sell {Math.min(sellCount, detailSellable)} × {detailDef.name} · +{Math.min(sellCount, detailSellable) * SELL_VALUE[detailDef.rarity]} coins
+                </button>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+      {confirmSellAll && (
+        <Modal title="Sell all spare cards?" onClose={() => setConfirmSellAll(false)}>
+          <p className="text-sm font-bold">
+            Sell {extrasCards} spare card{extrasCards === 1 ? "" : "s"} (every copy beyond 4 of a
+            printing, deck copies kept) for {extrasValue} Club Coins? Your balance would become{" "}
+            {save.currency + extrasValue}. This can't be undone.
+          </p>
+          <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-[13px] font-bold">
+            {extras.map(({ d, n }) => (
+              <li key={d.id}>{n} × {d.name} ({d.rarity}) — {n * SELL_VALUE[d.rarity]} coins</li>
+            ))}
+          </ul>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={sellBusy}
+              onClick={() => {
+                onSell(extras.map(({ d, n }) => ({ cardId: d.id, count: n })));
+                setConfirmSellAll(false);
+              }}>
+              Sell all · +{extrasValue} coins
+            </button>
+            <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmSellAll(false)}>Keep my cards</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
+  save: Save; onSave: (deck: string[]) => void; busy: boolean;
+  onSavePreset: (name: string, deck: string[]) => void;
+  onArt: () => void; onBack: () => void;
+}) {
+  const [deck, setDeck] = useState<string[]>(save.deck);
+  const [codeText, setCodeText] = useState("");
+  const [codeMsg, setCodeMsg] = useState("");
+  const [copied, setCopied] = useState(false);
+  const { filtered, controls } = useCardFilters(save);
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const id of deck) m[id] = (m[id] ?? 0) + 1;
+    return m;
+  }, [deck]);
+  const byCategory = useMemo(() => {
+    const c = { Pokemon: 0, Trainer: 0, Energy: 0, Basics: 0 };
+    for (const id of deck) {
+      const d = cardDef(id);
+      c[d.category]++;
+      if (d.category === "Pokemon" && d.sub === "Basic") c.Basics++;
+    }
+    return c;
+  }, [deck]);
+  const nameCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const id of deck) { const n = cardDef(id).name; m[n] = (m[n] ?? 0) + 1; }
+    return m;
+  }, [deck]);
+  const problems: string[] = [];
+  if (deck.length !== 60) problems.push(`Deck has ${deck.length}/60 cards.`);
+  if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic Pokémon.");
+  for (const [name, n] of Object.entries(nameCounts)) {
+    const def = CARDS.find((d) => d.name === name);
+    if (n > 4 && def?.sub !== "Basic Energy") problems.push(`${name}: ${n} copies (max 4).`);
+  }
+  for (const [id, n] of Object.entries(counts)) {
+    const owned = save.collection[id] ?? 0;
+    if (n > owned) problems.push(`${cardDef(id).name}: deck uses ${n}, you own ${owned} — win more packs or trim it.`);
+  }
+  const starter = STARTERS.find((s) => s.key === save.starter);
+
+  const add = (id: string) => {
+    const owned = save.collection[id] ?? 0;
+    if ((counts[id] ?? 0) >= owned) return;
+    if (deck.length >= 60) return;
+    const def = cardDef(id);
+    if (def.sub !== "Basic Energy" && (nameCounts[def.name] ?? 0) >= 4) return;
+    setDeck([...deck, id]);
+  };
+  const remove = (id: string) => {
+    const idx = deck.lastIndexOf(id);
+    if (idx < 0) return;
+    setDeck(deck.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <div className="pt-2">
+      <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>Deck Builder</h1>
+      <div className="gbc-box mt-3 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-black">
+          <span>{deck.length}/60 cards</span>
+          <span>Pokémon {byCategory.Pokemon} · Trainers {byCategory.Trainer} · Energy {byCategory.Energy} · Basics {byCategory.Basics}</span>
+        </div>
+        {problems.length > 0
+          ? <ul className="mt-1 text-sm font-bold" style={{ color: "#9d0208" }}>{problems.map((p) => <li key={p}>⚠ {p}</li>)}</ul>
+          : <p className="mt-1 text-sm font-bold" style={{ color: "#1e6b34" }}>✓ Legal deck — ready to duel!</p>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={problems.length > 0 || busy}
+            onClick={() => onSave(deck)}>Save deck</button>
+          {starter && (
+            <button type="button" className="gbc-btn flex-1" onClick={() => setDeck(starter.deck)}>
+              Restore {starter.name}
+            </button>
+          )}
+          {onBack && <button type="button" className="gbc-btn" onClick={onBack}>Back</button>}
+        </div>
+        <div className="mt-3 border-t-[3px] border-dashed border-[#1a1c2c] pt-3">
+          <div className="text-xs font-black uppercase tracking-wide">Deck presets</div>
+          <p className="mt-1 text-xs font-bold">
+            Loading a preset only fills the editor — press “Save deck” to make it your active deck.
+            Loading a preset first stashes your current deck as “Previous deck” so you can swap back.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {Object.entries(save.presets).map(([name, preset]) => (
+              <button key={name} type="button" className="gbc-btn"
+                aria-label={`Load ${name} preset`}
+                onClick={() => {
+                  if (name !== "Previous deck" && save.deck.join() !== preset.join()) {
+                    onSavePreset("Previous deck", save.deck);
+                  }
+                  setDeck(preset);
+                  setCodeMsg(`Loaded the “${name}” preset into the editor. Save deck to duel with it.`);
+                }}>
+                {name === "Mega Greninja" ? "Load Mega Greninja deck" : `Load ${name}`}
+              </button>
+            ))}
+            <button type="button" className="gbc-btn" disabled={problems.length > 0}
+              onClick={() => { onSavePreset("My deck", deck); setCodeMsg("Saved the current editor deck as the “My deck” preset."); }}>
+              Save editor as “My deck” preset
+            </button>
+            <button type="button" className="gbc-btn" onClick={onArt}><span className="inline-flex items-center gap-1.5"><PixelIcon kind="sparkle" size={17} /> Art Studio — your own art</span></button>
+          </div>
+        </div>
+        <div className="mt-3 border-t-[3px] border-dashed border-[#1a1c2c] pt-3">
+          <div className="text-xs font-black uppercase tracking-wide">Share this deck (deck code)</div>
+          <p className="mt-1 text-xs font-bold">
+            Copy the code and send it to a friend — they paste it here to load the same 60 cards.
+            Codes use stable card IDs, so they keep working as the game grows toward multiplayer.
+          </p>
+          <label className="mt-2 block text-xs font-black">
+            Deck code for the current editor deck
+            <textarea aria-label="Deck code" value={codeText || encodeDeckCode(deck)} rows={6}
+              onChange={(e) => { setCodeText(e.target.value); setCopied(false); }}
+              className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 font-mono text-xs" />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="gbc-btn" onClick={async () => {
+              const code = encodeDeckCode(deck);
+              setCodeText(code);
+              try {
+                await navigator.clipboard.writeText(code);
+                setCopied(true);
+                setCodeMsg("Deck code copied — share it anywhere.");
+              } catch {
+                setCodeMsg("Copy blocked by the browser — select the code above and copy it manually.");
+              }
+            }}>{copied ? "✓ Copied!" : "Copy deck code"}</button>
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => {
+              const { deck: imported, errors } = parseDeckCode(codeText || encodeDeckCode(deck));
+              if (errors.length > 0) {
+                setCodeMsg(`Couldn't import: ${errors.join(" ")}`);
+                return;
+              }
+              setDeck(imported);
+              setCodeMsg("Deck imported into the editor. Check the legality line above, then Save deck.");
+            }}>Import pasted code</button>
+            <button type="button" className="gbc-btn" onClick={() => { setCodeText(encodeDeckCode(deck)); setCodeMsg("Code refreshed from the current editor deck."); }}>
+              Refresh code
+            </button>
+          </div>
+          {codeMsg && <p className="mt-2 text-sm font-bold" role="status">{codeMsg}</p>}
+        </div>
+      </div>
+      <div className="mt-3">{controls}</div>
+      <div className="mt-3 grid gap-2">
+        {filtered.map((d) => {
+          const owned = save.collection[d.id] ?? 0;
+          const inDeck = counts[d.id] ?? 0;
+          if (owned === 0 && inDeck === 0) return null;
+          return (
+            <div key={d.id} className="gbc-box flex items-center gap-3 p-2">
+              <div style={{ width: 74, flex: "0 0 auto" }}><CardFace cardId={d.id} compact /></div>
+              <div className="min-w-0 flex-1">
+                <div className="font-black leading-tight">{d.name}</div>
+                <div className="text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {d.rarity}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}</div>
+                <div className="text-xs font-bold">Owned ×{owned} · In deck {inDeck}</div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" className="gbc-btn" aria-label={`Remove ${d.name} from deck`}
+                  style={{ padding: "6px 12px" }} disabled={inDeck === 0} onClick={() => remove(d.id)}>−</button>
+                <button type="button" className="gbc-btn gbc-btn-primary" aria-label={`Add ${d.name} to deck`}
+                  style={{ padding: "6px 12px" }}
+                  disabled={inDeck >= owned || deck.length >= 60 || (d.sub !== "Basic Energy" && (nameCounts[d.name] ?? 0) >= 4)}
+                  onClick={() => add(d.id)}>+</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function HelpScreen({ onBack, save, onEditCharacter }: {
+  onBack: () => void; save?: Save | null; onEditCharacter?: () => void;
+}) {
+  const [quality, setQuality] = useState<QualityPref>(() => getQualityPref());
+  const [perfStats] = useState(() => loadPerfStats());
+  const pickQuality = (q: QualityPref) => { setQuality(q); setQualityPref(q); };
+  const sections: [string, string[]][] = [
+    ["Walking around town", [
+      "Card Club Town is walkable, Game Boy style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Lab, My Packs, Art Studio, Card Shop, Help) so walking is never mandatory for deck chores.",
+      "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and interacts on arrival.",
+      "Buildings: Verdant Club (Fern & Master Skyler), Professor's Lab (tutorial, this help + character change), Card Center (Collection / Deck Lab / My Packs / Art Studio), Card Shop (buy packs, pack odds), and your house — walk inside: downstairs with Mom, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
+      "Townsfolk: Milo by the Card Shop duels for a pack + coins (reward once per 24 hours, rematch any time), Granny Bea by the pond has a one-time welcome pack, and everyone else has tips worth hearing.",
+      "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
+      "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
+    ]],
+    ["The adventure", [
+      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Mega Greninja ex, Mega Charizard X ex, or regular Mega Lucario ex (not Lucario Z). Starters are fairly weak on purpose; booster packs strengthen them.",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot can be an Ultra Rare — or a gold/rainbow chase card (8%).",
+      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
+      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the Card Shop.",
+      "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
+      "Flowing Fists preview: Mega Lucario Z ex (Metal, expected Feb 2027) is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
+    ]],
+    ["Duel basics (modern rules)", [
+      "60-card decks, 7-card opening hands. No Basic Pokémon? Mulligan — your opponent draws an extra card.",
+      "The chip at the top of the arena always shows the turn — Turn 1, Turn 2… counting each player's own turns (your Turn 1, their Turn 1, your Turn 2), with first-turn restrictions flagged on Turn 1. The battle log marks every turn the same way.",
+      "Coin flip decides who goes first. The first player draws as usual, but can't attack or play a Supporter on turn one — and neither player can evolve on their own first turn, unless a card specifically says so (Eevee's Boosted Evolution). The second player can attack and play a Supporter on their first turn, but still can't evolve.",
+      "Set 1 Active + up to 5 Benched Basics, then 6 Prize cards face-down from the top of your own deck — they're part of your 60, shown as a face-down stack beside your side of the board.",
+      "Knock Out an opposing Pokémon and you take Prize card(s) from your stack into your hand, revealed to you on screen and playable like any drawn card. Prize values: regular Pokémon 1, Pokémon ex 2, Mega Evolution Pokémon ex 3. Hidden information stays hidden: you never see which Prize cards your opponent took (count only), their hand, or cards they search for unless the card text says reveal.",
+      "Win by taking all 6 Prizes, Knocking Out all opposing Pokémon, or your opponent failing to draw at turn start.",
+    ]],
+    ["Your turn", [
+      "Draw a card, then in any order: Bench Basics, evolve (not on a Pokémon's first turn in play, and not during either player's first turn), attach 1 Energy, play Items, 1 Supporter (not on the first player's first turn), Tools, a Stadium, use Abilities, retreat once (pay the Retreat Cost). Attacking ends your turn — and the first player can't attack on turn one.",
+      "Attacking ends your turn. Tap your Active Pokémon to see its attacks — the estimate includes Weakness/Resistance and scaling effects.",
+      "Weakness doubles damage; Resistance subtracts 30. Bench damage ignores both.",
+    ]],
+    ["Abilities (★)", [
+      "Every Pokémon is aligned to a real current printing, Ability included — some Mega Evolution ex (Lucario, Gardevoir, Charizard X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
+      "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Psychic Embrace, Excited Turbo, Solar Transfer).",
+      "Passive Abilities are always on: Safeguard, Flower Curtain, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment — plus the Tera rule (no Bench damage). The battle log calls out when they apply.",
+      "Triggered Abilities fire on events: Heave-Ho Catcher when Hariyama evolves, Ruler's Roar when Mega Rayquaza ex hits the Bench, Electrical Grounding when your Pokémon is Knocked Out, and Meowth ex's Last-Ditch Catch searches a Supporter when it lands on the Bench.",
+      "Mega Greninja ex's Mortal Shuriken works from the Active Spot: discard a Basic Water Energy from hand to place 6 damage counters on any opposing Pokémon — counters ignore Safeguard, Flower Curtain, and the Tera rule. Surfing Beach then swaps it out for Mega Starmie ex's Jetting Blow.",
+      "Mega Lucario Z ex's Aura Seeker also works from the Active Spot: once per turn, search your deck for the exact Supporter you need. Its Dancing Fist does 120, or 240 against a Pokémon ex — Boss's Orders drags one up for the KO.",
+      "Filter the Collection with “★ Has Ability” to see every Ability Pokémon in the pool.",
+    ]],
+    ["Special Conditions", [
+      "Poisoned: 10 damage between turns. Burned: 20 damage between turns, then flip to recover.",
+      "Asleep: can't attack or retreat; flip between turns to wake up. Paralyzed: can't attack or retreat for a turn.",
+      "Confused: flip to attack — tails means 30 damage to itself and the attack fails.",
+      "Retreating, switching, or evolving cures all Special Conditions. Mist Energy prevents them.",
+    ]],
+    ["Prototype simplifications", [
+      "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Dive puts all 6 counters on 1 Benched Pokémon, Ruler's Roar always takes the Energy it finds, and Prize/mulligan draws are automatic.",
+      "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them.",
+      "Choosing a Pokémon (Boss's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Energy, Special Conditions, and Tool. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
+      "Card art: every Pokémon ships with generated default artwork, and the 19 gold chase printings (every Mega ex plus the other ex chases) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy keep the pixel/icon fallback until they get your upload.",
+    ]],
+    ["About this fan project", [
+      "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The Pokémon Company. Pokémon and Pokémon character names are trademarks of Nintendo.",
+      "No official card scans, illustrations, sprites, or logos are bundled with this game. The built-in art is original work made for this game (generated illustrations for every Pokémon, gold/rainbow art for the gold chases, pixel/icon fallback for Trainers and Energy); card artwork beyond that is whatever you upload yourself in the Art Studio — only upload art you made or have permission to use. Card text is paraphrased in our own words; mechanics follow the real printings named on each card.",
+      "Your custom art is stored with your own save only. It is not included when you share the game, other players never see it, and it only leaves your save if you export an art pack and send that file yourself. Starting a new game keeps your art.",
+      "Built to be shared: stable card IDs, deck codes, and serializable game state lay the foundation for a future multiplayer mode. When you share this game, each player gets their own save, collection, and deck — nobody can overwrite yours.",
+    ]],
+  ];
+  return (
+    <div className="pt-2">
+      <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>Professor's Lab — How to Play</h1>
+      {save && onEditCharacter && (
+        <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3">
+          <TrainerSprite character={save.character || "ace"} size={48} label="Your trainer" />
+          <div className="min-w-[180px] flex-1">
+            <div className="gbc-title text-sm">{save.playerName || "Trainer"} · {characterById(save.character || "ace").name}</div>
+            <p className="text-sm font-bold">Want a new look or name? The Lab's mirror is right here — your collection, deck, and medal stay put.</p>
+          </div>
+          <button type="button" className="gbc-btn gbc-btn-primary" onClick={onEditCharacter}>Change character</button>
+        </div>
+      )}
+      <CloudSaveSection />
+      <section className="gbc-box mt-3 p-4" aria-label="Town render quality">
+        <h2 className="gbc-title text-sm">Town render quality</h2>
+        <p className="mt-2 text-sm leading-relaxed">
+          Movement steps tile-to-tile, Game Boy style: a step paints a few sub-frames,
+          then the town rests at zero frames until someone moves. Auto starts with a
+          sharp background and steps its resolution down only if paints run expensive
+          on this device (the town chip shows “lite” when it has) — characters, name
+          tags, and signs always render crisp, at every setting. Lite pins the
+          background to its lightest resolution with static details. Full restores
+          smooth continuous movement plus animated pond/TV details and never steps
+          down. Takes effect next time you enter town or your house.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Render quality">
+          {([["auto", "Auto (recommended)"], ["full", "Full — smooth movement"], ["lite", "Lite — lightest background"]] as [QualityPref, string][]).map(([q, label]) => (
+            <button key={q} type="button" aria-pressed={quality === q}
+              className={`gbc-btn flex-1 ${quality === q ? "gbc-btn-primary" : ""}`}
+              onClick={() => pickQuality(q)}>{label}</button>
+          ))}
+        </div>
+        {perfStats && (
+          <p className="mt-3 text-xs font-bold leading-relaxed" role="status">
+            Diagnostics — last town/house session: {perfStats.paints} paints,{" "}
+            avg {perfStats.avgPaintMs}ms, worst {perfStats.maxPaintMs}ms per paint,{" "}
+            {perfStats.smooth ? "smooth" : "step"} movement, background tier {perfStats.tier}{" "}
+            ({perfStats.pref}). Idle town paints 0 frames; walking paints about 19/sec in step mode.
+          </p>
+        )}
+      </section>
+      <div className="mt-3 grid gap-3">
+        {sections.map(([title, lines]) => (
+          <section key={title} className="gbc-box p-4">
+            <h2 className="gbc-title text-sm">{title}</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+              {lines.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <button type="button" className="gbc-btn gbc-btn-primary mt-4 w-full" onClick={onBack}>Back</button>
+    </div>
+  );
+}
