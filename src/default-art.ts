@@ -1,4 +1,4 @@
-// Built-in default artwork, standalone edition: the 157 original
+// Built-in default artwork, standalone edition: the 162 original
 // illustrations live in the public Supabase `card-art` bucket
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the
@@ -43,6 +43,8 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom",
   "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy",
   "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold",
+  // Starters v2 — art under v3/ paths (see ART_V3_IDS in supabase.ts).
+  "mega-charizard-y-ex", "mega-charizard-y-ex-gold", "squirtle", "wartortle", "blastoise",
 ]);
 
 export function hasDefaultArt(cardId: string): boolean {

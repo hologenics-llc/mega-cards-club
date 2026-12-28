@@ -186,3 +186,85 @@ button:focus-visible, [role="button"]:focus-visible {
   .screen-bar-title { font-size: 13px; }
   .art-toolbar { top: calc(env(safe-area-inset-top, 0px) + 58px); }
 }
+
+/* ---- Gold chase pack-opening celebration ----
+   Fires once when a gold Mega Hyper Rare is revealed: a golden
+   screen flash, a radiating burst, falling confetti/sparkles, a
+   GOLD CHASE banner, and a glowing ring + pop on the gold card.
+   Sound-free; every animation runs once and settles (forwards). */
+.gold-flash {
+  position: fixed; inset: 0; z-index: 70; pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(255,243,176,.95), rgba(255,214,10,.55) 42%, rgba(255,183,3,0) 72%);
+  opacity: 0;
+  animation: gold-flash 1.15s ease-out forwards;
+}
+@keyframes gold-flash {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.gold-burst {
+  position: fixed; left: 50%; top: 42%; z-index: 69; pointer-events: none;
+  width: min(130vmin, 880px); aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(.35) rotate(0deg);
+  background: repeating-conic-gradient(from 0deg, rgba(255,214,10,.5) 0deg 7deg, rgba(255,214,10,0) 7deg 16deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: gold-burst 1.9s ease-out forwards;
+}
+@keyframes gold-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.35) rotate(0deg); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15) rotate(38deg); }
+}
+.gold-confetti {
+  position: fixed; inset: 0; z-index: 71; overflow: hidden; pointer-events: none;
+}
+.gold-confetti-piece {
+  position: absolute; top: -4vh; display: block;
+  border: 1px solid rgba(138,90,0,.55);
+  box-shadow: 0 0 7px rgba(255,214,10,.9);
+  opacity: 0;
+  animation-name: gold-confetti-fall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes gold-confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(var(--gold-rotate, 0deg)); }
+  10% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(3vw, 108vh, 0) rotate(calc(var(--gold-rotate, 0deg) + 620deg)); }
+}
+.gold-chase-banner {
+  position: relative; z-index: 2;
+  color: #5c3d00;
+  background: linear-gradient(180deg, #fff3b0, #ffd60a 58%, #ffb703);
+  border: 3px solid #8a5a00;
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px rgba(255,243,176,.95), 0 0 26px rgba(255,214,10,.95), 4px 4px 0 rgba(10,16,40,.4);
+  animation: gold-banner-pop .55s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes gold-banner-pop {
+  from { transform: scale(.72); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.gold-card-emphasis {
+  position: relative; z-index: 3;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #ffd60a, 0 0 0 6px #8a5a00, 0 0 30px 8px rgba(255,214,10,.9);
+  animation: gold-card-pop .7s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes gold-card-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1.045); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No flash, burst, confetti, or motion at all: the static banner
+     and the gold card's glow ring still mark the pull. */
+  .gold-flash, .gold-burst, .gold-confetti { display: none; }
+  .gold-chase-banner, .gold-card-emphasis { animation: none; }
+  .gold-card-emphasis { transform: none; }
+}

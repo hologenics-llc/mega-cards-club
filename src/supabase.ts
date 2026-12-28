@@ -30,8 +30,15 @@ export const ART_V2_IDS = new Set<string>([
   "totodile", "croconaw", "mega-feraligatr-ex", "snorunt", "mega-froslass-ex", "carvanha", "mega-sharpedo-ex", "snover", "mega-abomasnow-ex", "psyduck", "golduck", "sneasel", "weavile", "regice-ex", "seel", "dewgong", "lapras-ex", "remoraid", "octillery", "keldeo", "bergmite", "avalugg", "wimpod", "golisopod", "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom", "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy", "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold"
 ]);
 
+// Starters v2 art ships under v3/ paths (parent uploads art-v3/
+// before deploy; manifest rows override once present). Same rule:
+// every id here must also be in BUILT_IN_ART_IDS.
+export const ART_V3_IDS = new Set<string>([
+  "mega-charizard-y-ex", "mega-charizard-y-ex-gold", "squirtle", "wartortle", "blastoise"
+]);
+
 // Game card IDs are stable for saves; a few predate card renames, and
-// the bucket uses slugified card names. Every one of the 157 printings
+// the bucket uses slugified card names. Every one of the 162 printings
 // maps through this table (identity otherwise).
 const SLUG_ALIASES: Record<string, string> = {
   "terrakion": "stonjourner",
@@ -90,7 +97,7 @@ export function markCloudArtFailed() {
 export function cloudArtUrl(cardId: string, kind: "full" | "thumb"): string | undefined {
   if (cloudArtDisabled) return undefined;
   const slug = artSlugFor(cardId);
-  const version = ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
+  const version = ART_V3_IDS.has(cardId) ? "v3" : ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
   const path = manifest?.get(slug)?.[kind] ?? `${version}/${kind}/${slug}.webp`;
   return `${SUPABASE_URL}/storage/v1/object/public/card-art/${path}`;
 }

@@ -23,7 +23,7 @@ export function PokemonArt({ cardId, size = 64, backdrop = true }: { cardId: str
   const cloud = builtIn ? cloudArtUrl(cardId, size <= 160 ? "thumb" : "full") : undefined;
   if (builtIn) return <ArtImage src={cloud ?? builtIn} fallbackSrc={builtIn} alt={`${d.name} artwork`} transform={{ fit: "cover", zoom: 1, panX: 50, panY: 50 }} size={size} />;
   // Last-resort fallback for any future card without generated art
-  // yet: proper icon treatment, never a random pixel blob. (All 157
+  // yet: proper icon treatment, never a random pixel blob. (All 162
   // current printings, Trainers and Energy included, have built-in
   // art above.) Special Energy has no single type, so Colorless pip.
   if (d.category === "Energy") {

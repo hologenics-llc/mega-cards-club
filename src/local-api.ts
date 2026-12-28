@@ -15,7 +15,16 @@
 import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollPackServer } from "./game/card-economy";
 import { currentCloudSession } from "./supabase";
 
+// Save epoch: bump when a release must reset progress. A stored or
+// imported save from an older epoch is wiped back to the story start
+// (character + player name kept, everything else cleared — presets
+// included; custom art in IndexedDB is untouched) and flagged with
+// epochWipeNotice so the UI can explain once. Epoch 2 is the
+// districts/ferry rework: pre-epoch saves (no epoch field) wipe.
+export const SAVE_EPOCH = 2;
+
 export interface Save {
+  epoch: number;
   starter: string;
   collection: Record<string, number>;
   deck: string[];
@@ -130,6 +139,9 @@ export function normalizeSave(raw: unknown): Save | null {
     }
   }
   return {
+    // Missing/invalid epoch means a pre-epoch save: 0, never upgraded
+    // here — loadSave/importSave decide the wipe from this value.
+    epoch: Math.max(0, num(s.epoch)),
     starter: str(s.starter, "none"),
     collection,
     deck,
@@ -161,10 +173,29 @@ export function normalizeSave(raw: unknown): Save | null {
   };
 }
 
+// Old-epoch wipe: fresh story start keeping ONLY the player's
+// identity (character + name). Collection, coins, medals, wins,
+// deck, and presets all clear; custom art lives in IndexedDB and is
+// not touched. epochWipeNotice drives the one-time UI explanation
+// (cleared via acknowledgeEpochWipe).
+function wipeOldEpochSave(save: Save): Save {
+  return storyStartSave(save.character, save.playerName, {}, { epochWipeNotice: 1 });
+}
+
 function loadSave(key = playerKey()): Save | null {
   const raw = storageGet(saveStorageKey(key));
   if (raw) {
-    try { return normalizeSave(JSON.parse(raw)); } catch { return null; }
+    let parsed: Save | null;
+    try { parsed = normalizeSave(JSON.parse(raw)); } catch { return null; }
+    if (parsed && parsed.epoch < SAVE_EPOCH) {
+      const wiped = wipeOldEpochSave(parsed);
+      // Persist immediately so the old progress can't come back on
+      // the next load (or sync up to the cloud). If storage refuses,
+      // still return the wiped save; it re-wipes next load.
+      try { storageSet(saveStorageKey(key), JSON.stringify(wiped)); } catch { /* see above */ }
+      return wiped;
+    }
+    return parsed;
   }
   // Adopt a pre-session guest save into the account key once.
   const g = guestId();
@@ -174,8 +205,11 @@ function loadSave(key = playerKey()): Save | null {
       try {
         const adopted = normalizeSave(JSON.parse(guestRaw));
         if (adopted) {
-          storageSet(saveStorageKey(key), JSON.stringify(adopted));
-          return adopted;
+          // Adoption wipes old-epoch guest progress too, and the
+          // wiped save is what lands under the account key.
+          const save = adopted.epoch < SAVE_EPOCH ? wipeOldEpochSave(adopted) : adopted;
+          try { storageSet(saveStorageKey(key), JSON.stringify(save)); } catch { /* return it anyway */ }
+          return save;
         }
       } catch { /* fall through */ }
     }
@@ -210,8 +244,14 @@ function hashResultId(resultId: string): number {
   return (h >>> 0) || 1;
 }
 
-function storyStartSave(character: string, playerName: string, presets: Record<string, string[]>): Save {
+function storyStartSave(
+  character: string,
+  playerName: string,
+  presets: Record<string, string[]>,
+  extraFlags: Record<string, number> = {},
+): Save {
   return {
+    epoch: SAVE_EPOCH,
     starter: "none",
     collection: {},
     deck: [],
@@ -239,7 +279,7 @@ function storyStartSave(character: string, playerName: string, presets: Record<s
     posX: 4,
     posY: 13,
     facing: "down",
-    flags: { [STORY_RESET_FLAG]: 1, story: 1 },
+    flags: { ...extraFlags, [STORY_RESET_FLAG]: 1, story: 1 },
   };
 }
 
@@ -394,6 +434,16 @@ export const localApi = {
     return { save: loadSave(), guest: !currentCloudSession() };
   },
 
+  // The UI shows the epoch-wipe explanation once (flags.epochWipeNotice
+  // on a wiped save), then calls this to clear it for good.
+  async acknowledgeEpochWipe(_args?: Record<string, never>): Promise<{ save: Save }> {
+    const current = requireSave();
+    if (!current.flags.epochWipeNotice) return { save: current };
+    const flags = { ...current.flags };
+    delete flags.epochWipeNotice;
+    return { save: storeSave({ ...current, flags }) };
+  },
+
   async startGame(args: {
     starter: string;
     collection: Record<string, number>;
@@ -403,6 +453,7 @@ export const localApi = {
   }): Promise<{ save: Save }> {
     checkDeck(args.deck);
     const save: Save = {
+      epoch: SAVE_EPOCH,
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
@@ -589,14 +640,24 @@ export const localApi = {
     return { ok: true };
   },
 
-  // Ferry between Card Club Town and Tidehaven. Sailing to Tidehaven
-  // requires the Verdant Medal; the return trip is always free.
+  // Card Club Town and Tidehaven are districts of one city now:
+  // moving between them is on foot and free both ways, no medal
+  // gate. (The gated ferry below is for sailing beyond them.)
   async travelToCity(args: { city: "town" | "harbor" }): Promise<{ save: Save }> {
     const current = requireSave();
-    if (args.city === "harbor" && !current.medal) {
-      throw new Error("The ferry captain shakes her head: \"Verdant Medal holders only, friend. Beat Master Skyler first.\"");
-    }
     return { save: storeSave({ ...current, city: args.city }) };
+  },
+
+  // Ferry departure beyond Tidehaven — placeholder plug-in for
+  // future cities. The captain only sails for a player holding BOTH
+  // club medals (Verdant + Tidal); the gate dialogue lives in the
+  // Overworld, this is the authoritative check behind it.
+  async ferryDeparture(_args?: Record<string, never>): Promise<{ ready: true }> {
+    const current = requireSave();
+    if (!current.medal || !current.harborMedal) {
+      throw new Error("The ferry captain shakes her head: \"Both club medals before we sail beyond Tidehaven, friend.\"");
+    }
+    return { ready: true };
   },
 
   async claimGift(_args: Record<string, never>): Promise<{ save: Save; claimed: boolean }> {
@@ -677,8 +738,15 @@ export const localApi = {
   },
 
   async importSave(args: { save: Save; force?: boolean }): Promise<{ save: Save }> {
-    const incoming = normalizeSave(args.save);
-    if (!incoming) throw new Error("That save couldn't be read — nothing was changed.");
+    const parsed = normalizeSave(args.save);
+    if (!parsed) throw new Error("That save couldn't be read — nothing was changed.");
+    // An old-epoch import (stale cloud blob or an old save code) must
+    // never resurrect wiped progress — not even with force. It lands
+    // as a wiped story start keeping the incoming character/name,
+    // with the one-time notice. The stale check below still applies
+    // without force, so an old cloud blob can't clobber progress
+    // already re-earned this epoch on this device either.
+    const incoming = parsed.epoch < SAVE_EPOCH ? wipeOldEpochSave(parsed) : parsed;
     const existing = loadSave();
     // Never let a stale cloud blob silently revert recorded progress
     // (explicit save-code import passes force: the player chose it).

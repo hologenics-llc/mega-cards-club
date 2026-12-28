@@ -95,6 +95,10 @@ export interface InteriorProps {
   character: string;
   storyStage: number;
   hasDeck: boolean;
+  // Optional: island medal progress, for Mom's dialogue. The parent
+  // can pass save.medal / save.harborMedal; undefined = unknown.
+  medal?: boolean;
+  harborMedal?: boolean;
   initialRoom: HomeRoom;
   spawn: HomeSpawn;
   onAdvanceStory: (stage: number) => void;
@@ -107,8 +111,8 @@ export function objectiveFor(stage: number): string {
   switch (stage) {
     case 1: return "Objective: Go downstairs — Mom is calling!";
     case 2: return "Objective: Talk to Mom downstairs.";
-    case 3: return "Objective: Visit the Professor at his Lab (west side of town, red roof).";
-    case 5: return "Objective: Choose your starter deck from the Professor.";
+    case 3: return "Objective: Visit the Professor at his Lab (west side of town, red roof). Then: two clubs on this island, two medals, and the ferry.";
+    case 5: return "Objective: Choose your starter deck from the Professor — then earn both island medals (Verdant + Tidal) for Captain June's ferry.";
     default: return "";
   }
 }
@@ -204,7 +208,7 @@ export function Interior(props: InteriorProps) {
         speaker: "Mom (downstairs)",
         lines: [
           "…Morning already? Sunlight, plushies, and that game system blinking at you. Another perfect day in Card Club Town.",
-          `${name}! Breakfast is ready — come downstairs! Today's the day we talk about your journey!`,
+          `${name}! Breakfast is ready — come downstairs! Today's the day we talk about your journey — two Card Clubs, two medals, one ferry!`,
         ],
         onDone: () => propsRef.current.onAdvanceStory(2),
       });
@@ -215,6 +219,9 @@ export function Interior(props: InteriorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.storyStage]);
 
+  // Mom's dialogue (edit here): opening beats first, then island
+  // advice — two clubs, both medals, ferry — with medal-aware
+  // variants when the parent passes medal/harborMedal props.
   const momDialogue = (): Dialogue => {
     const p = propsRef.current;
     const name = p.playerName || "Trainer";
@@ -223,7 +230,8 @@ export function Interior(props: InteriorProps) {
         speaker: "Mom", appearance: MOM_APPEARANCE,
         lines: [
           `There you are, ${name}! Sit, eat. You've been talking about the Card Clubs all year — well, today's the day your journey begins.`,
-          "The Professor is waiting for you at his Lab on the west side of town. He'll teach you how to duel properly — coin toss, Prize cards, all of it — and then let you pick your very first deck.",
+          "Here's the shape of it: two clubs on our island. The Verdant Club here in Card Club Town, and the Tidal Club in Tidehaven, the harbor district east along the main street — you can walk there any time, it's the same island.",
+          "Earn both medals — Master Skyler's Verdant and Master Coralie's Tidal — and Captain June's ferry at the Tidehaven pier will sail you off the island. But first: the Professor, at his Lab on the west side of town. He'll teach you to duel properly and let you pick your first deck.",
           "No deck of your own until then, so no dueling Milo in the street on the way! Off you go — and come home and tell me everything.",
         ],
         onDone: () => propsRef.current.onAdvanceStory(3),
@@ -233,16 +241,25 @@ export function Interior(props: InteriorProps) {
       return {
         speaker: "Mom", appearance: MOM_APPEARANCE,
         lines: [
-          `The Professor's Lab, ${name} — west side of town, red roof. He'll teach you the game and give you your first deck.`,
+          `The Professor's Lab, ${name} — west side of town, red roof. He'll teach you the game and give you your first deck. The Tidal Club in Tidehaven can wait until you have one.`,
           "I'll keep breakfast warm. Duelists duel better fed.",
         ],
       };
     }
+    const both = p.medal && p.harborMedal;
+    const progress = both
+      ? "Both medals! Verdant AND Tidal. Captain June's ferry at the Tidehaven pier is ready whenever you are — east to the harbor, then south to the pier. Pack a sandwich for the mainland, hm?"
+      : p.medal
+        ? "The Verdant Medal looks lovely on you. One to go: the Tidal Club in Tidehaven, east along the main street. Marina and Reef, then Master Coralie — and read the printed Weakness, dear, Water lines fear Lightning and Metal."
+        : p.harborMedal
+          ? "The Tidal Medal! Tidehaven must be talking. One to go: Master Skyler at the Verdant Club, north of here. His Grass club is weak to Fire — Weakness doubles damage, remember."
+          : "Two clubs, two medals, remember: Verdant here in town (Fern, then Master Skyler), Tidal in Tidehaven to the east (Marina, Reef, then Master Coralie). Both medals earn you Captain June's ferry at the harbor pier.";
     return {
       speaker: "Mom", appearance: MOM_APPEARANCE,
       lines: [
-        `How's the journey going, ${name}? Your room's just as you left it — PC upstairs if you want to tinker with your deck at home.`,
-        "Win a pack for your old mom sometime, hm?",
+        `How's the journey going, ${name}? Your room's just as you left it — PC upstairs if you want to tinker with your deck at home. Exactly 60 cards, complete evolution lines, that's what the Professor always said.`,
+        progress,
+        "And mind the coins: packs are 60 at either shop, spare copies beyond 4 sell from your Collection, and duel rewards refresh every 24 hours. Win a pack for your old mom sometime, hm?",
       ],
     };
   };
@@ -286,7 +303,7 @@ export function Interior(props: InteriorProps) {
       case "stairsUp":
         return { speaker: "Stairs", lines: ["Upstairs — your bedroom, plushies, and PC."] };
       case "doorMat":
-        return { speaker: "Front door", lines: ["Card Club Town is right outside."] };
+        return { speaker: "Front door", lines: ["Card Club Town is right outside — Verdant Club north, Professor's Lab west, and the main street east walks all the way to Tidehaven and the Tidal Club."] };
       default:
         return { speaker: o.label, lines: ["Home sweet home."] };
     }

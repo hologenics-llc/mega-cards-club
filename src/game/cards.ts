@@ -10,6 +10,8 @@
 // is implemented in engine.ts (activated, passive, and triggered).
 // Sources are recorded in DATA-PLAN.md.
 
+import { GOLD_CHASE_RATE } from "./card-economy";
+
 export type EnergyType =
   | "Grass" | "Fire" | "Water" | "Lightning" | "Psychic"
   | "Fighting" | "Darkness" | "Metal" | "Dragon" | "Colorless";
@@ -23,7 +25,7 @@ export type Effect =
   | { kind: "healSelf"; n: number }
   | { kind: "benchDamage"; n: number } // choose 1 of opponent's Benched (damage)
   | { kind: "eachBenchDamage"; n: number }
-  | { kind: "damageAnyOpponent"; n: number } // 1 of opponent's Pokémon (damage)
+  | { kind: "damageAnyOpponent"; n: number; applyWeakResist?: boolean } // 1 of opponent's Pokémon (damage); Explosion Y applies Weakness/Resistance only to Active
   | { kind: "damageTwoOpponent"; n: number } // 2 of opponent's Pokémon (damage)
   | { kind: "countersActive"; n: number } // damage counters on opponent's Active
   | { kind: "countersBench"; n: number } // damage counters on 1 Benched (full amount on one target)
@@ -115,6 +117,7 @@ export type AbilityEffect =
   | { kind: "mortalShuriken" } // Mega Greninja ex: while Active, discard Basic Water from hand, 6 counters on 1 opposing Pokémon
   | { kind: "auraSeeker" } // Mega Lucario Z ex: while Active, search deck for a Supporter
   | { kind: "washOut" } // Dewgong: as often as you like, move a Water Energy from a Benched Pokémon to your Active
+  | { kind: "gushingPump" } // Blastoise: Water Pokémon attacks do +30 to Benched Pokémon (doesn't stack)
   // passive
   | { kind: "preventExDamage" } // Mimikyu Safeguard
   | { kind: "flowerCurtain" } // Shaymin: protect Benched non-Rule-Box Pokémon
@@ -382,6 +385,13 @@ export const CARDS: CardDef[] = [
     // No Ability on the real card — attack-only, as printed.
     attacks: [
       { name: "Inferno X", cost: ["Fire", "Fire"], damage: 0, damageLabel: "90×", text: "Discard any amount of Fire Energy from among your Pokémon, and this attack does 90 damage for each card you discarded in this way.", effects: [{ kind: "discardEnergyForDamage", energy: "Fire", per: 90 }] },
+    ],
+  }),
+  P("mega-charizard-y-ex", "Mega Charizard Y ex", "Stage 2", "Fire", 360, {
+    evolvesFrom: "Charmeleon", retreat: 1, weakness: "Water", prize: 3, rarity: "Ultra Rare", setLabel: "Ascended Heroes 22",
+    // No Ability on the real card — attack-only, as printed.
+    attacks: [
+      { name: "Explosion Y", cost: ["Fire", "Fire", "Colorless"], damage: 0, damageLabel: "280", text: "Discard 3 Energy from this Pokémon, and this attack does 280 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)", effects: [{ kind: "damageAnyOpponent", n: 280, applyWeakResist: true }, { kind: "discardEnergySelf", n: 3 }] },
     ],
   }),
   P("oricorio-ex", "Oricorio ex", "Basic", "Fire", 190, {
@@ -704,6 +714,25 @@ export const CARDS: CardDef[] = [
     ],
   }),
 
+  // ---------- Blastoise starter line (Flowing Fists preview) ----------
+  P("squirtle", "Squirtle", "Basic", "Water", 80, {
+    weakness: "Lightning", retreat: 2, setLabel: "Flowing Fists 14 · Preview",
+    attacks: [{ name: "Splatter", cost: ["Water"], damage: 0, damageLabel: "—", text: "This attack does 10 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)", effects: [{ kind: "damageAnyOpponent", n: 10 }] }],
+  }),
+  P("wartortle", "Wartortle", "Stage 1", "Water", 110, {
+    evolvesFrom: "Squirtle", weakness: "Lightning", retreat: 2, setLabel: "Flowing Fists 15 · Preview",
+    attacks: [{ name: "Bubble Beam", cost: ["Water", "Water"], damage: 50, text: "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "statusCoin", status: "Paralyzed" }] }],
+  }),
+  P("blastoise", "Blastoise", "Stage 2", "Water", 170, {
+    evolvesFrom: "Wartortle", weakness: "Lightning", retreat: 3, rarity: "Rare", setLabel: "Flowing Fists 16 · Preview",
+    ability: {
+      name: "Gushing Pump", kind: "passive",
+      text: "As long as this Pokémon is in play, attacks used by your Water Pokémon do 30 more damage to your opponent's Benched Pokémon (before applying Weakness and Resistance). This Ability's effect doesn't stack.",
+      effect: { kind: "gushingPump" },
+    },
+    attacks: [{ name: "Heavy Splash", cost: ["Water", "Water", "Water"], damage: 140, text: "" }],
+  }),
+
   // ---------- Tidehaven / Tidal Club pool (City #2, Water) ----------
   // Real Mega Evolution-era printings; sources in
   // mega-card-clubs-supabase/harbor-cards-research.md. Text paraphrased.
@@ -905,6 +934,7 @@ export const CARDS: CardDef[] = [
     "mega-starmie-ex", "gardevoir-ex", "oricorio-ex", "ogerpon-ex", "rayquaza",
     "latias-ex", "pidgeot-ex", "umbreon-ex", "meowth-ex", "greninja-ex", "dragapult-ex",
     "mega-feraligatr-ex", "mega-froslass-ex", "mega-sharpedo-ex", "mega-abomasnow-ex",
+    "mega-charizard-y-ex",
   ] as const).map(
     (baseId): CardDef => ({
       id: `${baseId}-gold`, name: baseId, category: "Pokemon", sub: "Basic",
@@ -1031,6 +1061,7 @@ for (const card of CARDS) {
       ...base, id: card.id, rarity: "Mega Hyper Rare" as Rarity,
       setLabel: card.id === "mega-greninja-ex-gold" ? "Chaos Rising 122"
         : card.id === "mega-lucario-z-ex-gold" ? "Flowing Fists · Gold Chase Preview"
+        : card.id === "mega-charizard-y-ex-gold" ? "Ascended Heroes · Gold Chase"
         : "Gold Chase",
     });
   }
@@ -1073,64 +1104,63 @@ export interface StarterDeck {
   deck: string[];
 }
 
-// Starter decks (story opening): Greninja / Charizard / regular
-// Mega Lucario ex (not Lucario Z). Deliberately fairly weak — fewer
-// copies of the Mega and the supporting ex, trimmed draw/search, no
-// gold printings — so booster packs visibly strengthen them. The
-// Gardevoir line stays in the card pool and booster packs; it is no
-// longer a starter choice.
+// Starter decks (story opening, 2026-12-27 overhaul): Blastoise /
+// Mega Charizard Y ex / Mega Venusaur ex — the Kanto trio. Deliberately
+// fairly weak — 2 copies of the headline, trimmed draw/search, no gold
+// printings — so booster packs visibly strengthen them. Greninja and
+// Lucario lines stay in the card pool and booster packs; they are no
+// longer starter choices.
 export const STARTERS: StarterDeck[] = [
   {
-    key: "greninja",
-    name: "Mortal Shuriken Deck",
-    headline: "Mega Greninja ex",
+    key: "blastoise",
+    name: "Gushing Pump Deck",
+    headline: "Blastoise",
     type: "Water",
-    style: "Snipe from the Active Spot: Mortal Shuriken turns a spare Water Energy into 6 damage counters on anything, and Ninja Spinner hits 200 by bouncing its Energy back to hand. Starts lean — win packs to add more Mega Greninja ex and Mega Starmie ex.",
-    keyCards: ["Mega Greninja ex", "Mega Starmie ex", "Meowth ex", "Surfing Beach"],
+    style: "Bench pressure: Blastoise's Gushing Pump adds 30 damage to every Bench hit from your Water Pokémon — Squirtle's Splatter, Mega Starmie ex's Jetting Blow, and Frosmoth's Chilling Wings all sting harder. Starts lean — win packs to add more Blastoise and Mega Starmie ex. (Flowing Fists preview.)",
+    keyCards: ["Blastoise", "Mega Starmie ex", "Frosmoth", "Surfing Beach"],
     deck: deckOf([
-      ["froakie", 4], ["frogadier", 2], ["mega-greninja-ex", 2],
-      ["staryu", 4], ["mega-starmie-ex", 1], ["mantine", 3], ["meowth-ex", 1],
-      ["snorlax", 1], ["dunsparce", 1],
+      ["squirtle", 4], ["wartortle", 2], ["blastoise", 2],
+      ["staryu", 3], ["mega-starmie-ex", 1], ["mantine", 3],
+      ["snom", 2], ["frosmoth", 1], ["meowth-ex", 1], ["dunsparce", 1],
       ["lillie", 3], ["boss-orders", 1], ["dawn", 1],
       ["ultra-ball", 2], ["poke-pad", 3], ["rare-candy", 1], ["switch", 2],
       ["potion", 2], ["energy-retrieval", 1], ["night-stretcher", 1],
       ["earthen-vessel", 2], ["air-balloon", 1], ["surfing-beach", 2],
-      ["water-energy", 19],
+      ["water-energy", 18],
     ]),
   },
   {
     key: "charizard",
-    name: "Inferno X Deck",
-    headline: "Mega Charizard X ex",
+    name: "Explosion Y Deck",
+    headline: "Mega Charizard Y ex",
     type: "Fire",
-    style: "Oricorio ex's Excited Turbo and Magmortar's Buddy Boost flood the board with Energy, then Inferno X discards it all at 90 damage per Fire Energy. Starts lean — win packs to add more Mega Charizard X ex and Rare Candy.",
-    keyCards: ["Mega Charizard X ex", "Oricorio ex", "Magmortar", "Rare Candy"],
+    style: "Oricorio ex's Excited Turbo and Magmortar's Buddy Boost flood the board with Energy, then Explosion Y discards 3 Energy to blast any one opposing Pokémon for 280 — even on the Bench. Starts lean — win packs to add more Mega Charizard Y ex and Rare Candy.",
+    keyCards: ["Mega Charizard Y ex", "Oricorio ex", "Magmortar", "Rare Candy"],
     deck: deckOf([
-      ["charmander", 4], ["charmeleon", 2], ["mega-charizard-x-ex", 2],
-      ["oricorio-ex", 1], ["volcanion", 2], ["magmar", 3], ["magmortar", 1],
-      ["electabuzz", 2], ["heatran", 1],
-      ["professors-research", 2], ["iono", 1], ["boss-orders", 1], ["arven", 1],
-      ["ultra-ball", 2], ["nest-ball", 2], ["rare-candy", 1], ["switch", 2],
-      ["potion", 3], ["energy-retrieval", 2], ["super-rod", 1],
-      ["night-stretcher", 1], ["muscle-band", 1],
-      ["fire-energy", 15], ["lightning-energy", 6], ["jet-energy", 1],
+      ["charmander", 4], ["charmeleon", 3], ["mega-charizard-y-ex", 2],
+      ["oricorio-ex", 2], ["volcanion", 3], ["magmar", 3], ["magmortar", 1],
+      ["professors-research", 3], ["iono", 1], ["boss-orders", 1], ["arven", 1], ["dawn", 1],
+      ["ultra-ball", 2], ["nest-ball", 2], ["rare-candy", 2], ["switch", 2],
+      ["potion", 1], ["energy-retrieval", 2], ["super-rod", 1],
+      ["night-stretcher", 1], ["earthen-vessel", 2],
+      ["fire-energy", 19], ["jet-energy", 1],
     ]),
   },
   {
-    key: "lucario",
-    name: "Aura Brave Deck",
-    headline: "Mega Lucario ex",
-    type: "Fighting",
-    style: "Fast and punchy. Lunatone's Lunar Cycle (with Solrock) keeps your hand full, Hariyama's Heave-Ho Catcher drags up targets as it evolves, and Mega Brave swings for 270. Starts lean — win packs to add more Mega Lucario ex. (Regular Lucario, not Lucario Z.)",
-    keyCards: ["Mega Lucario ex", "Lunatone", "Hariyama", "Boss's Orders"],
+    key: "venusaur",
+    name: "Solar Transfer Deck",
+    headline: "Mega Venusaur ex",
+    type: "Grass",
+    style: "Modeled on the Verdant Club's Grass core: Mega Venusaur ex moves Grass Energy freely with Solar Transfer and heals as Jungle Dump hits for 240, while Teal Mask Ogerpon ex accelerates and Shaymin shields your Bench. Starts lean — win packs to add more Mega Venusaur ex and Ogerpon ex.",
+    keyCards: ["Mega Venusaur ex", "Teal Mask Ogerpon ex", "Shaymin", "Leafeon"],
     deck: deckOf([
-      ["riolu", 4], ["mega-lucario-ex", 2], ["makuhita", 3], ["hariyama", 1],
-      ["lunatone", 2], ["solrock", 2], ["sudowoodo", 2], ["terrakion", 2],
-      ["professors-research", 2], ["iono", 1], ["boss-orders", 1], ["arven", 1],
-      ["ultra-ball", 2], ["nest-ball", 2], ["switch", 2], ["potion", 3],
-      ["energy-retrieval", 2], ["earthen-vessel", 1], ["night-stretcher", 1],
-      ["muscle-band", 1], ["rescue-board", 1], ["artazon", 1],
-      ["fighting-energy", 19], ["jet-energy", 1], ["luminous-energy", 1],
+      ["bulbasaur", 4], ["ivysaur", 3], ["mega-venusaur-ex", 2], ["ogerpon-ex", 1],
+      ["shaymin", 1], ["tropius", 2], ["eevee", 2], ["leafeon", 2],
+      ["professors-research", 2], ["iono", 1], ["boss-orders", 1], ["arven", 1], ["dawn", 1],
+      ["ultra-ball", 2], ["nest-ball", 2], ["rare-candy", 1], ["switch", 2],
+      ["potion", 3], ["energy-retrieval", 2], ["night-stretcher", 1],
+      ["bravery-charm", 1], ["pokemon-center", 1],
+      ["grass-energy", 20], ["mist-energy", 1], ["jet-energy", 1],
     ]),
   },
 ];
@@ -1180,8 +1210,18 @@ export const TUTORIAL_PROFESSOR_DECK: string[] = [
   ]),
 ];
 
-export const GRENINJA_DECK: string[] =
-  STARTERS.find((s) => s.key === "greninja")?.deck ?? [];
+// Legacy preset deck (no longer a starter): kept so saved presets and
+// deck codes referencing it keep working.
+export const GRENINJA_DECK: string[] = deckOf([
+  ["froakie", 4], ["frogadier", 2], ["mega-greninja-ex", 2],
+  ["staryu", 4], ["mega-starmie-ex", 1], ["mantine", 3], ["meowth-ex", 1],
+  ["snorlax", 1], ["dunsparce", 1],
+  ["lillie", 3], ["boss-orders", 1], ["dawn", 1],
+  ["ultra-ball", 2], ["poke-pad", 3], ["rare-candy", 1], ["switch", 2],
+  ["potion", 2], ["energy-retrieval", 1], ["night-stretcher", 1],
+  ["earthen-vessel", 2], ["air-balloon", 1], ["surfing-beach", 2],
+  ["water-energy", 19],
+]);
 
 export const LUCARIO_Z_PRESET_NAME = "Aura Seeker — Mega Lucario Z";
 
@@ -1319,8 +1359,10 @@ export function rollPack(rng: () => number = Math.random): string[] {
   for (let i = 0; i < 3; i++) pack.push(pick(PACK_POOL.Uncommon ?? []));
   pack.push(pick(PACK_POOL.Energy ?? []));
   const roll = rng();
-  if (roll < 0.08) pack.push(pick(PACK_POOL.Gold ?? []));
-  else if (roll < 0.38) pack.push(pick(PACK_POOL.Ultra ?? []));
+  // Chase slot: gold at GOLD_CHASE_RATE (1 in 100,000, shared with
+  // card-economy's rollPackServer), then 30% Ultra, else Rare.
+  if (roll < GOLD_CHASE_RATE) pack.push(pick(PACK_POOL.Gold ?? []));
+  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(PACK_POOL.Ultra ?? []));
   else pack.push(pick(PACK_POOL.Rare ?? []));
   return pack;
 }

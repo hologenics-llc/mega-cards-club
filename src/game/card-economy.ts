@@ -2,7 +2,7 @@
 // from src/game/cards.ts so sell values and pack rolls are
 // validated/rolled consistently, never trusted from the client.
 // Regenerate when the card pool changes (rarities or new printings).
-// Pool: 157 printings (117 Card Club Town + 40 Tidehaven).
+// Pool: 162 printings (117 Card Club Town + 40 Tidehaven + 5 starters v2).
 
 export const CARD_RARITY: Record<string, string> = {
   "riolu": "Common",
@@ -25,6 +25,7 @@ export const CARD_RARITY: Record<string, string> = {
   "charmander": "Common",
   "charmeleon": "Uncommon",
   "mega-charizard-x-ex": "Ultra Rare",
+  "mega-charizard-y-ex": "Ultra Rare",
   "oricorio-ex": "Ultra Rare",
   "volcanion": "Rare",
   "magmar": "Common",
@@ -97,6 +98,9 @@ export const CARD_RARITY: Record<string, string> = {
   "snom": "Common",
   "frosmoth": "Uncommon",
   "suicune": "Rare",
+  "squirtle": "Common",
+  "wartortle": "Common",
+  "blastoise": "Rare",
   "mega-lucario-ex-gold": "Mega Hyper Rare",
   "mega-lucario-z-ex-gold": "Mega Hyper Rare",
   "mega-gardevoir-ex-gold": "Mega Hyper Rare",
@@ -120,6 +124,7 @@ export const CARD_RARITY: Record<string, string> = {
   "mega-froslass-ex-gold": "Mega Hyper Rare",
   "mega-sharpedo-ex-gold": "Mega Hyper Rare",
   "mega-abomasnow-ex-gold": "Mega Hyper Rare",
+  "mega-charizard-y-ex-gold": "Mega Hyper Rare",
   "professors-research": "Uncommon",
   "iono": "Rare",
   "boss-orders": "Rare",
@@ -165,11 +170,11 @@ export const CARD_RARITY: Record<string, string> = {
 };
 
 export const PACK_POOL: Record<string, string[]> = {
-  Common: ["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","rescue-board"],
+  Common: ["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","squirtle","wartortle","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","rescue-board"],
   Uncommon: ["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","croconaw","golduck","weavile","avalugg","golisopod","crawdaunt","frosmoth","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","great-haul-net","wallys-compassion","bravery-charm","muscle-band","air-balloon","artazon","spikemuth-gym","surfing-beach","jet-energy","mist-energy"],
-  Rare: ["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","dewgong","keldeo","kyogre","clawitzer","suicune","iono","boss-orders","pokemon-center","luminous-energy","bubbly-water-energy"],
-  Ultra: ["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","regice-ex","lapras-ex","prime-catcher","heros-cape"],
-  Gold: ["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold"],
+  Rare: ["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","dewgong","keldeo","kyogre","clawitzer","suicune","blastoise","iono","boss-orders","pokemon-center","luminous-energy","bubbly-water-energy"],
+  Ultra: ["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","mega-charizard-y-ex","regice-ex","lapras-ex","prime-catcher","heros-cape"],
+  Gold: ["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold","mega-charizard-y-ex-gold"],
   Energy: ["grass-energy","fire-energy","water-energy","lightning-energy","psychic-energy","fighting-energy","darkness-energy","metal-energy"],
 };
 
@@ -179,8 +184,13 @@ export const SELL_VALUE: Record<string, number> = {
 
 export const PACK_PRICE = 60;
 
+// Gold chase odds per pack: 1 in 100,000. Single source of truth —
+// the client rollPack in cards.ts imports this same constant.
+export const GOLD_CHASE_RATE = 0.00001;
+
 // Same slot mix as the client rollPack: 5 Common, 3 Uncommon,
-// 1 Basic Energy, chase slot 8% gold / 30% Ultra / 62% Rare.
+// 1 Basic Energy, chase slot GOLD_CHASE_RATE gold / 30% Ultra /
+// the rest Rare.
 export function rollPackServer(rng: () => number = Math.random): string[] {
   const pick = (pool: string[] | undefined) => pool?.[Math.floor(rng() * pool.length)] ?? "pikachu";
   const pack: string[] = [];
@@ -188,8 +198,8 @@ export function rollPackServer(rng: () => number = Math.random): string[] {
   for (let i = 0; i < 3; i++) pack.push(pick(PACK_POOL.Uncommon));
   pack.push(pick(PACK_POOL.Energy));
   const roll = rng();
-  if (roll < 0.08) pack.push(pick(PACK_POOL.Gold));
-  else if (roll < 0.38) pack.push(pick(PACK_POOL.Ultra));
+  if (roll < GOLD_CHASE_RATE) pack.push(pick(PACK_POOL.Gold));
+  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(PACK_POOL.Ultra));
   else pack.push(pick(PACK_POOL.Rare));
   return pack;
 }

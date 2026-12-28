@@ -452,9 +452,16 @@ function damageActive(g: Game, attackerPi: number, rawDamage: number, attackType
   log(g, `${nameOf(target)} took ${dmg} damage (${remainingHp(target)}/${maxHp(target)} HP left).`);
 }
 
-// Damage to a Benched Pokémon from an attack: Tera and Flower Curtain prevent it.
-function damageBench(g: Game, ownerPi: number, target: InPlay, dmg: number) {
+// Damage to a Benched Pokémon from an attack: Tera and Flower Curtain
+// prevent it. Blastoise's Gushing Pump adds 30 when the attacker is a
+// Water Pokémon and its owner has Blastoise in play (doesn't stack).
+function damageBench(g: Game, ownerPi: number, target: InPlay, dmg: number, attacker?: InPlay) {
   const owner = g.players[ownerPi] as PlayerState;
+  if (attacker && dmg > 0 && defOf(attacker).type === "Water" &&
+      hasAbilityKind(g.players[1 - ownerPi] as PlayerState, "gushingPump")) {
+    dmg += 30;
+    log(g, `Gushing Pump added 30 damage to the Bench hit (${dmg} total).`);
+  }
   if (defOf(target).tera) {
     log(g, `${nameOf(target)}'s Tera rule prevented the Bench damage!`);
     return;
@@ -468,19 +475,29 @@ function damageBench(g: Game, ownerPi: number, target: InPlay, dmg: number) {
 }
 
 // Damage to any one opposing Pokémon (Cruel Arrow, Random Spark, Mirage Barrage).
-function damageAny(g: Game, attackerPi: number, target: InPlay, dmg: number, attacker: InPlay) {
+function damageAny(g: Game, attackerPi: number, target: InPlay, dmg: number, attacker: InPlay, applyWeakResist = false) {
   const defPi = 1 - attackerPi;
   const opp = g.players[defPi] as PlayerState;
   if (opp.active?.uid === target.uid) {
-    // No Weakness/Resistance for these attacks as printed.
+    // No Weakness/Resistance for these attacks as printed, unless the
+    // card says otherwise for the Active (Explosion Y).
     if (defOf(target).ability?.effect.kind === "preventExDamage" && defOf(attacker).prize >= 2) {
       log(g, `${nameOf(target)}'s Safeguard prevented all the damage!`);
       return;
     }
+    if (applyWeakResist) {
+      const atkType = defOf(attacker).type;
+      if (atkType && defOf(target).weakness === atkType) { dmg *= 2; log(g, `Weakness! Damage doubled to ${dmg}.`); }
+      if (atkType && defOf(target).resistance === atkType) { dmg = Math.max(0, dmg - 30); log(g, `Resistance reduced damage to ${dmg}.`); }
+      if (target.shield > 0 && g.turnCount <= target.shieldUntilTurn) {
+        dmg = Math.max(0, dmg - target.shield);
+        log(g, `${nameOf(target)}'s protection reduced damage to ${dmg}.`);
+      }
+    }
     target.damage += dmg;
     log(g, `${nameOf(target)} took ${dmg} damage (${remainingHp(target)}/${maxHp(target)} HP left).`);
   } else {
-    damageBench(g, defPi, target, dmg);
+    damageBench(g, defPi, target, dmg, attacker);
   }
 }
 
@@ -1666,15 +1683,15 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
     case "benchDamage": {
       const target = (choice.targetUid ? opp.bench.find((b) => b.uid === choice.targetUid) : undefined) ??
         [...opp.bench].sort((a, b) => remainingHp(a) - remainingHp(b))[0];
-      if (target) damageBench(g, 1 - pi, target, e.n);
+      if (target) damageBench(g, 1 - pi, target, e.n, attacker);
       break;
     }
     case "eachBenchDamage":
-      for (const b of [...opp.bench]) damageBench(g, 1 - pi, b, e.n);
+      for (const b of [...opp.bench]) damageBench(g, 1 - pi, b, e.n, attacker);
       break;
     case "damageAnyOpponent": {
       const target = (choice.targetUid ? findInPlay(opp, choice.targetUid) : undefined) ?? opp.active ?? undefined;
-      if (target) damageAny(g, pi, target, e.n, attacker);
+      if (target) damageAny(g, pi, target, e.n, attacker, e.applyWeakResist);
       break;
     }
     case "damageTwoOpponent": {
@@ -2438,7 +2455,14 @@ export function aiStep(g0: Game, pi = 1): Game {
         choice.targetUid = benchByHp[0]?.uid;
         const effects = best.attack.effects ?? [];
         if (effects.some((e) => e.kind === "damageAnyOpponent")) {
-          choice.targetUid = anyByHp[0]?.uid;
+          // Big snipes (Explosion Y): take the most valuable KO, not
+          // the frailest target. Small pings still finish the frailest.
+          const snipe = effects.find((e) => e.kind === "damageAnyOpponent");
+          const snipeDmg = snipe && snipe.kind === "damageAnyOpponent" ? snipe.n : 0;
+          const kos = allInPlay(opp).filter((x) => remainingHp(x) <= snipeDmg);
+          choice.targetUid = (snipeDmg >= 100 && kos.length > 0
+            ? [...kos].sort((a, b) => defOf(b).prize - defOf(a).prize || remainingHp(b) - remainingHp(a))[0]
+            : anyByHp[0])?.uid;
         }
         if (effects.some((e) => e.kind === "damageTwoOpponent")) {
           choice.targetUid = anyByHp[0]?.uid;

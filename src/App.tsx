@@ -53,6 +53,22 @@ const SELL_VALUE: Record<CardDef["rarity"], number> = {
   Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
 };
 const PACK_PRICE = 60;
+// Gold chase odds: the chase slot is an Ultra Rare, except for this
+// extremely rare gold/rainbow Mega Hyper Rare printing.
+const GOLD_ODDS = "0.001%";
+const GOLD_ODDS_LONG = "0.001% — extremely rare, about 1 in 100,000 packs";
+// Save epoch: saves from before the island rebuild (epoch < 2, or no
+// epoch at all) are wiped to a fresh start keeping character/name/
+// custom art. Old-epoch progress must never be restored/resurrected.
+const CURRENT_EPOCH = 2;
+const EPOCH_WIPE_NOTICE =
+  "The island has been rebuilt — fresh start! Your character, name, and custom card art were kept, " +
+  "but your collection, deck, coins, and medals start over. Earn the Verdant Medal in Card Club Town, " +
+  "walk to the Tidehaven harbor district for the Tidal Medal, and Captain June's ferry will begin your journey.";
+function epochOf(state: unknown): number {
+  const epoch = (state as { epoch?: unknown } | null | undefined)?.epoch;
+  return typeof epoch === "number" && Number.isFinite(epoch) ? epoch : 0;
+}
 const REWARD_COINS: Record<DuelOpponentKey, number> = { milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60 };
 const REWARD_FLAG: Record<DuelOpponentKey, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
@@ -144,7 +160,7 @@ const OPPONENTS: Record<OpponentKey, {
   },
   harborMaster: {
     name: "Master Coralie", title: "Club Master", deck: HARBOR_MASTER_DECK, skill: 2, npc: "coralie", spriteType: "Water",
-    pre: "So the Verdant Medalist crossed the water. I guard the Tidal Medal with Mega Feraligatr ex — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
+    pre: "So the Verdant Medalist walked the harbor road to Tidehaven. I guard the Tidal Medal with Mega Feraligatr ex — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
     win: "Magnificent… the Tidal Medal is yours. Pack and coins are waiting in your Packs.",
     lose: "The tide always returns. So will you — when your deck is ready.",
   },
@@ -198,6 +214,8 @@ export function App() {
   const [homeKey, setHomeKey] = useState(0);
   const [deckReturn, setDeckReturn] = useState<"hub" | "home">("hub");
   const [notice, setNotice] = useState("");
+  const [epochWipeNotice, setEpochWipeNotice] = useState(false);
+  const epochWipeAckRef = useRef(false);
   const recordedRef = useRef(false);
   // Character select flow: "new" (before starter), "existing" (one-time
   // pick for saves that predate it), "edit" (change later at the Lab/house).
@@ -249,6 +267,27 @@ export function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsStoryReset]);
+  // One-time epoch-wipe notice: a pre-rebuild save was wiped to a
+  // fresh start (character/name/custom art kept). Show it once and
+  // acknowledge it exactly once so it never reappears; the banner
+  // itself stays until dismissed, even after the flag clears.
+  useEffect(() => {
+    if (!save?.flags.epochWipeNotice) { epochWipeAckRef.current = false; return; }
+    if (epochWipeAckRef.current) return;
+    epochWipeAckRef.current = true;
+    setEpochWipeNotice(true);
+    void (async () => {
+      try {
+        const res = await api.acknowledgeEpochWipe() as unknown as { save?: Save } | undefined;
+        if (res?.save) {
+          queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+            old ? { ...old, save: res.save as Save } : old);
+        }
+        invalidate();
+      } catch { /* flag stays set; the notice shows again next visit */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save?.flags.epochWipeNotice]);
   const advanceStory = useMutation({
     mutationFn: (stage: number) => api.advanceStory({ stage }),
     onSuccess: invalidate,
@@ -259,7 +298,7 @@ export function App() {
     onSuccess: (_res, args) => {
       invalidate();
       const starter = STARTERS.find((st) => st.key === args.starter);
-      setNotice(`The ${starter?.name ?? "starter deck"} is yours! Free roam: duel Fern at the Verdant Club, Milo by the shop, and don't forget Granny Bea's welcome pack by the pond. Won packs land in My Packs — open them to strengthen your deck.`);
+      setNotice(`The ${starter?.name ?? "starter deck"} is yours! Free roam: duel Fern at the Verdant Club, Milo by the shop, and don't forget Granny Bea's welcome pack by the pond. Won packs land in My Packs — open them to strengthen your deck. Earn the Verdant Medal here, then walk to the Tidehaven harbor district for the Tidal Medal — both medals before Captain June’s ferry begins your journey.`);
       setSpawnOverride(DOOR_FRONT.lab);
       setScreen("hub");
     },
@@ -325,8 +364,8 @@ export function App() {
       invalidate();
       setSpawnOverride(null);
       setNotice(res.save.city === "harbor"
-        ? "Welcome to Tidehaven! The Tidal Club is the big blue roof north — Marina and Reef duel first."
-        : "Back in Card Club Town. The ferry sails whenever you ask Captain June.");
+        ? "Welcome to Tidehaven, the harbor district of our starting island! The Tidal Club is the big blue roof north — Marina and Reef duel first. Card Club Town is a walk back whenever you like."
+        : "Back in Card Club Town. Tidehaven's harbor district is just a walk away — no ferry needed. Captain June's ferry at the Tidehaven pier begins your mainland journey once you hold both island medals.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
@@ -565,7 +604,7 @@ export function App() {
 
   // Sticky Back bar + Esc/X: every menu screen backs out the same
   // way its bottom button does, without scrolling to find it.
-  const cityName = save?.city === "harbor" ? "Tidehaven" : "Card Club Town";
+  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : "Card Club Town · starting island";
   const screenBar: { title: string; sub?: string; back: () => void } | null = (() => {
     switch (screen) {
       case "collection": return { title: "Collection", back: () => setScreen("hub") };
@@ -575,7 +614,7 @@ export function App() {
       case "shop": return { title: save?.city === "harbor" ? "Harbor Card Shop" : "Card Shop", back: () => { if (save) setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); } };
       case "help": return { title: "Help", back: () => setScreen(save ? "hub" : "title") };
       case "club": return { title: "Verdant Club", back: () => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); } };
-      case "harborClub": return { title: "Tidal Club", sub: "Tidehaven", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
+      case "harborClub": return { title: "Tidal Club", sub: "Tidehaven harbor district", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
       case "center": return { title: save?.city === "harbor" ? "Harbor Card Center" : "Card Center", back: () => { setSpawnOverride(DOOR_FRONT.center); setScreen("hub"); } };
       case "lab": return { title: "Professor's Lab", back: () => { setSpawnOverride(DOOR_FRONT.lab); setScreen("hub"); } };
       case "house": return { title: "Your House", back: () => goHome("downstairs", "door") };
@@ -614,6 +653,13 @@ export function App() {
               <div className="screen-bar-title">{screenBar.title}</div>
               <div className="screen-bar-sub">{screenBar.sub ?? cityName} · Esc/X also goes back</div>
             </div>
+          </div>
+        )}
+        {epochWipeNotice && (
+          <div className="gbc-box mb-3 flex items-center justify-between gap-2 px-3 py-2" role="status"
+            style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
+            <span className="text-sm font-bold">{EPOCH_WIPE_NOTICE}</span>
+            <button type="button" aria-label="Dismiss fresh-start notice" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 32, whiteSpace: "nowrap", flex: "0 0 auto" }} onClick={() => setEpochWipeNotice(false)}>OK</button>
           </div>
         )}
         {notice && (
@@ -659,6 +705,8 @@ export function App() {
             playerName={save.playerName || "Trainer"}
             character={save.character || "ace"}
             storyStage={storyStage}
+            medal={save.medal}
+            harborMedal={save.harborMedal}
             hasDeck={save.deck.length === 60}
             initialRoom={homeRoom}
             spawn={homeSpawn}
@@ -878,7 +926,9 @@ export function App() {
 // ---- Supabase cloud sync ----
 // Local save is canonical; this mirrors it to Supabase (anonymous guest
 // account) and reconciles on boot. Never silently overwrites: if both
-// sides changed since the last sync, the player picks. Any failure =
+// sides changed since the last sync, the player picks — except a
+// pre-rebuild (epoch < 2) cloud save, which is never offered for
+// restore: local/wiped progress uploads over it. Any failure =
 // offline mode, game plays locally, retry on next boot/change.
 function CloudSync({ save, saveLoaded, blocked, onNotice }: {
   save: Save | null; saveLoaded: boolean; blocked: boolean; onNotice: (msg: string) => void;
@@ -923,7 +973,9 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       const session = await ensureCloudSession();
       setCloudStatus({ kind: "synced", at: Date.now(), email: session?.email ?? null });
       setConflict(null);
-      onNotice("Cloud save restored on this device — collection, deck, coins, and progress are as you left them.");
+      onNotice(res.save.flags.epochWipeNotice
+        ? EPOCH_WIPE_NOTICE
+        : "Cloud save restored on this device — collection, deck, coins, and progress are as you left them.");
     } catch (e) {
       onNotice(e instanceof Error ? e.message : "Couldn't restore the cloud save — this device's save is untouched.");
     } finally {
@@ -952,6 +1004,34 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
         return;
       }
       const cloudHash = saveHash(cloud.state);
+      if (epochOf(cloud.state) < CURRENT_EPOCH) {
+        // Pre-rebuild cloud save: never prompt to restore it and never
+        // resurrect its progress. With a local save, the local
+        // (wiped/current) save wins and is uploaded over the cloud.
+        // With no local save, import the cloud save through
+        // api.importSave, which wipes it to a fresh start keeping
+        // character/name identity — no conflict modal — then upload
+        // the wiped save over the old cloud progress. The App-level
+        // epoch-wipe banner shows the fresh-start notice.
+        if (local) {
+          await uploadSave(local);
+        } else {
+          try {
+            const res = await api.importSave({ save: cloud.state as unknown as Save });
+            queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+              old ? { ...old, save: res.save } : { save: res.save, guest: false });
+            void queryClient.invalidateQueries({ queryKey: ["save"] });
+            await uploadSave(res.save);
+            if (!res.save.flags.epochWipeNotice) onNotice(EPOCH_WIPE_NOTICE);
+          } catch {
+            // Treat the old cloud save as no cloud save: fresh start
+            // here, and the new local save uploads once it exists.
+            setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
+          }
+        }
+        bootDoneRef.current = true;
+        return;
+      }
       if (!local) {
         // Cloud save exists but this device has none: offer restore.
         lastUploadedHashRef.current = cloudHash;
@@ -1073,7 +1153,7 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [artList]);
 
-  if (!conflict) return null;
+  if (!conflict || epochOf(conflict.cloud.state) < CURRENT_EPOCH) return null;
   const cloudState = conflict.cloud.state as Partial<Save>;
   const cloudCards = cloudState.collection
     ? Object.values(cloudState.collection).reduce((a, b) => a + (b as number), 0) : 0;
@@ -1172,7 +1252,9 @@ function SaveTransferSection() {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : { save: res.save, guest: false });
       void queryClient.invalidateQueries({ queryKey: ["save"] });
-      setMessage(`Save imported: ${res.save.playerName || "Trainer"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Club Coins. Head back to town to continue.`);
+      setMessage(res.save.flags.epochWipeNotice
+        ? `${EPOCH_WIPE_NOTICE} (Imported as ${res.save.playerName || "Trainer"}.)`
+        : `Save imported: ${res.save.playerName || "Trainer"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Club Coins. Head back to town to continue.`);
       setImportText("");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "That save code couldn't be imported — nothing was changed.");
@@ -1593,7 +1675,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
           Mega Card<br />Clubs
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
-          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Greninja, Charizard, or Lucario — then walk Card Club Town and duel with today's Mega Evolution Pokémon ex.
+          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex — then walk Card Club Town and duel with today's Mega Evolution Pokémon ex.
         </p>
         <div className="relative mt-3 grid grid-cols-3 items-end justify-center gap-1 sm:gap-2">
           {STARTERS.map((s, i) => {
@@ -1628,7 +1710,11 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
               ▶ Continue{save.playerName ? ` as ${save.playerName}` : ""}
               {(save.flags.story ?? 6) < 6
                 ? ` — ${objectiveFor(save.flags.story ?? 1).replace("Objective: ", "")}`
-                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}</>}
+                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}{save.harborMedal && <><PixelIcon kind="medal" size={22} /> Tidal Medal</>}{save.medal && save.harborMedal
+                    ? " — both island medals! Captain June's ferry awaits (mainland clubs coming soon)"
+                    : save.medal
+                      ? " — walk to the Tidehaven harbor district for the Tidal Medal"
+                      : " — earn the Verdant Medal, then walk to Tidehaven for the Tidal Medal"}</>}
             </span>
           </button>
         )}
@@ -1652,7 +1738,7 @@ function StarterScreen({ onChoose, busy, onBack, playerName, character }: {
   const starter = STARTERS.find((s) => s.key === picked);
   return (
     <div className="pt-2">
-      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Trainer"} — your very own deck. Three starter decks: Mega Greninja ex, Mega Charizard X ex, or regular Mega Lucario ex. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
+      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Trainer"} — your very own deck. Three starter decks, the Kanto trio: Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
       {character && (
         <div className="mt-3 flex items-center gap-2">
           <TrainerSprite character={character} size={40} label="Your trainer" />
@@ -1810,8 +1896,8 @@ function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
             <li>Prize cards: Knock Out a Pokémon, take Prize card(s) from your face-down stack into your hand (1 regular · 2 ex · 3 Mega). Take all 6 to win — or Knock Out every opposing Pokémon.</li>
           </ul>
           <p className="mt-2 text-sm font-bold">
-            After the duel you pick your starter deck: Mega Greninja ex, Mega Charizard X ex, or
-            regular Mega Lucario ex. Returning duelists can skip straight to the pick.
+            After the duel you pick your starter deck: Blastoise, Mega Charizard Y ex, or
+            Mega Venusaur ex. Returning duelists can skip straight to the pick.
           </p>
         </div>
         <div className="mt-4 grid gap-2">
@@ -1861,7 +1947,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>vs Marina: {save.harbor1Wins} wins</span>
               <span>vs Reef: {save.harbor2Wins} wins</span>
               <span>vs Coralie: {save.harborMasterWins} wins</span>
-              <span>{save.city === "harbor" ? "Currently in Tidehaven" : "Currently in Card Club Town"}</span>
+              <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : "Currently in Card Club Town (starting island)"}</span>
               <span>{save.currency} Club Coins</span>
               <span>{save.unopenedPacks} unopened pack{save.unopenedPacks === 1 ? "" : "s"}</span>
             </div>
@@ -1933,8 +2019,8 @@ function ShopScreen({ save, onDuelMilo, onCollection, onPacks, onBuyPack, buyBus
           <h2 className="gbc-title text-sm">Booster pack odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — Pokémon, Trainers, Tools, Stadiums, and Energy.</li>
-            <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, 8% of the time, a gold/rainbow Mega Hyper Rare printing.</li>
-            <li>23 gold chases exist: every Mega ex plus the other ex chases, etched gold on deep rainbow. Gold printings play exactly like their regular versions.</li>
+            <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+            <li>24 gold chases exist: every Mega ex plus the other ex chases, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
             <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
             <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
           </ul>
@@ -1985,7 +2071,7 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           </p>
           <p className="mt-1 text-[13px] font-bold">
             {save.packsOpened} pack{save.packsOpened === 1 ? "" : "s"} opened so far.
-            {n === 0 ? " Win a duel against Milo, Fern, or Skyler — or buy a pack with coins." : " The last slot can hide an Ultra Rare — or a gold chase (8%)!"}
+            {n === 0 ? " Win a duel against Milo, Fern, or Skyler — or buy a pack with coins." : ` The last slot can hide an Ultra Rare — or an extremely rare gold chase (${GOLD_ODDS_LONG})!`}
           </p>
           <div className="mt-3 grid gap-2">
             <button type="button" className="gbc-btn gbc-btn-primary text-base" disabled={n < 1 || openBusy}
@@ -2005,7 +2091,8 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           <span className="gbc-title block text-xs">How coins work</span>
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
           Ultra Rare 30 · Gold Chase 150), and win duels for a pack + coins — Milo 5, Fern 15,
-          Skyler 40, once per opponent per 24 hours. Coins only buy booster packs.
+          Skyler 40, Marina 20, Reef 25, Coralie 60, once per opponent per 24 hours. Coins only buy booster packs.
+          Gold chases are {GOLD_ODDS_LONG} in the chase slot; the Ultra Rare chase is otherwise unchanged.
         </div>
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
@@ -2135,8 +2222,8 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Win a duel, earn a booster pack + Club Coins into your Packs (once per opponent per 24 hours).
           {tidal
-            ? " Beat Marina and Reef, then Master Coralie for the Tidal Medal."
-            : " Beat the Master for the Verdant Medal."}
+            ? " Beat Marina and Reef, then Master Coralie for the Tidal Medal. Hold both island medals and Captain June's ferry at the pier begins your mainland journey — mainland clubs coming soon."
+            : " Beat the Master for the Verdant Medal, then walk to the Tidehaven harbor district for the Tidal Medal — both are on this starting island."}
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
@@ -2211,7 +2298,7 @@ function LighthouseScreen({ save, onBack }: { save: Save; onBack: () => void }) 
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
           From the gallery you can see the whole harbor — the pier, the boats,
-          and far across the water, the rooftops of Card Club Town.
+          and across the starting island, the rooftops of Card Club Town.
           {save.harborMedal
             ? " The lamp keeper has polished a little brass plaque by the door: it has your name on it, Tidal Medalist."
             : " The Tidal Club's wave banner snaps in the sea breeze below."}
@@ -2227,9 +2314,11 @@ function LighthouseScreen({ save, onBack }: { save: Save; onBack: () => void }) 
       </div>
       <div className="mt-3">
         <DialogueBox speaker="Pearl" npc="pearl"
-          text={save.harborMedal
-            ? `Tidal Medalist ${save.playerName || "Trainer"}! I keep the lamp lit for duelists like you. Captain June sails back to Card Club Town whenever you're ready.`
-            : "Mind the stairs! Best view in Tidehaven. Marina pays 20 coins, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tidal Medal is Coralie's to guard."} />
+          text={save.harborMedal && save.medal
+            ? `Both island medals, ${save.playerName || "Trainer"}! I keep the lamp lit for duelists like you. Captain June's ferry at the pier begins your mainland journey whenever you're ready — mainland clubs coming soon.`
+            : save.harborMedal
+              ? `Tidal Medalist ${save.playerName || "Trainer"}! One more: the Verdant Medal in Card Club Town, a walk from here. Captain June's ferry begins the journey once you hold both medals.`
+              : "Mind the stairs! Best view in Tidehaven. Marina pays 20 coins, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tidal Medal is Coralie's to guard."} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
     </div>
@@ -2267,6 +2356,28 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
   const cards = pack.cards;
   const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
   const allFlipped = flipped.every(Boolean);
+  // Gold chase celebration: fires exactly once per pack-opening view,
+  // the first time a gold (Mega Hyper Rare) card is revealed — by tap
+  // or Flip all — and never re-triggers on later flips/re-renders.
+  const [goldFlare, setGoldFlare] = useState(false);
+  const goldCelebratedRef = useRef(false);
+  const revealedGold = cards.filter((id, i) => flipped[i] && cardDef(id).rarity === "Mega Hyper Rare");
+  useEffect(() => {
+    if (revealedGold.length > 0 && !goldCelebratedRef.current) {
+      goldCelebratedRef.current = true;
+      setGoldFlare(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealedGold.length]);
+  const confetti = useMemo(() => Array.from({ length: 40 }, (_, i) => ({
+    left: (i * 37 + 11) % 100,
+    delay: (i % 10) * 0.09,
+    duration: 2.4 + (i % 7) * 0.35,
+    size: 6 + (i % 4) * 3,
+    rotate: (i * 53) % 360,
+    color: ["#ffd60a", "#ffb703", "#fff3b0", "#f4a261", "#ffe873"][i % 5] as string,
+    round: i % 3 === 0,
+  })), []);
   const best = cards.map(cardDef).sort((a, b) => {
     const rank = (r: CardDef["rarity"]) => ["Common", "Uncommon", "Rare", "Ultra Rare", "Mega Hyper Rare"].indexOf(r);
     return rank(b.rarity) - rank(a.rarity);
@@ -2275,32 +2386,59 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
   for (const id of cards) packCounts[id] = (packCounts[id] ?? 0) + 1;
   const newCount = Object.keys(packCounts).filter((id) => !(pack.ownedBefore[id] ?? 0)).length;
   return (
-    <div className="pt-2">
+    <div className="relative pt-2">
+      {goldFlare && (
+        <>
+          <div className="gold-flash" aria-hidden="true" />
+          <div className="gold-burst" aria-hidden="true" />
+          <div className="gold-confetti" aria-hidden="true">
+            {confetti.map((piece, i) => (
+              <span key={i} className="gold-confetti-piece" style={{
+                left: `${piece.left}%`,
+                width: piece.size, height: piece.round ? piece.size : piece.size * 0.45,
+                background: piece.color,
+                borderRadius: piece.round ? "50%" : 2,
+                animationDelay: `${piece.delay}s`,
+                animationDuration: `${piece.duration}s`,
+                ["--gold-rotate" as string]: `${piece.rotate}deg`,
+              }} />
+            ))}
+          </div>
+        </>
+      )}
       <div className="gbc-screen p-4 text-center">
         <div className="flex justify-center"><BoosterPackArt size={76} /></div>
         <h1 className="gbc-title mt-1 text-xl" style={{ color: "#1b2340" }}>{pack.source}!</h1>
         <p className="text-sm font-bold" style={{ color: "#26330a" }}>
           {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
-          The last slot can hide an Ultra Rare — or a gold Mega Hyper Rare!
+          The last slot can hide an Ultra Rare — or an extremely rare gold Mega Hyper Rare ({GOLD_ODDS_LONG})!
         </p>
         <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
           ✓ Added to your collection{newCount > 0 ? ` · ${newCount} new printing${newCount === 1 ? "" : "s"}!` : " · all duplicates — deck-building fuel!"}
         </p>
+        {goldFlare && (
+          <p className="gold-chase-banner gbc-title mx-auto mt-3 max-w-md px-3 py-2 text-base" role="status" aria-live="polite" aria-atomic="true">
+            ★ GOLD CHASE! {revealedGold.map((id) => cardDef(id).name).join(" + ")} — Mega Hyper Rare!
+            <span className="block text-xs">A {GOLD_ODDS} pull — about 1 in 100,000 packs!</span>
+          </p>
+        )}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {cards.map((cardId, i) => {
             const before = pack.ownedBefore[cardId] ?? 0;
             const after = before + (packCounts[cardId] ?? 0);
             const isNew = before === 0;
+            const isGold = cardDef(cardId).rarity === "Mega Hyper Rare";
             return (
               <button key={i} type="button"
-                aria-label={flipped[i] ? `${cardDef(cardId).name}${isNew ? ", new" : ""}, owned ${after}` : `Reveal card ${i + 1}`}
+                className={flipped[i] && isGold ? "gold-card-emphasis" : undefined}
+                aria-label={flipped[i] ? `${cardDef(cardId).name}${isGold ? ", gold chase, Mega Hyper Rare" : ""}${isNew ? ", new" : ""}, owned ${after}` : `Reveal card ${i + 1}`}
                 onClick={() => setFlipped((f) => f.map((v, j) => (j === i ? true : v)))}
                 style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", minHeight: 150 }}>
                 {flipped[i] ? (
                   <div className="gbc-flip h-full">
                     <CardFace cardId={cardId} compact owned={after} />
-                    <span className="mt-1 block text-[11px] font-black" style={{ color: isNew ? "#c1121f" : "#26330a" }}>
-                      {isNew ? "★ NEW! " : ""}Owned ×{after}{before > 0 ? ` (was ×${before})` : ""}
+                    <span className="mt-1 block text-[11px] font-black" style={{ color: isGold ? "#8a5a00" : isNew ? "#c1121f" : "#26330a" }}>
+                      {isGold ? "★ GOLD CHASE! " : ""}{isNew ? "★ NEW! " : ""}Owned ×{after}{before > 0 ? ` (was ×${before})` : ""}
                     </span>
                   </div>
                 ) : (
@@ -3970,18 +4108,20 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "Card Club Town is walkable, Game Boy style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Lab, My Packs, Art Studio, Card Shop, Help) so walking is never mandatory for deck chores.",
       "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and interacts on arrival.",
       "Buildings: Verdant Club (Fern & Master Skyler), Professor's Lab (tutorial, this help + character change), Card Center (Collection / Deck Lab / My Packs / Art Studio), Card Shop (buy packs, pack odds), and your house — walk inside: downstairs with Mom, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
-      "Second city — Tidehaven: after you win the Verdant Medal, Captain June's ferry by the pond sails you to the harbor town of Tidehaven (free, both ways, forever). Its Tidal Club is Water: Marina (Mega Froslass ex) pays 20 coins, Reef (Mega Sharpedo ex) 25, and Master Coralie (Mega Feraligatr ex) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each city is remembered separately.",
+      "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (Mega Froslass ex) pays 20 coins, Reef (Mega Sharpedo ex) 25, and Master Coralie (Mega Feraligatr ex) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
+      "Leaving the island: Captain June's ferry at the Tidehaven pier begins your journey beyond the starting island — but only once you hold BOTH island medals, Verdant and Tidal. Mainland clubs are coming soon, so earn both medals and be ready to sail.",
       "Townsfolk: Milo by the Card Shop duels for a pack + coins (reward once per 24 hours, rematch any time), Granny Bea by the pond has a one-time welcome pack, and everyone else has tips worth hearing.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
     ]],
     ["The adventure", [
-      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Mega Greninja ex, Mega Charizard X ex, or regular Mega Lucario ex (not Lucario Z). Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot can be an Ultra Rare — or a gold/rainbow chase card (8%). The pool is 157 printings, including the Tidehaven Water lines and four new gold Megas.",
+      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 162 printings, including the Tidehaven Water lines and the Kanto starter trio.",
+      "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. Both clubs are on your starting island. With both medals in hand, Captain June's ferry at the pier begins your journey — mainland clubs coming soon.",
       "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
       "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the Card Shop.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
-      "Flowing Fists preview: Mega Lucario Z ex (Metal, expected Feb 2027) is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
+      "Flowing Fists preview: Blastoise (the Water starter) and Mega Lucario Z ex (Metal, expected Feb 2027) arrive ahead of the set; Lucario Z is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
     ]],
     ["Duel basics (modern rules)", [
       "60-card decks, 7-card opening hands. No Basic Pokémon? Mulligan — your opponent draws an extra card.",
@@ -4015,7 +4155,7 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Dive puts all 6 counters on 1 Benched Pokémon, Ruler's Roar always takes the Energy it finds, and Prize/mulligan draws are automatic.",
       "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them.",
       "Choosing a Pokémon (Boss's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Energy, Special Conditions, and Tool. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
-      "Card art: every Pokémon ships with generated default artwork, and the 23 gold chase printings (every Mega ex plus the other ex chases) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
+      "Card art: every Pokémon ships with generated default artwork, and the 24 gold chase printings (every Mega ex plus the other ex chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
     ]],
     ["About this fan project", [
       "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The Pokémon Company. Pokémon and Pokémon character names are trademarks of Nintendo.",

@@ -1,4 +1,10 @@
-// GBC-style walkable overworld: Card Club Town.
+// GBC-style walkable overworld: the starting island.
+// Card Club Town (west district, Verdant Club) and Tidehaven
+// (east harbor district, Tidal Club) are both on this island and
+// connected on foot: the main street runs off the east edge of
+// town and onto the west edge of the harbor boardwalk (exit tiles
+// both ways, signed). Captain June's ferry at the Tidehaven pier
+// is the way OFF the island and needs BOTH island medals.
 //
 // The town is data — buildings, signs, NPCs, and terrain sets — so a
 // future club is a new building entry (and later, a new area), not new
@@ -92,6 +98,7 @@ function buildTerrain() {
   addRect(path, 4, 13, 25, 13); // south street (house + shop doors)
   addRect(path, 22, 8, 22, 13); // shop west lane
   addRect(path, 7, 19, 22, 19); // pond south path
+  addRect(path, 28, 7, 28, 8); // east exit: main street -> Tidehaven
   addRect(path, 7, 14, 7, 19); // pond west path
   // Pond.
   addRect(water, 9, 15, 12, 18);
@@ -125,6 +132,8 @@ function buildTerrain() {
     }
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
+  trees.delete(key(27, 6)); // harbor-path sign tile
+  trees.delete(key(29, 7)); trees.delete(key(29, 8)); // path runs off-map east
   return { path, water, trees, fences, flowers, sand, dock };
 }
 
@@ -142,11 +151,12 @@ for (const k of TERRAIN.trees) {
 
 const SIGNS: Record<string, { title: string; text: string }> = {
   "5,5": { title: "Professor's Lab", text: "PROFESSOR'S LAB — dueling rules, town help, and character changes inside. The Professor is usually out front." },
-  "17,6": { title: "Verdant Club", text: "VERDANT CLUB — Member Fern and Master Skyler duel here. Win a duel, earn a booster pack. Beat the Master, take the Verdant Medal." },
+  "17,6": { title: "Verdant Club", text: "VERDANT CLUB — Member Fern and Master Skyler duel here. Win a duel, earn a booster pack. Beat the Master, take the Verdant Medal — one of this island's two club medals." },
   "26,5": { title: "Card Center", text: "CARD CENTER — Collection binder, Deck Lab, and Art Studio. Everything your cards need, one door." },
   "5,14": { title: "Your House", text: "YOUR HOUSE — profile, save status, and a comfy chair. Your progress saves itself as you play." },
   "26,14": { title: "Card Shop", text: "CARD SHOP — booster packs 60 Club Coins. Earn coins by winning duels and selling spare copies beyond 4. Odds posted inside!" },
-  "13,9": { title: "Town Sign", text: "CARD CLUB TOWN — population: duelists. North: Verdant Club. West: Lab & your house. East: Card Center & Shop. South: the pond (mind the fence)." },
+  "13,9": { title: "Town Sign", text: "CARD CLUB TOWN (west district) — North: Verdant Club. West: Lab & your house. East: Card Center, Shop, and the main-street path to Tidehaven harbor district. South: the pond (mind the fence)." },
+  "27,6": { title: "Harbor Path", text: "EAST TO TIDEHAVEN — follow the main street off the edge of town to the harbor district and its Tidal Club. No ferry, no ticket: it's the same island, just walk. Earn BOTH the Verdant and Tidal Medals, then Captain June's ferry at the Tidehaven pier sails you off the island." },
   "13,14": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
 };
 
@@ -201,7 +211,7 @@ const NPCS: NpcDef[] = [
 ];
 
 
-// ---- City #2: Tidehaven (Water harbor town) ----
+// ---- Tidehaven: harbor district (Water), east side of the island ----
 // Same tile engine, different data: sand + boardwalk + dock + sea,
 // palms instead of pines, boats at the pier, a lighthouse east.
 const HARBOR_BUILDINGS: Building[] = [
@@ -232,6 +242,7 @@ function buildHarborTerrain() {
   addRect(path, 4, 13, 25, 13); // beachfront walk
   addRect(path, 7, 8, 7, 13);
   addRect(path, 22, 8, 22, 13);
+  addRect(path, 1, 7, 1, 8); // west exit: boardwalk -> Card Club Town
   // Sand band + beach.
   addRect(sand, 1, 9, 28, 15);
   // Sea: everything south of the beach, lapping at y=16.
@@ -264,16 +275,18 @@ function buildHarborTerrain() {
     }
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
+  trees.delete(key(0, 7)); trees.delete(key(0, 8)); // boardwalk runs off-map west
   for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
   return { path, water, trees, fences, flowers, sand, dock };
 }
 const HARBOR_TERRAIN = buildHarborTerrain();
 
 const HARBOR_SIGNS: Record<string, { title: string; text: string }> = {
-  "17,6": { title: "Tidal Club", text: "TIDAL CLUB — Members Marina and Reef, Master Coralie. Beat both members to challenge the Master for the Tidal Medal." },
-  "13,9": { title: "Town Sign", text: "TIDEHAVEN — population: duelists and gulls. North: Tidal Club. South: the pier and Captain June's ferry back to Card Club Town." },
-  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — ferry to Card Club Town sails whenever you ask Captain June. No ticket needed for medalists." },
-  "26,14": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle." },
+  "17,6": { title: "Tidal Club", text: "TIDAL CLUB — Members Marina and Reef, Master Coralie. Beat both members to challenge the Master for the Tidal Medal — one of this island's two club medals." },
+  "13,9": { title: "Town Sign", text: "TIDEHAVEN (harbor district) — North: Tidal Club. West: boardwalk path to Card Club Town and the Verdant Club. South: the pier and Captain June's ferry off the island (both medals required)." },
+  "2,6": { title: "Town Path", text: "WEST TO CARD CLUB TOWN — follow the boardwalk off the edge of the harbor to the west district and its Verdant Club. Same island, just walk. Earn BOTH the Tidal and Verdant Medals, then Captain June's ferry at this pier sails you off the island." },
+  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to the mainland. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here). Mainland clubs coming soon." },
+  "26,14": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle across the island." },
   "5,14": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
 };
 
@@ -307,12 +320,19 @@ const HARBOR_NPCS: NpcDef[] = [
   },
 ];
 
+// A walk-off-the-edge exit tile: stepping on it crosses to the
+// other district on foot via onTravel (the same district switch
+// the ferry used to make). Entry tile is just inside the far edge,
+// same row, facing inward — see travelOnFoot.
+interface DistrictExit { x: number; y: number; to: CityId; label: string }
+
 interface CityDef {
   id: CityId; name: string;
   buildings: Building[];
   terrain: ReturnType<typeof buildTerrain>;
   signs: Record<string, { title: string; text: string }>;
   npcs: NpcDef[];
+  exits: DistrictExit[];
   treeRows: { x: number; apples: boolean }[][];
 }
 function treeRowsFor(terrain: ReturnType<typeof buildTerrain>) {
@@ -324,14 +344,36 @@ function treeRowsFor(terrain: ReturnType<typeof buildTerrain>) {
   return rows;
 }
 const CITIES: Record<CityId, CityDef> = {
-  town: { id: "town", name: "Card Club Town", buildings: BUILDINGS, terrain: TERRAIN, signs: SIGNS, npcs: NPCS, treeRows: TREE_ROWS },
-  harbor: { id: "harbor", name: "Tidehaven", buildings: HARBOR_BUILDINGS, terrain: HARBOR_TERRAIN, signs: HARBOR_SIGNS, npcs: HARBOR_NPCS, treeRows: treeRowsFor(HARBOR_TERRAIN) },
+  town: {
+    id: "town", name: "Card Club Town", buildings: BUILDINGS, terrain: TERRAIN, signs: SIGNS, npcs: NPCS,
+    exits: [
+      { x: 28, y: 7, to: "harbor", label: "East to Tidehaven harbor district" },
+      { x: 28, y: 8, to: "harbor", label: "East to Tidehaven harbor district" },
+    ],
+    treeRows: TREE_ROWS,
+  },
+  harbor: {
+    id: "harbor", name: "Tidehaven", buildings: HARBOR_BUILDINGS, terrain: HARBOR_TERRAIN, signs: HARBOR_SIGNS, npcs: HARBOR_NPCS,
+    exits: [
+      { x: 1, y: 7, to: "town", label: "West to Card Club Town" },
+      { x: 1, y: 8, to: "town", label: "West to Card Club Town" },
+    ],
+    treeRows: treeRowsFor(HARBOR_TERRAIN),
+  },
 };
+
+// Set just before a walk-between-districts onTravel so the remounted
+// district spawns the player at the matching edge instead of the
+// saved per-district position. Consumed (and cleared) on mount;
+// expires quickly so a failed travel can't hijack a later spawn.
+let pendingArrival: { city: CityId; x: number; y: number; facing: Facing; at: number } | null = null;
 // Set from props each render; module-level render helpers read it.
 let activeCity: CityDef = CITIES.town;
 const curBuildings = () => activeCity.buildings;
 const curTerrain = () => activeCity.terrain;
 const curSigns = () => activeCity.signs;
+const exitAt = (x: number, y: number): DistrictExit | undefined =>
+  activeCity.exits.find((e) => e.x === x && e.y === y);
 
 // One tile-to-tile step in flight. fx/fy = tile stepped from;
 // tx/ty on the entity = tile stepped to. bucket = last painted
@@ -450,11 +492,15 @@ export function Overworld(props: OverworldProps) {
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
   } | null>(null);
   if (!world.current) {
-    const spawn = isWalkable(props.spawn.x, props.spawn.y, [])
-      ? props.spawn
-      : props.city === "harbor"
-        ? { x: 14, y: 12, facing: "down" as Facing }
-        : { x: 4, y: 13, facing: "down" as Facing };
+    const arrival = pendingArrival;
+    pendingArrival = null;
+    const spawn = arrival && arrival.city === props.city && Date.now() - arrival.at < 15000
+      ? { x: arrival.x, y: arrival.y, facing: arrival.facing }
+      : isWalkable(props.spawn.x, props.spawn.y, [])
+        ? props.spawn
+        : props.city === "harbor"
+          ? { x: 14, y: 12, facing: "down" as Facing }
+          : { x: 4, y: 13, facing: "down" as Facing };
     world.current = {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
@@ -484,15 +530,38 @@ export function Overworld(props: OverworldProps) {
   const openDialogue = (d: Dialogue) => { dialogueSyncRef.current = true; setDialogue(d); setLineIdx(0); setTypedDone(false); typedCountRef.current = 0; };
   const closeDialogue = () => { dialogueSyncRef.current = false; setDialogue(null); setLineIdx(0); setTypedDone(false); typedCountRef.current = 0; };
 
+  // ---- NPC dialogue: EDIT HERE -------------------------------------
+  // One case per NPC id (see NPCS / HARBOR_NPCS above). Each case
+  // returns { speaker, appearance, lines[], choices? }: lines page
+  // one at a time, choices appear after the last line. Keep the
+  // shape: a greeting/progress line first (medal- and story-aware
+  // where it makes sense), then substantive advice — matchups,
+  // economy, deckbuilding, battle rules, locations. Shared facts
+  // live in the constants right below so a price/odds change is a
+  // one-line edit; per-NPC coin rewards are written inline.
+  // Journey shape every NPC should agree on: Verdant + Tidal Clubs
+  // are both on this island (walk east/west between districts);
+  // Captain June's ferry at the Tidehaven pier needs BOTH medals.
+  const GOLD_ODDS = "0.001%"; // gold/rainbow chase in a pack's last slot
+  const PACK_PRICE = 60; // Club Coins per booster pack, both shops
   const npcDialogue = (npc: NpcState): Dialogue => {
     const p = propsRef.current;
     const name = p.playerName || "Trainer";
+    const bothMedals = p.medal && p.harborMedal;
+    // Which medal(s) the ferry still needs, phrased for dialogue.
+    const missingMedals = bothMedals ? ""
+      : !p.medal && !p.harborMedal
+        ? "both island medals — the Verdant Medal from Master Skyler in Card Club Town, and the Tidal Medal from Master Coralie here in Tidehaven"
+        : !p.medal
+          ? "the Verdant Medal — Master Skyler guards it at the Verdant Club in Card Club Town, west on foot"
+          : "the Tidal Medal — Master Coralie guards it at the Tidal Club, just north of this pier";
     switch (npc.def.id) {
       case "professor":
         if (p.storyStage < 6) {
           return {
             speaker: "Professor", appearance: npc.def.appearance,
-            lines: [`Ah, ${name}! Your mother said you'd be along. Come into the Lab — I'll teach you how to duel, coin toss and Prize cards included, and then you'll pick your first deck.`],
+            lines: [`Ah, ${name}! Your mother said you'd be along. Come into the Lab — I'll teach you how to duel, coin toss and Prize cards included, and then you'll pick your first deck.`,
+                    "The shape of your journey: two Card Clubs on this island — Verdant here in town, Tidal over in Tidehaven harbor district, a walk east. Earn both medals and Captain June's ferry sails you off the island."],
             choices: [
               { label: "To the Lab!", action: () => { closeDialogue(); enterBuilding("lab"); } },
               { label: "One moment", action: closeDialogue },
@@ -501,14 +570,25 @@ export function Overworld(props: OverworldProps) {
         }
         return {
           speaker: "Professor", appearance: npc.def.appearance,
-          lines: p.medal
-            ? [`${name}! The Verdant Medal suits you. Captain June's ferry at the pond now sails to Tidehaven — the Tidal Club awaits, and its Master guards the Tidal Medal.`,
+          lines: bothMedals
+            ? [`${name}! Both island medals — Verdant and Tidal. Captain June's ferry at the Tidehaven pier is yours to board whenever you're ready.`,
+               "Before you sail: a 60-card deck lives or dies on its evolution lines. Every Stage 2 wants its Basic and Stage 1 in the deck in real numbers, and enough Basic Energy to attack every turn — but not so much that Energy is all you draw.",
                "And do visit the Card Center. A medalist's deck deserves the Art Studio treatment."]
-            : p.memberWins > 0
-              ? [`Fern tells me you duel well, ${name}. Master Skyler guards the medal upstairs in the Verdant Club.`,
-                 "Watch for Latias ex's Skyliner — free retreat for every Basic on Skyler's side. Boss's Orders is your friend."]
-              : [`Ah, ${name}! Welcome to Card Club Town. The Verdant Club is the big green building north of here.`,
-                 "Duel Fern first — wins earn a booster pack + Club Coins into your Packs. My Lab (west) has the rules if you need them."],
+            : p.medal
+              ? [`${name}! The Verdant Medal suits you. One to go: the Tidal Club in Tidehaven — walk the main street east, no ferry needed, it's the same island. Marina and Reef first, then Master Coralie.`,
+                 "Study the printed Weakness before you build: Coralie's Mega Feraligatr ex line folds to Lightning, Marina's Mega Froslass ex to Metal. Weakness doubles damage — the right attacker ends duels a turn early.",
+                 "Boss's Orders is still your friend: drag their half-built evolution up front and Knock it Out before it grows."]
+              : p.harborMedal
+                ? [`${name}! The Tidal Medal already — Tidehaven must be talking. One to go: Master Skyler, upstairs in the Verdant Club just north of here.`,
+                   "Skyler's club is Grass, and Grass is weak to Fire: a Fire attacker hits for double. Watch for Latias ex's Skyliner — free retreat for every Basic on Skyler's side — so Boss's Orders the Pokémon they least want Active.",
+                   "Remember the first-turn rules cut both ways: the first player can't attack or play a Supporter on turn one, and nobody evolves on their own first turn."]
+                : p.memberWins > 0
+                  ? [`Fern tells me you duel well, ${name}. Master Skyler guards the Verdant Medal upstairs in the Verdant Club — and Tidehaven's Tidal Club, a walk east, holds the other island medal. You need both before Captain June's ferry sails.`,
+                     "Grass is weak to Fire, so bring Fire if you have it. Watch for Latias ex's Skyliner — free retreat for every Basic on Skyler's side. Boss's Orders is your friend.",
+                     "Deck check before a Master: exactly 60 cards, complete evolution lines, and a Bench plan — one attacker with no backup is one Knock Out from losing."]
+                  : [`Ah, ${name}! Welcome to Card Club Town. Two clubs share this island: the Verdant Club, the big green building north of here, and the Tidal Club in Tidehaven, east along the main street.`,
+                     "Duel Fern first — wins earn a booster pack + Club Coins into your Packs, once per duelist per 24 hours. Milo by the Card Shop duels too. My Lab (west) has the rules if you need them.",
+                     "Earn both medals — Skyler's Verdant and Coralie's Tidal — and Captain June's ferry at the Tidehaven pier takes you off the island."],
           choices: [
             { label: "Visit the Lab", action: () => { closeDialogue(); enterBuilding("lab"); } },
             { label: "Just chatting", action: closeDialogue },
@@ -518,17 +598,25 @@ export function Overworld(props: OverworldProps) {
         if (p.storyStage < 6) {
           return {
             speaker: "Milo", appearance: npc.def.appearance,
-            lines: [`Yo, ${name}! No deck yet, huh? Professor's Lab, west side — he teaches you the game and hands you your first 60. Then come duel me for a pack!`],
+            lines: [`Yo, ${name}! No deck yet, huh? Professor's Lab, west side — he teaches you the game and hands you your first 60. Then come duel me for a pack!`,
+                    "Heads-up for later: I run Grass, and Grass is weak to Fire. If your starter is the Charizard one, I'm in trouble and I know it."],
           };
         }
         const remain = p.miloRewardUntil - Date.now();
+        const miloTip = bothMedals
+          ? "Both medals, huh? Ferry's waiting at the Tidehaven pier. One last Milo tip: Prize math wins games — a regular Pokémon is 1 Prize, an ex is 2, a Mega is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
+          : p.medal
+            ? "Verdant Medal! Tidal Club's east in Tidehaven — Marina, Reef, then Coralie. Their Water lines fear Lightning and Metal, printed right on the cards. Check Weakness before you build."
+            : "I run a Grass deck — Solar Transfer moves Energy around, so don't count on one big hit slowing me down. Fire hits my Grass for double, though. Weakness is no joke.";
         if (remain > 0) {
           const mins = Math.ceil(remain / 60000);
           const wait = mins < 60 ? `${mins} minute${mins === 1 ? "" : "s"}`
             : `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`;
           return {
             speaker: "Milo", appearance: npc.def.appearance,
-            lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per 24 hours).`],
+            lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
+                    miloTip,
+                    "Retreat tip while you wait: retreating costs Energy off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Switch cards and free-retreat Abilities are gold."],
             choices: [
               { label: "Rematch Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
               { label: "Not now", action: closeDialogue },
@@ -537,8 +625,9 @@ export function Overworld(props: OverworldProps) {
         }
         return {
           speaker: "Milo", appearance: npc.def.appearance,
-          lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Club Coins land in your Packs — same as the club, no medal on the line.`,
-                  "I run a Grass deck. Bring something that doesn't fold to Solar Transfer."],
+          lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Club Coins land in your Packs — same deal as the clubs, no medal on the line, reward once per 24 hours.`,
+                  miloTip,
+                  `Coins buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`],
           choices: [
             { label: "Duel Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
             { label: "Not now", action: closeDialogue },
@@ -549,14 +638,15 @@ export function Overworld(props: OverworldProps) {
         if (p.storyStage < 6) {
           return {
             speaker: "Granny Bea", appearance: npc.def.appearance,
-            lines: [`Oh, a new duelist! ${name}, is it? Off to the Professor first, dear — once you've picked your starter deck, come back and Granny has a welcome pack for you.`],
+            lines: [`Oh, a new duelist! ${name}, is it? Off to the Professor first, dear — once you've picked your starter deck, come back and Granny has a welcome pack for you.`,
+                    "Two clubs on this island, you know — Verdant here, Tidal in Tidehaven to the east. Both medals, then the ferry. Your mother must be so proud."],
           };
         }
         if (!p.giftClaimed) {
           return {
             speaker: "Granny Bea", appearance: npc.def.appearance,
             lines: [`Oh, a new duelist! ${name}, is it? I used to run the Card Shop, dear.`,
-                    "Here — a welcome pack from my stash, straight into your Packs. Open it when you're ready, and may your last slot be gold."],
+                    "Here — a welcome pack from my stash, straight into your Packs. Open it when you're ready. The last slot hides an Ultra Rare… and the gold ones? " + GOLD_ODDS + ", dear. Extremely rare. A girl can dream."],
             choices: [
               { label: "Accept the pack", action: () => { closeDialogue(); savePos(true); propsRef.current.onClaimGift(); } },
               { label: "Maybe later", action: closeDialogue },
@@ -565,82 +655,123 @@ export function Overworld(props: OverworldProps) {
         }
         return {
           speaker: "Granny Bea", appearance: npc.def.appearance,
-          lines: [`How's that pack treating you, ${name}? The pond flowers bloom best right after a good pull.`,
-                  "Spare copies beyond four sell for Club Coins in your Collection, dear — sixty coins buys another pack at the shop. If you ever pull a gold Mega, show Finn."],
+          lines: [bothMedals
+                    ? `Both medals, ${name}! Captain June's ferry at the Tidehaven pier is waiting. The pond flowers bloom best right after a good pull — and right before a big journey.`
+                    : `How's that pack treating you, ${name}? The pond flowers bloom best right after a good pull.`,
+                  `Shopkeeper's wisdom, free: spare copies beyond 4 sell from your Collection — Common 1, Uncommon 2, Rare 6, Ultra Rare 30, Gold Chase 150 coins — and packs cost ${PACK_PRICE}. Never sell your fourth copy; a deck may want all four.`,
+                  "And try the Art Studio in the Card Center, dear. Your own art on your own cards. My old shop never sold anything that pretty."],
         };
       case "pip":
         return {
           speaker: "Pip", appearance: npc.def.appearance,
-          lines: ["I run the main street every day! Cardio AND card-io!",
-                  "Tip from a pro: Abilities first, attack last. The red ★ buttons above your hand are the good stuff."],
+          lines: [p.storyStage < 6
+                    ? "I run the main street every day! Cardio AND card-io! You're new — Professor's Lab, west, red roof. Deck first, then duels!"
+                    : bothMedals
+                      ? "I run the main street every day! Cardio AND card-io! Both medals?! Race you to the Tidehaven pier — ferry's that way, east then south!"
+                      : "I run the main street every day! Cardio AND card-io! East end of this street walks straight to Tidehaven, by the way. Two clubs, one island!",
+                  "Tip from a pro: Abilities first, attack last — attacking ends your turn. The red ★ buttons above your hand are the good stuff.",
+                  "Turn-one rules, memorized at full sprint: first player can't attack or play a Supporter, and NOBODY evolves on their own first turn. Plan your setup turn, don't waste it!"],
         };
       case "finn":
         return {
           speaker: "Finn", appearance: npc.def.appearance,
           lines: ["Shh. The gold ones bite at dawn. Etched gold, rainbow water…",
-                  "…Fine, Bea says they only come from booster packs. 8% in the last slot. A fisher can dream."],
+                  `…Fine, Bea says they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. One in a hundred thousand packs, give or take. A fisher can dream, but a fisher should also budget.`,
+                  p.medal && !p.harborMedal
+                    ? "Verdant Medal, eh? Tidehaven's east. Their Water Pokémon — check the printed Weakness: Lightning for the Feraligatr line, Metal for Froslass. Fish where the fish are weak."
+                    : "Real tip, free of charge: attach Energy every turn, even to your Bench. The turn your Active falls is the wrong turn to start charging its replacement."],
         };
       case "cora":
         return {
           speaker: "Cora", appearance: npc.def.appearance,
-          lines: [`${name}, right? Cora. I collect deck codes — the Deck Lab can copy yours as text and import a friend's.`,
-                  "And the Art Studio next door? Your own art on every card. My binder has never looked better."],
+          lines: [`${name}, right? Cora. I collect deck codes — the Deck Lab in the Card Center can copy yours as text and import a friend's.`,
+                  "Deckbuilding rule I swear by: exactly 60 cards, complete evolution lines (Basic, Stage 1, Stage 2 — no orphans), and enough copies of your key cards that you actually draw them. One-ofs are wishes, not plans.",
+                  bothMedals
+                    ? "Both medals! Before the ferry, put your own art on your medal deck in the Art Studio. Sail in style."
+                    : "And the Art Studio next door? Your own art on every card. There's a Card Center in Tidehaven too, same tools, sea view. My binder has never looked better."],
         };
       case "captain-town": {
-        if (!p.medal) {
+        // Town June is the harbor guide now — the ferry itself (and
+        // its both-medals gate) is at the Tidehaven pier.
+        return {
+          speaker: "Captain June", appearance: npc.def.appearance,
+          lines: [bothMedals
+                    ? `Ahoy, ${name}! Both island medals — Verdant AND Tidal. My ferry at the Tidehaven pier is ready when you are: east along the main street to the harbor district, then south to the pier.`
+                    : `Ahoy, ${name}! Captain June. My ferry sails from the Tidehaven pier — east along the main street, same island, just walk. No ticket for the harbor district; the clubs there are open to you.`,
+                  bothMedals
+                    ? "Begin the journey whenever you like. The mainland clubs are still being built, mind — for now we sail the bay in style. Come find me at the pier."
+                    : `The ferry off the island is the one with rules: it needs ${missingMedals}. Earn ${!p.medal && !p.harborMedal ? "both" : "that one"}, then come see me at the pier and we'll talk tides.`,
+                  "Harbor directions, free: Tidal Club north, Card Shop and Card Center on the boardwalk, lighthouse east, my pier south. Mind the gulls; they judge everyone's deck."],
+        };
+      }
+      case "captain": {
+        // Harbor June is the ferry gate: both medals or no sail.
+        if (!bothMedals) {
           return {
             speaker: "Captain June", appearance: npc.def.appearance,
-            lines: [`Ahoy, ${name}! Captain June, ferry to Tidehaven.`, "Tidal Club rules: only Verdant Medal holders sail. Beat Master Skyler at the Verdant Club, then we'll talk tides."],
+            lines: [`Ahoy, ${name}! Captain June, ferry to the mainland. This pier is where the island journey ends — and the next one begins.`,
+                    `But we don't sail yet: boarding needs ${missingMedals}.`,
+                    "The island's yours to walk meanwhile — west along the boardwalk is Card Club Town, Tidal Club's just north of here. Win your medal" + (!p.medal && !p.harborMedal ? "s" : "") + ", then come back and we'll cast off."],
+            choices: [
+              { label: "Back to the clubs", action: closeDialogue },
+            ],
           };
         }
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
-          lines: [`Ahoy, medalist! Tidehaven's Tidal Club is calling, ${name}.`, "Marina and Reef duel first — beat both and Master Coralie guards the Tidal Medal. Sail now?"],
+          lines: [`Tidal AND Verdant Medal holder on my pier! ${name}, the whole island's talking about your duels with Skyler and Coralie.`,
+                  "The ferry's fueled, the tide's right, and the mainland is out there past the lighthouse light. Ready to begin the journey?"],
           choices: [
-            { label: "Sail to Tidehaven!", action: () => { closeDialogue(); savePos(true); propsRef.current.onTravel("harbor"); } },
+            { label: "Begin the journey!", action: () => openDialogue({
+                speaker: "Captain June", appearance: npc.def.appearance,
+                lines: ["All aboard! …Feel that? Open water, both medals catching the sun. This is the part the islanders wave from the pier for.",
+                        "Honest captain's truth: the mainland Card Clubs are still being built — coming soon, and you'll be first ashore when they open. For today we sail the bay, circle the lighthouse, and dock back here by sunset.",
+                        `Keep dueling meanwhile, ${name} — win rewards refresh every 24 hours, packs are ${PACK_PRICE} coins, and a champion's deck is never finished. The journey has officially begun.`],
+              }) },
             { label: "Not yet", action: closeDialogue },
-          ],
-        };
-      }
-      case "captain": {
-        return {
-          speaker: "Captain June", appearance: npc.def.appearance,
-          lines: [p.harborMedal
-            ? `Tidal Medal holder on my pier! ${name}, the whole harbor's talking about your duel with Coralie.`
-            : `Welcome to Tidehaven, ${name}! Tidal Club's the big blue roof north. Marina, then Reef, then Master Coralie.`,
-            "Ferry back to Card Club Town sails whenever you're ready — free for medalists, always."],
-          choices: [
-            { label: "Sail to Card Club Town", action: () => { closeDialogue(); savePos(true); propsRef.current.onTravel("town"); } },
-            { label: "Stay in Tidehaven", action: closeDialogue },
           ],
         };
       }
       case "salty":
         return {
           speaker: "Old Salty", appearance: npc.def.appearance,
-          lines: ["I dueled in the Tidal Club before your starter was a Basic, kiddo.",
-                  "Tip: Water decks love a full Bench. Boss's Orders their engine, not their attacker. And mind the Lightning weakness — half this harbor folds to it."],
+          lines: [p.storyStage < 6
+                    ? "No deck? Professor's Lab in Card Club Town, west along the boardwalk. I dueled in the Tidal Club before your starter was a Basic, kiddo — but even I started with a deck."
+                    : p.harborMedal
+                      ? "Tidal Medal! Coralie doesn't hand those out for pretty sleeves. " + (p.medal ? "And the Verdant too — ferry's yours, kiddo. Sail proud." : "Verdant Club's west in Card Club Town. Skyler's Grass fears Fire; take the hint.")
+                      : "I dueled in the Tidal Club before your starter was a Basic, kiddo. Marina, then Reef, then Master Coralie — in that order, or Coralie won't see you.",
+                  "Tip: Water decks love a full Bench. Boss's Orders their engine, not their attacker — drag up the half-built evolution and sink it before it grows.",
+                  "And read the printed Weakness, always: Feraligatr's line folds to Lightning, Froslass to Metal, Sharpedo to Grass. Half this harbor has a type it fears."],
         };
       case "pearl":
         return {
           speaker: "Pearl", appearance: npc.def.appearance,
-          lines: [`${name}, right? I keep the lighthouse. Coralie's deck hits like a wave — set up two attackers, not one.`,
-                  "Win rewards here pay once per 24 hours per duelist, same as town. Marina 20, Reef 25, Coralie 60 coins, plus a pack each."],
+          lines: [`${name}, right? I keep the lighthouse. ${p.harborMedal ? "Tidal Medal holder — the light saw your duel with Coralie. " : ""}Coralie's Mega Feraligatr ex hits for 200 — and 200 MORE if your Active already has damage on it. A scratched Active is a sunk Active: heal it, retreat it, or sacrifice something cheap.`,
+                  "Set up two attackers, not one — evolution lines take turns to grow, and nobody evolves on their first turn. Bench the Basic early, evolve on schedule.",
+                  "Win rewards here pay once per opponent per 24 hours, same as town: Marina 20, Reef 25, Coralie 60 coins, plus a pack each. The lighthouse view's free; climb up sometime."],
         };
       case "cove":
         return {
           speaker: "Cove", appearance: npc.def.appearance,
-          lines: ["I run the boardwalk every day! Cardio AND card-io, harbor edition!",
-                  "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Water, obviously."],
+          lines: [p.storyStage < 6
+                    ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! No deck yet? Professor's in Card Club Town — west, keep running!"
+                    : bothMedals
+                      ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! Both medals — the pier's south, Captain June's waiting, GO GO GO!"
+                      : "I run the boardwalk every day! Cardio AND card-io, harbor edition! West end walks to Card Club Town; east end's the lighthouse. Two clubs, one island, zero excuses!",
+                  `Economy at sprint speed: packs ${PACK_PRICE} coins at either shop, spare copies beyond 4 sell from your Collection, duel rewards refresh every 24 hours. Duel, sell, rip, repeat!`,
+                  "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Water, obviously — and yes, I put my own art on it in the Art Studio."],
         };
       case "bram":
         return {
           speaker: "Fisher Bram", appearance: npc.def.appearance,
           lines: ["Shh. The gold ones bite at high tide. Etched gold, rainbow sea…",
-                  "…Fine, they only come from booster packs. 8% in the last slot. A fisher can dream."],
+                  `…Fine, they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. Finn at the town pond dreams the same dream. We have a support group.`,
+                  p.harborMedal && !p.medal
+                    ? "Tidal Medal, eh? Verdant's west in Card Club Town. Grass club — Fire hits it for double. Then Captain June's ferry is yours."
+                    : `Sensible money tip: sell spare copies beyond 4 in your Collection, buy packs at ${PACK_PRICE} coins — same price at the harbor shop and the town shop. The sea air here is free, though.`],
         };
       default:
-        return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel!"] };
+        return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel! Two clubs on this island, you know — Verdant west, Tidal east."] };
     }
   };
 
@@ -664,6 +795,38 @@ export function Overworld(props: OverworldProps) {
     propsRef.current.onEnter(dest);
   };
 
+  // Walk between districts: stepping on an exit tile (or pressing A
+  // facing one) crosses the island on foot. onTravel is unchanged —
+  // it just switches district; pendingArrival makes the far side
+  // spawn at its matching edge. No medal gate: both clubs are on
+  // this island. (The ferry at the pier is the medal gate.)
+  const travelOnFoot = (exit: DistrictExit) => {
+    const w = world.current;
+    if (!w || w.entered) return;
+    w.entered = true; // freeze input + suppress the unmount position save
+    const entry = exit.to === "harbor"
+      ? { x: 2, y: exit.y, facing: "right" as Facing }
+      : { x: 27, y: exit.y, facing: "left" as Facing };
+    pendingArrival = { city: exit.to, ...entry, at: Date.now() };
+    // Persist "just inside this edge" for this district, so a reload
+    // or a later return lands by the path, not on the exit tile.
+    const inside = propsRef.current.city === "town"
+      ? { x: 27, y: exit.y, facing: "right" as Facing }
+      : { x: 2, y: exit.y, facing: "left" as Facing };
+    propsRef.current.onSavePosition(inside.x, inside.y, inside.facing);
+    propsRef.current.onTravel(exit.to);
+    // If the travel somehow doesn't remount us (rejected upstream),
+    // unfreeze instead of soft-locking on the exit tile.
+    window.setTimeout(() => {
+      if (world.current === w && w.entered && propsRef.current.city !== exit.to) {
+        w.entered = false;
+        pendingArrival = null;
+        engineRef.current?.paint();
+        engineRef.current?.scheduleNpc();
+      }
+    }, 6000);
+  };
+
   const facingTile = (): [number, number] => {
     const w = world.current as NonNullable<typeof world.current>;
     const [dx, dy] = DIRS[w.facing];
@@ -683,6 +846,8 @@ export function Overworld(props: OverworldProps) {
     }
     const sign = curSigns()[key(fx, fy)];
     if (sign) { openDialogue({ speaker: sign.title, lines: [sign.text] }); return; }
+    const exit = exitAt(fx, fy);
+    if (exit) { travelOnFoot(exit); return; }
     const door = doorAt(fx, fy);
     if (door) { enterBuilding(door.dest); return; }
     const b = buildingAt(fx, fy);
@@ -899,10 +1064,12 @@ export function Overworld(props: OverworldProps) {
     const npc = w.npcs.find((n) => n.tx === fx && n.ty === fy);
     const door = doorAt(fx, fy);
     const sign = curSigns()[key(fx, fy)];
+    const exit = exitAt(fx, fy);
     const b = buildingAt(fx, fy);
     const text = npc ? `A: Talk to ${npc.def.name}`
       : door ? `${door.name} — walk in, or press A`
       : sign ? `A: Read the ${sign.title} sign`
+      : exit ? `${exit.label} — walk on, or press A`
       : b ? `${b.name} — the door is ${b.doorX < fx ? "west" : b.doorX > fx ? "east" : "here"}`
       : "";
     if (promptRef.current !== text) { promptRef.current = text; setPrompt(text); }
@@ -1116,6 +1283,8 @@ export function Overworld(props: OverworldProps) {
     }
     let paintedMs = 0;
     if (playerFinished) {
+      const exit = exitAt(w.tx, w.ty);
+      if (exit) { paint(); travelOnFoot(exit); return; }
       const door = doorAt(w.tx, w.ty);
       if (door) { paint(); enterBuilding(door.dest); return; }
       if (w.pathQueue.length === 0 && w.pendingInteract) {
@@ -1263,22 +1432,28 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : "Card Club Town"}</h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : "west district"}</span></h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
               <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
-              {p.playerName}{p.harborMedal ? " · Tidal Medal" : p.medal ? " · Verdant Medal" : ""}
+              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
               aria-label="Open quick menu" onClick={() => setMenuOpen(true)}>☰ Menu</button>
           </div>
         </div>
-        {p.storyStage < 6 && (
-          <div className="gbc-box mt-1.5 px-2.5 py-1 text-[13px] font-black" role="status"
-            style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
-            Objective: Visit the Professor at his Lab (west side of town, red roof) — tutorial duel, then your starter deck.
-          </div>
-        )}
+        <div className="gbc-box mt-1.5 px-2.5 py-1 text-[13px] font-black" role="status"
+          style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
+          {p.storyStage < 6
+            ? "Objective: Visit the Professor at his Lab (west side of town, red roof) — tutorial duel, then your starter deck. Then: two clubs on this island, two medals, and the ferry."
+            : p.medal && p.harborMedal
+              ? "Objective: Both island medals won! Captain June's ferry at the Tidehaven pier is ready — begin the journey!"
+              : !p.medal && !p.harborMedal
+                ? "Objective: Earn both island medals — Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, Tidehaven, east on foot) — then take Captain June's ferry at the harbor pier."
+                : !p.medal
+                  ? "Objective: Tidal Medal won! Now the Verdant Medal — Master Skyler in Card Club Town (west on foot) — then Captain June's ferry at the Tidehaven pier."
+                  : "Objective: Verdant Medal won! Now the Tidal Medal — Master Coralie in Tidehaven (east on foot) — then Captain June's ferry at the harbor pier."}
+        </div>
         <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-black">
           <span className="gbc-box px-2 py-0.5">{p.stats.wins} wins</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.cards} cards ({p.stats.unique} unique)</span>
@@ -1286,7 +1461,7 @@ export function Overworld(props: OverworldProps) {
           <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
               title="Paints per second. Town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
-          <span className="gbc-box px-2 py-0.5">{p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won" : "Duel Marina & Reef at the Tidal Club") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal ? "Verdant Medal won — ferry to Tidehaven!" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
+          <span className="gbc-box px-2 py-0.5">{p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry ready at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
         </div>
 
         <div className="relative mx-auto mt-2" style={{ maxWidth: 680 }}>
@@ -1307,7 +1482,7 @@ export function Overworld(props: OverworldProps) {
           <canvas
             ref={fgCanvasRef}
             role="img"
-            aria-label={`${p.city === "harbor" ? "Tidehaven" : "Card Club Town"} overworld. ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
+            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : "Card Club Town west district"} overworld, on the starting island. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -1358,7 +1533,7 @@ export function Overworld(props: OverworldProps) {
                   <TrainerSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
-                    <div className="text-[11px] font-black">{characterById(p.character).name} · {p.harborMedal ? "Tidal Medal" : p.medal ? "Verdant Medal" : p.city === "harbor" ? "Tidehaven" : "Card Club Town"}</div>
+                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : "Card Club Town"}` : ""}</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-1.5">
@@ -1418,12 +1593,10 @@ export function Overworld(props: OverworldProps) {
       </div>
       <p className="mt-2 text-center text-xs font-bold text-white/85">
         {p.city === "harbor"
-          ? "Walk into a door to enter. The Tidal Club is north; Captain June's ferry at the pier sails back to Card Club Town."
+          ? "Walk into a door to enter. The Tidal Club is north, the boardwalk west walks back to Card Club Town, and Captain June's ferry at the pier needs both island medals."
           : p.storyStage < 6
             ? "Your house is southwest if you need Mom or your PC. The Professor's Lab is northwest — red roof."
-            : p.medal
-              ? "Walk into a door to enter. Captain June at the pond sails to Tidehaven and the Tidal Club!"
-              : "Walk into a door to enter. Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
+            : "Walk into a door to enter. The main street east walks to Tidehaven and the Tidal Club; Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
       </p>
     </div>
   );
@@ -1456,9 +1629,9 @@ const STATIC_SCALE = 2;
 const SPRITE_SCALE = 4;
 const staticCache = new Map<string, HTMLCanvasElement>();
 
-function renderStatic(medal: boolean): HTMLCanvasElement {
+function renderStatic(medal: boolean, harborMedal: boolean): HTMLCanvasElement {
   const city = activeCity;
-  const cacheKey = `${city.id}|${medal}`;
+  const cacheKey = `${city.id}|${medal}|${harborMedal}`;
   const cached = staticCache.get(cacheKey);
   if (cached) return cached;
   const c = document.createElement("canvas");
@@ -1555,8 +1728,26 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
       }
     }
   }
+  // District-exit chevrons on the path tiles at the map edge,
+  // pointing the way across the island.
+  for (const ex of city.exits) {
+    const px = ex.x * TILE, py = ex.y * TILE;
+    const dir = ex.to === "harbor" ? 1 : -1;
+    ctx.strokeStyle = "#b8860b";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    for (const off of [-7, 3]) {
+      ctx.beginPath();
+      ctx.moveTo(px + 16 - dir * 6 + off * dir, py + 7);
+      ctx.lineTo(px + 16 + dir * 6 + off * dir, py + 16);
+      ctx.lineTo(px + 16 - dir * 6 + off * dir, py + 25);
+      ctx.stroke();
+    }
+  }
   if (city.id === "harbor") drawHarborProps(ctx);
-  for (const b of city.buildings) drawBuilding(ctx, b, medal);
+  for (const b of city.buildings) {
+    drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : medal);
+  }
   staticCache.set(cacheKey, c);
   return c;
 }
@@ -1598,7 +1789,7 @@ function drawBackground(
   const camPx = Math.round(clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W) * TILE);
   const camPy = Math.round(clamp(w.py + 0.5 - VIEW_H / 2, 0, MAP_H - VIEW_H) * TILE);
   ctx.drawImage(
-    renderStatic(p.medal),
+    renderStatic(p.medal, p.harborMedal),
     camPx * STATIC_SCALE, camPy * STATIC_SCALE,
     VIEW_W * TILE * STATIC_SCALE, VIEW_H * TILE * STATIC_SCALE,
     0, 0, VIEW_W * TILE, VIEW_H * TILE,
