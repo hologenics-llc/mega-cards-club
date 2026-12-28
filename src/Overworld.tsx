@@ -766,6 +766,9 @@ export interface OverworldProps {
   // lifetime wins (Island Circuit distinct progress), duel starter.
   islandRewardUntil?: Partial<Record<IslandOpponentId, number>>;
   islandWins?: Record<string, number>;
+  // Per-opponent losses (W-L records in battler/Milo dialogue).
+  opponentLosses?: Record<string, number>;
+  miloWins?: number;
   onDuelIslandNpc?: (opponent: IslandOpponentId) => void;
   stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; unopenedEmberloftPacks?: number; coins: number };
   spawn: { x: number; y: number; facing: Facing };
@@ -947,6 +950,10 @@ export function Overworld(props: OverworldProps) {
         ] };
       }
       const wins = p.islandWins?.[battler.opponent] ?? 0;
+      const losses = p.opponentLosses?.[battler.opponent] ?? 0;
+      const recordLine = wins + losses > 0
+        ? `Our record so far: you ${wins}W–${losses}L against me.`
+        : "";
       const remainMs = (p.islandRewardUntil?.[battler.opponent] ?? 0) - Date.now();
       const questState = p.questFlags?.questIslandCircuit ?? 0;
       const distinct = ["islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade"]
@@ -965,6 +972,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: npc.def.name, appearance: npc.def.appearance,
           lines: [`Rematch? Always, ${name}. The pack + ${battler.coins} coins reward pays again in about ${wait} — once per opponent per 24 hours, same as the clubs. The win still counts.`,
+                  ...(recordLine ? [recordLine] : []),
                   battler.lesson,
                   ...(questLine ? [questLine] : [])],
           choices: [
@@ -976,6 +984,7 @@ export function Overworld(props: OverworldProps) {
       return {
         speaker: npc.def.name, appearance: npc.def.appearance,
         lines: [wins > 0 ? `Back for more, ${name}? Pack + ${battler.coins} Club Coins on the line again — reward's refreshed.` : battler.intro,
+                ...(recordLine ? [recordLine] : []),
                 battler.lesson,
                 ...(questLine ? [questLine] : [])],
         choices: [
@@ -1032,6 +1041,9 @@ export function Overworld(props: OverworldProps) {
           };
         }
         const remain = p.miloRewardUntil - Date.now();
+        const miloRecord = (p.miloWins ?? 0) + (p.opponentLosses?.milo ?? 0) > 0
+          ? `Our record: you ${p.miloWins ?? 0}W–${p.opponentLosses?.milo ?? 0}L against me. Bragging rights are forever.`
+          : "";
         const miloTip = bothMedals
           ? "Both medals, huh? Ferry's waiting at the Tidehaven pier. One last Milo tip: Prize math wins games — a regular Pokémon is 1 Prize, an ex is 2, a Mega is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
           : p.medal
@@ -1070,6 +1082,7 @@ export function Overworld(props: OverworldProps) {
           return {
             speaker: "Milo", appearance: npc.def.appearance,
             lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
+                    ...(miloRecord ? [miloRecord] : []),
                     miloTip,
                     "Retreat tip while you wait: retreating costs Energy off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Switch cards and free-retreat Abilities are gold.",
                     circuitLine],
@@ -1083,6 +1096,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Milo", appearance: npc.def.appearance,
           lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Club Coins land in your Packs — same deal as the clubs, no medal on the line, reward once per 24 hours.`,
+                  ...(miloRecord ? [miloRecord] : []),
                   miloTip,
                   `Coins buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`,
                   circuitLine],

@@ -55,7 +55,7 @@ export type Effect =
   | { kind: "shieldNextTurn"; n: number }
   | { kind: "preventNextTurn" } // coin flip: prevent damage/effects next turn
   | { kind: "searchEnergyToHand"; n: number }
-  | { kind: "searchAnyCard"; n?: number } // up to n cards (default 1) to hand
+  | { kind: "searchAnyCard"; n?: number; optional?: boolean } // up to n cards (default 1) to hand; optional = "you may search" (decline BEFORE looking)
   | { kind: "searchPokemonToHand"; n: number; resistance?: EnergyType } // Summoning Jutsu: up to n Pokémon to hand; Fletchling Chirp filters by Resistance
   | { kind: "returnEnergyForBonus"; energy: EnergyType; bonus: number } // Ninja Spinner: may return 1 Energy for +bonus
   | { kind: "returnSelfToHand" } // Tuck Tail: this Pokémon + attached cards to hand
@@ -728,7 +728,7 @@ export const CARDS: CardDef[] = [
   P("greninja-ex", "Greninja ex", "Stage 2", "Fighting", 310, {
     evolvesFrom: "Frogadier", weakness: "Psychic", retreat: 1, prize: 2, rarity: "Ultra Rare", tera: true, setLabel: "Twilight Masquerade 106",
     attacks: [
-      { name: "Shinobi Blade", cost: ["Water"], damage: 170, text: "You may search your deck for a card and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchAnyCard" }] },
+      { name: "Shinobi Blade", cost: ["Water"], damage: 170, text: "You may search your deck for a card and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchAnyCard", optional: true }] },
       { name: "Mirage Barrage", cost: ["Water", "Colorless", "Colorless"], damage: 0, damageLabel: "—", text: "Discard 2 Energy from this Pokémon. This attack does 120 damage to 2 of your opponent's Pokémon.", effects: [{ kind: "discardEnergySelf", n: 2 }, { kind: "damageTwoOpponent", n: 120 }] },
     ],
   }),

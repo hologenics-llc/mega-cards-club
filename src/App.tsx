@@ -16,7 +16,7 @@ import {
   abilityUsable, aiStep, benchDamageProtection, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
   createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
   nameOf, playBasic, playTrainer, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
-  retreat, retreatCostOf, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
+  retreat, retreatCostOf, SEARCH_FAIL, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
   type Choice, type Game, type InPlay, type Inst,
 } from "./game/engine";
 import { CardFace, DialogueBox, EnergyPip, PokemonArt } from "./components";
@@ -106,6 +106,36 @@ function sellableCount(save: Save, cardId: string): number {
 function rewardReadyAt(save: Save, opp: DuelOpponentKey): number {
   return save.flags[REWARD_FLAG[opp]] ?? 0;
 }
+// W-L record vs one opponent. Wins live in the legacy per-club
+// counters/maps; losses in opponentLosses (counted from the
+// losses-counter feature onward, so old saves start at 0 losses).
+function winsVs(save: Save, opp: DuelOpponentKey): number {
+  switch (opp) {
+    case "member": return save.memberWins;
+    case "master": return save.masterWins;
+    case "milo": return save.miloWins;
+    case "harbor1": return save.harbor1Wins;
+    case "harbor2": return save.harbor2Wins;
+    case "harborMaster": return save.harborMasterWins;
+    default:
+      return save.islandWins[opp] ?? save.stillfistWins[opp] ?? save.emberWins[opp] ?? 0;
+  }
+}
+const lossesVs = (save: Save, opp: DuelOpponentKey): number => save.opponentLosses[opp] ?? 0;
+// Club trainers/masters lock for 1 hour after a forfeit; roaming
+// island battlers, Milo, and Ash Roost never lock (loss only).
+const CLUB_OPPONENTS: ReadonlySet<string> = new Set([
+  "member", "master", "harbor1", "harbor2", "harborMaster",
+  "stillfistWren", "stillfistPell", "stillfistBram", "stillfistAya",
+  "stillfistSerene", "stillfistKaito",
+  "emberPippa", "emberDario", "emberJuno", "emberAurelia",
+]);
+const lockoutUntil = (save: Save, opp: DuelOpponentKey): number =>
+  save.forfeitLockouts[opp] ?? 0;
+const isLockedOut = (save: Save, opp: DuelOpponentKey): boolean =>
+  Date.now() < lockoutUntil(save, opp);
+const recordVs = (save: Save, opp: DuelOpponentKey): string =>
+  `${winsVs(save, opp)}W–${lossesVs(save, opp)}L`;
 function formatWait(until: number): string {
   const ms = until - Date.now();
   if (ms <= 0) return "now";
@@ -132,6 +162,7 @@ interface PendingResult {
   playerName: string;
   starter: string;
   noRetreat?: boolean;
+  forfeited?: boolean;
 }
 const PENDING_RESULT_KEY = "mcc-pending-result";
 function readPendingResult(): PendingResult | null {
@@ -147,6 +178,34 @@ function writePendingResult(p: PendingResult | null) {
     if (p) localStorage.setItem(PENDING_RESULT_KEY, JSON.stringify(p));
     else localStorage.removeItem(PENDING_RESULT_KEY);
   } catch { /* storage unavailable: in-session retry still applies */ }
+}
+
+// Active-duel marker: written the moment a duel starts (opening hand
+// seen — mulligans included), cleared when its result/forfeit is
+// recorded. If the app reloads/closes mid-duel, the marker survives
+// and boot records it as a forfeit, so hand-fishing by abandoning
+// still costs the loss (and the club lockout). No marker exists
+// before the hand is seen, so backing out at deck/club select is free.
+interface ActiveDuel {
+  opponent: DuelOpponentKey;
+  resultId: string;
+  playerName: string;
+  starter: string;
+}
+const ACTIVE_DUEL_KEY = "mcc-active-duel";
+function readActiveDuel(): ActiveDuel | null {
+  try {
+    const raw = localStorage.getItem(ACTIVE_DUEL_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as ActiveDuel;
+    return p && typeof p.resultId === "string" && typeof p.opponent === "string" ? p : null;
+  } catch { return null; }
+}
+function writeActiveDuel(p: ActiveDuel | null) {
+  try {
+    if (p) localStorage.setItem(ACTIVE_DUEL_KEY, JSON.stringify(p));
+    else localStorage.removeItem(ACTIVE_DUEL_KEY);
+  } catch { /* storage unavailable: in-session forfeit still applies */ }
 }
 
 const OPPONENTS: Record<OpponentKey, {
@@ -637,7 +696,7 @@ export function App() {
     onError: (e) => setNotice(`Couldn't claim the gift: ${String(e)}`),
   });
   const recordResult = useMutation({
-    mutationFn: (args: { opponent: DuelOpponentKey; won: boolean; resultId: string }) =>
+    mutationFn: (args: { opponent: DuelOpponentKey; won: boolean; resultId: string; forfeited?: boolean }) =>
       api.recordResult(args),
     retry: 2,
     retryDelay: (attempt) => 1000 * (attempt + 1),
@@ -685,6 +744,7 @@ export function App() {
       }
       recordResultRef.current.mutate({
         opponent: pending.opponent, won: pending.won, resultId: pending.resultId,
+        forfeited: pending.forfeited,
       });
       if (pending.won && pending.noRetreat) recordNoRetreat.mutate(pending.resultId);
     };
@@ -756,6 +816,18 @@ export function App() {
       setNotice("You don't have a deck yet — visit the Professor at his Lab first.");
       return;
     }
+    if (isLockedOut(save, opp)) {
+      setNotice(`${OPPONENTS[opp].name} won't duel you yet — forfeit lockout ends ${formatWait(lockoutUntil(save, opp))}.`);
+      return;
+    }
+    // Hand is about to be seen: mark the duel active so abandoning
+    // (reload/close) records the forfeit penalty on next boot.
+    writeActiveDuel({
+      opponent: opp,
+      resultId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      playerName: save.playerName ?? "",
+      starter: save.starter ?? "",
+    });
     setOpponent(opp);
     setBattleKind("duel");
     setBattleOrigin(origin);
@@ -830,6 +902,68 @@ export function App() {
     setScreen("character");
   };
 
+  // Forfeit: counts as a loss vs that opponent; club trainers/
+  // masters also lock for 1 hour. Recorded through the same
+  // pending-result path as a finished duel (idempotent resultId).
+  const forfeitDuel = () => {
+    const opp = opponent;
+    if (battleKind === "duel" && opp !== "professor" && !recordedRef.current) {
+      recordedRef.current = true;
+      const active = readActiveDuel();
+      const pending: PendingResult = {
+        opponent: opp,
+        won: false,
+        forfeited: true,
+        resultId: active?.opponent === opp
+          ? active.resultId
+          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+        playerName: saveRef.current?.playerName ?? "",
+        starter: saveRef.current?.starter ?? "",
+      };
+      writeActiveDuel(null);
+      writePendingResult(pending);
+      recordResult.mutate({
+        opponent: opp, won: false, resultId: pending.resultId, forfeited: true,
+      });
+      setNotice(CLUB_OPPONENTS.has(opp)
+        ? `Forfeit recorded as a loss vs ${OPPONENTS[opp].name}. Club lockout: no rematch for 1 hour.`
+        : `Forfeit recorded as a loss vs ${OPPONENTS[opp].name}. No lockout — rematch any time.`);
+    }
+    setBattle(null);
+    setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub");
+  };
+
+  // Abandoned duel: an active-duel marker surviving to boot means
+  // the app was closed/reloaded after the opening hand was seen.
+  // Record it as a forfeit (once — marker cleared, pending path).
+  const abandonCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!save || abandonCheckedRef.current) return;
+    abandonCheckedRef.current = true;
+    const active = readActiveDuel();
+    if (!active) return;
+    writeActiveDuel(null);
+    if (active.playerName !== save.playerName || active.starter !== save.starter) return;
+    if (readPendingResult()?.resultId === active.resultId) return;
+    const pending: PendingResult = {
+      opponent: active.opponent,
+      won: false,
+      forfeited: true,
+      resultId: active.resultId,
+      playerName: active.playerName,
+      starter: active.starter,
+    };
+    writePendingResult(pending);
+    recordResultRef.current.mutate({
+      opponent: pending.opponent, won: false,
+      resultId: pending.resultId, forfeited: true,
+    });
+    setNotice(CLUB_OPPONENTS.has(active.opponent)
+      ? `Your abandoned duel vs ${OPPONENTS[active.opponent].name} was recorded as a forfeit loss, with a 1-hour club lockout.`
+      : `Your abandoned duel vs ${OPPONENTS[active.opponent].name} was recorded as a forfeit loss.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!save]);
+
   // Record the result exactly once when a duel ends. The result is
   // persisted locally first, so a failed/lost request retries with the
   // same resultId instead of vanishing; the server grants the pack
@@ -841,14 +975,18 @@ export function App() {
     if (battleKind !== "duel" || opponent === "professor") return;
     recordedRef.current = true;
     const won = battle.winner === 0;
+    const active = readActiveDuel();
     const pending: PendingResult = {
       opponent,
       won,
-      resultId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      resultId: active?.opponent === opponent
+        ? active.resultId
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       playerName: saveRef.current?.playerName ?? "",
       starter: saveRef.current?.starter ?? "",
       noRetreat: won && !battle.retreatedThisGame[0],
     };
+    writeActiveDuel(null);
     writePendingResult(pending);
     recordResult.mutate({ opponent, won, resultId: pending.resultId });
     if (pending.noRetreat) recordNoRetreat.mutate(pending.resultId);
@@ -1027,6 +1165,8 @@ export function App() {
               islandOpal: rewardReadyAt(save, "islandOpal"), islandKade: rewardReadyAt(save, "islandKade"),
             }}
             islandWins={save.islandWins}
+            opponentLosses={save.opponentLosses}
+            miloWins={save.miloWins}
             onDuelIslandNpc={(opp) => {
               if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
               startDuel(opp, "town");
@@ -1184,6 +1324,7 @@ export function App() {
                 setRewardError("");
                 recordResult.mutate({
                   opponent: pending.opponent, won: pending.won, resultId: pending.resultId,
+                  forfeited: pending.forfeited,
                 });
               }
             }}
@@ -1197,7 +1338,7 @@ export function App() {
             onTutorialFinish={finishTutorial}
             onTutorialRetry={startTutorial}
             onExit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
-            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onForfeit={forfeitDuel}
           />
         )}
         {screen === "booster" && pendingPack && (
@@ -1384,7 +1525,7 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       // way). The server also refuses win-regressing restores.
       const cloudState = cloud.state as Partial<Save>;
       const progressOf = (s: Partial<Save>) => [
-        s.totalWins ?? 0, s.memberWins ?? 0, s.masterWins ?? 0, s.packsOpened ?? 0,
+        s.totalWins ?? 0, s.totalLosses ?? 0, s.memberWins ?? 0, s.masterWins ?? 0, s.packsOpened ?? 0,
         s.collection ? Object.values(s.collection).reduce((a, b) => a + (b as number), 0) : 0,
       ];
       const lp = progressOf(local);
@@ -2277,15 +2418,16 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}{save.emberMedal ? " · Updraft Medal holder" : ""}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1 text-[13px] font-black">
-              <span>{save.totalWins} duel wins</span>
+              <span>{save.totalWins}W–{save.totalLosses}L duels</span>
               <span>{save.packsOpened} packs opened</span>
               <span>{total} cards owned</span>
               <span>{unique} unique printings</span>
-              <span>vs Fern: {save.memberWins} wins</span>
-              <span>vs Skyler: {save.masterWins} wins</span>
-              <span>vs Marina: {save.harbor1Wins} wins</span>
-              <span>vs Reef: {save.harbor2Wins} wins</span>
-              <span>vs Coralie: {save.harborMasterWins} wins</span>
+              <span>vs Milo: {recordVs(save, "milo")}</span>
+              <span>vs Fern: {recordVs(save, "member")}</span>
+              <span>vs Skyler: {recordVs(save, "master")}</span>
+              <span>vs Marina: {recordVs(save, "harbor1")}</span>
+              <span>vs Reef: {recordVs(save, "harbor2")}</span>
+              <span>vs Coralie: {recordVs(save, "harborMaster")}</span>
               <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : save.city === "emberloft" ? "Currently in Emberloft" : "Currently in Card Club Town (starting island)"}</span>
               <span>{save.currency} Club Coins</span>
               <span>{save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft)</span>
@@ -2574,6 +2716,8 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
     Date.now() >= rewardReadyAt(save, key) ? "right now" : formatWait(rewardReadyAt(save, key));
   const talkText = (key: DuelOpponentKey): string => {
     const name = save.playerName || "Trainer";
+    if (isLockedOut(save, key))
+      return `You forfeited our last duel, ${name} — club rules. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Use the time to fix that deck.`;
     if (!tidal) {
       if (key === "master") {
         if (save.medal) return `The medal holder returns! ${name}, my win reward (pack + ${REWARD_COINS.master} coins) pays again ${rewardText("master")}. The sky never gets boring.`;
@@ -2621,7 +2765,8 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
           {keys.map((key) => {
             const opp = OPPONENTS[key];
             const isMaster = key === "master" || key === "harborMaster";
-            const locked = isMaster && !masterUnlocked;
+            const lockout = isLockedOut(save, key);
+            const locked = (isMaster && !masterUnlocked) || lockout;
             const wins = winsFor(key);
             const rewardAt = rewardReadyAt(save, key);
             const rewardReady = Date.now() >= rewardAt;
@@ -2632,7 +2777,7 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
                   <div>
                     <div className="gbc-title text-sm">{opp.name}</div>
                     <div className="flex items-center gap-1 text-xs font-black">{opp.title}{isMaster && medalWon && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
-                    <div className="text-xs font-bold">Your wins vs them: {wins}</div>
+                    <div className="text-xs font-bold">Your record vs them: {wins}W–{lossesVs(save, key)}L</div>
                     <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                       {rewardReady
                         ? `Win reward ready: pack + ${REWARD_COINS[key]} coins`
@@ -2645,11 +2790,16 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
                   <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={locked}
                     aria-label={`Duel ${opp.name}`} onClick={() => onDuel(key)}>
                     {locked
-                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> Locked</span>
+                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> {lockout ? "Lockout" : "Locked"}</span>
                       : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
                   </button>
                 </div>
-                {locked && (
+                {lockout && (
+                  <p className="mt-2 text-xs font-bold">
+                    Forfeit lockout — rematch available {formatWait(lockoutUntil(save, key))}.
+                  </p>
+                )}
+                {locked && !lockout && (
                   <p className="mt-2 text-xs font-bold">
                     {tidal ? "Beat Marina and Reef first to challenge the Master." : "Beat Fern first to challenge the Master."}
                   </p>
@@ -2684,6 +2834,8 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
     key === "stillfistSerene" ? !sereneUnlocked : key === "stillfistKaito" ? !kaitoUnlocked : false;
   const talkText = (key: DuelOpponentKey): string => {
     const name = save.playerName || "Trainer";
+    if (isLockedOut(save, key))
+      return `You forfeited our last duel, ${name}. The sanctuary does not chase — no rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Breathe. Rebuild. Return.`;
     if (key === "stillfistSerene") {
       if (wins(key) > 0) return save.stillfistMedal
         ? `Open Palm Medalist ${name}. My win reward (Stillfist Pack + ${REWARD_COINS.stillfistSerene} coins) pays again ${rewardText(key)}. The mind stays sharp by dueling.`
@@ -2706,7 +2858,8 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
         {keys.map((key) => {
           const opp = OPPONENTS[key];
           const isMaster = key === "stillfistSerene" || key === "stillfistKaito";
-          const locked = lockedFor(key);
+          const lockout = isLockedOut(save, key);
+          const locked = lockedFor(key) || lockout;
           const rewardAt = rewardReadyAt(save, key);
           const rewardReady = Date.now() >= rewardAt;
           return (
@@ -2716,7 +2869,7 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
                 <div>
                   <div className="gbc-title text-sm">{opp.name}</div>
                   <div className="flex items-center gap-1 text-xs font-black">{opp.title}{isMaster && wins(key) > 0 && <><PixelIcon kind="medal" size={15} /> Defeated</>}</div>
-                  <div className="text-xs font-bold">Your wins vs them: {wins(key)}</div>
+                  <div className="text-xs font-bold">Your record vs them: {recordVs(save, key)}</div>
                   <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                     {rewardReady
                       ? `Win reward ready: Stillfist Pack + ${REWARD_COINS[key]} coins`
@@ -2729,11 +2882,16 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
                 <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={locked}
                   aria-label={`Duel ${opp.name}`} onClick={() => onDuel(key)}>
                   {locked
-                    ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> Locked</span>
+                    ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> {lockout ? "Lockout" : "Locked"}</span>
                     : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
                 </button>
               </div>
-              {locked && (
+              {lockout && (
+                <p className="mt-2 text-xs font-bold">
+                  Forfeit lockout — rematch available {formatWait(lockoutUntil(save, key))}.
+                </p>
+              )}
+              {locked && !lockout && (
                 <p className="mt-2 text-xs font-bold">
                   {key === "stillfistSerene" ? "Beat Novice Wren and Archivist Pell first." : "Beat Stonebreaker Bram and Swiftfoot Aya first."}
                 </p>
@@ -2806,6 +2964,8 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
     : "Beat Captain Juno Reyes first — the ace guards the Master's thermal.";
   const talkText = (key: DuelOpponentKey): string => {
     const name = save.playerName || "Trainer";
+    if (isLockedOut(save, key))
+      return `You forfeited our last duel, ${name} — the thermals don't carry quitters back up. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}.`;
     if (key === "emberAurelia") {
       if (save.emberMedal) return `Updraft Medalist ${name}. My win reward (Emberloft Pack + ${REWARD_COINS.emberAurelia} coins) pays again ${rewardText(key)}. The column is warm, and something old stirs behind the top brazier…`;
       if (!aureliaUnlocked) return "Juno first, challenger. The climb is the test — Pippa, Dario, the braziers, the glider, then my ace. Then me.";
@@ -2848,7 +3008,8 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
           {keys.map((key) => {
             const opp = OPPONENTS[key];
             const isMaster = key === "emberAurelia";
-            const locked = lockedFor(key);
+            const lockout = isLockedOut(save, key);
+            const locked = lockedFor(key) || lockout;
             const rewardAt = rewardReadyAt(save, key);
             const rewardReady = Date.now() >= rewardAt;
             return (
@@ -2858,7 +3019,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
                   <div>
                     <div className="gbc-title text-sm">{opp.name}</div>
                     <div className="flex items-center gap-1 text-xs font-black">{opp.title}{isMaster && save.emberMedal && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
-                    <div className="text-xs font-bold">Your wins vs them: {wins(key)}</div>
+                    <div className="text-xs font-bold">Your record vs them: {recordVs(save, key)}</div>
                     <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                       {rewardReady
                         ? `Win reward ready: Emberloft Pack + ${REWARD_COINS[key]} coins`
@@ -2871,11 +3032,16 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
                   <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={locked}
                     aria-label={`Duel ${opp.name}`} onClick={() => onDuel(key)}>
                     {locked
-                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> Locked</span>
+                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> {lockout ? "Lockout" : "Locked"}</span>
                       : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
                   </button>
                 </div>
-                {locked && <p className="mt-2 text-xs font-bold">{lockText(key)}</p>}
+                {lockout && (
+                  <p className="mt-2 text-xs font-bold">
+                    Forfeit lockout — rematch available {formatWait(lockoutUntil(save, key))}.
+                  </p>
+                )}
+                {locked && !lockout && <p className="mt-2 text-xs font-bold">{lockText(key)}</p>}
               </div>
             );
           })}
@@ -3373,6 +3539,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     : game.turnCount === 2 ? "Turn 1: no evolving on your first turn (attacking is fine)"
     : "";
   const oppInfo = OPPONENTS[opponent];
+  const forfeitPenalty = tutorial
+    ? "You'll leave the tutorial duel. You can restart it or skip to your starter deck from the Lab. No penalty."
+    : CLUB_OPPONENTS.has(opponent)
+      ? `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record, and ${oppInfo.name} won't rematch you for 1 hour (club forfeit lockout). This applies even during setup — you've seen your opening hand. Your collection, coins, and packs stay as they are.`
+      : `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record. No lockout — you can rematch any time. Your collection, coins, and packs stay as they are.`;
 
   // AI driver: step the opponent (or its promotion) on a timer.
   useEffect(() => {
@@ -3450,6 +3621,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     max: number;
     options: (picks: string[]) => ChoiceOption[];
     onDone: (picks: string[]) => void;
+    // Committed = the deck is being looked at. Rules: once you look,
+    // you can't cancel as if the card/attack/Ability never happened —
+    // you may take fewer than the max (or none: fail to find), then
+    // the deck shuffles. No Cancel button in committed mode.
+    committed?: boolean;
   }) => {
     const picks: string[] = [];
     const step = () => {
@@ -3457,15 +3633,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       const opts = cfg.options(picks);
       ask({
         title: `${cfg.title} (${picks.length}/${cfg.max} chosen)`,
-        hint: picks.length
+        mandatory: cfg.committed,
+        hint: (cfg.committed
+          ? "You're looking at your deck — this can't be cancelled now. "
+          : "") + (picks.length
           ? `Chosen so far: ${picks.map((k) => {
               const opt = opts.find((o) => o.key === k);
               return opt?.label ?? cardDef(k).name;
             }).join(", ")}. Pick another, or Done.`
-          : "Tap a card to choose it. You may choose fewer than the max.",
+          : "Tap a card to choose it. You may choose fewer than the max."),
         options: [
           ...opts,
-          { key: "__done", label: picks.length ? "Done — that's my pick" : "Choose none" },
+          { key: "__done", label: picks.length ? "Done — take only these" : cfg.committed ? "Take none — fail to find" : "Choose none" },
         ],
         onPick: ([k]) => {
           if (!k || k === "__done") { setChoice(null); cfg.onDone(picks); return; }
@@ -3475,6 +3654,47 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       });
     };
     step();
+  };
+
+  // Pre-commit gate for a deck search: the player confirms BEFORE any
+  // deck contents are shown. Cancelling here restores everything
+  // (card unplayed, Supporter unused, Ability unused). Confirming
+  // opens the deck — from there the choice is mandatory, with
+  // take-none / fail-to-find as the only way out.
+  const confirmSearch = (cfg: {
+    title: string;
+    commitLabel: string;
+    cancelLabel: string;
+    onCommit: () => void;
+    onCancel?: () => void;
+  }) => {
+    ask({
+      title: cfg.title,
+      hint: "Once you look at your deck, this can't be cancelled — the card/Ability/attack is committed. You may still take no card (fail to find), then your deck shuffles.",
+      options: [
+        { key: "__commit", label: cfg.commitLabel, sub: "Look at your deck — no cancelling after this" },
+        { key: "__cancel", label: cfg.cancelLabel },
+      ],
+      onPick: ([k]) => {
+        if (k === "__commit") cfg.onCommit();
+        else if (cfg.onCancel) cfg.onCancel();
+        else setChoice(null);
+      },
+    });
+  };
+  // Single-card committed search step: deck options + take-none,
+  // mandatory (no Cancel). onPick receives a cardId or SEARCH_FAIL.
+  const askSearchOne = (title: string, predicate: (d: CardDef) => boolean, onPick: (cardId: string) => void) => {
+    ask({
+      title,
+      mandatory: true,
+      hint: "You're looking at your deck — this can't be cancelled now. Take a card, or take none (fail to find); your deck shuffles either way.",
+      options: [
+        ...searchOptions(predicate),
+        { key: SEARCH_FAIL, label: "Take none — fail to find", sub: "Search resolves, deck shuffles" },
+      ],
+      onPick: ([k]) => onPick(k as string),
+    });
   };
 
   const playTrainerFlow = (card: Inst) => {
@@ -3492,6 +3712,34 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         multiCount: cost,
         onPick: (keys) => finish({ ...ch, discardUids: keys }),
       });
+    };
+    // Search Trainers commit BEFORE the deck is shown: discard cost
+    // first (Ultra Ball / Earthen Vessel — cancelling the cost step
+    // backs out cleanly), or an explicit play-and-search confirm
+    // (Dawn / Arven / Nest Ball / Poké Pad / Poffin / Master's
+    // Lesson). reveal() then shows the deck as a mandatory choice;
+    // taking none fails the search but the card (and Supporter for
+    // the turn, and any discard cost) is spent.
+    const commitSearchTrainer = (reveal: (discardUids?: string[]) => void) => {
+      const e = def.trainerEffect;
+      const cost = e && "discardCost" in e ? (e.discardCost ?? 0) : 0;
+      if (cost > 0) {
+        ask({
+          title: `${def.name}: discard ${cost} card(s), then search your deck`,
+          hint: `Confirming pays the discard cost, plays ${def.name}, and opens your deck — after that it can't be cancelled (you may still take no card). Cancel now to back out with nothing spent.`,
+          options: me.hand.filter((c) => c.uid !== card.uid)
+            .map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+          multiCount: cost,
+          onPick: (keys) => reveal(keys),
+        });
+      } else {
+        confirmSearch({
+          title: `Play ${def.name} and search your deck?`,
+          commitLabel: `Play ${def.name} — search my deck`,
+          cancelLabel: `Cancel — don't play ${def.name}`,
+          onCommit: () => reveal(undefined),
+        });
+      }
     };
     if (needs === "targetOwn") {
       const targets = def.sub === "Tool" ? ownInPlay.filter((ip) => !ip.tool)
@@ -3530,30 +3778,30 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             : e.filter === "noRuleBox" ? !hasRuleBox(d)
             : d.sub !== "Basic")
         : (d: CardDef) => d.category === "Trainer" && (d.sub === "Item" || d.sub === "Tool");
-      ask({
-        title: `${def.name}: search your deck`,
-        options: searchOptions(predicate),
-        onPick: ([k]) => withDiscard({ cardId: k }),
-      });
+      commitSearchTrainer((discardUids) =>
+        askSearchOne(`${def.name}: search your deck`, predicate,
+          (k) => finish({ cardId: k, discardUids })));
     } else if (needs === "searchBasicsBench") {
       const e = def.trainerEffect;
       const maxHp = e?.kind === "searchBasicsBench" ? e.maxHp : 70;
       const max = Math.min(e?.kind === "searchBasicsBench" ? e.n : 2, 5 - me.bench.length);
-      askPicks({
+      commitSearchTrainer((discardUids) => askPicks({
         title: `${def.name}: choose Basic Pokémon (${maxHp} HP or less) for your Bench`,
         max: Math.max(max, 0),
+        committed: true,
         options: (picks) => searchOptions(
           (d) => d.category === "Pokemon" && d.sub === "Basic" && (d.hp ?? 0) <= maxHp, picks),
-        onDone: (picks) => withDiscard({ cardIds: picks }),
-      });
+        onDone: (picks) => finish({ cardIds: picks, discardUids }),
+      }));
     } else if (needs === "searchEnergy") {
       const e = def.trainerEffect;
-      askPicks({
+      commitSearchTrainer((discardUids) => askPicks({
         title: `${def.name}: choose Basic Energy cards`,
         max: e?.kind === "searchEnergy" ? e.n : 2,
+        committed: true,
         options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
-        onDone: (picks) => withDiscard({ cardIds: picks }),
-      });
+        onDone: (picks) => finish({ cardIds: picks, discardUids }),
+      }));
     } else if (needs === "recover") {
       const e = def.trainerEffect;
       const eligible = (c: Inst) => e?.kind === "energyFromDiscard"
@@ -3577,13 +3825,14 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         onDone: (picks) => withDiscard({ recoverUids: picks }),
       });
     } else if (needs === "searchTwoTypes") {
-      askPicks({
+      commitSearchTrainer((discardUids) => askPicks({
         title: `${def.name}: choose up to 2 Pokémon of different types`,
         max: 2,
+        committed: true,
         options: (picks) => searchOptions(
           (d) => d.category === "Pokemon" && !picks.some((id) => cardDef(id).type === d.type), picks),
-        onDone: (picks) => withDiscard({ cardIds: picks }),
-      });
+        onDone: (picks) => finish({ cardIds: picks, discardUids }),
+      }));
     } else if (needs === "rareCandy") {
       const targets = rareCandyTargets(game, 0);
       ask({
@@ -3649,20 +3898,46 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     };
     const stepSearch = (ch: Choice) => {
       const searchEffect = effects.find((e) => e.kind === "searchAnyCard");
-      if (needsSearch && searchEffect && (searchEffect.n ?? 1) > 1) {
-        askPicks({
-          title: `${attack.name}: search your deck for up to ${searchEffect.n} cards (revealed)`,
-          max: searchEffect.n ?? 1,
-          options: (picks) => searchOptions(() => true, picks),
-          onDone: (picks) => stepOwnBench({ ...ch, cardIds: picks }),
-        });
-      } else if (needsSearch) {
+      if (!needsSearch || !searchEffect) { stepOwnBench(ch); return; }
+      const reveal = () => {
+        if ((searchEffect.n ?? 1) > 1) {
+          askPicks({
+            title: `${attack.name}: search your deck for up to ${searchEffect.n} cards (revealed)`,
+            max: searchEffect.n ?? 1,
+            committed: true,
+            options: (picks) => searchOptions(() => true, picks),
+            onDone: (picks) => stepOwnBench({ ...ch, cardIds: picks }),
+          });
+        } else {
+          askSearchOne(`${attack.name}: search your deck`, () => true,
+            (k) => stepOwnBench({ ...ch, cardId: k }));
+        }
+      };
+      if (searchEffect.optional) {
+        // "You may search" (Shinobi Blade): decline BEFORE looking,
+        // or back out of the attack entirely — deck unseen either way.
         ask({
-          title: `${attack.name}: search your deck (optional)`,
-          options: [...searchOptions(() => true), { key: "__skip", label: "Don't search" }],
-          onPick: ([k]) => stepOwnBench({ ...ch, cardId: k === "__skip" ? undefined : k }),
+          title: `${attack.name}: search your deck? (optional)`,
+          hint: "Once you look at your deck, the search can't be cancelled (you may still take no card).",
+          options: [
+            { key: "__commit", label: `Attack and search my deck`, sub: "Look at your deck — no cancelling after this" },
+            { key: "__skip", label: "Attack without searching" },
+            { key: "__cancel", label: `Cancel — don't use ${attack.name}` },
+          ],
+          onPick: ([k]) => {
+            if (k === "__commit") reveal();
+            else if (k === "__skip") stepOwnBench({ ...ch, cardId: "__skip" });
+            else setChoice(null);
+          },
         });
-      } else stepOwnBench(ch);
+      } else {
+        confirmSearch({
+          title: `Use ${attack.name} and search your deck?`,
+          commitLabel: `Use ${attack.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${attack.name}`,
+          onCommit: reveal,
+        });
+      }
     };
     const stepTargets = (ch: Choice) => {
       if (needsTwoTargets) {
@@ -3703,30 +3978,48 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         // Call for Family (Mantine / Electabuzz): YOU choose which
         // Basics come out of your deck, up to Bench space.
         const max = Math.min(benchSearchEffect.n, 5 - me.bench.length);
-        askPicks({
+        confirmSearch({
+          title: `Use ${attack.name} and search your deck?`,
+          commitLabel: `Use ${attack.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${attack.name}`,
+          onCommit: () => askPicks({
           title: `${attack.name}: choose Basic Pokémon for your Bench`,
           max: Math.max(max, 0),
+          committed: true,
           options: (picks) => searchOptions(
             (d) => d.category === "Pokemon" && d.sub === "Basic" &&
               (!benchSearchEffect.name || d.name === benchSearchEffect.name), picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
+          }),
         });
       } else if (energySearchEffect) {
-        askPicks({
+        confirmSearch({
+          title: `Use ${attack.name} and search your deck?`,
+          commitLabel: `Use ${attack.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${attack.name}`,
+          onCommit: () => askPicks({
           title: `${attack.name}: choose Basic Energy cards`,
           max: energySearchEffect.n,
+          committed: true,
           options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
+          }),
         });
       } else if (summonEffect) {
-        askPicks({
+        confirmSearch({
+          title: `Use ${attack.name} and search your deck?`,
+          commitLabel: `Use ${attack.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${attack.name}`,
+          onCommit: () => askPicks({
           title: summonEffect.resistance
             ? `${attack.name}: choose Pokémon with ${summonEffect.resistance} Resistance to put into your hand`
             : `${attack.name}: choose Pokémon to put into your hand`,
           max: summonEffect.n,
+          committed: true,
           options: (picks) => searchOptions(
             (d) => d.category === "Pokemon" && (!summonEffect.resistance || d.resistance === summonEffect.resistance), picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
+          }),
         });
       } else stepTargets(ch);
     };
@@ -3766,13 +4059,22 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
     switch (ab.effect.kind) {
       case "quickSearch":
-        ask({ title: `${ab.name}: search your deck`, options: searchOptions(() => true), onPick: ([k]) => finish({ cardId: k }) });
+        confirmSearch({
+          title: `Use ${ab.name} and search your deck?`,
+          commitLabel: `Use ${ab.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => askSearchOne(`${ab.name}: search your deck`, () => true,
+            (k) => finish({ cardId: k })),
+        });
         break;
       case "auraSeeker":
-        ask({
-          title: `${ab.name}: search your deck for a Supporter`,
-          options: searchOptions((d) => d.category === "Trainer" && d.sub === "Supporter"),
-          onPick: ([k]) => finish({ cardId: k }),
+        confirmSearch({
+          title: `Use ${ab.name} and search your deck?`,
+          commitLabel: `Use ${ab.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => askSearchOne(`${ab.name}: search your deck for a Supporter`,
+            (d) => d.category === "Trainer" && d.sub === "Supporter",
+            (k) => finish({ cardId: k })),
         });
         break;
       case "psychicEmbrace": {
@@ -3854,7 +4156,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           seen.add(c.cardId);
           options.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "Put into hand" });
         }
-        ask({ title: `${ab.name}: top of deck — take which card?`, options, onPick: ([k]) => finish({ cardId: k }) });
+        confirmSearch({
+          title: `Use ${ab.name} and look at the top 2 cards of your deck?`,
+          commitLabel: `Use ${ab.name} — look at the top 2`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => ask({
+            title: `${ab.name}: top of deck — take which card?`,
+            hint: "You've looked at the top of your deck — this can't be cancelled now. Take 1; the other goes to the bottom.",
+            mandatory: true,
+            options,
+            onPick: ([k]) => finish({ cardId: k }),
+          }),
+        });
         break;
       }
       case "washOut": {
@@ -3893,12 +4206,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         break;
       }
       case "fanCall":
-        askPicks({
-          title: `${ab.name}: choose up to 3 Colorless Pokémon (100 HP or less) to put into your hand`,
-          max: 3,
-          options: (picks) => searchOptions(
-            (d) => d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100, picks),
-          onDone: (picks) => finish({ cardIds: picks }),
+        confirmSearch({
+          title: `Use ${ab.name} and search your deck?`,
+          commitLabel: `Use ${ab.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => askPicks({
+            title: `${ab.name}: choose up to 3 Colorless Pokémon (100 HP or less) to put into your hand`,
+            max: 3,
+            committed: true,
+            options: (picks) => searchOptions(
+              (d) => d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100, picks),
+            onDone: (picks) => finish({ cardIds: picks }),
+          }),
         });
         break;
       case "skyHunt":
@@ -3917,9 +4236,23 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     const def = cardDef(game.stadium.inst.cardId);
     const finish = (ch: Choice) => { setChoice(null); setGame(useStadium(game, 0, ch)); };
     if (def.stadiumEffect?.kind === "searchBasicBench") {
-      ask({ title: `${def.name}: search a Basic`, options: searchOptions((d) => d.category === "Pokemon" && d.sub === "Basic"), onPick: ([k]) => finish({ cardId: k }) });
+      confirmSearch({
+        title: `Use ${def.name} and search your deck?`,
+        commitLabel: `Use ${def.name} — search my deck`,
+        cancelLabel: `Cancel — don't use ${def.name}`,
+        onCommit: () => askSearchOne(`${def.name}: search a Basic`,
+          (d) => d.category === "Pokemon" && d.sub === "Basic",
+          (k) => finish({ cardId: k })),
+      });
     } else if (def.stadiumEffect?.kind === "searchTypeHand") {
-      ask({ title: `${def.name}: search a Darkness Pokémon`, options: searchOptions((d) => d.category === "Pokemon" && d.type === "Darkness"), onPick: ([k]) => finish({ cardId: k }) });
+      confirmSearch({
+        title: `Use ${def.name} and search your deck?`,
+        commitLabel: `Use ${def.name} — search my deck`,
+        cancelLabel: `Cancel — don't use ${def.name}`,
+        onCommit: () => askSearchOne(`${def.name}: search a Darkness Pokémon`,
+          (d) => d.category === "Pokemon" && d.type === "Darkness",
+          (k) => finish({ cardId: k })),
+      });
     } else if (def.stadiumEffect?.kind === "switchWater") {
       ask({
         title: `${def.name}: switch your Active Water Pokémon with…`,
@@ -4005,9 +4338,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             onClick={() => setupActive && setGame(confirmSetup(game, setupActive, setupBench))}>
             {tutorial ? "Start the tutorial duel!" : "Start the duel!"}
           </button>
-          <button type="button" className="gbc-btn mt-2 w-full" onClick={onForfeit}>{origin === "club" ? "Leave club" : origin === "lab" ? "Back to the Lab" : "Walk away"}</button>
+          <button type="button" className="gbc-btn mt-2 w-full" onClick={() => setConfirmForfeit(true)}>{tutorial ? "Back to the Lab" : "Forfeit duel"}</button>
         </div>
         <LogPanel game={game} logRef={logRef} />
+        {confirmForfeit && (
+          <Modal title="Forfeit this duel?" onClose={() => setConfirmForfeit(false)}>
+            <p className="text-sm">{forfeitPenalty}</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="gbc-btn gbc-btn-danger flex-1" onClick={onForfeit}>Forfeit</button>
+              <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmForfeit(false)}>Keep dueling</button>
+            </div>
+          </Modal>
+        )}
       </div>
     );
   }
@@ -4342,7 +4684,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
 
       {confirmForfeit && (
         <Modal title="Forfeit this duel?" onClose={() => setConfirmForfeit(false)}>
-          <p className="text-sm">{tutorial ? "You'll leave the tutorial duel. You can restart it or skip to your starter deck from the Lab." : "You'll leave the duel with no reward. Your collection, coins, and packs stay as they are."}</p>
+          <p className="text-sm">{forfeitPenalty}</p>
           <div className="mt-4 flex gap-2">
             <button type="button" className="gbc-btn gbc-btn-danger flex-1" onClick={onForfeit}>Forfeit</button>
             <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmForfeit(false)}>Keep dueling</button>
@@ -4358,28 +4700,52 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             game={game} card={sheetHand} myTurn={myTurn}
             onPlayBasic={() => {
               if (cardDef(sheetHand.cardId).ability?.effect.kind === "rulersRoar" && me.active) {
-                const topEnergies = me.deck.slice(0, 4)
-                  .filter((c) => cardDef(c.cardId).sub === "Basic Energy");
-                const seen = new Set<string>();
-                const opts: ChoiceOption[] = [];
-                for (const c of topEnergies) {
-                  if (seen.has(c.cardId)) continue;
-                  seen.add(c.cardId);
-                  opts.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in the top 4 — attach to Mega Rayquaza ex" });
-                }
+                // Optional trigger: decide BEFORE the top 4 are shown.
                 ask({
-                  title: "Ruler's Roar: attach a Basic Energy from the top 4 cards?",
-                  options: [...opts, { key: "__skip", label: "Don't attach" }],
-                  onPick: ([k]) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: k })); },
+                  title: "Play Mega Rayquaza ex — use Ruler's Roar?",
+                  hint: "Ruler's Roar looks at the top 4 cards of your deck. Once you look, it can't be cancelled (you may still attach no Energy).",
+                  options: [
+                    { key: "__commit", label: "Play it and use Ruler's Roar", sub: "Look at the top 4 — no cancelling after this" },
+                    { key: "__skip", label: "Play it without Ruler's Roar" },
+                    { key: "__cancel", label: "Cancel — don't play it" },
+                  ],
+                  onPick: ([k]) => {
+                    if (k === "__cancel") { setChoice(null); return; }
+                    if (k === "__skip") { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: "__skip" })); return; }
+                    const topEnergies = me.deck.slice(0, 4)
+                      .filter((c) => cardDef(c.cardId).sub === "Basic Energy");
+                    const seen = new Set<string>();
+                    const opts: ChoiceOption[] = [];
+                    for (const c of topEnergies) {
+                      if (seen.has(c.cardId)) continue;
+                      seen.add(c.cardId);
+                      opts.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in the top 4 — attach to Mega Rayquaza ex" });
+                    }
+                    ask({
+                      title: "Ruler's Roar: attach a Basic Energy from the top 4 cards?",
+                      hint: "You've looked at the top of your deck — this can't be cancelled now.",
+                      mandatory: true,
+                      options: [...opts, { key: SEARCH_FAIL, label: "Attach none" }],
+                      onPick: ([pick]) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: pick })); },
+                    });
+                  },
                 });
               } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "lastDitchCatch" && me.active) {
                 ask({
-                  title: "Last-Ditch Catch: search your deck for a Supporter",
+                  title: "Play Meowth ex — use Last-Ditch Catch?",
+                  hint: "Last-Ditch Catch searches your deck for a Supporter. Once you look, it can't be cancelled (you may still take no card).",
                   options: [
-                    ...searchOptions((d) => d.category === "Trainer" && d.sub === "Supporter"),
-                    { key: "__skip", label: "Don't use Last-Ditch Catch" },
+                    { key: "__commit", label: "Play it and use Last-Ditch Catch", sub: "Search your deck — no cancelling after this" },
+                    { key: "__skip", label: "Play it without Last-Ditch Catch" },
+                    { key: "__cancel", label: "Cancel — don't play it" },
                   ],
-                  onPick: ([k]) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: k })); },
+                  onPick: ([k]) => {
+                    if (k === "__cancel") { setChoice(null); return; }
+                    if (k === "__skip") { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: "__skip" })); return; }
+                    askSearchOne("Last-Ditch Catch: search your deck for a Supporter",
+                      (d) => d.category === "Trainer" && d.sub === "Supporter",
+                      (pick) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: pick })); });
+                  },
                 });
               } else {
                 setSheet(null);
@@ -4394,11 +4760,29 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                 // Jewel Seeker triggers on evolving into Noctowl:
                 // search up to 2 Trainer cards, revealed.
                 if (cardDef(sheetHand.cardId).ability?.effect.kind === "jewelSeeker") {
-                  askPicks({
-                    title: "Jewel Seeker: search your deck for up to 2 Trainer cards (revealed)",
-                    max: 2,
-                    options: (picks) => searchOptions((d) => d.category === "Trainer", picks),
-                    onDone: (picks) => { setChoice(null); setGame(evolve(game, 0, sheetHand.uid, k, { cardIds: picks })); },
+                  ask({
+                    title: "Evolve into Noctowl — use Jewel Seeker?",
+                    hint: "Jewel Seeker searches your deck for up to 2 Trainer cards. Once you look, it can't be cancelled (you may still take fewer, or none).",
+                    options: [
+                      { key: "__commit", label: "Evolve and use Jewel Seeker", sub: "Search your deck — no cancelling after this" },
+                      { key: "__skip", label: "Evolve without Jewel Seeker" },
+                      { key: "__cancel", label: "Cancel — don't evolve" },
+                    ],
+                    onPick: ([mode]) => {
+                      if (mode === "__cancel") { setChoice(null); return; }
+                      if (mode === "__skip") {
+                        setChoice(null);
+                        setGame(evolve(game, 0, sheetHand.uid, k, { cardId: "__skip" }));
+                        return;
+                      }
+                      askPicks({
+                        title: "Jewel Seeker: search your deck for up to 2 Trainer cards (revealed)",
+                        max: 2,
+                        committed: true,
+                        options: (picks) => searchOptions((d) => d.category === "Trainer", picks),
+                        onDone: (picks) => { setChoice(null); setGame(evolve(game, 0, sheetHand.uid, k, { cardIds: picks })); },
+                      });
+                    },
                   });
                 // Heave-Ho Catcher triggers on evolving into Hariyama.
                 } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoCatcher" && opp.bench.length > 0) {
@@ -4997,7 +5381,7 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every trainer and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club trainers/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
       "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
       "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
       "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
@@ -5034,7 +5418,7 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
     ]],
     ["Prototype simplifications", [
       "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Dive puts all 6 counters on 1 Benched Pokémon, Ruler's Roar always takes the Energy it finds, and Prize/mulligan draws are automatic.",
-      "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them.",
+      "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them. Deck searches commit like the real game: you confirm (and pay any discard cost) before looking, and once you look at your deck you cannot cancel as if the card was never played — you may take fewer cards than the max, or none at all (fail to find), then your deck shuffles. Optional searches can be declined before you look.",
       "Choosing a Pokémon (Boss's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Energy, Special Conditions, and Tool. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
       "Card art: every Pokémon ships with generated default artwork, and the 35 gold chase printings (every Mega ex plus the other ex chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
     ]],

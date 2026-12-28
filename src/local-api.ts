@@ -35,6 +35,15 @@ export interface Save {
   harbor1Wins: number;
   harbor2Wins: number;
   harborMasterWins: number;
+  miloWins: number;
+  // Per-opponent losses (keyed by OpponentId), mirroring the win
+  // counters so every trainer/master shows a W-L record. Legacy
+  // saves normalize to {} — losses count from this feature onward.
+  opponentLosses: Record<string, number>;
+  totalLosses: number;
+  // Forfeit lockouts: opponent id -> epoch ms when rematch unlocks.
+  // Club trainers/masters only (1 hour); roaming NPCs/Milo never set.
+  forfeitLockouts: Record<string, number>;
   harborMedal: boolean;
   islandWins: Record<string, number>;
   stillfistWins: Record<string, number>;
@@ -146,6 +155,16 @@ export function normalizeSave(raw: unknown): Save | null {
       if (Array.isArray(v)) presets[k] = v.filter((x): x is string => typeof x === "string").slice(0, 60);
     }
   }
+  const countRecord = (v: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (v && typeof v === "object") {
+      for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+        const c = num(n);
+        if (c > 0) out[k] = c;
+      }
+    }
+    return out;
+  };
   const flags: Record<string, number> = {};
   if (s.flags && typeof s.flags === "object") {
     for (const [k, v] of Object.entries(s.flags as Record<string, unknown>)) {
@@ -165,33 +184,19 @@ export function normalizeSave(raw: unknown): Save | null {
     harbor1Wins: num(s.harbor1Wins),
     harbor2Wins: num(s.harbor2Wins),
     harborMasterWins: num(s.harborMasterWins),
+    miloWins: Math.max(0, num(s.miloWins)),
+    opponentLosses: countRecord(s.opponentLosses),
+    totalLosses: Math.max(0, num(s.totalLosses)),
+    forfeitLockouts: countRecord(s.forfeitLockouts),
     harborMedal: bool(s.harborMedal),
-    islandWins: (() => {
-      const out: Record<string, number> = {};
-      if (s.islandWins && typeof s.islandWins === "object") {
-        for (const [k, v] of Object.entries(s.islandWins as Record<string, unknown>)) out[k] = num(v);
-      }
-      return out;
-    })(),
-    stillfistWins: (() => {
-      const out: Record<string, number> = {};
-      if (s.stillfistWins && typeof s.stillfistWins === "object") {
-        for (const [k, v] of Object.entries(s.stillfistWins as Record<string, unknown>)) out[k] = num(v);
-      }
-      return out;
-    })(),
+    islandWins: countRecord(s.islandWins),
+    stillfistWins: countRecord(s.stillfistWins),
     stillfistMedal: bool(s.stillfistMedal),
     stillfistPosX: num(s.stillfistPosX, 14),
     stillfistPosY: num(s.stillfistPosY, 17),
     stillfistFacing: ["up", "down", "left", "right"].includes(str(s.stillfistFacing)) ? str(s.stillfistFacing) : "up",
     unopenedStillfistPacks: num(s.unopenedStillfistPacks),
-    emberWins: (() => {
-      const out: Record<string, number> = {};
-      if (s.emberWins && typeof s.emberWins === "object") {
-        for (const [k, v] of Object.entries(s.emberWins as Record<string, unknown>)) out[k] = num(v);
-      }
-      return out;
-    })(),
+    emberWins: countRecord(s.emberWins),
     emberMedal: bool(s.emberMedal),
     emberPosX: num(s.emberPosX, 14),
     emberPosY: num(s.emberPosY, 17),
@@ -306,6 +311,16 @@ export const ISLAND_BATTLERS = [
   "islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade",
 ] as const;
 export const ISLAND_QUEST_TRAINERS = ["boss-orders", "arven", "iono", "ultra-ball"] as const;
+// Club trainers/masters: forfeiting locks that opponent for 1 hour
+// (anti hand-fishing). Roaming island battlers, Milo, and the Ash
+// Roost secret duel: forfeit counts as a loss only, no lockout.
+export const CLUB_OPPONENTS: ReadonlySet<string> = new Set([
+  "member", "master", "harbor1", "harbor2", "harborMaster",
+  "stillfistWren", "stillfistPell", "stillfistBram", "stillfistAya",
+  "stillfistSerene", "stillfistKaito",
+  "emberPippa", "emberDario", "emberJuno", "emberAurelia",
+]);
+export const FORFEIT_LOCKOUT_MS = 60 * 60 * 1000;
 const QUEST_FLAG: Record<string, string> = {
   islandCircuit: "questIslandCircuit",
   main: "questMain", tetsu: "questTetsu", noa: "questNoa",
@@ -339,6 +354,10 @@ function storyStartSave(
     harbor1Wins: 0,
     harbor2Wins: 0,
     harborMasterWins: 0,
+    miloWins: 0,
+    opponentLosses: {},
+    totalLosses: 0,
+    forfeitLockouts: {},
     harborMedal: false,
     islandWins: {},
     stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0,
@@ -538,7 +557,7 @@ export const localApi = {
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, islandWins: {}, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, miloWins: 0, opponentLosses: {}, totalLosses: 0, forfeitLockouts: {}, harborMedal: false, islandWins: {}, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -602,9 +621,12 @@ export const localApi = {
     opponent: OpponentId;
     won: boolean;
     resultId?: string;
+    // Forfeit/abandon after seeing the opening hand: counts as a
+    // loss; club opponents also lock for FORFEIT_LOCKOUT_MS.
+    forfeited?: boolean;
   }): Promise<{
     save: Save;
-    reward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number };
+    reward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number; lockoutUntil: number };
   }> {
     const current = requireSave();
     const flags = { ...current.flags };
@@ -619,6 +641,7 @@ export const localApi = {
           packGranted: (flags.lastRewardPack ?? 0) === 1,
           coinsGranted: flags.lastRewardCoins ?? 0,
           nextRewardAt: flags.lastRewardUntil ?? 0,
+          lockoutUntil: flags.lastLockoutUntil ?? 0,
         },
       };
     }
@@ -650,6 +673,17 @@ export const localApi = {
     if (args.won && args.opponent.startsWith("ember")) {
       emberWins[args.opponent] = (emberWins[args.opponent] ?? 0) + 1;
     }
+    // Losses mirror wins: one per completed duel, keyed by opponent.
+    // The resultId hash check above makes retries/reloads idempotent.
+    const opponentLosses = { ...current.opponentLosses };
+    if (!args.won) opponentLosses[args.opponent] = (opponentLosses[args.opponent] ?? 0) + 1;
+    const forfeitLockouts = { ...current.forfeitLockouts };
+    let lockoutUntil = forfeitLockouts[args.opponent] ?? 0;
+    if (args.forfeited && !args.won && CLUB_OPPONENTS.has(args.opponent)) {
+      lockoutUntil = now + FORFEIT_LOCKOUT_MS;
+      forfeitLockouts[args.opponent] = lockoutUntil;
+    }
+    if (resultHash !== 0) flags.lastLockoutUntil = args.forfeited ? lockoutUntil : 0;
     const collection = { ...current.collection };
     if (args.won && args.opponent === "emberRoost" && !flags.ashRoostDone) {
       flags.ashRoostDone = 1;
@@ -662,6 +696,9 @@ export const localApi = {
       islandWins,
       stillfistWins,
       emberWins,
+      opponentLosses,
+      totalLosses: current.totalLosses + (args.won ? 0 : 1),
+      forfeitLockouts,
       // Updraft Medal: Master Aurelia Vane must fall.
       emberMedal: current.emberMedal || (args.won && args.opponent === "emberAurelia"),
       // Open Palm Medal: BOTH duo masters must fall.
@@ -673,6 +710,7 @@ export const localApi = {
       harbor1Wins: current.harbor1Wins + (args.won && args.opponent === "harbor1" ? 1 : 0),
       harbor2Wins: current.harbor2Wins + (args.won && args.opponent === "harbor2" ? 1 : 0),
       harborMasterWins: current.harborMasterWins + (args.won && args.opponent === "harborMaster" ? 1 : 0),
+      miloWins: current.miloWins + (args.won && args.opponent === "milo" ? 1 : 0),
       harborMedal: current.harborMedal || (args.won && args.opponent === "harborMaster"),
       totalWins: current.totalWins + (args.won ? 1 : 0),
       medal: current.medal || (args.won && args.opponent === "master"),
@@ -685,7 +723,7 @@ export const localApi = {
     });
     return {
       save,
-      reward: { packGranted: paysOut, coinsGranted, nextRewardAt: flags[flagKey] ?? 0 },
+      reward: { packGranted: paysOut, coinsGranted, nextRewardAt: flags[flagKey] ?? 0, lockoutUntil: args.forfeited ? lockoutUntil : 0 },
     };
   },
 
@@ -1140,6 +1178,11 @@ export const localApi = {
     if (existing && !args.force) {
       if (
         incoming.totalWins < existing.totalWins ||
+        incoming.totalLosses < existing.totalLosses ||
+        Object.values(incoming.opponentLosses).reduce((a, b) => a + b, 0) <
+          Object.values(existing.opponentLosses).reduce((a, b) => a + b, 0) ||
+        Object.entries(existing.forfeitLockouts).some(
+          ([k, v]) => v > (incoming.forfeitLockouts[k] ?? 0)) ||
         incoming.memberWins < existing.memberWins ||
         incoming.masterWins < existing.masterWins ||
         incoming.harborMemberWins < existing.harborMemberWins ||

@@ -54,10 +54,15 @@ export interface Game {
   kosLastTurn: [boolean, boolean]; // ...during the previous turn (Flip the Script)
   retreatedThisGame: [boolean, boolean]; // quest tracking (Old Monk Tetsu)
 }
+// Explicit fail-to-find for a committed deck search: the player
+// looked, took nothing, deck shuffles. Distinct from cardId
+// undefined (AI / no explicit pick — engine chooses) and "__skip"
+// (declined an optional effect BEFORE looking at the deck).
+export const SEARCH_FAIL = "__none";
 export interface Choice {
   targetUid?: string;
   secondaryUid?: string;
-  cardId?: string;
+  cardId?: string; // card id, SEARCH_FAIL, or "__skip" (optional decline)
   cardIds?: string[];
   discardUids?: string[];
   recoverUids?: string[]; // discard-pile picks (Night Stretcher / Super Rod / Energy Retrieval)
@@ -622,9 +627,11 @@ export function playBasic(g0: Game, pi: number, handUid: string, choice: Choice 
     // 4) or declines ("__skip"); the AI takes a Fire/Lightning one if
     // present, else the first found.
     const energies = top.filter((c) => cardDef(c.cardId).sub === "Basic Energy");
-    const energy = (choice.cardId ? energies.find((c) => c.cardId === choice.cardId) : undefined)
-      ?? energies.find((c) => ["Fire", "Lightning"].includes(cardDef(c.cardId).type ?? ""))
-      ?? energies[0];
+    // SEARCH_FAIL = looked at the top 4, attached none (no fallback).
+    const energy = choice.cardId === SEARCH_FAIL ? undefined
+      : (choice.cardId ? energies.find((c) => c.cardId === choice.cardId) : undefined)
+        ?? energies.find((c) => ["Fire", "Lightning"].includes(cardDef(c.cardId).type ?? ""))
+        ?? energies[0];
     log(g, `${p.name} used ${nameOf(ip)}'s Ruler's Roar — looked at the top ${top.length} cards.`);
     if (energy) {
       p.deck = p.deck.filter((c) => c.uid !== energy.uid);
@@ -641,11 +648,11 @@ export function playBasic(g0: Game, pi: number, handUid: string, choice: Choice 
   // the best Supporter available.
   if (toBench && ab?.effect.kind === "lastDitchCatch" && choice.cardId !== "__skip") {
     const isSupporter = (d: CardDef) => d.category === "Trainer" && d.sub === "Supporter";
-    if (p.deck.some((c) => isSupporter(cardDef(c.cardId)))) {
-      log(g, `${p.name} used ${nameOf(ip)}'s Last-Ditch Catch.`);
-      const pick = choice.cardId ?? aiBestSearchPick(g, pi, isSupporter);
-      searchDeck(g, pi, isSupporter, { cardId: pick }, "hand", true);
-    }
+    log(g, `${p.name} used ${nameOf(ip)}'s Last-Ditch Catch.`);
+    const pick = choice.cardId ?? aiBestSearchPick(g, pi, isSupporter);
+    // SEARCH_FAIL (looked, took none) and no-Supporter-left both
+    // shuffle and log via searchDeck; never auto-substitute.
+    searchDeck(g, pi, isSupporter, { cardId: pick ?? SEARCH_FAIL }, "hand", true);
   }
   cureConfusionCheck(g, pi);
   return g;
@@ -704,10 +711,15 @@ function onEvolveTriggers(g: Game, pi: number, target: InPlay, choice: Choice = 
     // card text in cards.ts. Player picks via choice.cardIds (an
     // explicit empty list declines); the AI takes its best Trainers.
     const isTrainer = (d: CardDef) => d.category === "Trainer";
-    if (choice.cardIds !== undefined) {
+    if (choice.cardId === "__skip") {
+      // Declined before looking — evolution proceeds, no search.
+    } else if (choice.cardIds !== undefined) {
+      let found = 0;
       for (const cid of choice.cardIds.slice(0, 2)) {
-        searchDeck(g, pi, isTrainer, { cardId: cid }, "hand", true);
+        if (searchDeck(g, pi, isTrainer, { cardId: cid }, "hand", true)) found++;
       }
+      if (found === 0) log(g, `${p.name} searched their deck with Jewel Seeker and took no card.`);
+      else p.deck = shuffle(p.deck);
     } else {
       for (let i = 0; i < 2; i++) {
         const pick = aiBestSearchPick(g, pi, isTrainer);
@@ -846,10 +858,21 @@ export function retreat(g0: Game, pi: number, benchUid: string): Game {
 // finds nothing (never silently substitutes a different card).
 function searchDeck(g: Game, pi: number, predicate: (d: CardDef) => boolean, choice: Choice, to: "hand" | "bench", reveal = false): Inst | null {
   const p = g.players[pi] as PlayerState;
+  // Committed search, player chose to fail to find (searching your
+  // deck may always fail): shuffle, take nothing, say so in the log.
+  if (choice.cardId === SEARCH_FAIL) {
+    p.deck = shuffle(p.deck);
+    log(g, `${p.name} searched their deck and took no card.`);
+    return null;
+  }
   let idx = -1;
   if (choice.cardId) idx = p.deck.findIndex((c) => c.cardId === choice.cardId && predicate(cardDef(c.cardId)));
   else idx = p.deck.findIndex((c) => predicate(cardDef(c.cardId)));
-  if (idx < 0) { p.deck = shuffle(p.deck); return null; }
+  if (idx < 0) {
+    p.deck = shuffle(p.deck);
+    if (choice.cardId) log(g, `${p.name} searched their deck and took no card.`);
+    return null;
+  }
   const [card] = p.deck.splice(idx, 1);
   if (!card) return null;
   p.deck = shuffle(p.deck);
@@ -1100,15 +1123,17 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
     case "searchEnergy": {
       // Earthen Vessel: player picks up to 2 Basic Energy (no reveal
       // in the card text); the AI takes what its Active needs.
+      let found = 0;
       if (choice.cardIds !== undefined) {
         for (const cid of choice.cardIds.slice(0, e.n)) {
-          searchDeck(g, pi, (d) => d.sub === "Basic Energy", { cardId: cid }, "hand");
+          if (searchDeck(g, pi, (d) => d.sub === "Basic Energy", { cardId: cid }, "hand")) found++;
         }
       } else {
         for (let i = 0; i < e.n; i++) {
-          searchDeck(g, pi, (d) => d.sub === "Basic Energy", {}, "hand");
+          if (searchDeck(g, pi, (d) => d.sub === "Basic Energy", {}, "hand")) found++;
         }
       }
+      if (found === 0) log(g, `${p.name} searched their deck and took no card.`);
       break;
     }
     case "greatHaulNet": {
@@ -1188,7 +1213,7 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
           .sort((a, b) => cardValue(b) - cardValue(a));
         for (const cid of candidates) { take(cid); if (found >= 2) break; }
       }
-      if (found === 0) log(g, "Master's Lesson found no Pokémon.");
+      if (found === 0) log(g, `${p.name} searched their deck with Master's Lesson and took no card.`);
       break;
     }
     case "switchOwnDrawUntil": {
@@ -1538,7 +1563,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
     case "auraSeeker": {
       const isSupporter = (d: CardDef) => d.category === "Trainer" && d.sub === "Supporter";
       const pick = choice.cardId ?? aiBestSearchPick(g, pi, isSupporter);
-      searchDeck(g, pi, isSupporter, { cardId: pick }, "hand", true);
+      searchDeck(g, pi, isSupporter, { cardId: pick ?? SEARCH_FAIL }, "hand", true);
       break;
     }
     // Emberloft (City 3)
@@ -1591,9 +1616,11 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       const pred = (d: CardDef) =>
         d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100;
       if (choice.cardIds !== undefined) {
+        let found = 0;
         for (const cid of choice.cardIds.slice(0, 3)) {
-          searchDeck(g, pi, pred, { cardId: cid }, "hand", true);
+          if (searchDeck(g, pi, pred, { cardId: cid }, "hand", true)) found++;
         }
+        if (found === 0) log(g, `${p.name} searched their deck with Fan Call and took no card.`);
       } else {
         for (let i = 0; i < 3; i++) {
           const pick = aiBestSearchPick(g, pi, pred);
@@ -2404,21 +2431,31 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
     case "searchEnergyToHand": {
       // Gather Strength: player picks up to 2 Basic Energy (revealed);
       // the AI takes the first ones it finds.
+      let found = 0;
       if (choice.cardIds !== undefined) {
         for (const cid of choice.cardIds.slice(0, e.n)) {
-          searchDeck(g, pi, (d) => d.sub === "Basic Energy", { cardId: cid }, "hand", true);
+          if (searchDeck(g, pi, (d) => d.sub === "Basic Energy", { cardId: cid }, "hand", true)) found++;
         }
       } else {
-        for (let i = 0; i < e.n; i++) searchDeck(g, pi, (d) => d.sub === "Basic Energy", {}, "hand", true);
+        for (let i = 0; i < e.n; i++) {
+          if (searchDeck(g, pi, (d) => d.sub === "Basic Energy", {}, "hand", true)) found++;
+        }
       }
+      if (found === 0) log(g, `${p.name} searched their deck and took no card.`);
       break;
     }
     case "searchAnyCard": {
       const n = e.n ?? 1;
-      if (choice.cardIds !== undefined) {
+      if (choice.cardId === "__skip") {
+        // Optional search declined before looking (Shinobi Blade).
+      } else if (choice.cardId === SEARCH_FAIL) {
+        searchDeck(g, pi, () => true, choice, "hand");
+      } else if (choice.cardIds !== undefined) {
+        let found = 0;
         for (const cid of choice.cardIds.slice(0, n)) {
-          searchDeck(g, pi, () => true, { cardId: cid }, "hand");
+          if (searchDeck(g, pi, () => true, { cardId: cid }, "hand")) found++;
         }
+        if (found === 0) log(g, `${p.name} searched their deck and took no card.`);
       } else if (choice.cardId) {
         searchDeck(g, pi, () => true, choice, "hand");
         for (let i = 1; i < n; i++) {
@@ -2449,6 +2486,7 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
         if (!searchDeck(g, pi, isPokemon, { cardId: pick }, "hand", true)) break;
         found++;
       }
+      if (found === 0) log(g, `${p.name} searched their deck and took no card.`);
       break;
     }
     case "returnSelfToHand": {
