@@ -21,6 +21,15 @@ export interface Save {
   deck: string[];
   memberWins: number;
   masterWins: number;
+  harborMemberWins: number;
+  harbor1Wins: number;
+  harbor2Wins: number;
+  harborMasterWins: number;
+  harborMedal: boolean;
+  city: string;
+  harborPosX: number;
+  harborPosY: number;
+  harborFacing: string;
   totalWins: number;
   medal: boolean;
   packsOpened: number;
@@ -126,6 +135,15 @@ export function normalizeSave(raw: unknown): Save | null {
     deck,
     memberWins: num(s.memberWins),
     masterWins: num(s.masterWins),
+    harborMemberWins: num(s.harborMemberWins),
+    harbor1Wins: num(s.harbor1Wins),
+    harbor2Wins: num(s.harbor2Wins),
+    harborMasterWins: num(s.harborMasterWins),
+    harborMedal: bool(s.harborMedal),
+    city: str(s.city) === "harbor" ? "harbor" : "town",
+    harborPosX: num(s.harborPosX, 14),
+    harborPosY: num(s.harborPosY, 12),
+    harborFacing: ["up", "down", "left", "right"].includes(str(s.harborFacing)) ? str(s.harborFacing) : "down",
     totalWins: num(s.totalWins),
     medal: bool(s.medal),
     packsOpened: num(s.packsOpened),
@@ -176,9 +194,10 @@ function requireSave(): Save {
 
 // ---- Story / economy constants (mirrored from the server build) ----
 const STORY_RESET_FLAG = "storyResetV2";
-const REWARD_COINS: Record<string, number> = { milo: 5, member: 15, master: 40 };
+const REWARD_COINS: Record<string, number> = { milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60 };
 const REWARD_FLAG: Record<string, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
+  harbor1: "rewardHarbor1Until", harbor2: "rewardHarbor2Until", harborMaster: "rewardHarborMasterUntil",
 };
 const REWARD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
@@ -198,6 +217,15 @@ function storyStartSave(character: string, playerName: string, presets: Record<s
     deck: [],
     memberWins: 0,
     masterWins: 0,
+    harborMemberWins: 0,
+    harbor1Wins: 0,
+    harbor2Wins: 0,
+    harborMasterWins: 0,
+    harborMedal: false,
+    city: "town",
+    harborPosX: 14,
+    harborPosY: 12,
+    harborFacing: "down",
     totalWins: 0,
     medal: false,
     packsOpened: 0,
@@ -378,7 +406,7 @@ export const localApi = {
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -439,7 +467,7 @@ export const localApi = {
   },
 
   async recordResult(args: {
-    opponent: "member" | "master" | "milo";
+    opponent: "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster";
     won: boolean;
     resultId?: string;
   }): Promise<{
@@ -481,6 +509,11 @@ export const localApi = {
       flags,
       memberWins: current.memberWins + (args.won && args.opponent === "member" ? 1 : 0),
       masterWins: current.masterWins + (args.won && args.opponent === "master" ? 1 : 0),
+      harborMemberWins: current.harborMemberWins + (args.won && (args.opponent === "harbor1" || args.opponent === "harbor2") ? 1 : 0),
+      harbor1Wins: current.harbor1Wins + (args.won && args.opponent === "harbor1" ? 1 : 0),
+      harbor2Wins: current.harbor2Wins + (args.won && args.opponent === "harbor2" ? 1 : 0),
+      harborMasterWins: current.harborMasterWins + (args.won && args.opponent === "harborMaster" ? 1 : 0),
+      harborMedal: current.harborMedal || (args.won && args.opponent === "harborMaster"),
       totalWins: current.totalWins + (args.won ? 1 : 0),
       medal: current.medal || (args.won && args.opponent === "master"),
       currency: current.currency + coinsGranted,
@@ -541,17 +574,29 @@ export const localApi = {
 
   async savePosition(args: {
     posX: number; posY: number; facing: "up" | "down" | "left" | "right";
+    city?: string;
   }): Promise<{ ok: boolean }> {
     const current = loadSave();
     if (current) {
-      storeSave({
-        ...current,
-        posX: Math.min(200, Math.max(0, Math.trunc(args.posX))),
-        posY: Math.min(200, Math.max(0, Math.trunc(args.posY))),
-        facing: args.facing,
-      });
+      const x = Math.min(200, Math.max(0, Math.trunc(args.posX)));
+      const y = Math.min(200, Math.max(0, Math.trunc(args.posY)));
+      if ((args.city ?? current.city) === "harbor") {
+        storeSave({ ...current, harborPosX: x, harborPosY: y, harborFacing: args.facing });
+      } else {
+        storeSave({ ...current, posX: x, posY: y, facing: args.facing });
+      }
     }
     return { ok: true };
+  },
+
+  // Ferry between Card Club Town and Tidehaven. Sailing to Tidehaven
+  // requires the Verdant Medal; the return trip is always free.
+  async travelToCity(args: { city: "town" | "harbor" }): Promise<{ save: Save }> {
+    const current = requireSave();
+    if (args.city === "harbor" && !current.medal) {
+      throw new Error("The ferry captain shakes her head: \"Verdant Medal holders only, friend. Beat Master Skyler first.\"");
+    }
+    return { save: storeSave({ ...current, city: args.city }) };
   },
 
   async claimGift(_args: Record<string, never>): Promise<{ save: Save; claimed: boolean }> {
@@ -641,7 +686,9 @@ export const localApi = {
       if (
         incoming.totalWins < existing.totalWins ||
         incoming.memberWins < existing.memberWins ||
-        incoming.masterWins < existing.masterWins
+        incoming.masterWins < existing.masterWins ||
+        incoming.harborMemberWins < existing.harborMemberWins ||
+        incoming.harborMasterWins < existing.harborMasterWins
       ) {
         throw new Error(
           "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",

@@ -22,6 +22,14 @@ export const SUPABASE_URL = "https://xnphtnhtudwygzyuzjwq.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_dWxl8m9RA0mJiqNgLT7EPA_C0wK30I7";
 const ART_VERSION = "v1";
 
+// Tidehaven (City #2) art ships under v2/ paths. Until the parent
+// uploads art-v2/ to the bucket, these URLs 404 and the placeholder
+// fallback covers them; the manifest fetch overrides paths once the
+// card_art rows exist.
+const ART_V2_IDS = new Set<string>([
+  "totodile", "croconaw", "mega-feraligatr-ex", "snorunt", "mega-froslass-ex", "carvanha", "mega-sharpedo-ex", "snover", "mega-abomasnow-ex", "psyduck", "golduck", "sneasel", "weavile", "regice-ex", "seel", "dewgong", "lapras-ex", "remoraid", "octillery", "keldeo", "bergmite", "avalugg", "wimpod", "golisopod", "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom", "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy", "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold"
+]);
+
 // Game card IDs are stable for saves; a few predate card renames, and
 // the bucket uses slugified card names. Every one of the 117 printings
 // maps through this table (identity otherwise).
@@ -82,7 +90,8 @@ export function markCloudArtFailed() {
 export function cloudArtUrl(cardId: string, kind: "full" | "thumb"): string | undefined {
   if (cloudArtDisabled) return undefined;
   const slug = artSlugFor(cardId);
-  const path = manifest?.get(slug)?.[kind] ?? `${ART_VERSION}/${kind}/${slug}.webp`;
+  const version = ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
+  const path = manifest?.get(slug)?.[kind] ?? `${version}/${kind}/${slug}.webp`;
   return `${SUPABASE_URL}/storage/v1/object/public/card-art/${path}`;
 }
 
@@ -180,10 +189,52 @@ async function authRequest(path: string, body: unknown, timeoutMs = 3000): Promi
   return sessionFromAuth((await res.json()) as AuthResponse);
 }
 
-// Silent anonymous sign-in. Returns null on any failure — the game
-// simply plays locally and retries next boot.
+// ---- Token freshness ----
+// Access tokens live ~1 hour. The old code cached the boot session
+// promise forever, so any authed call after expiry (Help → Link
+// email, save upsert, custom art) sent a dead JWT and Supabase
+// answered 403 bad_jwt "token expired" (Rusty hit this live).
+// Now: every authed call resolves a fresh session first (refresh via
+// the refresh_token grant when near/past expiry, rotated tokens
+// persisted), and a 401/403 auth rejection forces one refresh +
+// retry. If the refresh token itself is dead, recover with a fresh
+// guest session — the local save is canonical, untouched, and simply
+// re-uploads under the new guest. Never surface raw auth JSON.
+const TOKEN_SKEW_MS = 60_000;
+const sessionFresh = (s: CloudSession | null): boolean =>
+  !!s && s.expiresAt > Date.now() + TOKEN_SKEW_MS;
+
+async function refreshSession(session: CloudSession): Promise<CloudSession | null> {
+  if (!session.refreshToken) return null;
+  try {
+    const refreshed = await authRequest("token?grant_type=refresh_token", {
+      refresh_token: session.refreshToken,
+    }, 8000);
+    if (refreshed) storeSession(refreshed);
+    return refreshed;
+  } catch {
+    return null;
+  }
+}
+
+async function freshGuestSession(): Promise<CloudSession | null> {
+  try {
+    const fresh = await authRequest("signup", {}, 8000);
+    if (fresh) storeSession(fresh);
+    return fresh;
+  } catch {
+    return null;
+  }
+}
+
+// Resolve a usable session: stored if fresh, else refresh, else a
+// new guest (local save adopted by re-upload). `hint` is a session a
+// caller captured earlier — it may be stale, so it is only a
+// fallback identity, never trusted for its token.
 let sessionPromise: Promise<CloudSession | null> | null = null;
-export function ensureCloudSession(): Promise<CloudSession | null> {
+export function ensureCloudSession(hint?: CloudSession | null): Promise<CloudSession | null> {
+  const stored = readStoredSession() ?? hint ?? null;
+  if (stored && sessionFresh(stored)) return Promise.resolve(stored);
   if (sessionPromise) return sessionPromise;
   sessionPromise = (async () => {
     try {
@@ -193,28 +244,41 @@ export function ensureCloudSession(): Promise<CloudSession | null> {
       // boot reconciliation offers the cloud save) and clean the URL.
       const fromHash = sessionFromLocationHash();
       if (fromHash) { storeSession(fromHash); return fromHash; }
-      const stored = readStoredSession();
-      if (stored && stored.expiresAt > Date.now() + 60_000) return stored;
-      if (stored?.refreshToken) {
-        const refreshed = await authRequest("token?grant_type=refresh_token", {
-          refresh_token: stored.refreshToken,
-        });
-        if (refreshed) { storeSession(refreshed); return refreshed; }
-        // Refresh token dead (project paused long / revoked): fall
-        // through to a fresh guest. The old cloud save stays under the
-        // old user; local save is untouched and re-uploads as the new
-        // guest's save.
+      const current = readStoredSession() ?? hint ?? null;
+      if (current && sessionFresh(current)) return current;
+      if (current?.refreshToken) {
+        const refreshed = await refreshSession(current);
+        if (refreshed) return refreshed;
+        // Refresh token dead (project paused long / revoked): fresh
+        // guest. Old cloud save stays under the old user; local save
+        // is untouched and re-uploads as the new guest's save.
       }
-      const fresh = await authRequest("signup", {});
-      if (fresh) storeSession(fresh);
-      return fresh;
+      return await freshGuestSession();
     } catch {
       return null;
     }
   })();
-  // Allow a retry later in the session if this attempt failed.
-  void sessionPromise.then((s) => { if (!s) sessionPromise = null; });
+  // Dedupe concurrent callers only — never cache a resolved session,
+  // or its token goes stale in place (the original bug).
+  void sessionPromise.then(() => { sessionPromise = null; });
   return sessionPromise;
+}
+
+const isAuthRejection = (res: Response) => res.status === 401 || res.status === 403;
+
+// Run an authed request with a fresh token; on 401/403 force one
+// refresh (or guest recovery) and retry exactly once.
+async function authedFetch(
+  hint: CloudSession | null,
+  make: (session: CloudSession) => Promise<Response>,
+): Promise<Response | null> {
+  const session = await ensureCloudSession(hint);
+  if (!session) return null;
+  const res = await make(session);
+  if (!isAuthRejection(res)) return res;
+  const recovered = (await refreshSession(session)) ?? (await freshGuestSession());
+  if (!recovered || recovered.accessToken === session.accessToken) return res;
+  return make(recovered);
 }
 
 export function currentCloudSession(): CloudSession | null {
@@ -224,21 +288,25 @@ export function currentCloudSession(): CloudSession | null {
 // Link an email to the guest account (same user id, same save). Sends a
 // confirmation/magic-link email via Supabase Auth.
 export async function linkEmailToCloudAccount(email: string): Promise<{ ok: boolean; message: string }> {
-  const session = await ensureCloudSession();
-  if (!session) return { ok: false, message: "Cloud is unreachable right now — your local save is safe. Try again when you're back online." };
   try {
-    const res = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, {
-      method: "PUT",
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email }),
-    }, 8000);
+    const res = await authedFetch(null, (session) =>
+      fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+        method: "PUT",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${session.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      }, 8000));
+    if (!res) return { ok: false, message: "Cloud is unreachable right now — your local save is safe. Try again when you're back online." };
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 200);
-      return { ok: false, message: `Couldn't link that email (${res.status}). ${detail}` };
+      const message = res.status === 422
+        ? "That email can't be linked — it may already belong to another account, or the address isn't valid. Your local save is safe."
+        : res.status === 429
+          ? "Too many email attempts just now — wait a few minutes and try again. Your local save is safe."
+          : "Couldn't link that email just now — your local save is safe. Try again in a bit.";
+      return { ok: false, message };
     }
     return { ok: true, message: `Confirmation email sent to ${email}. Click the link in it and this guest account — with its cloud save — becomes your email account.` };
   } catch {
@@ -289,8 +357,10 @@ export async function requestEmailSignIn(email: string): Promise<{ ok: boolean; 
       8000,
     );
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 200);
-      return { ok: false, message: `Couldn't send a sign-in link (${res.status}). ${detail}` };
+      const message = res.status === 429
+        ? "Too many sign-in emails just now — wait a few minutes and try again. Your local save is safe."
+        : "Couldn't send a sign-in link — check the email address, or link an email first if this account doesn't have one yet. Your local save is safe.";
+      return { ok: false, message };
     }
     return {
       ok: true,
@@ -313,19 +383,24 @@ export function signOutCloud() {
 // ---- REST helpers ----
 async function restRequest(
   session: CloudSession,
-  path: string,
-  init: RequestInit = {},
+  path: string | ((s: CloudSession) => string),
+  init: RequestInit | ((s: CloudSession) => RequestInit) = {},
   timeoutMs = 8000,
 ): Promise<Response> {
-  return fetchWithTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${session.accessToken}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...(init.headers ?? {}),
-    },
-  }, timeoutMs);
+  const res = await authedFetch(session, (fresh) => {
+    const req = typeof init === "function" ? init(fresh) : init;
+    return fetchWithTimeout(`${SUPABASE_URL}/rest/v1/${typeof path === "function" ? path(fresh) : path}`, {
+      ...req,
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${fresh.accessToken}`,
+        ...(req.body ? { "Content-Type": "application/json" } : {}),
+        ...(req.headers ?? {}),
+      },
+    }, timeoutMs);
+  });
+  // Callers treat !ok as "cloud unavailable, keep playing locally".
+  return res ?? new Response(null, { status: 503 });
 }
 
 // ---- Cloud save ----
@@ -338,7 +413,7 @@ export interface CloudSaveRow {
 
 export async function fetchCloudSave(session: CloudSession): Promise<CloudSaveRow | null | "error"> {
   try {
-    const res = await restRequest(session, `saves?user_id=eq.${session.userId}&select=state,updated_at,coins,medals`, {}, 3000);
+    const res = await restRequest(session, (s) => `saves?user_id=eq.${s.userId}&select=state,updated_at,coins,medals`, {}, 3000);
     if (!res.ok) return "error";
     const rows = (await res.json()) as { state: Record<string, unknown>; updated_at: string; coins: number; medals: number }[];
     const row = rows[0];
@@ -356,17 +431,17 @@ export async function upsertCloudSave(
   medals: number,
 ): Promise<string | null> {
   try {
-    const res = await restRequest(session, "saves?on_conflict=user_id", {
+    const res = await restRequest(session, "saves?on_conflict=user_id", (fresh) => ({
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify({
-        user_id: session.userId,
+        user_id: fresh.userId,
         state,
         save_version: 1,
         coins,
         medals,
       }),
-    });
+    }));
     if (!res.ok) return null;
     const rows = (await res.json()) as { updated_at: string }[];
     return rows[0]?.updated_at ?? new Date().toISOString();
@@ -381,7 +456,7 @@ export async function updateCloudProfile(
   characterId: string,
 ): Promise<void> {
   try {
-    await restRequest(session, `profiles?id=eq.${session.userId}`, {
+    await restRequest(session, (s) => `profiles?id=eq.${s.userId}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ display_name: displayName, character_id: characterId }),
@@ -482,36 +557,38 @@ export async function backupCustomArtToCloud(args: {
   if (!session) return false;
   const ext = EXT_BY_MIME[args.mimeType] ?? "webp";
   const bytes = base64ToBytes(args.dataBase64);
-  const rows: Record<string, unknown>[] = [];
+  const uploaded: { cardId: string; userId: string; path: string }[] = [];
   for (const cardId of args.cardIds) {
-    const path = `${session.userId}/${cardId}.${ext}`;
     try {
-      const res = await fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/user-art/${path}`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${session.accessToken}`,
-          "Content-Type": args.mimeType,
-          "x-upsert": "true",
-        },
-        body: bytes as BodyInit,
-      }, 15000);
-      if (!res.ok) return false;
+      const res = await authedFetch(session, (fresh) =>
+        fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/user-art/${fresh.userId}/${cardId}.${ext}`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${fresh.accessToken}`,
+            "Content-Type": args.mimeType,
+            "x-upsert": "true",
+          },
+          body: bytes as BodyInit,
+        }, 15000).then((r) => {
+          if (r.ok) uploaded.push({ cardId, userId: fresh.userId, path: `${fresh.userId}/${cardId}.${ext}` });
+          return r;
+        }));
+      if (!res?.ok) return false;
     } catch { return false; }
-    rows.push({
-      user_id: session.userId,
-      card_id: cardId,
-      scope: args.cardIds.length > 1 ? "all" : "printing",
-      fit: args.fit, zoom: args.zoom, pan_x: args.panX, pan_y: args.panY,
-      storage_path: path,
-    });
   }
   try {
-    const res = await restRequest(session, "custom_art?on_conflict=user_id,card_id", {
+    const res = await restRequest(session, "custom_art?on_conflict=user_id,card_id", (fresh) => ({
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(rows),
-    });
+      body: JSON.stringify(uploaded.map((u) => ({
+        user_id: fresh.userId,
+        card_id: u.cardId,
+        scope: args.cardIds.length > 1 ? "all" : "printing",
+        fit: args.fit, zoom: args.zoom, pan_x: args.panX, pan_y: args.panY,
+        storage_path: `${fresh.userId}/${u.cardId}.${ext}`,
+      }))),
+    }));
     return res.ok;
   } catch { return false; }
 }
@@ -526,7 +603,7 @@ export async function updateCloudArtTransform(args: {
   const session = await ensureCloudSession();
   if (!session) return;
   try {
-    await restRequest(session, `custom_art?user_id=eq.${session.userId}&card_id=in.(${args.cardIds.join(",")})`, {
+    await restRequest(session, (s) => `custom_art?user_id=eq.${s.userId}&card_id=in.(${args.cardIds.join(",")})`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ fit: args.fit, zoom: args.zoom, pan_x: args.panX, pan_y: args.panY }),
@@ -540,27 +617,28 @@ export async function removeCustomArtFromCloud(cardIds: string[]): Promise<void>
   try {
     const rows = await fetchCloudArtRows(session);
     const paths = rows.filter((r) => cardIds.includes(r.card_id)).map((r) => r.storage_path);
-    await restRequest(session, `custom_art?user_id=eq.${session.userId}&card_id=in.(${cardIds.join(",")})`, {
+    await restRequest(session, (s) => `custom_art?user_id=eq.${s.userId}&card_id=in.(${cardIds.join(",")})`, {
       method: "DELETE",
       headers: { Prefer: "return=minimal" },
     });
     if (paths.length > 0) {
-      await fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/user-art`, {
-        method: "DELETE",
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${session.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ prefixes: paths }),
-      }, 8000);
+      await authedFetch(session, (fresh) =>
+        fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/user-art`, {
+          method: "DELETE",
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${fresh.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ prefixes: paths }),
+        }, 8000));
     }
   } catch { /* local removal already done */ }
 }
 
 export async function fetchCloudArtRows(session: CloudSession): Promise<CloudArtRow[]> {
   try {
-    const res = await restRequest(session, `custom_art?user_id=eq.${session.userId}&select=card_id,scope,fit,zoom,pan_x,pan_y,storage_path`, {}, 5000);
+    const res = await restRequest(session, (s) => `custom_art?user_id=eq.${s.userId}&select=card_id,scope,fit,zoom,pan_x,pan_y,storage_path`, {}, 5000);
     if (!res.ok) return [];
     const rows = (await res.json()) as CloudArtRow[];
     return Array.isArray(rows) ? rows : [];
@@ -570,16 +648,17 @@ export async function fetchCloudArtRows(session: CloudSession): Promise<CloudArt
 // Signed URL (1 h) for a private custom-art object.
 export async function signedUserArtUrl(session: CloudSession, path: string): Promise<string | null> {
   try {
-    const res = await fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/sign/user-art/${path}`, {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ expiresIn: 3600 }),
-    }, 8000);
-    if (!res.ok) return null;
+    const res = await authedFetch(session, (fresh) =>
+      fetchWithTimeout(`${SUPABASE_URL}/storage/v1/object/sign/user-art/${path}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${fresh.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ expiresIn: 3600 }),
+      }, 8000));
+    if (!res?.ok) return null;
     const d = (await res.json()) as { signedURL?: string };
     return d.signedURL ? `${SUPABASE_URL}/storage/v1${d.signedURL}` : null;
   } catch { return null; }

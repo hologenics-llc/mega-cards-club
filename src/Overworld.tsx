@@ -24,7 +24,8 @@ import {
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
 
-export type BuildingDest = "club" | "lab" | "house" | "shop" | "center";
+export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage";
+export type CityId = "town" | "harbor";
 export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help";
 
 interface Building {
@@ -56,7 +57,17 @@ export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Fa
   center: { x: 25, y: 5, facing: "down" },
   house: { x: 4, y: 13, facing: "down" },
   shop: { x: 25, y: 13, facing: "down" },
+  harborClub: { x: 14, y: 6, facing: "down" },
+  lighthouse: { x: 25, y: 14, facing: "down" },
+  cottage: { x: 4, y: 13, facing: "down" },
 };
+
+// Same dest, different street: the harbor shop sits where the lab is in
+// town, so its door front differs by city.
+export function doorFront(city: CityId, dest: BuildingDest): { x: number; y: number; facing: Facing } {
+  if (city === "harbor" && dest === "shop") return { x: 4, y: 5, facing: "down" };
+  return DOOR_FRONT[dest];
+}
 
 const key = (x: number, y: number) => `${x},${y}`;
 
@@ -66,6 +77,8 @@ function buildTerrain() {
   const trees = new Set<string>();
   const fences = new Set<string>();
   const flowers = new Set<string>();
+  const sand = new Set<string>();
+  const dock = new Set<string>();
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
@@ -112,7 +125,7 @@ function buildTerrain() {
     }
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
-  return { path, water, trees, fences, flowers };
+  return { path, water, trees, fences, flowers, sand, dock };
 }
 
 const TERRAIN = buildTerrain();
@@ -176,11 +189,149 @@ const NPCS: NpcDef[] = [
     start: [13, 15], facing: "left",
   },
   {
+    id: "captain-town", name: "Captain June",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#1565c0", bottom: "#fdf6df", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "cap" },
+    start: [15, 19], facing: "up", patrol: [[14, 19], [15, 19], [16, 19], [15, 19]], pauseMs: 2000,
+  },
+  {
     id: "cora", name: "Cora",
     appearance: { skin: "#ffd9b8", hair: "#d93a3a", top: "#1c6b5e", bottom: "#23263f", accent: "#ef6aa5", shoes: "#f8f7ee", hairStyle: "ponytail" },
     start: [20, 5], facing: "down", patrol: [[20, 5], [21, 5], [21, 6], [20, 6]], pauseMs: 1800,
   },
 ];
+
+
+// ---- City #2: Tidehaven (Water harbor town) ----
+// Same tile engine, different data: sand + boardwalk + dock + sea,
+// palms instead of pines, boats at the pier, a lighthouse east.
+const HARBOR_BUILDINGS: Building[] = [
+  { dest: "shop", name: "Harbor Card Shop", sign: "CARD SHOP", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#2e9fd8", accent: "#ef476f", hint: "Booster packs 60 Club Coins, same as town — the sea air is free." },
+  { dest: "harborClub", name: "Tidal Club", sign: "TIDAL CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#bfe6f7", roof: "#1565c0", accent: "#ffd60a", hint: "Duel Marina, Reef, and Master Coralie for packs and the Tidal Medal." },
+  { dest: "center", name: "Harbor Card Center", sign: "CARD CENTER", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#ef476f", accent: "#2e9fd8", hint: "Collection, Deck Lab, and Art Studio with a sea view." },
+  { dest: "cottage", name: "Fisher's Cottage", sign: "COTTAGE", x: 2, y: 9, w: 5, h: 4, doorX: 4, doorY: 12, wall: "#f7d9a0", roof: "#8a5a33", accent: "#2e9fd8", hint: "Old Salty's cottage. He naps; the gulls keep watch." },
+  { dest: "lighthouse", name: "Tidehaven Lighthouse", sign: "LIGHTHOUSE", x: 23, y: 8, w: 5, h: 5, doorX: 25, doorY: 12, wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a", hint: "The light that guides duelists home. Keeper Pearl loves visitors." },
+];
+
+function buildHarborTerrain() {
+  const path = new Set<string>(); // boardwalk
+  const water = new Set<string>(); // the sea
+  const trees = new Set<string>(); // palms
+  const fences = new Set<string>(); // pier rails / crates row
+  const flowers = new Set<string>(); // shells + beach grass tufts
+  const sand = new Set<string>();
+  const dock = new Set<string>();
+  const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
+  };
+  // Boardwalk main street + door paths + avenue to the pier.
+  addRect(path, 2, 7, 27, 8);
+  addRect(path, 4, 5, 4, 7);
+  addRect(path, 12, 6, 16, 6);
+  addRect(path, 14, 6, 14, 13);
+  addRect(path, 25, 5, 25, 7);
+  addRect(path, 4, 13, 25, 13); // beachfront walk
+  addRect(path, 7, 8, 7, 13);
+  addRect(path, 22, 8, 22, 13);
+  // Sand band + beach.
+  addRect(sand, 1, 9, 28, 15);
+  // Sea: everything south of the beach, lapping at y=16.
+  addRect(water, 0, 16, 29, 20);
+  addRect(water, 0, 15, 5, 15);
+  addRect(water, 24, 15, 29, 15);
+  // Pier/dock out into the sea (walkable planks).
+  addRect(dock, 13, 14, 16, 18);
+  addRect(path, 13, 14, 16, 18);
+  for (const k of dock) water.delete(k);
+  // Shells / beach grass.
+  addRect(flowers, 8, 10, 10, 11);
+  addRect(flowers, 18, 10, 20, 11);
+  addRect(flowers, 3, 14, 6, 14);
+  addRect(flowers, 19, 14, 22, 14);
+  // Pier rails.
+  for (let y = 15; y <= 18; y++) { fences.add(key(12, y)); fences.add(key(17, y)); }
+  fences.delete(key(12, 15)); fences.delete(key(17, 15));
+  // Palms: border north/west/east + clusters on sand.
+  for (let x = 0; x < MAP_W; x++) trees.add(key(x, 0));
+  for (let y = 0; y < 16; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  const clusters: [number, number][] = [
+    [8, 2], [9, 4], [19, 3], [20, 5], [1, 6], [28, 6], [9, 12], [20, 12],
+    [2, 14], [27, 14], [10, 14], [18, 15], [6, 11], [23, 11],
+  ];
+  for (const [x, y] of clusters) trees.add(key(x, y));
+  for (const b of HARBOR_BUILDINGS) {
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+      trees.delete(key(x, y)); fences.delete(key(x, y)); flowers.delete(key(x, y)); sand.delete(key(x, y));
+    }
+  }
+  for (const k of path) { trees.delete(k); fences.delete(k); }
+  for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
+  return { path, water, trees, fences, flowers, sand, dock };
+}
+const HARBOR_TERRAIN = buildHarborTerrain();
+
+const HARBOR_SIGNS: Record<string, { title: string; text: string }> = {
+  "17,6": { title: "Tidal Club", text: "TIDAL CLUB — Members Marina and Reef, Master Coralie. Beat both members to challenge the Master for the Tidal Medal." },
+  "13,9": { title: "Town Sign", text: "TIDEHAVEN — population: duelists and gulls. North: Tidal Club. South: the pier and Captain June's ferry back to Card Club Town." },
+  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — ferry to Card Club Town sails whenever you ask Captain June. No ticket needed for medalists." },
+  "26,14": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle." },
+  "5,14": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
+};
+
+const HARBOR_NPCS: NpcDef[] = [
+  {
+    id: "captain", name: "Captain June",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#1565c0", bottom: "#fdf6df", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "cap" },
+    start: [15, 17], facing: "up", patrol: [[14, 17], [15, 17], [15, 16], [14, 16]], pauseMs: 2000,
+  },
+  {
+    id: "salty", name: "Old Salty",
+    appearance: { skin: "#f2c49b", hair: "#e8e3d3", top: "#2e9fd8", bottom: "#7a5a3a", accent: "#ef476f", shoes: "#4a3220", hairStyle: "bucket" },
+    start: [8, 13], facing: "down", patrol: [[8, 13], [9, 13], [10, 13], [9, 13]], pauseMs: 2200,
+  },
+  {
+    id: "pearl", name: "Pearl",
+    appearance: { skin: "#ffd9b8", hair: "#5a3a22", top: "#ef476f", bottom: "#1565c0", accent: "#ffffff", shoes: "#f8f7ee", hairStyle: "ponytail" },
+    start: [21, 13], facing: "left", patrol: [[20, 13], [21, 13], [22, 13], [21, 13]], pauseMs: 1800,
+  },
+  {
+    id: "cove", name: "Cove",
+    appearance: { skin: "#c98a5e", hair: "#1565c0", top: "#ffd60a", bottom: "#2e9fd8", accent: "#ef476f", shoes: "#d93a3a", hairStyle: "spiky" },
+    start: [11, 8], facing: "right",
+    patrol: [[9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [16, 8], [17, 8], [16, 8], [15, 8], [14, 8], [13, 8], [12, 8], [11, 8], [10, 8]],
+    pauseMs: 550, scale: 0.82,
+  },
+  {
+    id: "bram", name: "Fisher Bram",
+    appearance: { skin: "#e8a97e", hair: "#3a2a1a", top: "#1c6b5e", bottom: "#33415c", accent: "#f2c418", shoes: "#4a3220", hairStyle: "bucket" },
+    start: [18, 14], facing: "down",
+  },
+];
+
+interface CityDef {
+  id: CityId; name: string;
+  buildings: Building[];
+  terrain: ReturnType<typeof buildTerrain>;
+  signs: Record<string, { title: string; text: string }>;
+  npcs: NpcDef[];
+  treeRows: { x: number; apples: boolean }[][];
+}
+function treeRowsFor(terrain: ReturnType<typeof buildTerrain>) {
+  const rows: { x: number; apples: boolean }[][] = Array.from({ length: MAP_H }, () => []);
+  for (const k of terrain.trees) {
+    const [tx, ty] = k.split(",").map(Number) as [number, number];
+    (rows[ty] as { x: number; apples: boolean }[]).push({ x: tx, apples: hash(tx, ty) > 0.55 });
+  }
+  return rows;
+}
+const CITIES: Record<CityId, CityDef> = {
+  town: { id: "town", name: "Card Club Town", buildings: BUILDINGS, terrain: TERRAIN, signs: SIGNS, npcs: NPCS, treeRows: TREE_ROWS },
+  harbor: { id: "harbor", name: "Tidehaven", buildings: HARBOR_BUILDINGS, terrain: HARBOR_TERRAIN, signs: HARBOR_SIGNS, npcs: HARBOR_NPCS, treeRows: treeRowsFor(HARBOR_TERRAIN) },
+};
+// Set from props each render; module-level render helpers read it.
+let activeCity: CityDef = CITIES.town;
+const curBuildings = () => activeCity.buildings;
+const curTerrain = () => activeCity.terrain;
+const curSigns = () => activeCity.signs;
 
 // One tile-to-tile step in flight. fx/fy = tile stepped from;
 // tx/ty on the entity = tile stepped to. bucket = last painted
@@ -207,13 +358,16 @@ const DIRS: Record<Facing, [number, number]> = {
 };
 
 function buildingAt(x: number, y: number): Building | undefined {
-  return BUILDINGS.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+  return curBuildings().find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
 }
 function doorAt(x: number, y: number): Building | undefined {
-  return BUILDINGS.find((b) => b.doorX === x && b.doorY === y);
+  return curBuildings().find((b) => b.doorX === x && b.doorY === y);
 }
 
 export interface OverworldProps {
+  city: CityId;
+  harborMedal: boolean;
+  onTravel: (city: CityId) => void;
   playerName: string;
   character: string;
   medal: boolean;
@@ -244,6 +398,7 @@ interface Engine {
 }
 
 export function Overworld(props: OverworldProps) {
+  activeCity = CITIES[props.city];
   // Two stacked canvases: low-res static background + crisp
   // display-resolution overlay (sprites, name tags, signs).
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -297,12 +452,14 @@ export function Overworld(props: OverworldProps) {
   if (!world.current) {
     const spawn = isWalkable(props.spawn.x, props.spawn.y, [])
       ? props.spawn
-      : { x: 4, y: 13, facing: "down" as Facing };
+      : props.city === "harbor"
+        ? { x: 14, y: 12, facing: "down" as Facing }
+        : { x: 4, y: 13, facing: "down" as Facing };
     world.current = {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
       held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
-      npcs: NPCS.map((def) => ({
+      npcs: CITIES[props.city].npcs.map((def) => ({
         def, tx: def.start[0], ty: def.start[1], px: def.start[0], py: def.start[1],
         facing: def.facing, patrolIdx: 0, waitUntil: performance.now() + 600 + Math.random() * 900,
         moving: false, frame: 0, step: null, tag: null,
@@ -314,8 +471,9 @@ export function Overworld(props: OverworldProps) {
   function isWalkable(x: number, y: number, npcs: NpcState[]): boolean {
     if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
     const k = key(x, y);
-    if (TERRAIN.trees.has(k) || TERRAIN.water.has(k) || TERRAIN.fences.has(k)) return false;
-    if (SIGNS[k]) return false;
+    const T = curTerrain();
+    if (T.trees.has(k) || T.water.has(k) || T.fences.has(k)) return false;
+    if (curSigns()[k]) return false;
     const b = buildingAt(x, y);
     if (b && !(b.doorX === x && b.doorY === y)) return false;
     if (npcs.some((n) => n.tx === x && n.ty === y)) return false;
@@ -344,7 +502,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Professor", appearance: npc.def.appearance,
           lines: p.medal
-            ? [`${name}! The Verdant Medal suits you. The other clubs are still being built — rematch Fern and Skyler for packs and coins meanwhile (each reward pays once per 24 hours).`,
+            ? [`${name}! The Verdant Medal suits you. Captain June's ferry at the pond now sails to Tidehaven — the Tidal Club awaits, and its Master guards the Tidal Medal.`,
                "And do visit the Card Center. A medalist's deck deserves the Art Studio treatment."]
             : p.memberWins > 0
               ? [`Fern tells me you duel well, ${name}. Master Skyler guards the medal upstairs in the Verdant Club.`,
@@ -428,6 +586,59 @@ export function Overworld(props: OverworldProps) {
           lines: [`${name}, right? Cora. I collect deck codes — the Deck Lab can copy yours as text and import a friend's.`,
                   "And the Art Studio next door? Your own art on every card. My binder has never looked better."],
         };
+      case "captain-town": {
+        if (!p.medal) {
+          return {
+            speaker: "Captain June", appearance: npc.def.appearance,
+            lines: [`Ahoy, ${name}! Captain June, ferry to Tidehaven.`, "Tidal Club rules: only Verdant Medal holders sail. Beat Master Skyler at the Verdant Club, then we'll talk tides."],
+          };
+        }
+        return {
+          speaker: "Captain June", appearance: npc.def.appearance,
+          lines: [`Ahoy, medalist! Tidehaven's Tidal Club is calling, ${name}.`, "Marina and Reef duel first — beat both and Master Coralie guards the Tidal Medal. Sail now?"],
+          choices: [
+            { label: "Sail to Tidehaven!", action: () => { closeDialogue(); savePos(true); propsRef.current.onTravel("harbor"); } },
+            { label: "Not yet", action: closeDialogue },
+          ],
+        };
+      }
+      case "captain": {
+        return {
+          speaker: "Captain June", appearance: npc.def.appearance,
+          lines: [p.harborMedal
+            ? `Tidal Medal holder on my pier! ${name}, the whole harbor's talking about your duel with Coralie.`
+            : `Welcome to Tidehaven, ${name}! Tidal Club's the big blue roof north. Marina, then Reef, then Master Coralie.`,
+            "Ferry back to Card Club Town sails whenever you're ready — free for medalists, always."],
+          choices: [
+            { label: "Sail to Card Club Town", action: () => { closeDialogue(); savePos(true); propsRef.current.onTravel("town"); } },
+            { label: "Stay in Tidehaven", action: closeDialogue },
+          ],
+        };
+      }
+      case "salty":
+        return {
+          speaker: "Old Salty", appearance: npc.def.appearance,
+          lines: ["I dueled in the Tidal Club before your starter was a Basic, kiddo.",
+                  "Tip: Water decks love a full Bench. Boss's Orders their engine, not their attacker. And mind the Lightning weakness — half this harbor folds to it."],
+        };
+      case "pearl":
+        return {
+          speaker: "Pearl", appearance: npc.def.appearance,
+          lines: [`${name}, right? I keep the lighthouse. Coralie's deck hits like a wave — set up two attackers, not one.`,
+                  "Win rewards here pay once per 24 hours per duelist, same as town. Marina 20, Reef 25, Coralie 60 coins, plus a pack each."],
+        };
+      case "cove":
+        return {
+          speaker: "Cove", appearance: npc.def.appearance,
+          lines: ["I run the boardwalk every day! Cardio AND card-io, harbor edition!",
+                  "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Water, obviously."],
+        };
+      case "bram":
+        return {
+          speaker: "Fisher Bram", appearance: npc.def.appearance,
+          lines: ["Shh. The gold ones bite at high tide. Etched gold, rainbow sea…",
+                  "…Fine, they only come from booster packs. 8% in the last slot. A fisher can dream."],
+        };
       default:
         return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel!"] };
     }
@@ -448,7 +659,7 @@ export function Overworld(props: OverworldProps) {
     const w = world.current;
     if (!w || w.entered) return;
     w.entered = true;
-    const front = DOOR_FRONT[dest];
+    const front = doorFront(propsRef.current.city, dest);
     propsRef.current.onSavePosition(front.x, front.y, front.facing);
     propsRef.current.onEnter(dest);
   };
@@ -470,7 +681,7 @@ export function Overworld(props: OverworldProps) {
       openDialogue(npcDialogue(npc));
       return;
     }
-    const sign = SIGNS[key(fx, fy)];
+    const sign = curSigns()[key(fx, fy)];
     if (sign) { openDialogue({ speaker: sign.title, lines: [sign.text] }); return; }
     const door = doorAt(fx, fy);
     if (door) { enterBuilding(door.dest); return; }
@@ -580,7 +791,7 @@ export function Overworld(props: OverworldProps) {
     if (!w || dialogueRef.current || menuRef.current) return;
     const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
     const door = doorAt(gx, gy);
-    const sign = SIGNS[key(gx, gy)];
+    const sign = curSigns()[key(gx, gy)];
     const building = buildingAt(gx, gy);
     let goal: [number, number] | null = null;
     let interactTarget: [number, number] | null = null;
@@ -687,7 +898,7 @@ export function Overworld(props: OverworldProps) {
     const fx = w.tx + dx, fy = w.ty + dy;
     const npc = w.npcs.find((n) => n.tx === fx && n.ty === fy);
     const door = doorAt(fx, fy);
-    const sign = SIGNS[key(fx, fy)];
+    const sign = curSigns()[key(fx, fy)];
     const b = buildingAt(fx, fy);
     const text = npc ? `A: Talk to ${npc.def.name}`
       : door ? `${door.name} — walk in, or press A`
@@ -949,7 +1160,7 @@ export function Overworld(props: OverworldProps) {
         const w = world.current;
         if (!w || isFrozen() || w.moving || w.npcs.some((n) => n.moving)) return;
         const c = camTile();
-        if (c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18) {
+        if (propsRef.current.city === "town" && c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18) {
           engineRef.current?.paint();
         }
       }, 1000);
@@ -1052,11 +1263,11 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>Card Club Town</h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : "Card Club Town"}</h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
               <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
-              {p.playerName}{p.medal ? " · Verdant Medal" : ""}
+              {p.playerName}{p.harborMedal ? " · Tidal Medal" : p.medal ? " · Verdant Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
               aria-label="Open quick menu" onClick={() => setMenuOpen(true)}>☰ Menu</button>
@@ -1075,7 +1286,7 @@ export function Overworld(props: OverworldProps) {
           <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
               title="Paints per second. Town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
-          <span className="gbc-box px-2 py-0.5">{p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal ? "Verdant Medal won" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
+          <span className="gbc-box px-2 py-0.5">{p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won" : "Duel Marina & Reef at the Tidal Club") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal ? "Verdant Medal won — ferry to Tidehaven!" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
         </div>
 
         <div className="relative mx-auto mt-2" style={{ maxWidth: 680 }}>
@@ -1090,13 +1301,13 @@ export function Overworld(props: OverworldProps) {
             className="town-canvas"
             style={{
               width: "100%", height: "auto", display: "block", borderRadius: 10,
-              border: "4px solid #1b2340", background: "#58b368",
+              border: "4px solid #1b2340", background: p.city === "harbor" ? "#f2d492" : "#58b368",
             }}
           />
           <canvas
             ref={fgCanvasRef}
             role="img"
-            aria-label={`Card Club Town overworld. ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
+            aria-label={`${p.city === "harbor" ? "Tidehaven" : "Card Club Town"} overworld. ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -1147,7 +1358,7 @@ export function Overworld(props: OverworldProps) {
                   <TrainerSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
-                    <div className="text-[11px] font-black">{characterById(p.character).name} · {p.medal ? "Verdant Medal" : "Card Club Town"}</div>
+                    <div className="text-[11px] font-black">{characterById(p.character).name} · {p.harborMedal ? "Tidal Medal" : p.medal ? "Verdant Medal" : p.city === "harbor" ? "Tidehaven" : "Card Club Town"}</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-1.5">
@@ -1206,9 +1417,13 @@ export function Overworld(props: OverworldProps) {
         </div>
       </div>
       <p className="mt-2 text-center text-xs font-bold text-white/85">
-        {p.storyStage < 6
-          ? "Your house is southwest if you need Mom or your PC. The Professor's Lab is northwest — red roof."
-          : "Walk into a door to enter. Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
+        {p.city === "harbor"
+          ? "Walk into a door to enter. The Tidal Club is north; Captain June's ferry at the pier sails back to Card Club Town."
+          : p.storyStage < 6
+            ? "Your house is southwest if you need Mom or your PC. The Professor's Lab is northwest — red roof."
+            : p.medal
+              ? "Walk into a door to enter. Captain June at the pond sails to Tidehaven and the Tidal Club!"
+              : "Walk into a door to enter. Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
       </p>
     </div>
   );
@@ -1239,11 +1454,13 @@ interface WorldState {
 // background resolution can never smear characters or text.
 const STATIC_SCALE = 2;
 const SPRITE_SCALE = 4;
-let staticLayer: HTMLCanvasElement | null = null;
-let staticMedal: boolean | null = null;
+const staticCache = new Map<string, HTMLCanvasElement>();
 
 function renderStatic(medal: boolean): HTMLCanvasElement {
-  if (staticLayer && staticMedal === medal) return staticLayer;
+  const city = activeCity;
+  const cacheKey = `${city.id}|${medal}`;
+  const cached = staticCache.get(cacheKey);
+  if (cached) return cached;
   const c = document.createElement("canvas");
   c.width = MAP_W * TILE * STATIC_SCALE;
   c.height = MAP_H * TILE * STATIC_SCALE;
@@ -1253,15 +1470,29 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
       const px = x * TILE, py = y * TILE, k = key(x, y);
-      if (TERRAIN.water.has(k)) {
-        ctx.fillStyle = (x + y) % 2 ? "#2e9fd8" : "#35aede";
+      const T = city.terrain;
+      if (T.water.has(k)) {
+        ctx.fillStyle = city.id === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3") : ((x + y) % 2 ? "#2e9fd8" : "#35aede");
         ctx.fillRect(px, py, TILE, TILE);
         continue;
       }
-      ctx.fillStyle = (x + y) % 2 ? "#63c274" : "#58b368";
+      ctx.fillStyle = T.sand.has(k)
+        ? ((x + y) % 2 ? "#f2d492" : "#eccd85")
+        : city.id === "harbor"
+          ? ((x + y) % 2 ? "#7ec850" : "#74bd47")
+          : ((x + y) % 2 ? "#63c274" : "#58b368");
       ctx.fillRect(px, py, TILE, TILE);
-      if (TERRAIN.path.has(k)) {
-        ctx.fillStyle = "#e3c98f";
+      if (T.dock.has(k)) {
+        // Pier planks over the sea.
+        ctx.fillStyle = "#a9743f";
+        ctx.fillRect(px, py, TILE, TILE);
+        ctx.fillStyle = "#c98d54";
+        for (let i = 0; i < 4; i++) ctx.fillRect(px + 1, py + i * 8 + 1, TILE - 2, 6);
+        ctx.strokeStyle = "rgba(90,58,34,.7)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+      } else if (T.path.has(k)) {
+        ctx.fillStyle = city.id === "harbor" ? "#c98d54" : "#e3c98f";
         ctx.fillRect(px, py, TILE, TILE);
         ctx.fillStyle = "#d4b678";
         const h = hash(x, y);
@@ -1270,7 +1501,7 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
         ctx.strokeStyle = "rgba(160,125,70,.5)";
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
-      } else if (TERRAIN.flowers.has(k)) {
+      } else if (T.flowers.has(k)) {
         const colors = ["#f28ba0", "#ffd60a", "#ffffff", "#c77dff"];
         for (let i = 0; i < 5; i++) {
           const h = hash(x * 7 + i, y * 13 + i);
@@ -1301,7 +1532,7 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
       const px = x * TILE, py = y * TILE, k = key(x, y);
-      if (TERRAIN.fences.has(k)) {
+      if (city.terrain.fences.has(k)) {
         ctx.fillStyle = "#c98d54";
         ctx.strokeStyle = "#1b2340";
         ctx.lineWidth = 1.6;
@@ -1311,7 +1542,7 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
         ctx.fillRect(px + 4, py + 7, 6, 20); ctx.strokeRect(px + 4, py + 7, 6, 20);
         ctx.fillRect(px + 22, py + 7, 6, 20); ctx.strokeRect(px + 22, py + 7, 6, 20);
       }
-      if (SIGNS[k]) {
+      if (city.signs[k]) {
         ctx.fillStyle = "#7a4a21";
         ctx.strokeStyle = "#1b2340";
         ctx.lineWidth = 1.6;
@@ -1324,9 +1555,9 @@ function renderStatic(medal: boolean): HTMLCanvasElement {
       }
     }
   }
-  for (const b of BUILDINGS) drawBuilding(ctx, b, medal);
-  staticLayer = c;
-  staticMedal = medal;
+  if (city.id === "harbor") drawHarborProps(ctx);
+  for (const b of city.buildings) drawBuilding(ctx, b, medal);
+  staticCache.set(cacheKey, c);
   return c;
 }
 
@@ -1376,7 +1607,7 @@ function drawBackground(
   // second in Full mode (static frame otherwise), only on screen.
   const x0 = Math.floor(camPx / TILE), x1 = x0 + VIEW_W;
   const y0 = Math.floor(camPy / TILE), y1 = y0 + VIEW_H;
-  if (x1 >= 8 && x0 <= 13 && y1 >= 15 && y0 <= 18) {
+  if (activeCity.id === "town" && x1 >= 8 && x0 <= 13 && y1 >= 15 && y0 <= 18) {
     const frame = animated ? Math.floor(now / 1000) % 3 : 0;
     ctx.save();
     ctx.translate(-camPx, -camPy);
@@ -1412,7 +1643,7 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
 
   // Crisp building sign plaques (text lives here, not on the
   // low-res background).
-  for (const b of BUILDINGS) {
+  for (const b of curBuildings()) {
     if (b.x + b.w < x0 || b.x > x1 || b.y + b.h < y0 || b.y > y1) continue;
     const signY = b.y * TILE + TILE * 1.15 + 3;
     ctx.drawImage(signSprite(b), b.x * TILE + 8, signY, b.w * TILE - 16, 17);
@@ -1466,9 +1697,9 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
     while (ei < entScratch.length && (entScratch[ei] as { py: number }).py < ty) {
       paintEnt(entScratch[ei++] as { py: number; npc: NpcState | null });
     }
-    for (const t of TREE_ROWS[ty] ?? []) {
+    for (const t of activeCity.treeRows[ty] ?? []) {
       if (t.x < x0 || t.x > x1) continue;
-      ctx.drawImage(treeSprite(t.apples), t.x * TILE, ty * TILE - 3, TILE, TILE + 3);
+      ctx.drawImage(activeCity.id === "harbor" ? palmSprite(t.apples) : treeSprite(t.apples), t.x * TILE, ty * TILE - 3, TILE, TILE + 3);
     }
   }
   while (ei < entScratch.length) paintEnt(entScratch[ei++] as { py: number; npc: NpcState | null });
@@ -1479,6 +1710,7 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
 
 // draw() needs the latest props without re-creating the loop.
 let currentProps: OverworldProps = {
+  city: "town", harborMedal: false, onTravel: () => {},
   playerName: "Trainer", character: "ace", medal: false, memberWins: 0,
   giftClaimed: false, miloRewardUntil: 0, storyStage: 6,
   stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
@@ -1567,7 +1799,7 @@ function treeSprite(apples: boolean): HTMLCanvasElement {
 // for the overlay. The background keeps only the blank plaque.
 const signCache = new Map<string, HTMLCanvasElement>();
 function signSprite(b: Building): HTMLCanvasElement {
-  let c = signCache.get(b.dest);
+  let c = signCache.get(`${activeCity.id}:${b.dest}:${b.sign}`);
   if (!c) {
     const pw = b.w * TILE;
     c = document.createElement("canvas");
@@ -1590,7 +1822,7 @@ function signSprite(b: Building): HTMLCanvasElement {
     }
     ctx.textAlign = "center";
     ctx.fillText(b.sign, (pw - 16) / 2, 13);
-    signCache.set(b.dest, c);
+    signCache.set(`${activeCity.id}:${b.dest}:${b.sign}`, c);
   }
   return c;
 }
@@ -1608,7 +1840,7 @@ function pondPatch(frame: number): HTMLCanvasElement {
     ctx.lineWidth = 2;
     for (let y = 15; y <= 18; y++) {
       for (let x = 8; x <= 13; x++) {
-        if (!TERRAIN.water.has(key(x, y))) continue;
+        if (!CITIES.town.terrain.water.has(key(x, y))) continue;
         const px = (x - 8) * TILE, py = (y - 15) * TILE;
         const off = Math.sin(frame * 2.1 + x * 1.7 + y) * 3;
         ctx.beginPath();
@@ -1618,6 +1850,82 @@ function pondPatch(frame: number): HTMLCanvasElement {
       }
     }
     pondCache[frame] = c;
+  }
+  return c;
+}
+
+
+// Boats moored at the pier + buoys, drawn on the static layer.
+function drawHarborProps(ctx: CanvasRenderingContext2D) {
+  const boat = (bx: number, by: number, hull: string, sail: string) => {
+    const px = bx * TILE, py = by * TILE;
+    ctx.strokeStyle = "#1b2340";
+    ctx.lineWidth = 2.2;
+    // Hull
+    ctx.fillStyle = hull;
+    ctx.beginPath();
+    ctx.moveTo(px + 2, py + 20); ctx.lineTo(px + 62, py + 20);
+    ctx.lineTo(px + 52, py + 32); ctx.lineTo(px + 12, py + 32);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Mast + sail
+    ctx.fillStyle = "#7a4a21";
+    ctx.fillRect(px + 30, py - 26, 4, 46);
+    ctx.fillStyle = sail;
+    ctx.beginPath();
+    ctx.moveTo(px + 34, py - 24); ctx.lineTo(px + 34, py + 16); ctx.lineTo(px + 56, py + 16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(px + 30, py - 20); ctx.lineTo(px + 30, py + 16); ctx.lineTo(px + 12, py + 16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  };
+  boat(9, 17, "#d93a3a", "#ffd60a");
+  boat(18, 18, "#1565c0", "#ffffff");
+  boat(4, 18, "#2e9e5b", "#ef476f");
+  // Buoys
+  for (const [bx, by] of [[7, 19], [21, 17], [26, 19]] as [number, number][]) {
+    const px = bx * TILE + 16, py = by * TILE + 16;
+    ctx.fillStyle = "#ef476f";
+    ctx.strokeStyle = "#1b2340";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(px - 7, py - 2, 14, 4);
+  }
+}
+
+const palmCache = new Map<boolean, HTMLCanvasElement>();
+function palmSprite(coconuts: boolean): HTMLCanvasElement {
+  let c = palmCache.get(coconuts);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = TILE * SPRITE_SCALE;
+    c.height = (TILE + 3) * SPRITE_SCALE;
+    const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+    ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
+    const py = 3;
+    ctx.strokeStyle = "#1b2340";
+    ctx.lineWidth = 1.8;
+    ctx.fillStyle = "#a9743f";
+    ctx.beginPath();
+    ctx.moveTo(13, py + 32); ctx.quadraticCurveTo(15, py + 18, 19, py + 10);
+    ctx.lineTo(24, py + 12); ctx.quadraticCurveTo(20, py + 20, 20, py + 32);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#2e9e5b";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    for (const [ex, ey] of [[4, 4], [10, 0], [22, 0], [29, 5], [6, 10], [28, 11]] as [number, number][]) {
+      ctx.beginPath();
+      ctx.moveTo(21, py + 10);
+      ctx.quadraticCurveTo((21 + ex) / 2, py + Math.min(ey, 6) - 2, ex, py + ey + 4);
+      ctx.stroke();
+    }
+    if (coconuts) {
+      ctx.fillStyle = "#7a4a21";
+      ctx.beginPath(); ctx.arc(18, py + 13, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(24, py + 13, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    palmCache.set(coconuts, c);
   }
   return c;
 }
@@ -1633,6 +1941,14 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
   ctx.strokeRect(px + 3, py + roofH - 4, pw - 6, ph - roofH + 4);
   ctx.fillStyle = "rgba(0,0,0,.13)";
   ctx.fillRect(px + pw - 26, py + roofH - 4, 23, ph - roofH + 4);
+  if (b.dest === "lighthouse") {
+    ctx.fillStyle = "#d93a3a";
+    for (let i = 0; i < 3; i++) ctx.fillRect(px + 3, py + roofH + 18 + i * 34, pw - 6, 15);
+    ctx.fillStyle = "#fff3a6";
+    ctx.strokeStyle = "#1b2340";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(px + pw / 2, py + 8, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
   // Stepped gable roof.
   ctx.fillStyle = b.roof;
   ctx.beginPath();
@@ -1722,12 +2038,23 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
   ctx.fillStyle = b.accent;
   ctx.fillRect(dx + 3, dy + TILE - 3, 26, 5);
   ctx.strokeRect(dx + 3, dy + TILE - 3, 26, 5);
-  if (b.dest === "club") {
-    // Leaf emblem; gold medal badge once won.
-    ctx.fillStyle = "#2e9e5b";
-    ctx.beginPath();
-    ctx.ellipse(px + pw / 2, py + roofH * 0.52, 9, 6, -0.7, 0, Math.PI * 2);
-    ctx.fill();
+  if (b.dest === "club" || b.dest === "harborClub") {
+    // Leaf (Verdant) / wave (Tidal) emblem; gold medal badge once won.
+    if (b.dest === "harborClub") {
+      ctx.strokeStyle = "#bfe6f7";
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.arc(px + pw / 2 - 8, py + roofH * 0.55, 7, Math.PI * 0.15, Math.PI * 0.95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px + pw / 2 + 8, py + roofH * 0.55, 7, Math.PI * 0.15, Math.PI * 0.95);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#2e9e5b";
+      ctx.beginPath();
+      ctx.ellipse(px + pw / 2, py + roofH * 0.52, 9, 6, -0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.strokeStyle = "#1b2340";
     ctx.lineWidth = 1.8;
     ctx.stroke();

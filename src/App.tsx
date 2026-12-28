@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import {
-  CARDS, GRENINJA_DECK, LUCARIO_Z_DECK, LUCARIO_Z_PRESET_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
+  CARDS, GRENINJA_DECK, HARBOR_MASTER_DECK, HARBOR_MEMBER1_DECK, HARBOR_MEMBER2_DECK,
+  LUCARIO_Z_DECK, LUCARIO_Z_PRESET_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
   encodeDeckCode, parseDeckCode,
   type CardDef, type EnergyType,
@@ -25,14 +26,14 @@ import {
 } from "./supabase";
 import { ArtStudioScreen } from "./ArtStudio";
 import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, TrainerSprite, characterById, type Facing, type NpcKind } from "./sprites";
-import { Overworld, DOOR_FRONT, type BuildingDest, type MenuDest } from "./Overworld";
+import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type MenuDest } from "./Overworld";
 import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
 
 type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
-type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
-type OpponentKey = "member" | "master" | "milo" | "professor";
-type DuelOpponentKey = "member" | "master" | "milo";
+type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
+type OpponentKey = "member" | "master" | "milo" | "professor" | "harbor1" | "harbor2" | "harborMaster";
+type DuelOpponentKey = "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster";
 
 interface PendingPack {
   cards: string[];
@@ -51,9 +52,10 @@ const SELL_VALUE: Record<CardDef["rarity"], number> = {
   Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
 };
 const PACK_PRICE = 60;
-const REWARD_COINS: Record<DuelOpponentKey, number> = { milo: 5, member: 15, master: 40 };
+const REWARD_COINS: Record<DuelOpponentKey, number> = { milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60 };
 const REWARD_FLAG: Record<DuelOpponentKey, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
+  harbor1: "rewardHarbor1Until", harbor2: "rewardHarbor2Until", harborMaster: "rewardHarborMasterUntil",
 };
 function sellableCount(save: Save, cardId: string): number {
   const owned = save.collection[cardId] ?? 0;
@@ -127,6 +129,24 @@ const OPPONENTS: Record<OpponentKey, {
     win: "Oof, you got me. Pack and coins are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
     lose: "Ha! Town champ stays champ. Tweak that deck and come back any time.",
   },
+  harbor1: {
+    name: "Marina", title: "Club Member", deck: HARBOR_MEMBER1_DECK, skill: 1, npc: "marina", spriteType: "Water",
+    pre: "Welcome to the Tidal Club! My Mega Froslass ex counts every card in your hand — Resentful Refrain does 50 for each one. Hoard cards and freeze. Show me your sea legs!",
+    win: "The tide turns for you today. Pack and coins are in your Packs — Reef is waiting!",
+    lose: "Washed out! Dry off, tweak that deck, and come back.",
+  },
+  harbor2: {
+    name: "Reef", title: "Club Member", deck: HARBOR_MEMBER2_DECK, skill: 2, npc: "reef", spriteType: "Darkness",
+    pre: "Marina sent you? Good. I guard the deep end with Mega Sharpedo ex. Chip it and Hungry Jaws bites back for 270 — knock it out clean or leave it alone.",
+    win: "Deep water suits you. Pack and coins in your Packs — Coralie awaits!",
+    lose: "The reef claims another. Watch the rocks and try again.",
+  },
+  harborMaster: {
+    name: "Master Coralie", title: "Club Master", deck: HARBOR_MASTER_DECK, skill: 2, npc: "coralie", spriteType: "Water",
+    pre: "So the Verdant Medalist crossed the water. I guard the Tidal Medal with Mega Feraligatr ex — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
+    win: "Magnificent… the Tidal Medal is yours. Pack and coins are waiting in your Packs.",
+    lose: "The tide always returns. So will you — when your deck is ready.",
+  },
   professor: {
     name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Grass",
     pre: "A loaner deck for you, a gentle Grass deck for me. We'll learn by dueling: coin toss first, then setup, Energy, evolving, attacking — and Prize cards. Ready?",
@@ -170,7 +190,7 @@ export function App() {
   // panel shows it with a retry button instead of promising a pack
   // that never landed.
   const [rewardError, setRewardError] = useState("");
-  const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "shop">("hub");
+  const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "harborClub" | "shop">("hub");
   const [battleKind, setBattleKind] = useState<"duel" | "tutorial">("duel");
   const [homeRoom, setHomeRoom] = useState<HomeRoom>("bedroom");
   const [homeSpawn, setHomeSpawn] = useState<HomeSpawn>("bed");
@@ -187,7 +207,7 @@ export function App() {
   // they were standing when they opened the quick menu / dueled Milo.
   const [spawnOverride, setSpawnOverride] = useState<{ x: number; y: number; facing: Facing } | null>(null);
   const lastPosRef = useRef<{ x: number; y: number; facing: Facing } | null>(null);
-  const [battleOrigin, setBattleOrigin] = useState<"club" | "town" | "lab">("club");
+  const [battleOrigin, setBattleOrigin] = useState<"club" | "harborClub" | "town" | "lab">("club");
   const saveRef = useRef<Save | null>(null);
   saveRef.current = save;
   const screenRef = useRef<Screen>("title");
@@ -294,7 +314,21 @@ export function App() {
     onError: (e) => setNotice(`Couldn't save character: ${String(e)}`),
   });
   const savePosition = useMutation({
-    mutationFn: (args: { posX: number; posY: number; facing: Facing }) => api.savePosition(args),
+    mutationFn: (args: { posX: number; posY: number; facing: Facing; city?: string }) => api.savePosition(args),
+  });
+  const travel = useMutation({
+    mutationFn: (city: "town" | "harbor") => api.travelToCity({ city }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+      setSpawnOverride(null);
+      setNotice(res.save.city === "harbor"
+        ? "Welcome to Tidehaven! The Tidal Club is the big blue roof north — Marina and Reef duel first."
+        : "Back in Card Club Town. The ferry sails whenever you ask Captain June.");
+      setScreen("hub");
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
   const claimGift = useMutation({
     mutationFn: () => api.claimGift({}),
@@ -426,7 +460,7 @@ export function App() {
     chooseStarterMutation.mutate({ starter: key, collection, deck: starter.deck });
   };
 
-  const startDuel = (opp: DuelOpponentKey, origin: "club" | "town" = "club") => {
+  const startDuel = (opp: DuelOpponentKey, origin: "club" | "harborClub" | "town" = "club") => {
     if (!save || save.deck.length !== 60) {
       setNotice("You don't have a deck yet — visit the Professor at his Lab first.");
       return;
@@ -528,11 +562,59 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battle?.phase, battle?.winner]);
 
+  // Sticky Back bar + Esc/X: every menu screen backs out the same
+  // way its bottom button does, without scrolling to find it.
+  const cityName = save?.city === "harbor" ? "Tidehaven" : "Card Club Town";
+  const screenBar: { title: string; sub?: string; back: () => void } | null = (() => {
+    switch (screen) {
+      case "collection": return { title: "Collection", back: () => setScreen("hub") };
+      case "deck": return { title: "Deck Lab", back: () => { if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); } };
+      case "art": return { title: "Art Studio", sub: "Your own art", back: () => setScreen(save ? "hub" : "title") };
+      case "packs": return { title: "My Packs", back: () => setScreen(packsReturn) };
+      case "shop": return { title: save?.city === "harbor" ? "Harbor Card Shop" : "Card Shop", back: () => { if (save) setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); } };
+      case "help": return { title: "Help", back: () => setScreen(save ? "hub" : "title") };
+      case "club": return { title: "Verdant Club", back: () => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); } };
+      case "harborClub": return { title: "Tidal Club", sub: "Tidehaven", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
+      case "center": return { title: save?.city === "harbor" ? "Harbor Card Center" : "Card Center", back: () => { setSpawnOverride(DOOR_FRONT.center); setScreen("hub"); } };
+      case "lab": return { title: "Professor's Lab", back: () => { setSpawnOverride(DOOR_FRONT.lab); setScreen("hub"); } };
+      case "house": return { title: "Your House", back: () => goHome("downstairs", "door") };
+      case "lighthouse": return { title: "Tidehaven Lighthouse", back: () => { setSpawnOverride(DOOR_FRONT.lighthouse); setScreen("hub"); } };
+      case "cottage": return { title: "Fisher's Cottage", back: () => { setSpawnOverride(DOOR_FRONT.cottage); setScreen("hub"); } };
+      case "character": return { title: "Your Character", back: () => setScreen(characterMode === "new" ? "title" : characterMode === "edit" ? characterReturn : "hub") };
+      default: return null; // title/hub/home/battle/booster/starter own their flow
+    }
+  })();
+  const screenBarRef = useRef(screenBar);
+  screenBarRef.current = screenBar;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" && e.key.toLowerCase() !== "x") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"]')) return; // modal owns Esc
+      const bar = screenBarRef.current;
+      if (bar) { e.preventDefault(); bar.back(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <CustomArtProvider>
     <div className="min-h-screen">
       <div aria-hidden="true" style={{ height: "env(safe-area-inset-top, 0px)", background: "#2f5fc4" }} />
       <main className="mx-auto w-full max-w-3xl px-3 pb-44 pt-2">
+        {screenBar && (
+          <div className="screen-bar">
+            <button type="button" className="gbc-btn" aria-label={`Back from ${screenBar.title}`} onClick={screenBar.back}>
+              ← Back
+            </button>
+            <div className="min-w-0">
+              <div className="screen-bar-title">{screenBar.title}</div>
+              <div className="screen-bar-sub">{screenBar.sub ?? cityName} · Esc/X also goes back</div>
+            </div>
+          </div>
+        )}
         {notice && (
           <div className="gbc-box mb-3 flex items-center justify-between gap-2 px-3 py-2" role="status">
             <span className="text-sm font-bold">{notice}</span>
@@ -596,6 +678,10 @@ export function App() {
         )}
         {screen === "hub" && save && (
           <Overworld
+            key={save.city}
+            city={save.city === "harbor" ? "harbor" : "town"}
+            harborMedal={save.harborMedal}
+            onTravel={(city) => travel.mutate(city)}
             playerName={save.playerName || "Trainer"}
             character={save.character || "ace"}
             medal={save.medal}
@@ -611,12 +697,11 @@ export function App() {
               unopenedPacks: save.unopenedPacks,
               coins: save.currency,
             }}
-            spawn={spawnOverride ?? {
-              x: save.posX, y: save.posY,
-              facing: (["up", "down", "left", "right"].includes(save.facing) ? save.facing : "down") as Facing,
-            }}
+            spawn={spawnOverride ?? (save.city === "harbor"
+              ? { x: save.harborPosX, y: save.harborPosY, facing: (["up", "down", "left", "right"].includes(save.harborFacing) ? save.harborFacing : "down") as Facing }
+              : { x: save.posX, y: save.posY, facing: (["up", "down", "left", "right"].includes(save.facing) ? save.facing : "down") as Facing })}
             onEnter={(dest: BuildingDest) => {
-              setSpawnOverride(DOOR_FRONT[dest]);
+              setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", dest));
               if (dest === "house") { goHome("downstairs", "door"); return; }
               if (dest === "lab") {
                 setScreen(storyStage >= 6 ? "help" : storyStage === 5 ? "starter" : "lab");
@@ -644,14 +729,25 @@ export function App() {
             }}
             onSavePosition={(x, y, facing) => {
               lastPosRef.current = { x, y, facing };
-              savePosition.mutate({ posX: x, posY: y, facing });
+              savePosition.mutate({ posX: x, posY: y, facing, city: save.city });
             }}
           />
         )}
         {screen === "club" && save && (
-          <ClubScreen save={save} onDuel={(o) => startDuel(o, "club")}
+          <ClubScreen save={save} club="verdant" onDuel={(o) => startDuel(o, "club")}
             onPacks={() => { setPacksReturn("club"); setScreen("packs"); }}
             onBack={() => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); }} />
+        )}
+        {screen === "harborClub" && save && (
+          <ClubScreen save={save} club="tidal" onDuel={(o) => startDuel(o, "harborClub")}
+            onPacks={() => { setPacksReturn("harborClub"); setScreen("packs"); }}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); }} />
+        )}
+        {screen === "lighthouse" && save && (
+          <LighthouseScreen save={save} onBack={() => { setSpawnOverride(DOOR_FRONT.lighthouse); setScreen("hub"); }} />
+        )}
+        {screen === "cottage" && save && (
+          <CottageScreen save={save} onBack={() => { setSpawnOverride(DOOR_FRONT.cottage); setScreen("hub"); }} />
         )}
         {screen === "house" && save && (
           <HouseScreen save={save}
@@ -665,7 +761,7 @@ export function App() {
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("shop"); setScreen("packs"); }}
             onBuyPack={() => buyPack.mutate()} buyBusy={buyPack.isPending}
-            onBack={() => { setSpawnOverride(DOOR_FRONT.shop); setScreen("hub"); }} />
+            onBack={() => { setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); }} />
         )}
         {screen === "packs" && save && (
           <PacksScreen save={save}
@@ -678,6 +774,7 @@ export function App() {
             onCollection={() => setScreen("collection")}
             onBack={() => {
               if (packsReturn === "club") setScreen("club");
+              else if (packsReturn === "harborClub") setScreen("harborClub");
               else if (packsReturn === "shop") setScreen("shop");
               else setScreen("hub");
             }} />
@@ -710,13 +807,13 @@ export function App() {
             tutorial={battleKind === "tutorial"}
             onOpenPacks={() => {
               setBattle(null);
-              setPacksReturn(battleOrigin === "club" ? "club" : "hub");
+              setPacksReturn(battleOrigin === "club" || battleOrigin === "harborClub" ? battleOrigin : "hub");
               setScreen("packs");
             }}
             onTutorialFinish={finishTutorial}
             onTutorialRetry={startTutorial}
-            onExit={() => { setBattle(null); setScreen(battleOrigin === "club" ? "club" : battleOrigin === "lab" ? "lab" : "hub"); }}
-            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" ? "club" : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onExit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
           />
         )}
         {screen === "booster" && pendingPack && (
@@ -803,7 +900,7 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
     if (!session) { setCloudStatus({ kind: "offline" }); return false; }
     const hash = saveHash(state);
     const updatedAt = await upsertCloudSave(
-      session, state as unknown as Record<string, unknown>, state.currency, state.medal ? 1 : 0,
+      session, state as unknown as Record<string, unknown>, state.currency, (state.medal ? 1 : 0) + (state.harborMedal ? 1 : 0),
     );
     if (!updatedAt) { setCloudStatus({ kind: "offline" }); return false; }
     lastUploadedHashRef.current = hash;
@@ -1738,7 +1835,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
             <div className="gbc-title text-base">{save.playerName || "Trainer"}</div>
             <div className="text-sm font-bold">
               {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Professor first!" : "Custom deck")}
-              {save.medal ? " · Verdant Medal holder" : ""}
+              {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1 text-[13px] font-black">
               <span>{save.totalWins} duel wins</span>
@@ -1747,6 +1844,10 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>{unique} unique printings</span>
               <span>vs Fern: {save.memberWins} wins</span>
               <span>vs Skyler: {save.masterWins} wins</span>
+              <span>vs Marina: {save.harbor1Wins} wins</span>
+              <span>vs Reef: {save.harbor2Wins} wins</span>
+              <span>vs Coralie: {save.harborMasterWins} wins</span>
+              <span>{save.city === "harbor" ? "Currently in Tidehaven" : "Currently in Card Club Town"}</span>
               <span>{save.currency} Club Coins</span>
               <span>{save.unopenedPacks} unopened pack{save.unopenedPacks === 1 ? "" : "s"}</span>
             </div>
@@ -1821,7 +1922,7 @@ function ShopScreen({ save, onDuelMilo, onCollection, onPacks, onBuyPack, buyBus
             <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, 8% of the time, a gold/rainbow Mega Hyper Rare printing.</li>
             <li>19 gold chases exist: every Mega ex plus the other ex chases, etched gold on deep rainbow. Gold printings play exactly like their regular versions.</li>
             <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
-            <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40. Rematches inside the cooldown still count as wins.</li>
+            <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
           </ul>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -1970,37 +2071,85 @@ function CenterScreen({ save, go, onBack }: {
 
 // ---------------- Club ----------------
 
-function ClubScreen({ save, onDuel, onPacks, onBack }: { save: Save; onDuel: (o: DuelOpponentKey) => void; onPacks: () => void; onBack: () => void }) {
-  const [talking, setTalking] = useState<OpponentKey>("member");
-  const masterUnlocked = save.memberWins > 0;
+function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
+  save: Save; club: "verdant" | "tidal";
+  onDuel: (o: DuelOpponentKey) => void; onPacks: () => void; onBack: () => void;
+}) {
+  const tidal = club === "tidal";
+  const keys = (tidal ? ["harbor1", "harbor2", "harborMaster"] : ["member", "master"]) as DuelOpponentKey[];
+  const [talking, setTalking] = useState<DuelOpponentKey>(keys[0] as DuelOpponentKey);
+  const masterUnlocked = tidal
+    ? save.harbor1Wins > 0 && save.harbor2Wins > 0
+    : save.memberWins > 0;
+  const medalWon = tidal ? save.harborMedal : save.medal;
+  const winsFor = (key: DuelOpponentKey) =>
+    key === "member" ? save.memberWins
+    : key === "master" ? save.masterWins
+    : key === "harbor1" ? save.harbor1Wins
+    : key === "harbor2" ? save.harbor2Wins
+    : save.harborMasterWins;
+  const rewardText = (key: DuelOpponentKey) =>
+    Date.now() >= rewardReadyAt(save, key) ? "right now" : formatWait(rewardReadyAt(save, key));
+  const talkText = (key: DuelOpponentKey): string => {
+    const name = save.playerName || "Trainer";
+    if (!tidal) {
+      if (key === "master") {
+        if (save.medal) return `The medal holder returns! ${name}, my win reward (pack + ${REWARD_COINS.master} coins) pays again ${rewardText("master")}. The sky never gets boring.`;
+        if (!masterUnlocked) return "Fern first, challenger. Beat my Club Member and the Verdant Medal duel is yours to attempt.";
+        return OPPONENTS.master.pre;
+      }
+      if (save.memberWins > 0) return `Back for more, ${name}? Skyler's unlocked upstairs if you want the medal — and my win reward (pack + ${REWARD_COINS.member} coins) pays again ${rewardText("member")}.`;
+      return OPPONENTS.member.pre;
+    }
+    if (key === "harborMaster") {
+      if (save.harborMedal) return `Tidal Medalist ${name}! The harbor still talks about that duel. My win reward (pack + ${REWARD_COINS.harborMaster} coins) pays again ${rewardText("harborMaster")}. Rematch whenever the tide suits you.`;
+      if (!masterUnlocked) return "Marina and Reef first, challenger. Beat both my Club Members and the Tidal Medal duel is yours to attempt.";
+      return OPPONENTS.harborMaster.pre;
+    }
+    if (key === "harbor1" && save.harbor1Wins > 0)
+      return `Back for more, ${name}? ${save.harbor2Wins > 0 ? "Master Coralie is waiting — the Tidal Medal is within reach!" : "Reef guards the deep end next."} My win reward (pack + ${REWARD_COINS.harbor1} coins) pays again ${rewardText("harbor1")}.`;
+    if (key === "harbor2" && save.harbor2Wins > 0)
+      return `You swim in deep water now, ${name}. ${masterUnlocked ? "Coralie awaits — go take that Tidal Medal!" : "Beat Marina too and Coralie will face you."} My win reward (pack + ${REWARD_COINS.harbor2} coins) pays again ${rewardText("harbor2")}.`;
+    return OPPONENTS[key].pre;
+  };
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
-        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}><PixelIcon kind="leaf" size={26} /> Verdant Club</h1>
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind={tidal ? "wave" : "leaf"} size={26} /> {tidal ? "Tidal Club" : "Verdant Club"}
+        </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Win a duel, earn a booster pack + Club Coins into your Packs (once per opponent per 24 hours).
-          Beat the Master for the Verdant Medal.
+          {tidal
+            ? " Beat Marina and Reef, then Master Coralie for the Tidal Medal."
+            : " Beat the Master for the Verdant Medal."}
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          {medalWon && (
+            <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
+              <PixelIcon kind="medal" size={15} /> {tidal ? "Tidal Medal" : "Verdant Medal"} won
+            </span>
+          )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
             My Packs ({save.unopenedPacks} unopened)
           </button>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {(["member", "master"] as DuelOpponentKey[]).map((key) => {
+        <div className={`mt-4 grid gap-3 ${tidal ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {keys.map((key) => {
             const opp = OPPONENTS[key];
-            const locked = key === "master" && !masterUnlocked;
-            const wins = key === "member" ? save.memberWins : save.masterWins;
+            const isMaster = key === "master" || key === "harborMaster";
+            const locked = isMaster && !masterUnlocked;
+            const wins = winsFor(key);
             const rewardAt = rewardReadyAt(save, key);
             const rewardReady = Date.now() >= rewardAt;
             return (
               <div key={key} className="gbc-box p-3" style={{ opacity: locked ? 0.75 : 1 }}>
                 <div className="flex items-center gap-3">
-                  <NpcSprite kind={key === "member" ? "fern" : "skyler"} size={52} label={`${opp.name} sprite`} />
+                  <NpcSprite kind={opp.npc} size={52} label={`${opp.name} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{opp.name}</div>
-                    <div className="flex items-center gap-1 text-xs font-black">{opp.title}{key === "master" && save.medal && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
+                    <div className="flex items-center gap-1 text-xs font-black">{opp.title}{isMaster && medalWon && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
                     <div className="text-xs font-bold">Your wins vs them: {wins}</div>
                     <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                       {rewardReady
@@ -2018,7 +2167,11 @@ function ClubScreen({ save, onDuel, onPacks, onBack }: { save: Save; onDuel: (o:
                       : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
                   </button>
                 </div>
-                {locked && <p className="mt-2 text-xs font-bold">Beat Fern first to challenge the Master.</p>}
+                {locked && (
+                  <p className="mt-2 text-xs font-bold">
+                    {tidal ? "Beat Marina and Reef first to challenge the Master." : "Beat Fern first to challenge the Master."}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -2026,17 +2179,68 @@ function ClubScreen({ save, onDuel, onPacks, onBack }: { save: Save; onDuel: (o:
       </div>
       <div className="mt-3">
         <DialogueBox speaker={OPPONENTS[talking].name} npc={OPPONENTS[talking].npc}
-          text={talking === "master"
-            ? save.medal
-              ? `The medal holder returns! ${save.playerName || "Trainer"}, my win reward (pack + ${REWARD_COINS.master} coins) pays again ${Date.now() >= rewardReadyAt(save, "master") ? "right now" : formatWait(rewardReadyAt(save, "master"))}. The sky never gets boring.`
-              : !masterUnlocked
-                ? "Fern first, challenger. Beat my Club Member and the Verdant Medal duel is yours to attempt."
-                : OPPONENTS.master.pre
-            : save.memberWins > 0
-              ? `Back for more, ${save.playerName || "Trainer"}? Skyler's unlocked upstairs if you want the medal — and my win reward (pack + ${REWARD_COINS.member} coins) pays again ${Date.now() >= rewardReadyAt(save, "member") ? "right now" : formatWait(rewardReadyAt(save, "member"))}.`
-              : OPPONENTS.member.pre} />
+          text={talkText(talking)} />
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to town</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
+        ← Exit to {tidal ? "Tidehaven" : "town"}
+      </button>
+    </div>
+  );
+}
+
+function LighthouseScreen({ save, onBack }: { save: Save; onBack: () => void }) {
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4 text-center">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="wave" size={26} /> Tidehaven Lighthouse
+        </h1>
+        <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
+          From the gallery you can see the whole harbor — the pier, the boats,
+          and far across the water, the rooftops of Card Club Town.
+          {save.harborMedal
+            ? " The lamp keeper has polished a little brass plaque by the door: it has your name on it, Tidal Medalist."
+            : " The Tidal Club's wave banner snaps in the sea breeze below."}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
+            <PixelIcon kind="medal" size={15} /> Verdant Medal {save.medal ? "won" : "—"}
+          </span>
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
+            <PixelIcon kind="medal" size={15} /> Tidal Medal {save.harborMedal ? "won" : "—"}
+          </span>
+        </div>
+      </div>
+      <div className="mt-3">
+        <DialogueBox speaker="Pearl" npc="pearl"
+          text={save.harborMedal
+            ? `Tidal Medalist ${save.playerName || "Trainer"}! I keep the lamp lit for duelists like you. Captain June sails back to Card Club Town whenever you're ready.`
+            : "Mind the stairs! Best view in Tidehaven. Marina pays 20 coins, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tidal Medal is Coralie's to guard."} />
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
+    </div>
+  );
+}
+
+function CottageScreen({ save, onBack }: { save: Save; onBack: () => void }) {
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4 text-center">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="wave" size={26} /> Fisher's Cottage
+        </h1>
+        <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
+          Nets dry by the stove, a kettle sings, and somebody has left a
+          booster pack wrapper on the table — Tidehaven runs on duels and tea.
+        </p>
+      </div>
+      <div className="mt-3">
+        <DialogueBox speaker="Old Salty" npc="pearl"
+          text={save.harborMedal
+            ? `Well now, Tidal Medalist ${save.playerName || "Trainer"} in my cottage! Sit, sit. Coralie's Feraligatr hasn't looked that surprised in years.`
+            : "Mind the nets, youngster. Club tip from an old fisher: Marina punishes a full hand, Reef's shark bites harder hurt, and Coralie's Feraligatr crunches anything already scratched. Now shoo, the kettle's on."} />
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
     </div>
   );
 }
@@ -2231,7 +2435,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   game: Game;
   setGame: (g: Game | null) => void;
   opponent: OpponentKey;
-  origin: "club" | "town" | "lab";
+  origin: "club" | "harborClub" | "town" | "lab";
   playerName: string;
   character: string;
   lastReward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null;
@@ -2394,9 +2598,13 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     if (needs === "targetOwn") {
       const targets = def.sub === "Tool" ? ownInPlay.filter((ip) => !ip.tool)
         : def.trainerEffect?.kind === "healPokemon" ? ownInPlay.filter((ip) => ip.damage > 0)
+        : def.trainerEffect?.kind === "wallysCompassion"
+          ? ownInPlay.filter((ip) => defOf(ip).prize === 3 && ip.damage > 0)
         : me.bench;
       const title = def.sub === "Tool" ? `Attach ${def.name} to which of your Pokémon?`
         : def.trainerEffect?.kind === "healPokemon" ? `${def.name}: heal which of your Pokémon?`
+        : def.trainerEffect?.kind === "wallysCompassion"
+          ? `${def.name}: heal all damage from which Mega Evolution Pokémon ex? (its Energy returns to your hand)`
         : `${def.name}: switch your Active with which Benched Pokémon?`;
       ask({ title, options: inPlayOptions(targets), onPick: ([k]) => withDiscard({ targetUid: k }) });
     } else if (needs === "targetOpponentBench") {
@@ -2450,12 +2658,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       const e = def.trainerEffect;
       const eligible = (c: Inst) => e?.kind === "energyFromDiscard"
         ? cardDef(c.cardId).sub === "Basic Energy"
+        : e?.kind === "greatHaulNet"
+          ? (cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).type === "Water") ||
+            (cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Water")
         : cardDef(c.cardId).category === "Pokemon" || cardDef(c.cardId).sub === "Basic Energy";
       askPicks({
-        title: e?.kind === "recoverFromDiscard" && e.mode === "shuffleDeck"
+        title: e?.kind === "greatHaulNet"
+          ? `${def.name}: shuffle up to 3 Water Pokémon and/or up to 3 Basic Water Energy into your deck`
+          : e?.kind === "recoverFromDiscard" && e.mode === "shuffleDeck"
           ? `${def.name}: choose cards to shuffle into your deck`
           : `${def.name}: choose a card to put into your hand`,
-        max: e && "n" in e ? e.n : 1,
+        max: e?.kind === "greatHaulNet" ? 6 : e && "n" in e ? e.n : 1,
         options: (picks) => me.discard
           .filter((c) => eligible(c) && !picks.includes(c.uid))
           .map((c) => ({
@@ -2691,6 +2904,16 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           options.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "Put into hand" });
         }
         ask({ title: `${ab.name}: top of deck — take which card?`, options, onPick: ([k]) => finish({ cardId: k }) });
+        break;
+      }
+      case "washOut": {
+        const sources = me.bench.filter((b) => b.energy.some(
+          (e) => (cardDef(e.cardId).energyProvides ?? []).includes("Water")));
+        ask({
+          title: `${ab.name}: move a Water Energy from which Benched Pokémon to your Active?`,
+          options: inPlayOptions(sources),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
         break;
       }
       case "mortalShuriken":
@@ -3097,7 +3320,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                       </button>
                     </>
                   )}
-                  <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" ? "Back to club" : "Back to town"}</button>
+                  <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" || origin === "harborClub" ? "Back to club" : "Back to town"}</button>
                 </>
               )}
             </div>
@@ -3359,7 +3582,7 @@ function useCardFilters(save: Save) {
     return true;
   }), [query, category, type, rarity, ownedOnly, abilityOnly, save.collection]);
   const controls = (
-    <div className="gbc-box grid gap-2 p-3 sm:grid-cols-2">
+    <div className="gbc-box art-toolbar grid gap-2 p-3 sm:grid-cols-2">
       <label className="text-xs font-black">
         Search
         <input aria-label="Search cards" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -3733,13 +3956,14 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "Card Club Town is walkable, Game Boy style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Lab, My Packs, Art Studio, Card Shop, Help) so walking is never mandatory for deck chores.",
       "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and interacts on arrival.",
       "Buildings: Verdant Club (Fern & Master Skyler), Professor's Lab (tutorial, this help + character change), Card Center (Collection / Deck Lab / My Packs / Art Studio), Card Shop (buy packs, pack odds), and your house — walk inside: downstairs with Mom, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
+      "Second city — Tidehaven: after you win the Verdant Medal, Captain June's ferry by the pond sails you to the harbor town of Tidehaven (free, both ways, forever). Its Tidal Club is Water: Marina (Mega Froslass ex) pays 20 coins, Reef (Mega Sharpedo ex) 25, and Master Coralie (Mega Feraligatr ex) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each city is remembered separately.",
       "Townsfolk: Milo by the Card Shop duels for a pack + coins (reward once per 24 hours, rematch any time), Granny Bea by the pond has a one-time welcome pack, and everyone else has tips worth hearing.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Mega Greninja ex, Mega Charizard X ex, or regular Mega Lucario ex (not Lucario Z). Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot can be an Ultra Rare — or a gold/rainbow chase card (8%).",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot can be an Ultra Rare — or a gold/rainbow chase card (8%). The pool is 157 printings, including the Tidehaven Water lines and four new gold Megas.",
       "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
       "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the Card Shop.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
@@ -3761,7 +3985,7 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
     ["Abilities (★)", [
       "Every Pokémon is aligned to a real current printing, Ability included — some Mega Evolution ex (Lucario, Gardevoir, Charizard X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
       "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Psychic Embrace, Excited Turbo, Solar Transfer).",
-      "Passive Abilities are always on: Safeguard, Flower Curtain, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment — plus the Tera rule (no Bench damage). The battle log calls out when they apply.",
+      "Passive Abilities are always on: Safeguard, Flower Curtain, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Tera rule (no Bench damage). The battle log calls out when they apply. Dewgong's Wash Out moves Water Energy from your Bench to your Active as often as you like, and Clawitzer's Fall Back to Reload attaches up to 2 Basic Water from hand when it switches to the Bench.",
       "Triggered Abilities fire on events: Heave-Ho Catcher when Hariyama evolves, Ruler's Roar when Mega Rayquaza ex hits the Bench, Electrical Grounding when your Pokémon is Knocked Out, and Meowth ex's Last-Ditch Catch searches a Supporter when it lands on the Bench.",
       "Mega Greninja ex's Mortal Shuriken works from the Active Spot: discard a Basic Water Energy from hand to place 6 damage counters on any opposing Pokémon — counters ignore Safeguard, Flower Curtain, and the Tera rule. Surfing Beach then swaps it out for Mega Starmie ex's Jetting Blow.",
       "Mega Lucario Z ex's Aura Seeker also works from the Active Spot: once per turn, search your deck for the exact Supporter you need. Its Dancing Fist does 120, or 240 against a Pokémon ex — Boss's Orders drags one up for the KO.",

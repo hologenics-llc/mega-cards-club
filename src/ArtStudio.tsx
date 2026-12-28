@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import {
@@ -144,6 +144,12 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
   const [bulkBusy, setBulkBusy] = useState("");
   const [packPreview, setPackPreview] = useState<{ entries: PackEntry[]; skipped: string[] } | null>(null);
   const [packBusy, setPackBusy] = useState("");
+  const scrollRef = useRef(0);
+  const openEditor = (id: string) => { scrollRef.current = window.scrollY; setEditingId(id); setError(""); };
+  const closeEditor = () => {
+    setEditingId(null);
+    requestAnimationFrame(() => window.scrollTo(0, scrollRef.current));
+  };
   const bulkInputRef = useRef<HTMLInputElement>(null);
   const packInputRef = useRef<HTMLInputElement>(null);
 
@@ -371,7 +377,9 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
         <PixelIcon kind="sparkle" size={24} /> Art Studio — Your Own Art
       </h1>
       <div className="gbc-box mt-3 p-4">
-        <p className="text-sm leading-relaxed">
+        <details>
+          <summary className="cursor-pointer text-sm font-black">How Art Studio works (tap to expand)</summary>
+        <p className="mt-2 text-sm leading-relaxed">
           <b>Every card ships with generated artwork</b> — painterly art for Pokémon, Trainers, and
           Energy (Jet Energy included), etched-gold-on-rainbow art for the gold chases. Upload your
           own artwork for any card and it shows everywhere that card
@@ -386,6 +394,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
           deliberately export an art pack below and send that file. Images are resized to at most
           1024px to keep storage sensible.
         </p>
+        </details>
         <div className="mt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-black">
             <span>{loading ? "Loading your art…" : `${withArt + withBuiltIn} of ${CARDS.length} cards have art (${withArt} your uploads, ${withBuiltIn} built-in)`}</span>
@@ -408,11 +417,50 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      {notice && <p className="gbc-box mt-3 px-3 py-2 text-sm font-bold" role="status">{notice}</p>}
-      {error && <p className="gbc-box mt-3 px-3 py-2 text-sm font-bold" style={{ color: "#9d0208" }} role="alert">{error}</p>}
+      {(notice || error) && (
+        <div className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-2xl items-start gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+          <p className="gbc-box flex-1 px-3 py-2 text-sm font-bold" role={error ? "alert" : "status"}
+            style={error ? { color: "#9d0208" } : undefined}>{error || notice}</p>
+          <button type="button" className="gbc-btn" style={{ padding: "2px 12px", minHeight: 36 }}
+            aria-label="Dismiss message" onClick={() => { setNotice(""); setError(""); }}>OK</button>
+        </div>
+      )}
 
-      <div className="gbc-box mt-3 p-4">
-        <h2 className="gbc-title text-sm">Bulk import — a whole deck at once</h2>
+      <div className="gbc-box art-toolbar mt-3 flex flex-wrap items-end gap-2 p-3">
+        <div className="w-full text-xs font-black" role="status">
+          {loading ? "Loading your art…" : `${withArt} your uploads · ${withBuiltIn} built-in · ${missingArt} missing · showing ${filtered.length} of ${CARDS.length}`}
+          {" · "}Storage {formatBytes(totalBytes)} of {formatBytes(maxBytes)}
+        </div>
+        <label className="min-w-[180px] flex-1 text-xs font-black">
+          Search cards
+          <input aria-label="Search cards" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Name, type, set, Ability…"
+            className="mt-1 w-full rounded-lg border-[3px] border-[#1b2340] px-2 py-2 text-sm font-bold" />
+        </label>
+        <label className="text-xs font-black">
+          Show
+          <select aria-label="Filter cards" value={filter} onChange={(e) => setFilter(e.target.value)}
+            className="mt-1 block rounded-lg border-[3px] border-[#1b2340] px-2 py-2 text-sm font-bold">
+            <option value="all">All cards ({CARDS.length})</option>
+            <option value="has">Has art ({withArt + withBuiltIn})</option>
+            <option value="missing">Missing art ({missingArt})</option>
+            <optgroup label="By deck">
+              {DECK_FILTERS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+            </optgroup>
+            <optgroup label="By category">
+              <option value="cat:Pokemon">Pokémon</option>
+              <option value="cat:Trainer">Trainers</option>
+              <option value="cat:Energy">Energy</option>
+            </optgroup>
+            <optgroup label="By type">
+              {TYPES.map((t) => <option key={t} value={`type:${t}`}>{t}</option>)}
+            </optgroup>
+          </select>
+        </label>
+      </div>
+
+      <details className="gbc-box mt-3 p-4">
+        <summary className="gbc-title cursor-pointer text-sm">Bulk import — a whole deck at once (tap to expand)</summary>
         <p className="mt-1 text-sm leading-relaxed">
           Select many image files at once. Files are matched to cards by filename — name them after
           the card (<span className="font-mono text-xs">mega-lucario-ex.png</span>,{" "}
@@ -484,10 +532,9 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
             </div>
           </div>
         )}
-      </div>
-
-      <div className="gbc-box mt-3 p-4">
-        <h2 className="gbc-title text-sm">Art pack — back up or share your art</h2>
+      </details>
+      <details className="gbc-box mt-3 p-4">
+        <summary className="gbc-title cursor-pointer text-sm">Art pack — back up or share your art (tap to expand)</summary>
         <p className="mt-1 text-sm leading-relaxed">
           Export every custom image + its card mapping and framing as one file. Import it on another
           device (or after starting over) to restore your art exactly. This file is the only way your
@@ -526,36 +573,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
             </div>
           </div>
         )}
-      </div>
-
-      <div className="gbc-box mt-3 flex flex-wrap items-end gap-2 p-3">
-        <label className="min-w-[180px] flex-1 text-xs font-black">
-          Search cards
-          <input aria-label="Search cards" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, type, set, Ability…"
-            className="mt-1 w-full rounded-lg border-[3px] border-[#1b2340] px-2 py-2 text-sm font-bold" />
-        </label>
-        <label className="text-xs font-black">
-          Show
-          <select aria-label="Filter cards" value={filter} onChange={(e) => setFilter(e.target.value)}
-            className="mt-1 block rounded-lg border-[3px] border-[#1b2340] px-2 py-2 text-sm font-bold">
-            <option value="all">All cards ({CARDS.length})</option>
-            <option value="has">Has art ({withArt + withBuiltIn})</option>
-            <option value="missing">Missing art ({missingArt})</option>
-            <optgroup label="By deck">
-              {DECK_FILTERS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-            </optgroup>
-            <optgroup label="By category">
-              <option value="cat:Pokemon">Pokémon</option>
-              <option value="cat:Trainer">Trainers</option>
-              <option value="cat:Energy">Energy</option>
-            </optgroup>
-            <optgroup label="By type">
-              {TYPES.map((t) => <option key={t} value={`type:${t}`}>{t}</option>)}
-            </optgroup>
-          </select>
-        </label>
-      </div>
+      </details>
 
       <div className="mt-3 grid gap-2">
         {filtered.map((c) => {
@@ -586,7 +604,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
               </div>
               <button type="button" className={entry ? "gbc-btn" : "gbc-btn gbc-btn-primary"}
                 aria-label={`${entry ? "Edit" : "Add"} art for ${printingLabel(c)}`}
-                onClick={() => { setEditingId(c.id); setError(""); }}>
+                onClick={() => openEditor(c.id)}>
                 {entry ? "Edit art" : "Add art"}
               </button>
             </div>
@@ -602,8 +620,8 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
           key={editingCard.id}
           card={editingCard}
           entry={byCardId.get(editingCard.id)}
-          onClose={() => setEditingId(null)}
-          onDone={(msg, next) => { refreshArt(next); setNotice(msg); setEditingId(null); }}
+          onClose={closeEditor}
+          onDone={(msg, next) => { refreshArt(next); setNotice(msg); closeEditor(); }}
         />
       )}
     </div>
@@ -628,6 +646,11 @@ function ArtEditor({ card, entry, onClose, onDone }: {
   const [dragOver, setDragOver] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
   const builtIn = defaultArtFor(card.id);

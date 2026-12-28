@@ -68,7 +68,18 @@ export type Effect =
   | { kind: "discardStadium" }
   | { kind: "requiresAllyBench"; name: string } // attack does nothing without it
   | { kind: "coinRecoil"; n: number }
-  | { kind: "statusSelf"; status: Status };
+  | { kind: "statusSelf"; status: Status }
+  // Tidehaven (City #2) additions
+  | { kind: "bonusIfDamaged"; who: "defending" | "self"; n: number }
+  | { kind: "scalePerOpponentHand"; per: number }
+  | { kind: "millTopForDamage"; mill: number; energy: EnergyType; per: number }
+  | { kind: "bonusPerSelfEnergy"; energy: EnergyType; per: number } // +per for each such Energy on this Pokémon
+  | { kind: "scalePerSelfEnergy"; energy: EnergyType; per: number } // per × count is the damage
+  | { kind: "coinDiscardOpponentEnergy" }
+  | { kind: "riptide"; energy: EnergyType; per: number }
+  | { kind: "bonusIfEnergyInPlayAtLeast"; energy: EnergyType; count: number; bonus: number }
+  | { kind: "attackLockCoin"; flips: number } // Defending must flip all heads to attack next turn
+  | { kind: "preventNextTurnIfKO" };
 
 export interface Attack {
   name: string;
@@ -79,6 +90,7 @@ export interface Attack {
   effects?: Effect[];
   ignoreWeakResist?: boolean;
   ignoreEffects?: boolean; // Nebula Beam: damage ignores effects on the Defending Pokémon
+  reducedCostIfDamaged?: EnergyType[]; // Crawdaunt Cutting Riposte: cheaper while it has damage counters
 }
 
 // Every printed Ability in the pool, by category:
@@ -102,6 +114,7 @@ export type AbilityEffect =
   | { kind: "reconDirective" } // Drakloak: look at top 2, take 1, bottom the other
   | { kind: "mortalShuriken" } // Mega Greninja ex: while Active, discard Basic Water from hand, 6 counters on 1 opposing Pokémon
   | { kind: "auraSeeker" } // Mega Lucario Z ex: while Active, search deck for a Supporter
+  | { kind: "washOut" } // Dewgong: as often as you like, move a Water Energy from a Benched Pokémon to your Active
   // passive
   | { kind: "preventExDamage" } // Mimikyu Safeguard
   | { kind: "flowerCurtain" } // Shaymin: protect Benched non-Rule-Box Pokémon
@@ -115,7 +128,9 @@ export type AbilityEffect =
   | { kind: "heaveHoCatcher" } // Hariyama: when played to evolve, may gust
   | { kind: "rulersRoar" } // Mega Rayquaza ex: when played to Bench, top 4 → attach a Basic Energy found
   | { kind: "electricalGrounding" } // Raichu: when your Pokémon KO'd by attack damage, move a Lightning Energy to Raichu
-  | { kind: "lastDitchCatch" }; // Meowth ex: when played to Bench, search deck for a Supporter
+  | { kind: "lastDitchCatch" } // Meowth ex: when played to Bench, search deck for a Supporter
+  | { kind: "damp" } // Psyduck/Golduck passive: Abilities requiring self-KO can't be used (none in pool yet; gate is live in abilityUsable)
+  | { kind: "fallBackToReload" }; // Clawitzer triggered: Active→Bench, attach up to 2 Basic Water from hand
 
 export interface Ability {
   name: string;
@@ -140,7 +155,10 @@ export type TrainerEffect =
   | { kind: "healPokemon"; n: number }
   | { kind: "recoverFromDiscard"; n: number; mode: "shuffleDeck" | "toHand" }
   | { kind: "energyFromDiscard"; n: number }
-  | { kind: "searchEnergy"; n: number; discardCost?: number };
+  | { kind: "searchEnergy"; n: number; discardCost?: number }
+  | { kind: "greatHaulNet" } // shuffle up to 3 Water Pokémon and/or up to 3 Basic Water Energy from discard into deck
+  | { kind: "wallysCompassion" } // heal all damage from a Mega ex; return its Energy to hand
+  | { kind: "switchOwnDrawUntil"; n: number }; // Surfer
 
 export interface CardDef {
   id: string;
@@ -686,6 +704,196 @@ export const CARDS: CardDef[] = [
     ],
   }),
 
+  // ---------- Tidehaven / Tidal Club pool (City #2, Water) ----------
+  // Real Mega Evolution-era printings; sources in
+  // mega-card-clubs-supabase/harbor-cards-research.md. Text paraphrased.
+  P("totodile", "Totodile", "Basic", "Water", 80, {
+    weakness: "Lightning", retreat: 1, setLabel: "Ascended Heroes 41",
+    attacks: [{ name: "Slight Intrusion", cost: ["Water", "Water"], damage: 40, text: "This Pokémon also does 10 damage to itself.", effects: [{ kind: "recoil", n: 10 }] }],
+  }),
+  P("croconaw", "Croconaw", "Stage 1", "Water", 100, {
+    evolvesFrom: "Totodile", weakness: "Lightning", retreat: 2, rarity: "Uncommon", setLabel: "Ascended Heroes 42",
+    attacks: [{ name: "Crunch", cost: ["Water", "Water"], damage: 50, text: "Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon.", effects: [{ kind: "coinDiscardOpponentEnergy" }] }],
+  }),
+  P("mega-feraligatr-ex", "Mega Feraligatr ex", "Stage 2", "Water", 370, {
+    evolvesFrom: "Croconaw", weakness: "Lightning", retreat: 3, prize: 3, rarity: "Ultra Rare", setLabel: "Ascended Heroes 43",
+    attacks: [{ name: "Mortal Crunch", cost: ["Water", "Water", "Colorless"], damage: 200, damageLabel: "200+", text: "If your opponent's Active Pokémon already has any damage counters on it, this attack does 200 more damage.", effects: [{ kind: "bonusIfDamaged", who: "defending", n: 200 }] }],
+  }),
+  P("snorunt", "Snorunt", "Basic", "Water", 70, {
+    weakness: "Metal", retreat: 1, setLabel: "Ascended Heroes 46",
+    attacks: [{ name: "Chilly", cost: ["Water"], damage: 10, text: "" }],
+  }),
+  P("mega-froslass-ex", "Mega Froslass ex", "Stage 1", "Water", 310, {
+    evolvesFrom: "Snorunt", weakness: "Metal", retreat: 1, prize: 3, rarity: "Ultra Rare", setLabel: "Ascended Heroes 47",
+    attacks: [
+      { name: "Resentful Refrain", cost: ["Water"], damage: 0, damageLabel: "50×", text: "This attack does 50 damage for each card in your opponent's hand.", effects: [{ kind: "scalePerOpponentHand", per: 50 }] },
+      { name: "Absolute Snow", cost: ["Water", "Colorless", "Colorless"], damage: 150, text: "Your opponent's Active Pokémon is now Asleep.", effects: [{ kind: "status", status: "Asleep" }] },
+    ],
+  }),
+  P("carvanha", "Carvanha", "Basic", "Darkness", 70, {
+    weakness: "Grass", retreat: 1, setLabel: "Phantasmal Flames 60",
+    attacks: [{ name: "Reckless Charge", cost: ["Darkness"], damage: 30, text: "This Pokémon also does 10 damage to itself.", effects: [{ kind: "recoil", n: 10 }] }],
+  }),
+  P("mega-sharpedo-ex", "Mega Sharpedo ex", "Stage 1", "Darkness", 330, {
+    evolvesFrom: "Carvanha", weakness: "Grass", retreat: 0, prize: 3, rarity: "Ultra Rare", setLabel: "Phantasmal Flames 61",
+    attacks: [
+      { name: "Greedy Fang", cost: ["Darkness"], damage: 70, text: "Draw 2 cards.", effects: [{ kind: "draw", n: 2 }] },
+      { name: "Hungry Jaws", cost: ["Darkness", "Darkness"], damage: 120, damageLabel: "120+", text: "If this Pokémon has any damage counters on it, this attack does 150 more damage.", effects: [{ kind: "bonusIfDamaged", who: "self", n: 150 }] },
+    ],
+  }),
+  P("snover", "Snover", "Basic", "Water", 90, {
+    weakness: "Metal", retreat: 3, setLabel: "Mega Evolution 35",
+    attacks: [
+      { name: "Beat", cost: ["Water"], damage: 10, text: "" },
+      { name: "Icy Snow", cost: ["Water", "Water"], damage: 30, text: "" },
+    ],
+  }),
+  P("mega-abomasnow-ex", "Mega Abomasnow ex", "Stage 1", "Water", 350, {
+    evolvesFrom: "Snover", weakness: "Metal", retreat: 4, prize: 3, rarity: "Ultra Rare", setLabel: "Mega Evolution 36",
+    attacks: [
+      { name: "Hammer-lanche", cost: ["Water", "Water"], damage: 0, damageLabel: "100×", text: "Discard the top 6 cards of your deck. This attack does 100 damage for each Basic Water Energy card you discarded in this way.", effects: [{ kind: "millTopForDamage", mill: 6, energy: "Water", per: 100 }] },
+      { name: "Frost Barrier", cost: ["Water", "Water", "Water"], damage: 200, text: "During your opponent's next turn, this Pokémon takes 30 less damage from attacks.", effects: [{ kind: "shieldNextTurn", n: 30 }] },
+    ],
+  }),
+  P("psyduck", "Psyduck", "Basic", "Water", 70, {
+    weakness: "Lightning", retreat: 1, setLabel: "Ascended Heroes 39",
+    ability: { name: "Damp", kind: "passive", text: "Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself.", effect: { kind: "damp" } },
+    attacks: [{ name: "Ram", cost: ["Colorless", "Colorless"], damage: 20, text: "" }],
+  }),
+  P("golduck", "Golduck", "Stage 1", "Water", 120, {
+    evolvesFrom: "Psyduck", weakness: "Lightning", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 40",
+    ability: { name: "Damp", kind: "passive", text: "Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself.", effect: { kind: "damp" } },
+    attacks: [{ name: "Hydro Pump", cost: ["Colorless", "Colorless", "Colorless"], damage: 60, damageLabel: "60+", text: "This attack does 20 more damage for each Water Energy attached to this Pokémon.", effects: [{ kind: "bonusPerSelfEnergy", energy: "Water", per: 20 }] }],
+  }),
+  P("sneasel", "Sneasel", "Basic", "Water", 70, {
+    weakness: "Metal", retreat: 1, setLabel: "Ascended Heroes 44",
+    attacks: [
+      { name: "Cut", cost: ["Water"], damage: 10, text: "" },
+      { name: "Beset", cost: ["Water", "Water"], damage: 30, text: "During your opponent's next turn, the Defending Pokémon can't retreat.", effects: [{ kind: "cantRetreatNextTurn" }] },
+    ],
+  }),
+  P("weavile", "Weavile", "Stage 1", "Water", 100, {
+    evolvesFrom: "Sneasel", weakness: "Metal", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 45",
+    attacks: [
+      { name: "Slash", cost: ["Water"], damage: 40, text: "" },
+      { name: "Hail Claw", cost: ["Water", "Water"], damage: 70, text: "Discard all Energy from this Pokémon. Your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "discardEnergySelf", n: 99 }, { kind: "status", status: "Paralyzed" }] },
+    ],
+  }),
+  P("regice-ex", "Regice ex", "Basic", "Water", 230, {
+    weakness: "Metal", retreat: 3, prize: 2, rarity: "Ultra Rare", setLabel: "Ascended Heroes 48",
+    attacks: [
+      { name: "Regi Charge", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Attach up to 2 Basic Water Energy cards from your discard pile to this Pokémon.", effects: [{ kind: "attachFromDiscardSelf", energy: "Water", n: 2 }] },
+      { name: "Ice Prison", cost: ["Water", "Colorless", "Colorless", "Colorless"], damage: 140, text: "Discard 2 Energy from this Pokémon. Your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "discardEnergySelf", n: 2 }, { kind: "status", status: "Paralyzed" }] },
+    ],
+  }),
+  P("seel", "Seel", "Basic", "Water", 80, {
+    weakness: "Lightning", retreat: 2, setLabel: "Perfect Order 18",
+    attacks: [
+      { name: "Rain Splash", cost: ["Water"], damage: 10, text: "" },
+      { name: "Wave Splash", cost: ["Water", "Water"], damage: 30, text: "" },
+    ],
+  }),
+  P("dewgong", "Dewgong", "Stage 1", "Water", 130, {
+    evolvesFrom: "Seel", weakness: "Lightning", retreat: 2, rarity: "Rare", setLabel: "Perfect Order 19",
+    ability: { name: "Wash Out", kind: "activated", asOften: true, text: "As often as you like during your turn, you may move a Water Energy from 1 of your Benched Pokémon to your Active Pokémon.", effect: { kind: "washOut" } },
+    attacks: [{ name: "Wave Splash", cost: ["Water", "Water"], damage: 60, text: "" }],
+  }),
+  P("lapras-ex", "Lapras ex", "Basic", "Water", 210, {
+    weakness: "Lightning", retreat: 2, prize: 2, rarity: "Ultra Rare", setLabel: "Perfect Order 22",
+    attacks: [
+      { name: "Hydro Turn", cost: ["Water"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage for each Water Energy attached to this Pokémon. Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "scalePerSelfEnergy", energy: "Water", per: 30 }, { kind: "switchSelf" }] },
+      { name: "Surf", cost: ["Water", "Water", "Water"], damage: 140, text: "" },
+    ],
+  }),
+  P("remoraid", "Remoraid", "Basic", "Water", 70, {
+    weakness: "Lightning", retreat: 1, setLabel: "Chaos Rising 16",
+    attacks: [{ name: "Sharp Fin", cost: ["Water"], damage: 20, text: "" }],
+  }),
+  P("octillery", "Octillery", "Stage 1", "Water", 110, {
+    evolvesFrom: "Remoraid", weakness: "Lightning", retreat: 2, setLabel: "Chaos Rising 17",
+    attacks: [
+      { name: "Jet of Ink", cost: ["Water"], damage: 30, text: "During your opponent's next turn, if the Defending Pokémon tries to attack, your opponent flips 2 coins. If either of them is tails, that attack doesn't happen.", effects: [{ kind: "attackLockCoin", flips: 2 }] },
+      { name: "Tantrum", cost: ["Water", "Colorless"], damage: 120, text: "This Pokémon is now Confused.", effects: [{ kind: "statusSelf", status: "Confused" }] },
+    ],
+  }),
+  P("keldeo", "Keldeo", "Basic", "Water", 110, {
+    weakness: "Lightning", retreat: 1, rarity: "Rare", setLabel: "Chaos Rising 19",
+    attacks: [
+      { name: "Shoot Through", cost: ["Water"], damage: 20, text: "This attack also does 20 damage to 1 of your opponent's Benched Pokémon.", effects: [{ kind: "benchDamage", n: 20 }] },
+      { name: "Reflect Energy", cost: ["Water", "Water"], damage: 70, text: "Move an Energy from this Pokémon to 1 of your Benched Pokémon.", effects: [{ kind: "moveEnergySelfToBench" }] },
+    ],
+  }),
+  P("bergmite", "Bergmite", "Basic", "Water", 80, {
+    weakness: "Metal", retreat: 2, setLabel: "Chaos Rising 23",
+    attacks: [
+      { name: "Chilly", cost: ["Water"], damage: 10, text: "" },
+      { name: "Frost Breath", cost: ["Water", "Colorless", "Colorless"], damage: 50, text: "" },
+    ],
+  }),
+  P("avalugg", "Avalugg", "Stage 1", "Water", 160, {
+    evolvesFrom: "Bergmite", weakness: "Metal", retreat: 4, rarity: "Uncommon", setLabel: "Chaos Rising 24",
+    attacks: [
+      { name: "Iceberg Breaker", cost: ["Water"], damage: 0, damageLabel: "60×", text: "Discard the top 6 cards of your deck. This attack does 60 damage for each Basic Water Energy card you discarded in this way.", effects: [{ kind: "millTopForDamage", mill: 6, energy: "Water", per: 60 }] },
+      { name: "Frost Stamp", cost: ["Water", "Water", "Colorless", "Colorless"], damage: 160, text: "" },
+    ],
+  }),
+  P("wimpod", "Wimpod", "Basic", "Water", 70, {
+    weakness: "Lightning", retreat: 2, setLabel: "Chaos Rising 25",
+    attacks: [
+      { name: "Gnaw", cost: ["Water"], damage: 10, text: "" },
+      { name: "Corkscrew Punch", cost: ["Colorless", "Colorless"], damage: 20, text: "" },
+    ],
+  }),
+  P("golisopod", "Golisopod", "Stage 1", "Water", 140, {
+    evolvesFrom: "Wimpod", weakness: "Lightning", retreat: 2, rarity: "Uncommon", setLabel: "Chaos Rising 26",
+    attacks: [
+      { name: "Critical Slash", cost: ["Water"], damage: 30, text: "If your opponent's Pokémon is Knocked Out by damage from this attack, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon.", effects: [{ kind: "preventNextTurnIfKO" }] },
+      { name: "Boundless Power", cost: ["Colorless", "Colorless", "Colorless"], damage: 150, text: "During your next turn, this Pokémon can't use attacks.", effects: [{ kind: "cannotAttackNextTurn" }] },
+    ],
+  }),
+  P("corphish", "Corphish", "Basic", "Water", 80, {
+    weakness: "Lightning", retreat: 2, setLabel: "Mega Evolution 33",
+    attacks: [
+      { name: "Vise Grip", cost: ["Colorless"], damage: 10, text: "" },
+      { name: "Take Down", cost: ["Colorless", "Colorless"], damage: 30, text: "This Pokémon also does 10 damage to itself.", effects: [{ kind: "recoil", n: 10 }] },
+    ],
+  }),
+  P("crawdaunt", "Crawdaunt", "Stage 1", "Darkness", 130, {
+    evolvesFrom: "Corphish", weakness: "Grass", retreat: 3, rarity: "Uncommon", setLabel: "Mega Evolution 85",
+    attacks: [
+      { name: "Vise Grip", cost: ["Colorless"], damage: 30, text: "" },
+      { name: "Cutting Riposte", cost: ["Darkness", "Darkness", "Colorless"], damage: 130, text: "If this Pokémon has any damage counters on it, this attack can be used for 1 Darkness Energy.", reducedCostIfDamaged: ["Darkness"] },
+    ],
+  }),
+  P("kyogre", "Kyogre", "Basic", "Water", 150, {
+    weakness: "Lightning", retreat: 3, rarity: "Rare", setLabel: "Mega Evolution 34",
+    attacks: [
+      { name: "Riptide", cost: ["Water"], damage: 0, damageLabel: "20×", text: "This attack does 20 damage for each Basic Water Energy card in your discard pile. Then, shuffle those cards into your deck.", effects: [{ kind: "riptide", energy: "Water", per: 20 }] },
+      { name: "Swirling Waves", cost: ["Water", "Water", "Colorless"], damage: 130, text: "Discard 2 Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 2 }] },
+    ],
+  }),
+  P("clauncher", "Clauncher", "Basic", "Water", 80, {
+    weakness: "Lightning", retreat: 2, setLabel: "Mega Evolution 37",
+    attacks: [{ name: "Wave Splash", cost: ["Water", "Water"], damage: 50, text: "" }],
+  }),
+  P("clawitzer", "Clawitzer", "Stage 1", "Water", 130, {
+    evolvesFrom: "Clauncher", weakness: "Lightning", retreat: 2, rarity: "Rare", setLabel: "Mega Evolution 38",
+    ability: { name: "Fall Back to Reload", kind: "triggered", text: "Once during your turn, when this Pokémon moves from the Active Spot to your Bench, you may attach up to 2 Basic Water Energy cards from your hand to this Pokémon.", effect: { kind: "fallBackToReload" } },
+    attacks: [{ name: "Aqua Launcher", cost: ["Water", "Water", "Water"], damage: 210, text: "Discard all Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 99 }] }],
+  }),
+  P("snom", "Snom", "Basic", "Water", 50, {
+    weakness: "Metal", retreat: 1, setLabel: "Mega Evolution 42",
+    attacks: [{ name: "Hide", cost: ["Water"], damage: 0, damageLabel: "—", text: "Flip a coin. If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon.", effects: [{ kind: "preventNextTurn" }] }],
+  }),
+  P("frosmoth", "Frosmoth", "Stage 1", "Water", 110, {
+    evolvesFrom: "Snom", weakness: "Metal", retreat: 2, rarity: "Uncommon", setLabel: "Mega Evolution 43",
+    attacks: [{ name: "Chilling Wings", cost: ["Water"], damage: 20, text: "This attack does 20 damage to each of your opponent's Pokémon. Your opponent's Active Pokémon is now Asleep.", effects: [{ kind: "eachBenchDamage", n: 20 }, { kind: "status", status: "Asleep" }] }],
+  }),
+  P("suicune", "Suicune", "Basic", "Water", 130, {
+    weakness: "Lightning", retreat: 2, rarity: "Rare", setLabel: "Phantasmal Flames 26",
+    attacks: [{ name: "Crystal Fall", cost: ["Water", "Water"], damage: 30, damageLabel: "30+", text: "If you have at least 4 Water Energy in play, this attack does 90 more damage.", effects: [{ kind: "bonusIfEnergyInPlayAtLeast", energy: "Water", count: 4, bonus: 90 }] }],
+  }),
+
   // Gold chase variants (same name/stats, gold/rainbow chase styling):
   // every Mega Evolution ex plus the other ex chases, each with its own
   // etched-gold-on-prismatic-rainbow default art (default-art.ts).
@@ -696,6 +904,7 @@ export const CARDS: CardDef[] = [
     "mega-venusaur-ex", "mega-rayquaza-ex", "mega-gengar-ex", "mega-greninja-ex",
     "mega-starmie-ex", "gardevoir-ex", "oricorio-ex", "ogerpon-ex", "rayquaza",
     "latias-ex", "pidgeot-ex", "umbreon-ex", "meowth-ex", "greninja-ex", "dragapult-ex",
+    "mega-feraligatr-ex", "mega-froslass-ex", "mega-sharpedo-ex", "mega-abomasnow-ex",
   ] as const).map(
     (baseId): CardDef => ({
       id: `${baseId}-gold`, name: baseId, category: "Pokemon", sub: "Basic",
@@ -742,6 +951,16 @@ export const CARDS: CardDef[] = [
   T("prime-catcher", "Prime Catcher", "Item", "Ultra Rare",
     "ACE SPEC. Switch 1 of your opponent's Benched Pokémon with their Active Pokémon. Then, switch your Active Pokémon with 1 of your Benched Pokémon.", { kind: "gustAndSwitch" }),
 
+  T("great-haul-net", "Great Haul Net", "Item", "Uncommon",
+    "Choose 1 or both: Shuffle up to 3 Water Pokémon from your discard pile into your deck. Shuffle up to 3 Basic Water Energy cards from your discard pile into your deck.",
+    { kind: "greatHaulNet" }, { setLabel: "Chaos Rising 78" }),
+  T("wallys-compassion", "Wally's Compassion", "Supporter", "Uncommon",
+    "Heal all damage from 1 of your Mega Evolution Pokémon ex. If you healed any damage in this way, put all Energy attached to that Pokémon into your hand.",
+    { kind: "wallysCompassion" }, { setLabel: "Mega Evolution 132" }),
+  T("surfer", "Surfer", "Supporter", "Common",
+    "Switch your Active Pokémon with 1 of your Benched Pokémon. If you do, draw cards until you have 5 cards in your hand.",
+    { kind: "switchOwnDrawUntil", n: 5 }, { setLabel: "Ascended Heroes 200" }),
+
   // Tools
   T("bravery-charm", "Bravery Charm", "Tool", "Uncommon",
     "The Pokémon this card is attached to gets +50 HP.", { kind: "healPokemon", n: 0 }, { toolEffect: { hpBonus: 50 } }),
@@ -784,6 +1003,13 @@ export const CARDS: CardDef[] = [
     prize: 0, rarity: "Uncommon", attacks: [], energyProvides: ["Colorless"],
     energyText: "Provides Colorless Energy. The Pokémon this card is attached to can't be affected by Special Conditions.",
     setLabel: "Prototype Pool",
+  },
+
+  {
+    id: "bubbly-water-energy", name: "Bubbly Water Energy", category: "Energy", sub: "Special Energy",
+    prize: 0, rarity: "Rare", attacks: [], energyProvides: ["Water"],
+    energyText: "Provides Water Energy. The Water Pokémon this card is attached to recovers from all Special Conditions and can't be affected by any Special Conditions.",
+    setLabel: "Chaos Rising 84",
   },
 
   // Basic Energy
@@ -1043,6 +1269,37 @@ export const MASTER_DECK = deckOf([
   ["muscle-band", 2], ["heros-cape", 1],
   ["fire-energy", 5], ["lightning-energy", 5], ["psychic-energy", 2],
   ["luminous-energy", 2], ["jet-energy", 2],
+]);
+
+// ---------- Tidal Club decks (Tidehaven) ----------
+export const HARBOR_MEMBER1_DECK = deckOf([
+  ["snorunt", 4], ["mega-froslass-ex", 3], ["snom", 2], ["frosmoth", 2],
+  ["seel", 2], ["dewgong", 2], ["mantine", 2], ["regice-ex", 1], ["keldeo", 1],
+  ["lillie", 3], ["boss-orders", 1], ["surfer", 2], ["wallys-compassion", 1], ["dawn", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["great-haul-net", 1], ["night-stretcher", 1], ["energy-retrieval", 1],
+  ["surfing-beach", 2],
+  ["water-energy", 15], ["bubbly-water-energy", 2], ["potion", 2],
+]);
+
+export const HARBOR_MEMBER2_DECK = deckOf([
+  ["carvanha", 4], ["mega-sharpedo-ex", 3], ["corphish", 3], ["crawdaunt", 2],
+  ["umbreon-ex", 2], ["dunsparce", 2], ["dudunsparce", 2],
+  ["professors-research", 3], ["iono", 2], ["boss-orders", 2], ["wallys-compassion", 2], ["surfer", 1],
+  ["ultra-ball", 3], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["night-stretcher", 1], ["energy-retrieval", 1], ["muscle-band", 1], ["bravery-charm", 1],
+  ["darkness-energy", 14], ["luminous-energy", 2], ["potion", 2],
+]);
+
+export const HARBOR_MASTER_DECK = deckOf([
+  ["totodile", 4], ["croconaw", 2], ["mega-feraligatr-ex", 3],
+  ["froakie", 2], ["frogadier", 2], ["mega-greninja-ex", 2],
+  ["staryu", 2], ["mega-starmie-ex", 2], ["munkidori", 1],
+  ["lapras-ex", 1], ["kyogre", 1],
+  ["lillie", 3], ["boss-orders", 2], ["wallys-compassion", 2], ["surfer", 1],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 3], ["switch", 2],
+  ["great-haul-net", 2], ["night-stretcher", 1], ["surfing-beach", 2],
+  ["water-energy", 11], ["bubbly-water-energy", 2], ["luminous-energy", 2],
 ]);
 
 // Booster pack pool by rarity slot.

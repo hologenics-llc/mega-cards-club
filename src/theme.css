@@ -150,3 +150,39 @@ button:focus-visible, [role="button"]:focus-visible {
   outline: 3px dashed #4361ee;
   outline-offset: 2px;
 }
+
+/* Sticky screen bar: Back + title always visible, never scroll-to-bottom.
+   Sits under the safe-area inset; content flows beneath with its own
+   top padding so nothing is hidden under it. */
+.screen-bar {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -4px 10px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #fffdf2, var(--cream));
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 rgba(10,16,40,.4);
+}
+.screen-bar .gbc-btn { min-height: 40px; padding: 6px 14px; flex: 0 0 auto; }
+.screen-bar-title {
+  font-family: ui-monospace, "Courier New", monospace;
+  font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+  font-size: 15px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.screen-bar-sub { font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Art Studio toolbar sticks below the screen bar. */
+.art-toolbar {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+  z-index: 30;
+}
+@media (max-width: 640px) {
+  .screen-bar-title { font-size: 13px; }
+  .art-toolbar { top: calc(env(safe-area-inset-top, 0px) + 58px); }
+}

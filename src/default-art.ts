@@ -1,4 +1,4 @@
-// Built-in default artwork, standalone edition: the 117 original
+// Built-in default artwork, standalone edition: the 157 original
 // illustrations live in the public Supabase `card-art` bucket
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the

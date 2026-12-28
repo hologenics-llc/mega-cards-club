@@ -981,7 +981,7 @@ export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
 
 // ---------- Chibi NPC sprites (same pixel language) ----------
 
-export type NpcKind = "player" | "professor" | "fern" | "skyler" | "milo";
+export type NpcKind = "player" | "professor" | "fern" | "skyler" | "milo" | "marina" | "reef" | "coralie" | "pearl";
 
 function drawNpc(ctx: Ctx, kind: NpcKind) {
   const skin = "#f6c89f";
@@ -991,9 +991,14 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     fern: { hair: "#2e9e5b", top: "#f7e8c3", bottom: "#5a7a3a", accent: "#2e9e5b" },
     skyler: { hair: "#2b2f4a", top: "#3a3f66", bottom: "#23263f", accent: "#ffd60a" },
     milo: { hair: "#e85d04", top: "#4361ee", bottom: "#6a4c93", accent: "#ffd60a" },
+    marina: { hair: "#1565c0", top: "#ffffff", bottom: "#2e9fd8", accent: "#ef476f" },
+    reef: { hair: "#0d3b66", top: "#1c6b5e", bottom: "#33415c", accent: "#ffd60a" },
+    coralie: { hair: "#ef476f", top: "#1565c0", bottom: "#0d3b66", accent: "#ffd60a" },
+    pearl: { hair: "#e8e3d8", top: "#c1121f", bottom: "#33415c", accent: "#ffd60a" },
   };
   const p = palettes[kind];
   if (kind === "skyler") poly(ctx, [[9, 16], [23, 16], [26, 34], [6, 34]], "#5e3a8c"); // cape
+  if (kind === "coralie") poly(ctx, [[9, 16], [23, 16], [26, 34], [6, 34]], "#0d3b66"); // tide cloak
   // legs + shoes
   limb(ctx, [[14, 27], [13, 33]], p.bottom, 4);
   limb(ctx, [[18, 27], [19, 33]], p.bottom, 4);
@@ -1026,10 +1031,18 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     poly(ctx, [[11, 21], [21, 21], [21, 24], [11, 24]], p.accent, null); // belt stripe
     dot(ctx, 16, 19, 1.8, "#ffffff");
   }
-  if (kind === "skyler") {
+  if (kind === "skyler" || kind === "coralie") {
     poly(ctx, [[14, 17], [18, 17], [16, 22]], "#ffffff", null);
     dot(ctx, 16, 23, 2.2, p.accent); // medal
-    dot(ctx, 16, 23, 1.1, "#2e9e5b");
+    dot(ctx, 16, 23, 1.1, kind === "coralie" ? "#2e9fd8" : "#2e9e5b");
+  }
+  if (kind === "marina") {
+    poly(ctx, [[11, 21], [21, 21], [21, 24], [11, 24]], p.accent, null); // sash
+    dot(ctx, 16, 19, 1.8, "#2e9fd8"); // wave gem
+  }
+  if (kind === "reef") {
+    poly(ctx, [[13, 19], [19, 19], [20, 28], [12, 28]], "#0d3b66"); // wetsuit panel
+    dot(ctx, 16, 23, 1.6, p.accent);
   }
   // head
   ell(ctx, 16, 10, 7, 6.5, skin);
@@ -1064,6 +1077,15 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
   } else if (kind === "milo") {
     poly(ctx, [[9, 9], [9, 5], [12, 1.4], [14.4, 4.6], [17, 1], [19, 4.6], [22.4, 2.4], [23, 9], [19, 6.4], [13, 6.4]], p.hair); // spiky hair
     poly(ctx, [[8.8, 7.6], [23.2, 7.6], [23.2, 9.6], [8.8, 9.6]], p.accent, null); // headband
+  } else if (kind === "marina" || kind === "coralie" || kind === "pearl") {
+    poly(ctx, [[9, 10], [9, 4], [23, 4], [23, 10], [19, 6], [13, 6]], p.hair);
+    poly(ctx, [[9, 9], [7, 20], [11, 17]], p.hair); // long wave hair
+    poly(ctx, [[23, 9], [25, 20], [21, 17]], p.hair);
+    dot(ctx, 21, 4, 2.2, "#ffd60a"); // shell clip
+    dot(ctx, 21, 4, 1, "#ef476f");
+  } else if (kind === "reef") {
+    poly(ctx, [[9, 9], [10, 3], [22, 3], [23, 9], [19, 6], [13, 6]], p.hair);
+    poly(ctx, [[8.8, 7.6], [23.2, 7.6], [23.2, 9.6], [8.8, 9.6]], "#2e9fd8", null); // swim band
   } else {
     poly(ctx, [[9, 11], [9, 3], [20, 2], [24, 6], [23, 12], [19, 6], [12, 7]], p.hair); // swept hair
     poly(ctx, [[9, 10], [8, 16], [11, 14]], p.hair);
@@ -1095,7 +1117,7 @@ export function NpcSprite({ kind, size = 48, label }: { kind: NpcKind; size?: nu
 
 // ---------- Pixel icons & scenery (SVG, stepped edges) ----------
 
-export type IconKind = "medal" | "trophy" | "pack" | "cards" | "leaf" | "lock" | "star" | "ball" | "flask" | "book" | "sparkle" | "swords" | "gear" | "coin";
+export type IconKind = "medal" | "trophy" | "pack" | "cards" | "leaf" | "wave" | "lock" | "star" | "ball" | "flask" | "book" | "sparkle" | "swords" | "gear" | "coin";
 
 export function PixelIcon({ kind, size = 20 }: { kind: IconKind; size?: number }) {
   const common = {
@@ -1111,6 +1133,8 @@ export function PixelIcon({ kind, size = 20 }: { kind: IconKind; size?: number }
       return (<svg {...common}><rect x="6" y="3" width="12" height="18" fill="#4361ee" stroke={K} strokeWidth="1.6" /><rect x="6" y="3" width="12" height="3" fill="#ffd60a" stroke={K} /><polygon points="12,9 14,13 18,13 15,16 16,20 12,17 8,20 9,16 6,13 10,13" fill="#ffd60a" stroke={K} /></svg>);
     case "cards":
       return (<svg {...common}><rect x="3" y="6" width="11" height="15" fill="#90e0ef" stroke={K} strokeWidth="1.6" transform="rotate(-8 8 13)" /><rect x="10" y="3" width="11" height="15" fill="#f8f7ee" stroke={K} strokeWidth="1.6" transform="rotate(8 15 10)" /><circle cx="15.5" cy="9" r="2.6" fill="#d93a3a" stroke={K} /></svg>);
+    case "wave":
+      return (<svg {...common}><path d="M3 14c4-5 8-5 12 0s8 5 12 0" fill="none" stroke="#1565c0" strokeWidth="3.4" strokeLinecap="round" /><path d="M3 22c4-5 8-5 12 0s8 5 12 0" fill="none" stroke="#2e9fd8" strokeWidth="3.4" strokeLinecap="round" /></svg>);
     case "leaf":
       return (<svg {...common}><path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16z" fill="#2e9e5b" stroke={K} strokeWidth="1.6" /><path d="M4 20C8 14 13 9 19 5" fill="none" stroke={K} strokeWidth="1.4" /></svg>);
     case "lock":

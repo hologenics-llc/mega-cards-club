@@ -1,7 +1,8 @@
 // Server-side snapshot of card rarities + booster pools, generated
-// from client/src/game/cards.ts so sell values and pack rolls are
-// validated/rolled on the server, never trusted from the client.
+// from src/game/cards.ts so sell values and pack rolls are
+// validated/rolled consistently, never trusted from the client.
 // Regenerate when the card pool changes (rarities or new printings).
+// Pool: 157 printings (117 Card Club Town + 40 Tidehaven).
 
 export const CARD_RARITY: Record<string, string> = {
   "riolu": "Common",
@@ -64,6 +65,38 @@ export const CARD_RARITY: Record<string, string> = {
   "drakloak": "Uncommon",
   "dragapult-ex": "Ultra Rare",
   "snorlax": "Rare",
+  "totodile": "Common",
+  "croconaw": "Uncommon",
+  "mega-feraligatr-ex": "Ultra Rare",
+  "snorunt": "Common",
+  "mega-froslass-ex": "Ultra Rare",
+  "carvanha": "Common",
+  "mega-sharpedo-ex": "Ultra Rare",
+  "snover": "Common",
+  "mega-abomasnow-ex": "Ultra Rare",
+  "psyduck": "Common",
+  "golduck": "Uncommon",
+  "sneasel": "Common",
+  "weavile": "Uncommon",
+  "regice-ex": "Ultra Rare",
+  "seel": "Common",
+  "dewgong": "Rare",
+  "lapras-ex": "Ultra Rare",
+  "remoraid": "Common",
+  "octillery": "Common",
+  "keldeo": "Rare",
+  "bergmite": "Common",
+  "avalugg": "Uncommon",
+  "wimpod": "Common",
+  "golisopod": "Uncommon",
+  "corphish": "Common",
+  "crawdaunt": "Uncommon",
+  "kyogre": "Rare",
+  "clauncher": "Common",
+  "clawitzer": "Rare",
+  "snom": "Common",
+  "frosmoth": "Uncommon",
+  "suicune": "Rare",
   "mega-lucario-ex-gold": "Mega Hyper Rare",
   "mega-lucario-z-ex-gold": "Mega Hyper Rare",
   "mega-gardevoir-ex-gold": "Mega Hyper Rare",
@@ -83,6 +116,10 @@ export const CARD_RARITY: Record<string, string> = {
   "meowth-ex-gold": "Mega Hyper Rare",
   "greninja-ex-gold": "Mega Hyper Rare",
   "dragapult-ex-gold": "Mega Hyper Rare",
+  "mega-feraligatr-ex-gold": "Mega Hyper Rare",
+  "mega-froslass-ex-gold": "Mega Hyper Rare",
+  "mega-sharpedo-ex-gold": "Mega Hyper Rare",
+  "mega-abomasnow-ex-gold": "Mega Hyper Rare",
   "professors-research": "Uncommon",
   "iono": "Rare",
   "boss-orders": "Rare",
@@ -101,6 +138,9 @@ export const CARD_RARITY: Record<string, string> = {
   "night-stretcher": "Common",
   "poke-pad": "Uncommon",
   "prime-catcher": "Ultra Rare",
+  "great-haul-net": "Uncommon",
+  "wallys-compassion": "Uncommon",
+  "surfer": "Common",
   "bravery-charm": "Uncommon",
   "heros-cape": "Ultra Rare",
   "rescue-board": "Common",
@@ -113,6 +153,7 @@ export const CARD_RARITY: Record<string, string> = {
   "jet-energy": "Uncommon",
   "luminous-energy": "Rare",
   "mist-energy": "Uncommon",
+  "bubbly-water-energy": "Rare",
   "grass-energy": "Common",
   "fire-energy": "Common",
   "water-energy": "Common",
@@ -124,11 +165,11 @@ export const CARD_RARITY: Record<string, string> = {
 };
 
 export const PACK_POOL: Record<string, string[]> = {
-  Common: ["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","rescue-board"],
-  Uncommon: ["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","bravery-charm","muscle-band","air-balloon","artazon","spikemuth-gym","surfing-beach","jet-energy","mist-energy"],
-  Rare: ["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","iono","boss-orders","pokemon-center","luminous-energy"],
-  Ultra: ["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","prime-catcher","heros-cape"],
-  Gold: ["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold"],
+  Common: ["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","rescue-board"],
+  Uncommon: ["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","croconaw","golduck","weavile","avalugg","golisopod","crawdaunt","frosmoth","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","great-haul-net","wallys-compassion","bravery-charm","muscle-band","air-balloon","artazon","spikemuth-gym","surfing-beach","jet-energy","mist-energy"],
+  Rare: ["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","dewgong","keldeo","kyogre","clawitzer","suicune","iono","boss-orders","pokemon-center","luminous-energy","bubbly-water-energy"],
+  Ultra: ["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","regice-ex","lapras-ex","prime-catcher","heros-cape"],
+  Gold: ["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold"],
   Energy: ["grass-energy","fire-energy","water-energy","lightning-energy","psychic-energy","fighting-energy","darkness-energy","metal-energy"],
 };
 

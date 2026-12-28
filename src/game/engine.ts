@@ -17,6 +17,8 @@ export interface InPlay {
   shield: number;
   shieldUntilTurn: number;
   cantRetreatUntilTurn: number;
+  inkLockUntilTurn: number; // Jet of Ink: must flip 2 heads to attack
+  reloadUsedTurn: number; // Fall Back to Reload once-per-turn gate
 }
 export interface PlayerState {
   name: string;
@@ -154,7 +156,7 @@ function toInPlay(c: Inst, turn: number): InPlay {
     uid: c.uid, stack: [c], energy: [], tool: null, damage: 0, statuses: [],
     statusTurn: {}, playedTurn: turn, evolvedTurn: 0, abilityUsedTurn: 0,
     cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0,
-    cantRetreatUntilTurn: 0,
+    cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0,
   };
 }
 
@@ -396,11 +398,14 @@ function retreatAbilityNote(g: Game, pi: number, p: InPlay): string {
   return "";
 }
 const hasMist = (p: InPlay) => p.energy.some((e) => e.cardId === "mist-energy");
+const hasBubbly = (p: InPlay) =>
+  defOf(p).type === "Water" && p.energy.some((e) => e.cardId === "bubbly-water-energy");
 const hasGrassEnergy = (p: InPlay) => p.energy.some((e) => providedTypes(e).includes("Grass"));
 
 function applyStatus(g: Game, ownerPi: number, target: InPlay, status: Status) {
   const owner = g.players[ownerPi] as PlayerState;
   if (hasMist(target)) { log(g, `${nameOf(target)} is protected by Mist Energy.`); return; }
+  if (hasBubbly(target)) { log(g, `${nameOf(target)} is protected by Bubbly Water Energy.`); return; }
   if (status === "Confused" && hasGrassEnergy(target) && hasAbilityKind(owner, "curativeBower")) {
     log(g, `Tropius's Curative Bower: ${nameOf(target)} can't be Confused!`);
     return;
@@ -596,6 +601,10 @@ export function attachEnergy(g0: Game, pi: number, handUid: string, targetUid: s
     target.statuses = [];
     log(g, `Mist Energy cured ${nameOf(target)}'s Special Conditions.`);
   }
+  if (card.cardId === "bubbly-water-energy" && defOf(target).type === "Water" && target.statuses.length > 0) {
+    target.statuses = [];
+    log(g, `Bubbly Water Energy cured ${nameOf(target)}'s Special Conditions.`);
+  }
   cureConfusionCheck(g, pi);
   return g;
 }
@@ -606,11 +615,30 @@ function switchActive(g: Game, pi: number, benchUid: string) {
   if (idx < 0 || !p.active) return;
   const [next] = p.bench.splice(idx, 1);
   if (!next) return;
-  p.active.statuses = [];
-  p.active.statusTurn = {};
-  p.bench.push(p.active);
+  const outgoing = p.active;
+  outgoing.statuses = [];
+  outgoing.statusTurn = {};
+  p.bench.push(outgoing);
   next.statuses = [];
   p.active = next;
+  // Fall Back to Reload (Clawitzer): once during your turn, when it
+  // moves Active → Bench, attach up to 2 Basic Water from hand to it.
+  // Strictly beneficial, resolves automatically and is logged.
+  if (
+    g.turn === pi && g.phase === "main" &&
+    defOf(outgoing).ability?.effect.kind === "fallBackToReload" &&
+    outgoing.reloadUsedTurn !== g.turnCount
+  ) {
+    outgoing.reloadUsedTurn = g.turnCount;
+    let attached = 0;
+    for (let i = 0; i < 2; i++) {
+      const ei = p.hand.findIndex((c) => isBasicEnergyOf(c, "Water"));
+      if (ei < 0) break;
+      const [energy] = p.hand.splice(ei, 1);
+      if (energy) { outgoing.energy.push(energy); attached++; }
+    }
+    if (attached > 0) log(g, `${nameOf(outgoing)}'s Fall Back to Reload attached ${attached} Basic Water Energy from hand.`);
+  }
 }
 
 export function retreat(g0: Game, pi: number, benchUid: string): Game {
@@ -675,7 +703,8 @@ export function trainerNeedsChoice(def: CardDef): string | null {
   if (!e) return null;
   switch (e.kind) {
     case "gust": case "gustAndSwitch": return "targetOpponentBench";
-    case "switchOwn": case "healPokemon": return "targetOwn";
+    case "switchOwn": case "healPokemon": case "wallysCompassion": case "switchOwnDrawUntil": return "targetOwn";
+    case "greatHaulNet": return "recover";
     case "searchPokemon": case "searchItemOrTool": return "search";
     case "searchBasicsBench": return "searchBasicsBench";
     case "searchEnergy": return "searchEnergy";
@@ -901,6 +930,61 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
       }
       break;
     }
+    case "greatHaulNet": {
+      // Player picks from discard (recoverUids, respected exactly, up
+      // to 3 Water Pokémon + up to 3 Basic Water Energy); AI takes the
+      // most valuable eligible of each kind. Discard is public.
+      const isWaterPoke = (c: Inst) => cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).type === "Water";
+      const isWaterEnergy = (c: Inst) => isBasicEnergyOf(c, "Water");
+      let pokes = 0; let energies = 0;
+      const take = (c: Inst) => {
+        const i = p.discard.findIndex((x) => x.uid === c.uid);
+        if (i < 0) return;
+        p.discard.splice(i, 1);
+        p.deck.push(c);
+      };
+      if (choice.recoverUids !== undefined) {
+        for (const u of choice.recoverUids) {
+          const c = p.discard.find((x) => x.uid === u);
+          if (!c) continue;
+          if (isWaterPoke(c) && pokes < 3) { take(c); pokes++; }
+          else if (isWaterEnergy(c) && energies < 3) { take(c); energies++; }
+        }
+      } else {
+        const sortedPokes = [...p.discard].filter(isWaterPoke)
+          .sort((a, b) => cardValue(b.cardId) - cardValue(a.cardId));
+        for (const c of sortedPokes.slice(0, 3)) { take(c); pokes++; }
+        for (const c of [...p.discard].filter(isWaterEnergy).slice(0, 3)) { take(c); energies++; }
+      }
+      p.deck = shuffle(p.deck);
+      log(g, `Great Haul Net shuffled ${pokes} Water Pokémon and ${energies} Basic Water Energy back into the deck.`);
+      break;
+    }
+    case "wallysCompassion": {
+      const megas = allInPlay(p).filter((x) => defOf(x).prize === 3);
+      const target = (choice.targetUid ? megas.find((x) => x.uid === choice.targetUid) : undefined) ??
+        [...megas].sort((a, b) => b.damage - a.damage)[0];
+      if (target && target.damage > 0) {
+        target.damage = 0;
+        const returned = target.energy.splice(0, target.energy.length);
+        p.hand.push(...returned);
+        log(g, `Wally's Compassion healed all damage from ${nameOf(target)} and returned ${returned.length} Energy to hand.`);
+      } else {
+        log(g, "Wally's Compassion had no damaged Mega Evolution Pokémon ex to heal.");
+      }
+      break;
+    }
+    case "switchOwnDrawUntil": {
+      const target = choice.targetUid ?? p.bench[0]?.uid;
+      if (target && p.active && target !== p.active.uid) {
+        switchActive(g, pi, target);
+        log(g, `${p.name} switched to ${p.active ? nameOf(p.active) : ""}.`);
+        if (p.hand.length < e.n) drawCards(g, pi, e.n - p.hand.length);
+      } else {
+        log(g, "Surfer had no Benched Pokémon to switch with.");
+      }
+      break;
+    }
   }
   p.discard.push(card);
   cureConfusionCheck(g, pi);
@@ -913,6 +997,7 @@ const STAGE2_FROM_BASIC: Record<string, string> = {
   "Mega Charizard X ex": "Charmander", "Mega Venusaur ex": "Bulbasaur",
   "Pidgeot ex": "Pidgey", "Mega Gengar ex": "Gastly",
   "Greninja ex": "Froakie", "Mega Greninja ex": "Froakie", "Dragapult ex": "Dreepy",
+  "Mega Feraligatr ex": "Totodile",
 };
 function evolvesInto(stage2: CardDef, basicName: string): boolean {
   return STAGE2_FROM_BASIC[stage2.name] === basicName;
@@ -950,7 +1035,16 @@ export function abilityUsable(g: Game, pi: number, ip: InPlay): boolean {
   if (ab.oncePerName && g.usedAbilityNames[pi]?.includes(ab.name)) return false;
   const p = g.players[pi] as PlayerState;
   const opp = g.players[1 - pi] as PlayerState;
+  // Damp: Abilities that require self-KO can't be used while any Damp
+  // Pokémon is in play. No such Ability exists in the pool yet, so the
+  // gate is live but currently matches nothing.
+  const selfKoKinds: string[] = [];
+  if (selfKoKinds.includes(ab.effect.kind) &&
+      (hasAbilityKind(p, "damp") || hasAbilityKind(opp, "damp"))) return false;
   switch (ab.effect.kind) {
+    case "washOut":
+      return !!p.active && p.bench.some((b) =>
+        b.energy.some((e) => providedTypes(e).includes("Water")));
     case "lunarCycle":
       return allInPlay(p).some((x) => nameOf(x) === "Solrock") &&
         p.hand.some((c) => isBasicEnergyOf(c, "Fighting")) && p.deck.length > 0;
@@ -1008,6 +1102,19 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
   if (ab.oncePerName) g.usedAbilityNames[pi]?.push(ab.name);
   log(g, `${p.name} used ${nameOf(ip)}'s ${ab.name}.`);
   switch (ab.effect.kind) {
+    case "washOut": {
+      const sources = p.bench.filter((b) => b.energy.some((e) => providedTypes(e).includes("Water")));
+      const source = sources.find((b) => b.uid === choice.targetUid) ?? sources[0];
+      if (source && p.active) {
+        const ei = source.energy.findIndex((e) => providedTypes(e).includes("Water"));
+        const [energy] = source.energy.splice(ei, 1);
+        if (energy) {
+          p.active.energy.push(energy);
+          log(g, `Wash Out moved a Water Energy from ${nameOf(source)} to ${nameOf(p.active)}.`);
+        }
+      }
+      break;
+    }
     case "lunarCycle": {
       const idx = p.hand.findIndex((c) => isBasicEnergyOf(c, "Fighting"));
       const [dc] = p.hand.splice(idx, 1);
@@ -1231,7 +1338,9 @@ export function attackUsable(g: Game, pi: number, attack: Attack): { ok: boolean
   if (g.turnCount <= p.active.cooldownUntilTurn &&
       (p.active.cooldownAttack === "*" || p.active.cooldownAttack === attack.name))
     return { ok: false, reason: "Can't use it this turn" };
-  if (!canPay(p.active.energy, attack.cost)) return { ok: false, reason: "Not enough Energy" };
+  const cost = attack.reducedCostIfDamaged && p.active.damage > 0
+    ? attack.reducedCostIfDamaged : attack.cost;
+  if (!canPay(p.active.energy, cost)) return { ok: false, reason: "Not enough Energy" };
   return { ok: true, reason: "" };
 }
 
@@ -1280,6 +1389,34 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
       case "requiresAllyBench":
         if (!p.bench.some((x) => nameOf(x) === e.name)) return 0;
         break;
+      case "bonusIfDamaged": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        if (e.who === "self" ? p.active.damage > 0 : (oppActive?.damage ?? 0) > 0) dmg += e.n;
+        break;
+      }
+      case "scalePerOpponentHand":
+        dmg += e.per * (g.players[1 - pi] as PlayerState).hand.length;
+        break;
+      case "millTopForDamage": {
+        // Expected value: share of Basic Energy of that type in deck.
+        const inDeck = p.deck.filter((c) => isBasicEnergyOf(c, e.energy)).length;
+        const expected = p.deck.length > 0 ? Math.min(e.mill, p.deck.length) * (inDeck / p.deck.length) : 0;
+        dmg += Math.round(e.per * expected);
+        break;
+      }
+      case "bonusPerSelfEnergy":
+      case "scalePerSelfEnergy":
+        dmg += e.per * p.active.energy.filter((en) => providedTypes(en).includes(e.energy)).length;
+        break;
+      case "riptide":
+        dmg += e.per * p.discard.filter((c) => isBasicEnergyOf(c, e.energy)).length;
+        break;
+      case "bonusIfEnergyInPlayAtLeast": {
+        const count = allInPlay(p).reduce((sum, x) =>
+          sum + x.energy.filter((en) => providedTypes(en).includes(e.energy)).length, 0);
+        if (count >= e.count) dmg += e.bonus;
+        break;
+      }
       default: break;
     }
   }
@@ -1300,6 +1437,17 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
   if (!attack || !attackUsable(g, pi, attack).ok) return g0;
 
   log(g, `${p.name}'s ${nameOf(attacker)} used ${attack.name}!`);
+
+  if (g.turnCount <= attacker.inkLockUntilTurn) {
+    const f1 = coin(); const f2 = coin();
+    log(g, `Jet of Ink: coin flips ${f1 ? "heads" : "tails"}, ${f2 ? "heads" : "tails"}.`);
+    if (!f1 || !f2) {
+      log(g, "The attack doesn't happen!");
+      endTurnFlow(g);
+      return g;
+    }
+    log(g, "Both heads — the attack goes through.");
+  }
 
   if (attacker.statuses.includes("Confused")) {
     if (!coin()) {
@@ -1425,6 +1573,65 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
         }
         break;
       }
+      case "bonusIfDamaged": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        const armed = e.who === "self" ? attacker.damage > 0 : (oppActive?.damage ?? 0) > 0;
+        if (armed) {
+          damage += e.n;
+          log(g, `${e.who === "self" ? nameOf(attacker) : oppActive ? nameOf(oppActive) : ""} already has damage counters — ${attack.name} does ${e.n} more damage (${damage} total before Weakness/Resistance).`);
+        }
+        break;
+      }
+      case "scalePerOpponentHand": {
+        const n = (g.players[1 - pi] as PlayerState).hand.length;
+        damage += e.per * n;
+        log(g, `${n} card(s) in opponent's hand → ${damage} damage.`);
+        break;
+      }
+      case "millTopForDamage": {
+        const milled = p.deck.splice(0, Math.min(e.mill, p.deck.length));
+        const hits = milled.filter((c) => isBasicEnergyOf(c, e.energy)).length;
+        p.discard.push(...milled);
+        damage += e.per * hits;
+        log(g, `Discarded the top ${milled.length} cards — ${hits} Basic ${e.energy} Energy → ${damage} damage.`);
+        break;
+      }
+      case "bonusPerSelfEnergy":
+      case "scalePerSelfEnergy": {
+        const count = attacker.energy.filter((en) => providedTypes(en).includes(e.energy)).length;
+        damage += e.per * count;
+        log(g, `${count} ${e.energy} Energy on ${nameOf(attacker)} → ${damage} damage.`);
+        break;
+      }
+      case "riptide": {
+        const inDiscard = p.discard.filter((c) => isBasicEnergyOf(c, e.energy));
+        damage += e.per * inDiscard.length;
+        p.discard = p.discard.filter((c) => !inDiscard.some((x) => x.uid === c.uid));
+        p.deck = shuffle([...p.deck, ...inDiscard]);
+        log(g, `${inDiscard.length} Basic ${e.energy} Energy in discard → ${damage} damage; shuffled them into the deck.`);
+        break;
+      }
+      case "bonusIfEnergyInPlayAtLeast": {
+        const count = allInPlay(p).reduce((sum, x) =>
+          sum + x.energy.filter((en) => providedTypes(en).includes(e.energy)).length, 0);
+        if (count >= e.count) {
+          damage += e.bonus;
+          log(g, `${count} ${e.energy} Energy in play — ${attack.name} does ${e.bonus} more damage (${damage} total before Weakness/Resistance).`);
+        }
+        break;
+      }
+      case "preventNextTurnIfKO":
+        // Resolved after damage: if the Defending Pokémon was KO'd by
+        // this attack, shield the attacker through opponent's turn.
+        deferred.push(() => {
+          const oppActive = (g.players[1 - pi] as PlayerState).active;
+          if (oppActive && oppActive.damage >= maxHp(oppActive)) {
+            attacker.shield = 999;
+            attacker.shieldUntilTurn = g.turnCount + 1;
+            log(g, `Knock Out! ${nameOf(attacker)} will prevent damage and effects next turn.`);
+          }
+        });
+        break;
       default:
         deferred.push(() => applyAttackEffect(g, pi, attacker, attack, e, choice));
         break;
@@ -1715,6 +1922,21 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
       }
       break;
     }
+    case "coinDiscardOpponentEnergy":
+      if (coin()) {
+        log(g, "Coin flip: heads!");
+        if (opp.active && opp.active.energy.length > 0) {
+          const [discarded] = opp.active.energy.splice(opp.active.energy.length - 1, 1);
+          if (discarded) { opp.discard.push(discarded); log(g, `${nameOf(opp.active)} lost an Energy.`); }
+        }
+      } else log(g, "Coin flip: tails.");
+      break;
+    case "attackLockCoin":
+      if (opp.active) {
+        opp.active.inkLockUntilTurn = g.turnCount + 1;
+        log(g, `${nameOf(opp.active)} is inked — it must flip 2 heads to attack next turn.`);
+      }
+      break;
     case "cantRetreatNextTurn":
       if (opp.active) {
         opp.active.cantRetreatUntilTurn = g.turnCount + 1;
@@ -1888,6 +2110,18 @@ function aiChoiceForTrainer(g: Game, pi: number, def: CardDef): Choice {
       const t = rareCandyTargets(g, pi)[0];
       return t ? { targetUid: t.basic.uid, secondaryUid: t.stage2.uid } : {};
     }
+    case "wallysCompassion": {
+      const target = allInPlay(p).filter((x) => defOf(x).prize === 3)
+        .sort((a, b) => b.damage - a.damage)[0];
+      return { targetUid: target?.uid };
+    }
+    case "switchOwnDrawUntil": {
+      const target = [...p.bench].sort((a, b) =>
+        (defOf(b).prize - defOf(a).prize) || (b.energy.length - a.energy.length))[0];
+      return { targetUid: target?.uid };
+    }
+    case "greatHaulNet":
+      return {}; // engine auto-picks best Water Pokémon + Energy
     default:
       return {};
   }
@@ -1933,6 +2167,16 @@ function aiWantsTrainer(g: Game, pi: number, def: CardDef): boolean {
         !p.hand.some((c) => cardDef(c.cardId).category === "Energy");
     case "searchEnergy":
       return !p.hand.some((c) => cardDef(c.cardId).category === "Energy") && p.hand.length > 2;
+    case "greatHaulNet":
+      return p.discard.some((c) =>
+        (cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).type === "Water" && cardDef(c.cardId).prize >= 2) ||
+        isBasicEnergyOf(c, "Water")) && p.deck.length <= 25;
+    case "wallysCompassion":
+      return allInPlay(p).some((x) => defOf(x).prize === 3 && x.damage >= 150);
+    case "switchOwnDrawUntil":
+      return !!p.active && p.bench.length > 0 && p.hand.length <= 3 &&
+        (p.active.statuses.includes("Asleep") || p.active.statuses.includes("Paralyzed") ||
+          remainingHp(p.active) <= 60);
     default: return false;
   }
 }
@@ -1984,6 +2228,13 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay): Choice | null {
       const best = targets[0];
       if (!best) return null;
       return { targetUid: best.uid, secondaryUid: best.uid };
+    }
+    case "washOut": {
+      // Only feed the Active while it still needs Energy (terminates).
+      const active = p.active;
+      if (!active || needsEnergy(active) === 0) return null;
+      const source = p.bench.find((b) => b.energy.some((e) => providedTypes(e).includes("Water")));
+      return source ? { targetUid: source.uid } : null;
     }
     case "solarTransfer": {
       // Only move Grass toward the Active if it still needs Energy — this
