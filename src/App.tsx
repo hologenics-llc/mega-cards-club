@@ -1769,7 +1769,7 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
             {info.position}
           </span>
           {d.prize >= 2 && (
-            <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#ffd60a", border: "2px solid #1b2340" }}>
+            <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#ffd60a", color: "#1b2340", border: "2px solid #1b2340" }}>
               {d.prize} Prizes
             </span>
           )}
@@ -1793,7 +1793,7 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
               <span key={st} className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#9d0208", color: "#fff" }}>{st}</span>
             ))}
             {ip.tool && (
-              <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#e8e3d3", border: "2px solid #1b2340" }}>
+              <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#e8e3d3", color: "#1b2340", border: "2px solid #1b2340" }}>
                 <PixelIcon kind="gear" size={12} /> {cardDef(ip.tool.cardId).name}
               </span>
             )}

@@ -588,11 +588,11 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
                 </div>
                 <div className="mt-0.5">
                   {entry ? (
-                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#b7e4c7" }}>
+                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#b7e4c7", color: "#1b2340" }}>
                       ✓ Your art{entry.sharedWith > 1 ? ` · shared by ${entry.sharedWith} printings` : " · this printing only"}
                     </span>
                   ) : hasDefaultArt(c.id) ? (
-                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Mega Hyper Rare" ? "#ffe873" : "#cfe8f7" }}>
+                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Mega Hyper Rare" ? "#ffe873" : "#cfe8f7", color: "#1b2340" }}>
                       {c.rarity === "Mega Hyper Rare" ? "Built-in gold/rainbow chase art" : "Built-in generated art"}
                     </span>
                   ) : (

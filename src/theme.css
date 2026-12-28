@@ -42,6 +42,34 @@
   --space-accent: var(--accent);
 }
 
+/* iOS dark-mode hardening (Rusty, iPhone): WebKit inherits
+   -webkit-text-fill-color, so the ink fill set on .gbc-box for
+   dialogue was painting over white badge text inside it (selection
+   menu position badge = solid navy rectangle, text invisible).
+   Every element's fill now follows its own color, and forced-color
+   adjustment is off game-wide: dark badges keep light text, light
+   plates keep ink text, on every surface. */
+*, *::before, *::after {
+  -webkit-text-fill-color: currentColor;
+  forced-color-adjust: none;
+}
+input::placeholder, textarea::placeholder {
+  color: #6b6b82;
+  -webkit-text-fill-color: #6b6b82;
+  opacity: 1;
+}
+/* Shared badge/chip: explicit bg+color pairs are set inline at use
+   sites; this guarantees fill/adjust behavior for future badges. */
+.gbc-badge {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 900;
+  -webkit-text-fill-color: currentColor;
+  forced-color-adjust: none;
+}
+
 body {
   background:
     radial-gradient(rgba(255,255,255,.16) 1.2px, transparent 1.8px) 0 0 / 14px 14px,
