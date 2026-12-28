@@ -1,4 +1,4 @@
-// Built-in default artwork, standalone edition: the 162 original
+// Built-in default artwork, standalone edition: the 208 original
 // illustrations live in the public Supabase `card-art` bucket
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the
@@ -45,6 +45,15 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold",
   // Starters v2 — art under v3/ paths (see ART_V3_IDS in supabase.ts).
   "mega-charizard-y-ex", "mega-charizard-y-ex-gold", "squirtle", "wartortle", "blastoise",
+  // Stillfist Sanctuary (City 2) — art under v4/ paths (see ART_V4_IDS).
+  "abra", "kadabra", "alakazam", "oranguru", "misdreavus", "mismagius-ex",
+  "mega-diancie-ex", "clefairy", "mega-clefable-ex", "espurr", "meowstic", "spoink",
+  "grumpig", "jynx", "bramblin", "brambleghast", "nacli", "naclstack",
+  "garganacl", "rolycoly", "carkol", "coalossal", "hitmonlee", "hitmonchan",
+  "hitmontop", "tyrogue", "meditite", "medicham", "gligar", "gliscor",
+  "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
+  "meditation-bell", "masters-lesson", "focus-sash", "zen-garden", "mismagius-ex-gold", "mega-diancie-ex-gold",
+  "mega-clefable-ex-gold", "regirock-ex-gold", "mega-hawlucha-ex-gold", "mega-zygarde-ex-gold",
 ]);
 
 export function hasDefaultArt(cardId: string): boolean {

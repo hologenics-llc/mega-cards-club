@@ -12,7 +12,8 @@
 // a determined player can edit their own save. Acceptable for a
 // single-player fan game; multiplayer will need a referee.
 
-import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollPackServer } from "./game/card-economy";
+import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollPackServer, rollStillfistPackServer } from "./game/card-economy";
+import { CARDS } from "./game/cards";
 import { currentCloudSession } from "./supabase";
 
 // Save epoch: bump when a release must reset progress. A stored or
@@ -35,6 +36,12 @@ export interface Save {
   harbor2Wins: number;
   harborMasterWins: number;
   harborMedal: boolean;
+  stillfistWins: Record<string, number>;
+  stillfistMedal: boolean;
+  stillfistPosX: number;
+  stillfistPosY: number;
+  stillfistFacing: string;
+  unopenedStillfistPacks: number;
   city: string;
   harborPosX: number;
   harborPosY: number;
@@ -152,7 +159,19 @@ export function normalizeSave(raw: unknown): Save | null {
     harbor2Wins: num(s.harbor2Wins),
     harborMasterWins: num(s.harborMasterWins),
     harborMedal: bool(s.harborMedal),
-    city: str(s.city) === "harbor" ? "harbor" : "town",
+    stillfistWins: (() => {
+      const out: Record<string, number> = {};
+      if (s.stillfistWins && typeof s.stillfistWins === "object") {
+        for (const [k, v] of Object.entries(s.stillfistWins as Record<string, unknown>)) out[k] = num(v);
+      }
+      return out;
+    })(),
+    stillfistMedal: bool(s.stillfistMedal),
+    stillfistPosX: num(s.stillfistPosX, 14),
+    stillfistPosY: num(s.stillfistPosY, 17),
+    stillfistFacing: ["up", "down", "left", "right"].includes(str(s.stillfistFacing)) ? str(s.stillfistFacing) : "up",
+    unopenedStillfistPacks: num(s.unopenedStillfistPacks),
+    city: str(s.city) === "harbor" ? "harbor" : str(s.city) === "stillfist" ? "stillfist" : "town",
     harborPosX: num(s.harborPosX, 14),
     harborPosY: num(s.harborPosY, 12),
     harborFacing: ["up", "down", "left", "right"].includes(str(s.harborFacing)) ? str(s.harborFacing) : "down",
@@ -228,11 +247,23 @@ function requireSave(): Save {
 
 // ---- Story / economy constants (mirrored from the server build) ----
 const STORY_RESET_FLAG = "storyResetV2";
-const REWARD_COINS: Record<string, number> = { milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60 };
+const REWARD_COINS: Record<string, number> = {
+  milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
+  stillfistWren: 25, stillfistPell: 30, stillfistBram: 25, stillfistAya: 30,
+  stillfistSerene: 70, stillfistKaito: 70,
+};
 const REWARD_FLAG: Record<string, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
   harbor1: "rewardHarbor1Until", harbor2: "rewardHarbor2Until", harborMaster: "rewardHarborMasterUntil",
+  stillfistWren: "rewardStillfistWrenUntil", stillfistPell: "rewardStillfistPellUntil",
+  stillfistBram: "rewardStillfistBramUntil", stillfistAya: "rewardStillfistAyaUntil",
+  stillfistSerene: "rewardStillfistSereneUntil", stillfistKaito: "rewardStillfistKaitoUntil",
 };
+export type OpponentId =
+  | "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster"
+  | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya"
+  | "stillfistSerene" | "stillfistKaito";
+const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
 const REWARD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 function hashResultId(resultId: string): number {
@@ -262,6 +293,7 @@ function storyStartSave(
     harbor2Wins: 0,
     harborMasterWins: 0,
     harborMedal: false,
+    stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0,
     city: "town",
     harborPosX: 14,
     harborPosY: 12,
@@ -457,7 +489,7 @@ export const localApi = {
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -518,7 +550,7 @@ export const localApi = {
   },
 
   async recordResult(args: {
-    opponent: "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster";
+    opponent: OpponentId;
     won: boolean;
     resultId?: string;
   }): Promise<{
@@ -555,9 +587,17 @@ export const localApi = {
       flags.lastRewardCoins = coinsGranted;
       flags.lastRewardUntil = flags[flagKey] ?? 0;
     }
+    const stillfistWins = { ...current.stillfistWins };
+    if (args.won && isStillfistOpponent(args.opponent)) {
+      stillfistWins[args.opponent] = (stillfistWins[args.opponent] ?? 0) + 1;
+    }
     const save = storeSave({
       ...current,
       flags,
+      stillfistWins,
+      // Open Palm Medal: BOTH duo masters must fall.
+      stillfistMedal: current.stillfistMedal ||
+        ((stillfistWins.stillfistSerene ?? 0) > 0 && (stillfistWins.stillfistKaito ?? 0) > 0),
       memberWins: current.memberWins + (args.won && args.opponent === "member" ? 1 : 0),
       masterWins: current.masterWins + (args.won && args.opponent === "master" ? 1 : 0),
       harborMemberWins: current.harborMemberWins + (args.won && (args.opponent === "harbor1" || args.opponent === "harbor2") ? 1 : 0),
@@ -568,7 +608,9 @@ export const localApi = {
       totalWins: current.totalWins + (args.won ? 1 : 0),
       medal: current.medal || (args.won && args.opponent === "master"),
       currency: current.currency + coinsGranted,
-      unopenedPacks: current.unopenedPacks + (paysOut ? 1 : 0),
+      // Stillfist duels pay in Stillfist Packs; island duels in regular packs.
+      unopenedPacks: current.unopenedPacks + (paysOut && !isStillfistOpponent(args.opponent) ? 1 : 0),
+      unopenedStillfistPacks: current.unopenedStillfistPacks + (paysOut && isStillfistOpponent(args.opponent) ? 1 : 0),
     });
     return {
       save,
@@ -633,6 +675,8 @@ export const localApi = {
       const y = Math.min(200, Math.max(0, Math.trunc(args.posY)));
       if ((args.city ?? current.city) === "harbor") {
         storeSave({ ...current, harborPosX: x, harborPosY: y, harborFacing: args.facing });
+      } else if ((args.city ?? current.city) === "stillfist") {
+        storeSave({ ...current, stillfistPosX: x, stillfistPosY: y, stillfistFacing: args.facing });
       } else {
         storeSave({ ...current, posX: x, posY: y, facing: args.facing });
       }
@@ -643,21 +687,124 @@ export const localApi = {
   // Card Club Town and Tidehaven are districts of one city now:
   // moving between them is on foot and free both ways, no medal
   // gate. (The gated ferry below is for sailing beyond them.)
-  async travelToCity(args: { city: "town" | "harbor" }): Promise<{ save: Save }> {
+  async travelToCity(args: { city: "town" | "harbor" | "stillfist" }): Promise<{ save: Save }> {
     const current = requireSave();
     return { save: storeSave({ ...current, city: args.city }) };
   },
 
-  // Ferry departure beyond Tidehaven — placeholder plug-in for
-  // future cities. The captain only sails for a player holding BOTH
-  // club medals (Verdant + Tidal); the gate dialogue lives in the
-  // Overworld, this is the authoritative check behind it.
-  async ferryDeparture(_args?: Record<string, never>): Promise<{ ready: true }> {
+  // Ferry departure beyond Tidehaven to Stillfist Sanctuary (City 2).
+  // The captain only sails for a player holding BOTH island medals
+  // (Verdant + Tidal); the gate dialogue lives in the Overworld, this
+  // is the authoritative check behind it. Arrival: Stillfist dock.
+  async ferryDeparture(_args?: Record<string, never>): Promise<{ save: Save; ready: true }> {
     const current = requireSave();
     if (!current.medal || !current.harborMedal) {
       throw new Error("The ferry captain shakes her head: \"Both club medals before we sail beyond Tidehaven, friend.\"");
     }
-    return { ready: true };
+    return {
+      save: storeSave({ ...current, city: "stillfist", stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up" }),
+      ready: true,
+    };
+  },
+
+  // Return ferry Stillfist → Tidehaven pier. Always free.
+  async returnFerry(_args?: Record<string, never>): Promise<{ save: Save }> {
+    const current = requireSave();
+    return {
+      save: storeSave({ ...current, city: "harbor", harborPosX: 14, harborPosY: 16, harborFacing: "up" }),
+    };
+  },
+
+  // ---- Stillfist quests + secret ----
+  // Quest state lives in flags: quest<Name> 0=not taken 1=active
+  // 2=claimed; questTetsuProgress counts no-retreat wins (0-3).
+  async acceptQuest(args: { quest: "main" | "tetsu" | "noa" }): Promise<{ save: Save; accepted: boolean }> {
+    const current = requireSave();
+    const key = args.quest === "main" ? "questMain" : args.quest === "tetsu" ? "questTetsu" : "questNoa";
+    if ((current.flags[key] ?? 0) !== 0) return { save: current, accepted: false };
+    return { save: storeSave({ ...current, flags: { ...current.flags, [key]: 1 } }), accepted: true };
+  },
+
+  async claimQuest(args: {
+    quest: "main" | "tetsu" | "noa";
+    choice?: "gardevoir-ex" | "mega-lucario-ex";
+  }): Promise<{ save: Save; claimed: boolean; rewardText: string }> {
+    const current = requireSave();
+    const key = args.quest === "main" ? "questMain" : args.quest === "tetsu" ? "questTetsu" : "questNoa";
+    if ((current.flags[key] ?? 0) !== 1) return { save: current, claimed: false, rewardText: "" };
+    const collection = { ...current.collection };
+    const grant = (cardId: string, n: number) => { collection[cardId] = (collection[cardId] ?? 0) + n; };
+    let currency = current.currency;
+    let rewardText = "";
+    if (args.quest === "main") {
+      const serene = (current.stillfistWins.stillfistSerene ?? 0) > 0;
+      const kaito = (current.stillfistWins.stillfistKaito ?? 0) > 0;
+      if (!serene || !kaito) return { save: current, claimed: false, rewardText: "" };
+      const pick = args.choice === "mega-lucario-ex" ? "mega-lucario-ex" : "gardevoir-ex";
+      grant(pick, 1);
+      rewardText = pick === "gardevoir-ex" ? "Gardevoir ex" : "Mega Lucario ex";
+    } else if (args.quest === "tetsu") {
+      if ((current.flags.questTetsuProgress ?? 0) < 3) return { save: current, claimed: false, rewardText: "" };
+      grant("focus-sash", 2);
+      rewardText = "Focus Sash ×2";
+    } else {
+      const psychicOwned = CARDS.filter((c) => c.type === "Psychic" && (current.collection[c.id] ?? 0) > 0).length;
+      if (psychicOwned < 10) return { save: current, claimed: false, rewardText: "" };
+      grant("meditation-bell", 2);
+      currency += 50;
+      rewardText = "Meditation Bell ×2 + 50 Club Coins";
+    }
+    return {
+      save: storeSave({
+        ...current, collection, currency,
+        flags: { ...current.flags, [key]: 2 },
+      }),
+      claimed: true,
+      rewardText,
+    };
+  },
+
+  // Old Monk Tetsu: a duel won without retreating. resultId makes it
+  // idempotent against the pending-result retry path.
+  async recordNoRetreatWin(args: { resultId: string }): Promise<{ save: Save; progress: number }> {
+    const current = requireSave();
+    const progress = current.flags.questTetsuProgress ?? 0;
+    if ((current.flags.questTetsu ?? 0) !== 1 || progress >= 3) return { save: current, progress };
+    const hash = hashResultId(args.resultId);
+    if (current.flags.questTetsuLastHash === hash) return { save: current, progress };
+    const next = Math.min(3, progress + 1);
+    return {
+      save: storeSave({
+        ...current,
+        flags: { ...current.flags, questTetsuProgress: next, questTetsuLastHash: hash },
+      }),
+      progress: next,
+    };
+  },
+
+  // Hidden secret: touch the 4 stance stones around the pond in order.
+  async touchStanceStone(args: { stone: number }): Promise<{ save: Save; progress: number; solved: boolean }> {
+    const current = requireSave();
+    if (current.flags.secretStonesDone) return { save: current, progress: 4, solved: false };
+    const progress = current.flags.secretStones ?? 0;
+    const next = args.stone === progress + 1 ? progress + 1 : args.stone === 1 ? 1 : 0;
+    if (next >= 4) {
+      const collection = { ...current.collection };
+      collection.meditite = (collection.meditite ?? 0) + 1;
+      return {
+        save: storeSave({
+          ...current, collection,
+          flags: { ...current.flags, secretStones: 4, secretStonesDone: 1 },
+        }),
+        progress: 4,
+        solved: true,
+      };
+    }
+    return {
+      save: storeSave({ ...current, flags: { ...current.flags, secretStones: next } }),
+      progress: next,
+      solved: false,
+    };
   },
 
   async claimGift(_args: Record<string, never>): Promise<{ save: Save; claimed: boolean }> {
@@ -673,33 +820,37 @@ export const localApi = {
     };
   },
 
-  async buyPack(_args: Record<string, never>): Promise<{ save: Save }> {
+  async buyPack(args: { packType?: "regular" | "stillfist" } = {}): Promise<{ save: Save }> {
     const current = requireSave();
     if (current.currency < PACK_PRICE) {
       throw new Error(`A booster pack costs ${PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
     }
+    const stillfist = args.packType === "stillfist";
     return {
       save: storeSave({
         ...current,
         currency: current.currency - PACK_PRICE,
-        unopenedPacks: current.unopenedPacks + 1,
+        unopenedPacks: current.unopenedPacks + (stillfist ? 0 : 1),
+        unopenedStillfistPacks: current.unopenedStillfistPacks + (stillfist ? 1 : 0),
       }),
     };
   },
 
-  async openPack(_args: Record<string, never>): Promise<{ save: Save; cards: string[] }> {
+  async openPack(args: { packType?: "regular" | "stillfist" } = {}): Promise<{ save: Save; cards: string[] }> {
     const current = requireSave();
-    if (current.unopenedPacks < 1) {
+    const stillfist = args.packType === "stillfist";
+    if ((stillfist ? current.unopenedStillfistPacks : current.unopenedPacks) < 1) {
       throw new Error("No unopened booster packs — win a duel or buy one for 60 Club Coins.");
     }
-    const cards = rollPackServer();
+    const cards = stillfist ? rollStillfistPackServer() : rollPackServer();
     const collection = { ...current.collection };
     for (const cardId of cards) collection[cardId] = (collection[cardId] ?? 0) + 1;
     return {
       save: storeSave({
         ...current,
         collection,
-        unopenedPacks: current.unopenedPacks - 1,
+        unopenedPacks: current.unopenedPacks - (stillfist ? 0 : 1),
+        unopenedStillfistPacks: current.unopenedStillfistPacks - (stillfist ? 1 : 0),
         packsOpened: current.packsOpened + 1,
       }),
       cards,
@@ -756,7 +907,9 @@ export const localApi = {
         incoming.memberWins < existing.memberWins ||
         incoming.masterWins < existing.masterWins ||
         incoming.harborMemberWins < existing.harborMemberWins ||
-        incoming.harborMasterWins < existing.harborMasterWins
+        incoming.harborMasterWins < existing.harborMasterWins ||
+        Object.values(incoming.stillfistWins).reduce((a, b) => a + b, 0) <
+          Object.values(existing.stillfistWins).reduce((a, b) => a + b, 0)
       ) {
         throw new Error(
           "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",

@@ -19,6 +19,7 @@ export interface InPlay {
   cantRetreatUntilTurn: number;
   inkLockUntilTurn: number; // Jet of Ink: must flip 2 heads to attack
   reloadUsedTurn: number; // Fall Back to Reload once-per-turn gate
+  punchBonusUntilTurn: number; // Hitmonchan Excited Punch: +60 if used again by this turn
 }
 export interface PlayerState {
   name: string;
@@ -49,6 +50,7 @@ export interface Game {
   usedAbilityNames: [string[], string[]]; // once-per-name Abilities used this turn, per player
   kosThisTurn: [boolean, boolean]; // Pokémon each player lost to a KO this turn
   kosLastTurn: [boolean, boolean]; // ...during the previous turn (Flip the Script)
+  retreatedThisGame: [boolean, boolean]; // quest tracking (Old Monk Tetsu)
 }
 export interface Choice {
   targetUid?: string;
@@ -124,7 +126,7 @@ export function createGame(
     players, turn: 0, turnCount: 1, firstPlayer: 0, phase: "setup",
     promoteQueue: [], afterPromote: "main", stadium: null, winner: null,
     winReason: "", lastPrizeTaken: null, log: [], coinFlip: "", aiSkill,
-    usedAbilityNames: [[], []], kosThisTurn: [false, false], kosLastTurn: [false, false],
+    usedAbilityNames: [[], []], kosThisTurn: [false, false], kosLastTurn: [false, false], retreatedThisGame: [false, false],
   };
   const mulligans = [0, 0];
   players.forEach((p, i) => {
@@ -156,7 +158,7 @@ function toInPlay(c: Inst, turn: number): InPlay {
     uid: c.uid, stack: [c], energy: [], tool: null, damage: 0, statuses: [],
     statusTurn: {}, playedTurn: turn, evolvedTurn: 0, abilityUsedTurn: 0,
     cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0,
-    cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0,
+    cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0, punchBonusUntilTurn: 0,
   };
 }
 
@@ -284,6 +286,29 @@ export interface KoCause {
 // them); Electrical Grounding can rescue a Lightning Energy; queue
 // promotions. Returns true if any KO.
 function checkKOs(g: Game, cause: KoCause = {}): boolean {
+  // KO prevention from attack damage: Focus Sash (discard it, survive
+  // at 10 HP) and Mega Hawlucha ex's Tenacious Body (coin flip).
+  if (cause.byAttackFrom !== undefined) {
+    for (let pi = 0; pi < 2; pi++) {
+      const p = g.players[pi] as PlayerState;
+      for (const ip of allInPlay(p)) {
+        if (ip.damage < maxHp(ip) || maxHp(ip) <= 10) continue;
+        if (ip.tool && cardDef(ip.tool.cardId).toolEffect?.focusSash) {
+          p.discard.push(ip.tool);
+          ip.tool = null;
+          ip.damage = maxHp(ip) - 10;
+          log(g, `${nameOf(ip)}'s Focus Sash kept it in the fight with 10 HP left!`);
+        } else if (defOf(ip).ability?.effect.kind === "tenaciousBody") {
+          if (coin()) {
+            ip.damage = maxHp(ip) - 10;
+            log(g, `Coin flip: heads! ${nameOf(ip)}'s Tenacious Body kept it standing with 10 HP left!`);
+          } else {
+            log(g, `Coin flip: tails — ${nameOf(ip)}'s Tenacious Body couldn't save it.`);
+          }
+        }
+      }
+    }
+  }
   let any = false;
   for (let pi = 0; pi < 2; pi++) {
     const p = g.players[pi] as PlayerState;
@@ -319,6 +344,14 @@ function checkKOs(g: Game, cause: KoCause = {}): boolean {
       ) {
         prizes = Math.max(0, prizes - 1);
         log(g, `Mega Gengar ex's Shadowy Concealment: ${g.players[opp]?.name} takes 1 fewer Prize card!`);
+      }
+      // Sandy Flapping (Flygon): KO'd while Active by attack damage →
+      // discard the top 2 cards of the attacker's deck.
+      if (cause.byAttackFrom === opp && p.active?.uid === victim.uid &&
+          vDef.ability?.effect.kind === "sandyFlapping") {
+        const milled = (g.players[opp] as PlayerState).deck.splice(0, 2);
+        (g.players[opp] as PlayerState).discard.push(...milled);
+        if (milled.length > 0) log(g, `${vDef.name}'s Sandy Flapping discarded the top ${milled.length} card(s) of ${g.players[opp]?.name}'s deck!`);
       }
       discardInPlay(g, pi, victim);
       if (p.active?.uid === victim.uid) p.active = null;
@@ -387,6 +420,10 @@ export function retreatCostOf(g: Game, pi: number, p: InPlay): number {
   if (hasAbilityKind(owner, "freeRetreatBasics") && d.sub === "Basic") cost = 0;
   if (d.ability?.effect.kind === "agile" && p.energy.length === 0) cost = 0;
   if (d.ability?.effect.kind === "vamoose" && p.damage > 0) cost = 0;
+  const stadium = g.stadium ? cardDef(g.stadium.inst.cardId).stadiumEffect : undefined;
+  if (stadium?.kind === "retreatReductionTypes" && d.type && stadium.types?.includes(d.type)) {
+    cost -= stadium.n ?? 1;
+  }
   return Math.max(0, cost);
 }
 function retreatAbilityNote(g: Game, pi: number, p: InPlay): string {
@@ -432,7 +469,7 @@ function cureConfusionCheck(g: Game, pi: number) {
 }
 
 // ---------- Damage (with passive Ability prevention) ----------
-function damageActive(g: Game, attackerPi: number, rawDamage: number, attackType: EnergyType | undefined, attacker: InPlay, ignoreWeakResist = false, ignoreEffects = false) {
+function damageActive(g: Game, attackerPi: number, rawDamage: number, attackType: EnergyType | undefined, attacker: InPlay, ignoreWeakResist = false, ignoreEffects = false, ignoreResistance = false) {
   const defPi = 1 - attackerPi;
   const target = (g.players[defPi] as PlayerState).active;
   if (!target || rawDamage <= 0) return;
@@ -443,13 +480,21 @@ function damageActive(g: Game, attackerPi: number, rawDamage: number, attackType
   }
   let dmg = rawDamage;
   if (!ignoreWeakResist && attackType && td.weakness === attackType) { dmg *= 2; log(g, `Weakness! Damage doubled to ${dmg}.`); }
-  if (!ignoreWeakResist && attackType && td.resistance === attackType) { dmg = Math.max(0, dmg - 30); log(g, `Resistance reduced damage to ${dmg}.`); }
+  if (!ignoreWeakResist && !ignoreResistance && attackType && td.resistance === attackType) { dmg = Math.max(0, dmg - 30); log(g, `Resistance reduced damage to ${dmg}.`); }
   if (!ignoreEffects && target.shield > 0 && g.turnCount <= target.shieldUntilTurn) {
     dmg = Math.max(0, dmg - target.shield);
     log(g, `${nameOf(target)}'s protection reduced damage to ${dmg}.`);
   }
+  if (!ignoreEffects && td.ability?.effect.kind === "diamondCoat") {
+    dmg = Math.max(0, dmg - td.ability.effect.n);
+    log(g, `${nameOf(target)}'s Diamond Coat reduced damage to ${dmg}.`);
+  }
   target.damage += dmg;
   log(g, `${nameOf(target)} took ${dmg} damage (${remainingHp(target)}/${maxHp(target)} HP left).`);
+  if (dmg > 0 && td.ability?.effect.kind === "counterattack") {
+    attacker.damage += td.ability.effect.counters * 10;
+    log(g, `${nameOf(target)}'s Counterattack put ${td.ability.effect.counters} damage counters on ${nameOf(attacker)}!`);
+  }
 }
 
 // Damage to a Benched Pokémon from an attack: Tera and Flower Curtain
@@ -494,8 +539,17 @@ function damageAny(g: Game, attackerPi: number, target: InPlay, dmg: number, att
         log(g, `${nameOf(target)}'s protection reduced damage to ${dmg}.`);
       }
     }
+    const targetAbility = defOf(target).ability?.effect;
+    if (targetAbility?.kind === "diamondCoat") {
+      dmg = Math.max(0, dmg - targetAbility.n);
+      log(g, `${nameOf(target)}'s Diamond Coat reduced damage to ${dmg}.`);
+    }
     target.damage += dmg;
     log(g, `${nameOf(target)} took ${dmg} damage (${remainingHp(target)}/${maxHp(target)} HP left).`);
+    if (dmg > 0 && targetAbility?.kind === "counterattack") {
+      attacker.damage += targetAbility.counters * 10;
+      log(g, `${nameOf(target)}'s Counterattack put ${targetAbility.counters} damage counters on ${nameOf(attacker)}!`);
+    }
   } else {
     damageBench(g, defPi, target, dmg, attacker);
   }
@@ -567,6 +621,42 @@ export function canEvolveNow(g: Game, pi: number, target: InPlay, evoCardId: str
   return true;
 }
 
+// Triggered-on-evolve Abilities (Stillfist lines). Beneficial ones
+// resolve automatically and are logged; Prison Panic is optional in
+// print but strictly good here, so it resolves too.
+function onEvolveTriggers(g: Game, pi: number, target: InPlay) {
+  const p = g.players[pi] as PlayerState;
+  const opp = g.players[1 - pi] as PlayerState;
+  const ab = defOf(target).ability;
+  if (!ab) return;
+  if (ab.effect.kind === "evolveDraw") {
+    log(g, `${nameOf(target)}'s ${ab.name} drew ${ab.effect.n} cards.`);
+    drawCards(g, pi, ab.effect.n);
+  } else if (ab.effect.kind === "prisonPanic") {
+    if (opp.active && defOf(opp.active).ability?.effect.kind !== "luminousWing") {
+      applyStatus(g, 1 - pi, opp.active, "Confused");
+      log(g, `${nameOf(target)}'s Prison Panic confused ${nameOf(opp.active)}!`);
+    }
+  } else if (ab.effect.kind === "sandyFlapping") {
+    const milled = opp.deck.splice(0, 2);
+    opp.discard.push(...milled);
+    if (milled.length > 0) log(g, `${nameOf(target)}'s Sandy Flapping discarded the top ${milled.length} card(s) of ${opp.name}'s deck!`);
+  } else if (ab.effect.kind === "energizedSteps") {
+    const top = p.deck.splice(0, Math.min(4, p.deck.length));
+    const energies = top.filter((c) => cardDef(c.cardId).sub === "Basic Energy");
+    const rest = top.filter((c) => !energies.some((e) => e.uid === c.uid));
+    let attached = 0;
+    for (const energy of energies) {
+      // Spread: Active first, then each Benched Pokémon in turn.
+      const hosts = allInPlay(p);
+      const host = hosts[attached % Math.max(1, hosts.length)];
+      if (host) { host.energy.push(energy); attached++; log(g, `Energized Steps attached ${cardDef(energy.cardId).name} to ${nameOf(host)}.`); }
+    }
+    p.deck = shuffle([...p.deck, ...rest]);
+    if (attached === 0) log(g, `${nameOf(target)}'s Energized Steps found no Basic Energy in the top 4.`);
+  }
+}
+
 export function evolve(g0: Game, pi: number, handUid: string, targetUid: string, choice: Choice = {}): Game {
   const g = structuredClone(g0);
   const p = g.players[pi] as PlayerState;
@@ -586,6 +676,7 @@ export function evolve(g0: Game, pi: number, handUid: string, targetUid: string,
   log(g, `${p.name} evolved ${oldName} into ${nameOf(target)}!${boosted ? " (Boosted Evolution)" : ""}`);
   const ab = defOf(target).ability;
   if (ab?.kind === "passive") log(g, `${nameOf(target)}'s ${ab.name} is now in effect.`);
+  onEvolveTriggers(g, pi, target);
   // Heave-Ho Catcher (triggered on evolve): optional gust, target chosen by caller.
   if (ab?.effect.kind === "heaveHoCatcher" && choice.targetUid) {
     const opp = g.players[1 - pi] as PlayerState;
@@ -656,6 +747,16 @@ function switchActive(g: Game, pi: number, benchUid: string) {
     }
     if (attached > 0) log(g, `${nameOf(outgoing)}'s Fall Back to Reload attached ${attached} Basic Water Energy from hand.`);
   }
+  // Swirling Prose (Mismagius ex): while it's the opponent's Active,
+  // when your Active moves to the Bench during YOUR turn, your new
+  // Active is Confused. (Gusts on the opponent's turn don't trigger it.)
+  const oppActive = (g.players[1 - pi] as PlayerState).active;
+  if (g.turn === pi && g.phase === "main" && oppActive &&
+      defOf(oppActive).ability?.effect.kind === "swirlingProse" &&
+      defOf(next).ability?.effect.kind !== "luminousWing") {
+    applyStatus(g, pi, next, "Confused");
+    log(g, `${nameOf(oppActive)}'s Swirling Prose confused ${nameOf(next)}!`);
+  }
 }
 
 export function retreat(g0: Game, pi: number, benchUid: string): Game {
@@ -672,6 +773,7 @@ export function retreat(g0: Game, pi: number, benchUid: string): Game {
   const oldName = nameOf(p.active);
   switchActive(g, pi, benchUid);
   p.retreated = true;
+  g.retreatedThisGame[pi] = true;
   log(g, `${p.name} retreated ${oldName} (discarded ${cost} Energy)${note}. ${p.active ? nameOf(p.active) : ""} is now Active.`);
   return g;
 }
@@ -720,7 +822,8 @@ export function trainerNeedsChoice(def: CardDef): string | null {
   if (!e) return null;
   switch (e.kind) {
     case "gust": case "gustAndSwitch": return "targetOpponentBench";
-    case "switchOwn": case "healPokemon": case "wallysCompassion": case "switchOwnDrawUntil": return "targetOwn";
+    case "switchOwn": case "healPokemon": case "wallysCompassion": case "switchOwnDrawUntil": case "healAndCure": return "targetOwn";
+    case "searchTwoTypes": return "searchTwoTypes";
     case "greatHaulNet": return "recover";
     case "searchPokemon": case "searchItemOrTool": return "search";
     case "searchBasicsBench": return "searchBasicsBench";
@@ -866,6 +969,7 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
         log(g, `Rare Candy evolved ${old} straight into ${nameOf(target)}!`);
         const ab = defOf(target).ability;
         if (ab?.kind === "passive") log(g, `${nameOf(target)}'s ${ab.name} is now in effect.`);
+        onEvolveTriggers(g, pi, target);
       } else {
         log(g, "Rare Candy had no valid target.");
       }
@@ -989,6 +1093,42 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
       } else {
         log(g, "Wally's Compassion had no damaged Mega Evolution Pokémon ex to heal.");
       }
+      break;
+    }
+    case "healAndCure": {
+      const target = (choice.targetUid ? findInPlay(p, choice.targetUid) : undefined) ?? p.active ?? undefined;
+      if (target) {
+        target.damage = Math.max(0, target.damage - e.n);
+        target.statuses = [];
+        target.statusTurn = {};
+        log(g, `Meditation Bell healed ${e.n} damage from ${nameOf(target)} and cured its Special Conditions.`);
+      }
+      break;
+    }
+    case "searchTwoTypes": {
+      // Master's Lesson: up to 2 Pokémon of different types, revealed.
+      // Player picks via choice.cardIds (respected, type-checked);
+      // AI takes its two best of different types.
+      const isPokemon = (d: CardDef) => d.category === "Pokemon";
+      const takenTypes = new Set<string>();
+      let found = 0;
+      const take = (cid: string | undefined) => {
+        if (!cid || found >= 2) return;
+        const d = cardDef(cid);
+        if (!isPokemon(d) || !d.type || takenTypes.has(d.type)) return;
+        if (searchDeck(g, pi, isPokemon, { cardId: cid }, "hand", true)) {
+          takenTypes.add(d.type);
+          found++;
+        }
+      };
+      if (choice.cardIds !== undefined) {
+        for (const cid of choice.cardIds.slice(0, 2)) take(cid);
+      } else {
+        const candidates = [...new Set(p.deck.filter((c) => isPokemon(cardDef(c.cardId))).map((c) => c.cardId))]
+          .sort((a, b) => cardValue(b) - cardValue(a));
+        for (const cid of candidates) { take(cid); if (found >= 2) break; }
+      }
+      if (found === 0) log(g, "Master's Lesson found no Pokémon.");
       break;
     }
     case "switchOwnDrawUntil": {
@@ -1169,7 +1309,11 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
     case "moveDamage": {
       const source = (choice.targetUid ? findInPlay(p, choice.targetUid) : undefined) ??
         [...allInPlay(p)].sort((a, b) => b.damage - a.damage)[0];
-      const dest = (choice.secondaryUid ? findInPlay(opp, choice.secondaryUid) : undefined) ?? opp.active ?? undefined;
+      let dest = (choice.secondaryUid ? findInPlay(opp, choice.secondaryUid) : undefined) ?? opp.active ?? undefined;
+      if (dest && defOf(dest).ability?.effect.kind === "luminousWing") {
+        log(g, `${nameOf(dest)}'s Luminous Wing prevented the effect of Adrena-Brain!`);
+        dest = undefined;
+      }
       if (source && dest && source.damage > 0) {
         const amount = Math.min(ab.effect.max * 10, source.damage);
         source.damage -= amount;
@@ -1276,7 +1420,9 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       if (dc) { p.discard.push(dc); log(g, `${p.name} discarded ${cardDef(dc.cardId).name}.`); }
       const target = (choice.targetUid ? findInPlay(opp, choice.targetUid) : undefined) ??
         [...allInPlay(opp)].sort((a, b) => remainingHp(a) - remainingHp(b))[0];
-      if (target) {
+      if (target && defOf(target).ability?.effect.kind === "luminousWing") {
+        log(g, `${nameOf(target)}'s Luminous Wing prevented the effect of Mortal Shuriken!`);
+      } else if (target) {
         // Damage counters, not damage: Safeguard / Flower Curtain / Tera don't stop them.
         target.damage += 60;
         log(g, `Mortal Shuriken placed 6 damage counters on ${nameOf(target)} (${remainingHp(target)}/${maxHp(target)} HP left).`);
@@ -1434,13 +1580,50 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
         if (count >= e.count) dmg += e.bonus;
         break;
       }
+      case "countersPerHandCard": dmg += e.per * 10 * p.hand.length; break;
+      case "scalePerBenchMegaEx":
+        dmg += e.per * p.bench.filter((b) => defOf(b).prize === 3).length;
+        break;
+      case "discardSelfEnergyChoiceForDamage":
+        dmg += e.per * Math.min(e.max, p.active.energy.length);
+        break;
+      case "discardHandEnergyForBonus":
+        dmg += e.per * Math.min(e.max, p.hand.filter((c) => cardDef(c.cardId).category === "Energy").length);
+        break;
+      case "bonusPerDefendingEnergy": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        dmg += e.per * (oppActive?.energy.length ?? 0);
+        break;
+      }
+      case "exactHandGate": if (p.hand.length !== e.n) return 0; break;
+      case "discardCountGate":
+        if (p.discard.filter((c) => isBasicEnergyOf(c, e.energy)).length < e.count) return 0;
+        break;
+      case "bonusVsStage2": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        if (oppActive && defOf(oppActive).sub === "Stage 2") dmg += e.n;
+        break;
+      }
+      case "stadiumBonusDiscard": if (g.stadium) dmg += e.bonus; break;
+      case "flipUntilTails": dmg += e.per; break; // expected ~1 extra heads
+      case "excitedPunch":
+        if (g.turnCount <= p.active.punchBonusUntilTurn) dmg += 60;
+        break;
       default: break;
     }
+  }
+  if (dmg > 0 && defOf(p.active).type === "Fighting") {
+    dmg += 30 * allInPlay(p).filter((x) => defOf(x).ability?.effect.kind === "powerfulASalt").length;
   }
   if (p.active.tool) dmg += cardDef(p.active.tool.cardId).toolEffect?.damageBonus ?? 0;
   const target = (g.players[1 - pi] as PlayerState).active;
   if (target && !attack.ignoreWeakResist && defOf(p.active).type && defOf(target).weakness === defOf(p.active).type) dmg *= 2;
-  if (target && !attack.ignoreWeakResist && defOf(p.active).type && defOf(target).resistance === defOf(p.active).type) dmg = Math.max(0, dmg - 30);
+  if (target && !attack.ignoreWeakResist && !attack.ignoreResistance && defOf(p.active).type && defOf(target).resistance === defOf(p.active).type) dmg = Math.max(0, dmg - 30);
+  const targetAbility = target ? defOf(target).ability?.effect : undefined;
+  // Diamond Coat reduces attack damage, not damage counters placed
+  // by an attack effect (Powerful Hand).
+  const placesCounters = (attack.effects ?? []).some((e) => e.kind === "countersPerHandCard");
+  if (target && !attack.ignoreEffects && !placesCounters && targetAbility?.kind === "diamondCoat") dmg = Math.max(0, dmg - targetAbility.n);
   if (target && !attack.ignoreEffects && defOf(target).ability?.effect.kind === "preventExDamage" && defOf(p.active).prize >= 2) return 0;
   return dmg;
 }
@@ -1637,6 +1820,106 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
         }
         break;
       }
+      case "countersPerHandCard": {
+        const counters = e.per * p.hand.length;
+        deferred.push(() => {
+          const oppActive = (g.players[1 - pi] as PlayerState).active;
+          if (oppActive && counters > 0) {
+            oppActive.damage += counters * 10;
+            log(g, `Powerful Hand placed ${counters} damage counters on ${nameOf(oppActive)} (${remainingHp(oppActive)}/${maxHp(oppActive)} HP left).`);
+          }
+        });
+        break;
+      }
+      case "scalePerBenchMegaEx": {
+        const count = p.bench.filter((b) => defOf(b).prize === 3).length;
+        damage += e.per * count;
+        log(g, `${count} Mega Evolution Pokémon ex on the Bench → ${damage} damage.`);
+        break;
+      }
+      case "discardSelfEnergyChoiceForDamage": {
+        const available = attacker.energy.length;
+        const count = Math.max(0, Math.min(choice.count ?? Math.min(e.max, available), e.max, available));
+        const discarded = attacker.energy.splice(attacker.energy.length - count, count);
+        p.discard.push(...discarded);
+        damage += e.per * count;
+        log(g, `Discarded ${count} Energy from ${nameOf(attacker)} → ${damage} damage.`);
+        break;
+      }
+      case "discardHandEnergyForBonus": {
+        const energyInHand = p.hand.filter((c) => cardDef(c.cardId).category === "Energy");
+        const count = Math.max(0, Math.min(choice.count ?? Math.min(e.max, energyInHand.length), e.max, energyInHand.length));
+        let toDiscard = count;
+        for (let i = p.hand.length - 1; i >= 0 && toDiscard > 0; i--) {
+          const c = p.hand[i] as Inst;
+          if (cardDef(c.cardId).category === "Energy") {
+            p.hand.splice(i, 1);
+            p.discard.push(c);
+            toDiscard--;
+          }
+        }
+        damage += e.per * count;
+        if (count > 0) log(g, `Discarded ${count} Energy from hand → ${damage} damage.`);
+        break;
+      }
+      case "bonusPerDefendingEnergy": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        damage += e.per * (oppActive?.energy.length ?? 0);
+        break;
+      }
+      case "exactHandGate":
+        if (p.hand.length !== e.n) {
+          log(g, `${p.name} has ${p.hand.length} card(s) in hand, not exactly ${e.n} — the attack does nothing.`);
+          failed = true;
+          damage = 0;
+        }
+        break;
+      case "discardCountGate": {
+        const count = p.discard.filter((c) => isBasicEnergyOf(c, e.energy)).length;
+        if (count < e.count) {
+          log(g, `Only ${count} Basic ${e.energy} Energy in the discard pile (needs ${e.count}) — the attack does nothing.`);
+          failed = true;
+          damage = 0;
+        }
+        break;
+      }
+      case "bonusVsStage2": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        if (oppActive && defOf(oppActive).sub === "Stage 2") {
+          damage += e.n;
+          log(g, `${nameOf(oppActive)} is a Stage 2 Pokémon — ${attack.name} does ${e.n} more damage (${damage} total before Weakness/Resistance).`);
+        }
+        break;
+      }
+      case "stadiumBonusDiscard":
+        if (g.stadium) {
+          damage += e.bonus;
+          log(g, `A Stadium is in play — ${attack.name} does ${e.bonus} more damage (${damage} total before Weakness/Resistance).`);
+          deferred.push(() => {
+            if (g.stadium) {
+              const owner = g.players[g.stadium.owner] as PlayerState;
+              owner.discard.push(g.stadium.inst);
+              log(g, `${cardDef(g.stadium.inst.cardId).name} was discarded.`);
+              g.stadium = null;
+            }
+          });
+        }
+        break;
+      case "flipUntilTails": {
+        let heads = 0;
+        while (coin()) { heads++; log(g, "Coin flip: heads!"); if (heads >= 10) break; }
+        log(g, "Coin flip: tails.");
+        damage += e.per * heads;
+        if (heads > 0) log(g, `${heads} heads → ${damage} damage.`);
+        break;
+      }
+      case "excitedPunch":
+        if (g.turnCount <= attacker.punchBonusUntilTurn) {
+          damage += 60;
+          log(g, `Excited Punch is fired up — 60 more damage (${damage} total before Weakness/Resistance).`);
+        }
+        attacker.punchBonusUntilTurn = g.turnCount + 2;
+        break;
       case "preventNextTurnIfKO":
         // Resolved after damage: if the Defending Pokémon was KO'd by
         // this attack, shield the attacker through opponent's turn.
@@ -1656,8 +1939,12 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
   }
 
   if (!failed) {
+    if (damage > 0 && defOf(attacker).type === "Fighting") {
+      const aura = 30 * allInPlay(p).filter((x) => defOf(x).ability?.effect.kind === "powerfulASalt").length;
+      if (aura > 0) { damage += aura; log(g, `Powerful a-Salt added ${aura} damage (${damage} total before Weakness/Resistance).`); }
+    }
     if (attacker.tool && damage > 0) damage += cardDef(attacker.tool.cardId).toolEffect?.damageBonus ?? 0;
-    damageActive(g, pi, damage, defOf(attacker).type, attacker, attack.ignoreWeakResist, attack.ignoreEffects);
+    damageActive(g, pi, damage, defOf(attacker).type, attacker, attack.ignoreWeakResist, attack.ignoreEffects, attack.ignoreResistance);
     for (const fn of deferred) fn();
   }
   checkKOs(g, { byAttackFrom: pi, attackerPrize: defOf(attacker).prize });
@@ -1960,6 +2247,40 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
         log(g, `${nameOf(opp.active)} can't retreat next turn.`);
       }
       break;
+    case "drawUntil":
+      if (p.hand.length < e.n) drawCards(g, pi, e.n - p.hand.length);
+      break;
+    case "countersAnyOpponent": {
+      const target = (choice.targetUid ? findInPlay(opp, choice.targetUid) : undefined) ??
+        [...allInPlay(opp)].sort((a, b) => remainingHp(a) - remainingHp(b))[0];
+      if (target) {
+        target.damage += e.n * 10;
+        log(g, `Put ${e.n} damage counter(s) on ${nameOf(target)} (${remainingHp(target)}/${maxHp(target)} HP left).`);
+      }
+      break;
+    }
+    case "damageEachOpponent":
+      for (const t of [...allInPlay(opp)]) {
+        if (opp.active?.uid === t.uid) damageActive(g, pi, e.n, undefined, attacker, true);
+        else damageBench(g, 1 - pi, t, e.n, attacker);
+      }
+      break;
+    case "shuffleHandDrawSelf":
+      p.deck = shuffle([...p.deck, ...p.hand]);
+      p.hand = [];
+      drawCards(g, pi, e.n);
+      break;
+    case "nullifyingZero":
+      for (const t of [...allInPlay(opp)]) {
+        if (coin()) {
+          log(g, `Coin flip for ${nameOf(t)}: heads!`);
+          if (opp.active?.uid === t.uid) damageActive(g, pi, e.n, undefined, attacker, true);
+          else damageBench(g, 1 - pi, t, e.n, attacker);
+        } else {
+          log(g, `Coin flip for ${nameOf(t)}: tails.`);
+        }
+      }
+      break;
     case "takePrize":
       takePrizes(g, pi, 1);
       break;
@@ -2076,8 +2397,8 @@ function aiChoiceForTrainer(g: Game, pi: number, def: CardDef): Choice {
       const target = [...p.bench].sort((a, b) => remainingHp(b) - remainingHp(a))[0];
       return { targetUid: target?.uid };
     }
-    case "healPokemon": {
-      const target = [...allInPlay(p)].sort((a, b) => b.damage - a.damage)[0];
+    case "healPokemon": case "healAndCure": {
+      const target = [...allInPlay(p)].sort((a, b) => (b.damage + b.statuses.length * 20) - (a.damage + a.statuses.length * 20))[0];
       return { targetUid: target?.uid };
     }
     case "searchPokemon": {
@@ -2177,6 +2498,8 @@ function aiWantsTrainer(g: Game, pi: number, def: CardDef): boolean {
         (p.active.statuses.includes("Asleep") || p.active.statuses.includes("Paralyzed") ||
           remainingHp(p.active) <= 40);
     case "healPokemon": return allInPlay(p).some((x) => x.damage >= 30);
+    case "healAndCure": return allInPlay(p).some((x) => x.damage >= 30 || x.statuses.length > 0);
+    case "searchTwoTypes": return p.deck.some((c) => cardDef(c.cardId).category === "Pokemon");
     case "recoverFromDiscard":
       return p.discard.some((c) => cardDef(c.cardId).category === "Pokemon" || cardDef(c.cardId).sub === "Basic Energy");
     case "energyFromDiscard":
@@ -2463,6 +2786,26 @@ export function aiStep(g0: Game, pi = 1): Game {
           choice.targetUid = (snipeDmg >= 100 && kos.length > 0
             ? [...kos].sort((a, b) => defOf(b).prize - defOf(a).prize || remainingHp(b) - remainingHp(a))[0]
             : anyByHp[0])?.uid;
+        }
+        if (effects.some((e) => e.kind === "countersAnyOpponent")) {
+          const kos = allInPlay(opp).filter((x) => remainingHp(x) <= 10);
+          choice.targetUid = (kos.length > 0
+            ? [...kos].sort((a, b) => defOf(b).prize - defOf(a).prize)[0]
+            : anyByHp[0])?.uid;
+        }
+        if (effects.some((e) => e.kind === "switchSelf") && p.bench.length > 0) {
+          choice.secondaryUid = [...p.bench].sort((a, b) =>
+            (defOf(b).prize - defOf(a).prize) || (b.energy.length - a.energy.length) ||
+            (remainingHp(b) - remainingHp(a)))[0]?.uid;
+        }
+        const countEffect = effects.find((e) => e.kind === "discardSelfEnergyChoiceForDamage" || e.kind === "discardHandEnergyForBonus");
+        if (countEffect && oppActive) {
+          const available = countEffect.kind === "discardSelfEnergyChoiceForDamage"
+            ? Math.min(countEffect.max, p.active.energy.length)
+            : Math.min(countEffect.max, p.hand.filter((c) => cardDef(c.cardId).category === "Energy").length);
+          const base = countEffect.kind === "discardHandEnergyForBonus" ? best.attack.damage : 0;
+          const needed = Math.max(0, Math.ceil((remainingHp(oppActive) - base) / countEffect.per));
+          choice.count = Math.min(available, Math.max(needed, countEffect.kind === "discardHandEnergyForBonus" ? 0 : 1));
         }
         if (effects.some((e) => e.kind === "damageTwoOpponent")) {
           choice.targetUid = anyByHp[0]?.uid;

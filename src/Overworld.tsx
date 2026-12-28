@@ -1,10 +1,10 @@
-// GBC-style walkable overworld: the starting island.
+// GBC-style walkable overworld.
 // Card Club Town (west district, Verdant Club) and Tidehaven
-// (east harbor district, Tidal Club) are both on this island and
-// connected on foot: the main street runs off the east edge of
-// town and onto the west edge of the harbor boardwalk (exit tiles
-// both ways, signed). Captain June's ferry at the Tidehaven pier
-// is the way OFF the island and needs BOTH island medals.
+// (east harbor district, Tidal Club) are both on the starting island
+// and connected on foot. Captain June's ferry at the Tidehaven pier
+// needs BOTH island medals and sails to Stillfist Sanctuary (City 2,
+// Psychic + Fighting), a Zen monastery town across the water; the
+// return ferry is free.
 //
 // The town is data — buildings, signs, NPCs, and terrain sets — so a
 // future club is a new building entry (and later, a new area), not new
@@ -30,9 +30,10 @@ import {
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
 
-export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage";
-export type CityId = "town" | "harbor";
-export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help";
+export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage" | "stillfistClub" | "mindMuscle" | "scrollHall";
+export type CityId = "town" | "harbor" | "stillfist";
+export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help" | "quests";
+export type QuestId = "main" | "tetsu" | "noa";
 
 interface Building {
   dest: BuildingDest; name: string; sign: string;
@@ -66,6 +67,9 @@ export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Fa
   harborClub: { x: 14, y: 6, facing: "down" },
   lighthouse: { x: 25, y: 14, facing: "down" },
   cottage: { x: 4, y: 13, facing: "down" },
+  stillfistClub: { x: 14, y: 6, facing: "down" },
+  mindMuscle: { x: 4, y: 5, facing: "down" },
+  scrollHall: { x: 25, y: 5, facing: "down" },
 };
 
 // Same dest, different street: the harbor shop sits where the lab is in
@@ -285,7 +289,7 @@ const HARBOR_SIGNS: Record<string, { title: string; text: string }> = {
   "17,6": { title: "Tidal Club", text: "TIDAL CLUB — Members Marina and Reef, Master Coralie. Beat both members to challenge the Master for the Tidal Medal — one of this island's two club medals." },
   "13,9": { title: "Town Sign", text: "TIDEHAVEN (harbor district) — North: Tidal Club. West: boardwalk path to Card Club Town and the Verdant Club. South: the pier and Captain June's ferry off the island (both medals required)." },
   "2,6": { title: "Town Path", text: "WEST TO CARD CLUB TOWN — follow the boardwalk off the edge of the harbor to the west district and its Verdant Club. Same island, just walk. Earn BOTH the Tidal and Verdant Medals, then Captain June's ferry at this pier sails you off the island." },
-  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to the mainland. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here). Mainland clubs coming soon." },
+  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to Stillfist Sanctuary. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here)." },
   "26,14": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle across the island." },
   "5,14": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
 };
@@ -317,6 +321,140 @@ const HARBOR_NPCS: NpcDef[] = [
     id: "bram", name: "Fisher Bram",
     appearance: { skin: "#e8a97e", hair: "#3a2a1a", top: "#1c6b5e", bottom: "#33415c", accent: "#f2c418", shoes: "#4a3220", hairStyle: "bucket" },
     start: [18, 14], facing: "down",
+  },
+];
+
+
+// ---- Stillfist Sanctuary: City 2 (Psychic + Fighting) ----
+// Zen monastery town across the water: raked gravel (sand set),
+// reflecting pond, dojo roofs, meditation huts + training yard as
+// blocked props with signs, four stance stones around the pond.
+export const STANCE_STONES: Record<string, number> = {
+  "10,10": 1, "18,10": 2, "18,15": 3, "10,15": 4,
+};
+const STILLFIST_BUILDINGS: Building[] = [
+  { dest: "mindMuscle", name: "Mind & Muscle Card Shop", sign: "MIND & MUSCLE", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#b5651d", accent: "#7b2ff7", hint: "Stillfist Packs — Psychic and Fighting printings, 60 Club Coins." },
+  { dest: "stillfistClub", name: "Stillfist Tower", sign: "STILLFIST CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#e6dcff", roof: "#3a0ca3", accent: "#ffd60a", hint: "Two masters guard the Open Palm Medal: Serene (Psychic) and Kaito (Fighting). Both must fall." },
+  { dest: "scrollHall", name: "Scroll Hall", sign: "SCROLL HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#dff6f3", roof: "#4361ee", accent: "#ffd60a", hint: "Collection, Deck Lab, Art Studio, and the quest log under one quiet roof." },
+];
+
+function buildStillfistTerrain() {
+  const path = new Set<string>(); // stone walkways
+  const water = new Set<string>(); // reflecting pond + sea at the dock
+  const trees = new Set<string>(); // pines / bamboo border
+  const fences = new Set<string>(); // huts, stones, yard posts (blocked props)
+  const flowers = new Set<string>(); // meditation garden plantings
+  const sand = new Set<string>(); // raked gravel
+  const dock = new Set<string>(); // ferry dock
+  const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
+  };
+  // Raked gravel court around the pond.
+  addRect(sand, 8, 9, 20, 16);
+  // Walkways: main street, door paths, pond ring, dock avenue.
+  addRect(path, 2, 7, 27, 8);
+  addRect(path, 4, 5, 4, 7);
+  addRect(path, 12, 6, 16, 6);
+  addRect(path, 25, 5, 25, 7);
+  addRect(path, 10, 9, 18, 9);
+  addRect(path, 10, 16, 18, 16);
+  addRect(path, 10, 9, 10, 16);
+  addRect(path, 18, 9, 18, 16);
+  addRect(path, 14, 16, 14, 19);
+  addRect(path, 7, 8, 7, 16); // west garden lane
+  addRect(path, 21, 8, 21, 16); // east garden lane
+  addRect(path, 2, 13, 7, 13);
+  addRect(path, 21, 13, 27, 13);
+  // Reflecting pond.
+  addRect(water, 12, 11, 16, 14);
+  addRect(water, 11, 12, 11, 13);
+  addRect(water, 17, 12, 17, 13);
+  // Sea + ferry dock south.
+  addRect(water, 9, 19, 19, 20);
+  addRect(dock, 13, 17, 15, 19);
+  addRect(path, 13, 17, 15, 19);
+  for (const k of dock) water.delete(k);
+  // Garden plantings.
+  addRect(flowers, 3, 10, 6, 12);
+  addRect(flowers, 22, 10, 26, 12);
+  addRect(flowers, 3, 15, 6, 16);
+  addRect(flowers, 22, 15, 26, 16);
+  addRect(flowers, 8, 3, 9, 4);
+  addRect(flowers, 19, 3, 20, 4);
+  // Meditation huts (west) + training-yard posts (east): blocked props.
+  addRect(fences, 2, 14, 5, 15);
+  for (const [x, y] of [[23,14],[26,14],[23,15],[26,15],[24,14],[25,15]] as [number,number][]) fences.add(key(x, y));
+  // Stance stones around the pond (secret — see STANCE_STONES).
+  for (const k of Object.keys(STANCE_STONES)) fences.add(k);
+  // Bell posts flanking the tower plaza.
+  fences.add(key(11, 6)); fences.add(key(17, 6));
+  // Border pines + clusters.
+  for (let x = 0; x < MAP_W; x++) trees.add(key(x, 0));
+  for (let y = 0; y < MAP_H; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  for (let x = 0; x < MAP_W; x++) if (x < 9 || x > 19) trees.add(key(x, MAP_H - 1));
+  const clusters: [number, number][] = [
+    [8, 2], [20, 2], [1, 6], [28, 6], [2, 17], [6, 18], [22, 18], [27, 17],
+    [8, 17], [20, 17], [1, 11], [28, 11],
+  ];
+  for (const [x, y] of clusters) trees.add(key(x, y));
+  for (const b of STILLFIST_BUILDINGS) {
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+      trees.delete(key(x, y)); fences.delete(key(x, y)); flowers.delete(key(x, y)); sand.delete(key(x, y));
+    }
+  }
+  for (const k of path) { trees.delete(k); if (!STANCE_STONES[k]) fences.delete(k); }
+  for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
+  for (const k of Object.keys(STANCE_STONES)) { path.delete(k); sand.add(k); }
+  return { path, water, trees, fences, flowers, sand, dock };
+}
+const STILLFIST_TERRAIN = buildStillfistTerrain();
+
+const STILLFIST_SIGNS: Record<string, { title: string; text: string }> = {
+  "18,6": { title: "Stillfist Tower", text: "STILLFIST CLUB — Open Palm Medal. Two masters: Serene (Psychic) and Kaito (Fighting). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
+  "5,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Psychic and Fighting printings only in the Pokémon slots. Odds posted inside." },
+  "26,5": { title: "Scroll Hall", text: "SCROLL HALL — Collection, Deck Lab, Art Studio, and the quest log. Quiet voices, loud decks." },
+  "13,9": { title: "Sanctuary Sign", text: "STILLFIST SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Scroll Hall. Center: the reflecting pond. South: Captain June's return ferry to Tidehaven (free)." },
+  "6,14": { title: "Meditation Huts", text: "MEDITATION HUTS — novices sit, breathe, and quietly goldfish their opening hands. Old Monk Tetsu keeps the yard." },
+  "22,14": { title: "Training Yard", text: "TRAINING YARD — stance first, strike second. The four stones around the pond remember an older order…" },
+  "12,16": { title: "Pond Sign", text: "REFLECTING POND — still water, still mind. The stance stones stand at its four corners." },
+  "12,18": { title: "Ferry Dock", text: "STILLFIST DOCK — Captain June's return ferry to Tidehaven pier. Always free; your medals travel with you." },
+};
+
+const STILLFIST_NPCS: NpcDef[] = [
+  {
+    id: "abbess", name: "Abbess Lian",
+    appearance: { skin: "#f2c49b", hair: "#e8e3d3", top: "#7b2ff7", bottom: "#3a0ca3", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "bun", dress: true },
+    start: [16, 6], facing: "down", patrol: [[15, 6], [16, 6], [16, 7], [15, 7]], pauseMs: 2400,
+  },
+  {
+    id: "tetsu", name: "Old Monk Tetsu",
+    appearance: { skin: "#e8a97e", hair: "#cfd8e3", top: "#b5651d", bottom: "#5a4632", accent: "#fdf6df", shoes: "#4a3220", hairStyle: "swept" },
+    start: [5, 13], facing: "down", patrol: [[4, 13], [5, 13], [6, 13], [5, 13]], pauseMs: 2600,
+  },
+  {
+    id: "noa", name: "Scribe Noa",
+    appearance: { skin: "#ffd9b8", hair: "#4361ee", top: "#dff6f3", bottom: "#33415c", accent: "#7b2ff7", shoes: "#f8f7ee", hairStyle: "bob", glasses: true },
+    start: [23, 6], facing: "down", patrol: [[22, 6], [23, 6], [24, 6], [23, 6]], pauseMs: 2200,
+  },
+  {
+    id: "suki", name: "Gardener Suki",
+    appearance: { skin: "#c98a5e", hair: "#2e9e5b", top: "#f7e8c3", bottom: "#5a7a3a", accent: "#ef6aa5", shoes: "#4a3220", hairStyle: "ponytail" },
+    start: [7, 11], facing: "right", patrol: [[7, 10], [7, 11], [7, 12], [7, 11]], pauseMs: 2000,
+  },
+  {
+    id: "tam", name: "Bell-ringer Tam",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#ffd60a", bottom: "#7a3b1d", accent: "#7b2ff7", shoes: "#4a3220", hairStyle: "cap" },
+    start: [21, 10], facing: "left", patrol: [[21, 9], [21, 10], [21, 11], [21, 10]], pauseMs: 1900,
+  },
+  {
+    id: "oro", name: "Merchant Oro",
+    appearance: { skin: "#f6c89f", hair: "#5a3a22", top: "#d95d39", bottom: "#33415c", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "beanie" },
+    start: [7, 6], facing: "down", patrol: [[6, 6], [7, 6], [8, 6], [7, 6]], pauseMs: 2100,
+  },
+  {
+    id: "captain-stillfist", name: "Captain June",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#1565c0", bottom: "#fdf6df", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "cap" },
+    start: [15, 18], facing: "up", patrol: [[15, 18], [15, 17], [14, 17], [14, 18]], pauseMs: 2200,
   },
 ];
 
@@ -359,6 +497,11 @@ const CITIES: Record<CityId, CityDef> = {
       { x: 1, y: 8, to: "town", label: "West to Card Club Town" },
     ],
     treeRows: treeRowsFor(HARBOR_TERRAIN),
+  },
+  stillfist: {
+    id: "stillfist", name: "Stillfist Sanctuary", buildings: STILLFIST_BUILDINGS, terrain: STILLFIST_TERRAIN,
+    signs: STILLFIST_SIGNS, npcs: STILLFIST_NPCS, exits: [],
+    treeRows: treeRowsFor(STILLFIST_TERRAIN),
   },
 };
 
@@ -409,7 +552,16 @@ function doorAt(x: number, y: number): Building | undefined {
 export interface OverworldProps {
   city: CityId;
   harborMedal: boolean;
+  stillfistMedal?: boolean;
+  stillfistWins?: Record<string, number>;
+  questFlags?: Record<string, number>;
+  psychicOwned?: number;
   onTravel: (city: CityId) => void;
+  onFerryDeparture?: () => void;
+  onReturnFerry?: () => void;
+  onAcceptQuest?: (quest: QuestId) => Promise<string>;
+  onClaimQuest?: (quest: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex") => Promise<string>;
+  onTouchStanceStone?: (stone: number) => Promise<string>;
   playerName: string;
   character: string;
   medal: boolean;
@@ -421,7 +573,7 @@ export interface OverworldProps {
   // When Milo's win reward (pack + 5 coins) pays again; rematches are
   // always playable, only the reward waits out the 24 hours.
   miloRewardUntil: number;
-  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; coins: number };
+  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; coins: number };
   spawn: { x: number; y: number; facing: Facing };
   onEnter: (dest: BuildingDest) => void;
   onNavigate: (dest: MenuDest) => void;
@@ -500,7 +652,9 @@ export function Overworld(props: OverworldProps) {
         ? props.spawn
         : props.city === "harbor"
           ? { x: 14, y: 12, facing: "down" as Facing }
-          : { x: 4, y: 13, facing: "down" as Facing };
+          : props.city === "stillfist"
+            ? { x: 14, y: 17, facing: "up" as Facing }
+            : { x: 4, y: 13, facing: "down" as Facing };
     world.current = {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
@@ -544,6 +698,17 @@ export function Overworld(props: OverworldProps) {
   // Captain June's ferry at the Tidehaven pier needs BOTH medals.
   const GOLD_ODDS = "0.001%"; // gold/rainbow chase in a pack's last slot
   const PACK_PRICE = 60; // Club Coins per booster pack, both shops
+  const questAction = async (
+    run: () => Promise<string> | undefined, speaker: string, appearance?: Appearance,
+  ) => {
+    closeDialogue();
+    try {
+      const message = await run();
+      if (message) openDialogue({ speaker, appearance, lines: [message] });
+    } catch (e) {
+      openDialogue({ speaker, appearance, lines: [e instanceof Error ? e.message : String(e)] });
+    }
+  };
   const npcDialogue = (npc: NpcState): Dialogue => {
     const p = propsRef.current;
     const name = p.playerName || "Trainer";
@@ -699,7 +864,7 @@ export function Overworld(props: OverworldProps) {
                     ? `Ahoy, ${name}! Both island medals — Verdant AND Tidal. My ferry at the Tidehaven pier is ready when you are: east along the main street to the harbor district, then south to the pier.`
                     : `Ahoy, ${name}! Captain June. My ferry sails from the Tidehaven pier — east along the main street, same island, just walk. No ticket for the harbor district; the clubs there are open to you.`,
                   bothMedals
-                    ? "Begin the journey whenever you like. The mainland clubs are still being built, mind — for now we sail the bay in style. Come find me at the pier."
+                    ? "Stillfist Sanctuary across the water — Psychic and Fighting, two masters, one Open Palm Medal. Come find me at the pier when you are ready to sail."
                     : `The ferry off the island is the one with rules: it needs ${missingMedals}. Earn ${!p.medal && !p.harborMedal ? "both" : "that one"}, then come see me at the pier and we'll talk tides.`,
                   "Harbor directions, free: Tidal Club north, Card Shop and Card Center on the boardwalk, lighthouse east, my pier south. Mind the gulls; they judge everyone's deck."],
         };
@@ -720,14 +885,9 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
           lines: [`Tidal AND Verdant Medal holder on my pier! ${name}, the whole island's talking about your duels with Skyler and Coralie.`,
-                  "The ferry's fueled, the tide's right, and the mainland is out there past the lighthouse light. Ready to begin the journey?"],
+                  "The ferry's fueled, the tide's right, and Stillfist Sanctuary waits across the water — a Zen monastery town, Psychic and Fighting, two masters guarding one Open Palm Medal. Ready to sail?"],
           choices: [
-            { label: "Begin the journey!", action: () => openDialogue({
-                speaker: "Captain June", appearance: npc.def.appearance,
-                lines: ["All aboard! …Feel that? Open water, both medals catching the sun. This is the part the islanders wave from the pier for.",
-                        "Honest captain's truth: the mainland Card Clubs are still being built — coming soon, and you'll be first ashore when they open. For today we sail the bay, circle the lighthouse, and dock back here by sunset.",
-                        `Keep dueling meanwhile, ${name} — win rewards refresh every 24 hours, packs are ${PACK_PRICE} coins, and a champion's deck is never finished. The journey has officially begun.`],
-              }) },
+            { label: "Sail to Stillfist!", action: () => { closeDialogue(); savePos(true); propsRef.current.onFerryDeparture?.(); } },
             { label: "Not yet", action: closeDialogue },
           ],
         };
@@ -770,6 +930,101 @@ export function Overworld(props: OverworldProps) {
                     ? "Tidal Medal, eh? Verdant's west in Card Club Town. Grass club — Fire hits it for double. Then Captain June's ferry is yours."
                     : `Sensible money tip: sell spare copies beyond 4 in your Collection, buy packs at ${PACK_PRICE} coins — same price at the harbor shop and the town shop. The sea air here is free, though.`],
         };
+      case "abbess": {
+        const q = p.questFlags?.questMain ?? 0;
+        const serene = (p.stillfistWins?.stillfistSerene ?? 0) > 0;
+        const kaito = (p.stillfistWins?.stillfistKaito ?? 0) > 0;
+        if (q === 2) return { speaker: "Abbess Lian", appearance: npc.def.appearance, lines: [
+          `Open Palm Medalist ${name}. Mind and muscle, one gesture. The sanctuary is proud of you.`,
+          "Rest by the pond when you like. The next shore will call in its own time."] };
+        if (q === 1 && serene && kaito) return {
+          speaker: "Abbess Lian", appearance: npc.def.appearance,
+          lines: ["Both palms open. Serene's mind and Kaito's muscle — you answered each in kind, and the Open Palm Medal is yours.",
+                  "One gift remains, duelist. Choose the palm that closes around your deck: Gardevoir ex, or Mega Lucario ex."],
+          choices: [
+            { label: "Gardevoir ex", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "gardevoir-ex"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Mega Lucario ex", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "mega-lucario-ex"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Decide later", action: closeDialogue },
+          ] };
+        if (q === 1) return { speaker: "Abbess Lian", appearance: npc.def.appearance, lines: [
+          `"Two Palms, One Medal" — ${serene ? "Serene has fallen; Kaito remains." : kaito ? "Kaito has fallen; Serene remains." : "neither master has fallen yet."}`,
+          "Wren and Pell guard Serene's path; Bram and Aya guard Kaito's. Beat both trainers on a path, then its master. The medal needs both masters."] };
+        return {
+          speaker: "Abbess Lian", appearance: npc.def.appearance,
+          lines: [`Welcome to Stillfist Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Psychic mind and the Fighting body.`,
+                  "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Gardevoir ex or Mega Lucario ex."],
+          choices: [
+            { label: "Accept: Two Palms, One Medal", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("main"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Just visiting", action: closeDialogue },
+          ] };
+      }
+      case "tetsu": {
+        const q = p.questFlags?.questTetsu ?? 0;
+        const prog = p.questFlags?.questTetsuProgress ?? 0;
+        if (q === 2) return { speaker: "Old Monk Tetsu", appearance: npc.def.appearance, lines: ["Three wins, no retreat. The stance held. Sit with me sometime — the pond does the talking."] };
+        if (q === 1 && prog >= 3) return {
+          speaker: "Old Monk Tetsu", appearance: npc.def.appearance,
+          lines: ["Three duels won without a single retreat. That is the whole lesson: stand where you stand.", "Take these — Focus Sash, twice over. A Pokémon wearing one survives a Knock Out at 10 HP, once."],
+          choices: [
+            { label: "Claim Focus Sash ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("tetsu"), "Old Monk Tetsu", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+        if (q === 1) return { speaker: "Old Monk Tetsu", appearance: npc.def.appearance, lines: [
+          `No-retreat wins: ${prog} of 3. Win duels anywhere without retreating — switching by card effect is fine, retreating is not.`,
+          "Tip: a high-HP Active and a Focus Sash forgive a lot of standing still."] };
+        return {
+          speaker: "Old Monk Tetsu", appearance: npc.def.appearance,
+          lines: ["Old Tetsu. I teach one thing: do not step back. Win 3 duels without retreating — any opponent, anywhere — and I will give you two Focus Sash Tools.",
+                  "A Focus Sash lets its Pokémon survive a Knock Out blow at 10 HP, once. Standing still, rewarded."],
+          choices: [
+            { label: "Accept Tetsu's lesson", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("tetsu"), "Old Monk Tetsu", npc.def.appearance); } },
+            { label: "Not today", action: closeDialogue },
+          ] };
+      }
+      case "noa": {
+        const q = p.questFlags?.questNoa ?? 0;
+        const owned = p.psychicOwned ?? 0;
+        if (q === 2) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: ["Your Psychic shelf in the Scroll Hall binder is a thing of beauty. The archive thanks you."] };
+        if (q === 1 && owned >= 10) return {
+          speaker: "Scribe Noa", appearance: npc.def.appearance,
+          lines: [`${owned} different Psychic printings! The archive is complete — for now.`, "Your reward: two Meditation Bells and 50 Club Coins. A bell heals 30 and clears Special Conditions."],
+          choices: [
+            { label: "Claim reward", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+        if (q === 1) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: [
+          `Psychic printings owned: ${owned} of 10 different ones. Stillfist Packs at Mind & Muscle are Psychic and Fighting only — the fastest shelf-filler in town.`,
+          "Duplicates do not count; the archive wants variety."] };
+        return {
+          speaker: "Scribe Noa", appearance: npc.def.appearance,
+          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Psychic printing a duelist can own — own 10 different Psychic cards and I will reward you: Meditation Bell ×2 and 50 Club Coins.",
+                  "Stillfist Packs help; so do the club trainers' reward packs."],
+          choices: [
+            { label: "Accept Noa's catalogue", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+      }
+      case "suki":
+        return { speaker: "Gardener Suki", appearance: npc.def.appearance, lines: [
+          "Mind the raked gravel, love — every line is a breath. The pond reflects whatever you bring to it.",
+          "Deck advice from the garden: Zen Garden Stadium makes Psychic and Fighting retreat for 1 less. Roots and footwork, both."] };
+      case "tam":
+        return { speaker: "Bell-ringer Tam", appearance: npc.def.appearance, lines: [
+          "I ring the tower bell at dawn, noon, and whenever someone pulls an Ultra Rare. So, mostly dawn and noon.",
+          `Gold chases are ${GOLD_ODDS} in the last slot — if you pull one, I will ring this bell until the pond ripples. The stance stones? Four corners, old order. I say nothing more.`] };
+      case "oro":
+        return { speaker: "Merchant Oro", appearance: npc.def.appearance, lines: [
+          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Psychic and Fighting printings only, plus the new Trainers: Meditation Bell, Focus Sash, Master's Lesson, Zen Garden.`,
+          "Coins buy packs and only packs, same as the island. Sell spare copies beyond 4 in your Collection. Oro guarantees it."] };
+      case "captain-stillfist":
+        return {
+          speaker: "Captain June", appearance: npc.def.appearance,
+          lines: [`${name}! Stillfist suits you. The return ferry to Tidehaven is free whenever you want it — medals, packs, and all.`,
+                  p.stillfistMedal ? "Open Palm Medalist on my dock. The next shore is not ready for you yet, but it is getting closer." : "Two masters up in that tower, remember. Both of them. Then the Open Palm Medal."],
+          choices: [
+            { label: "Sail back to Tidehaven", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFerry?.(); } },
+            { label: "Stay a while", action: closeDialogue },
+          ] };
       default:
         return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel! Two clubs on this island, you know — Verdant west, Tidal east."] };
     }
@@ -842,6 +1097,18 @@ export function Overworld(props: OverworldProps) {
       npc.facing = w.facing === "up" ? "down" : w.facing === "down" ? "up" : w.facing === "left" ? "right" : "left";
       npc.waitUntil = performance.now() + 4000;
       openDialogue(npcDialogue(npc));
+      return;
+    }
+    const stone = propsRef.current.city === "stillfist" ? STANCE_STONES[key(fx, fy)] : undefined;
+    if (stone) {
+      void (async () => {
+        try {
+          const message = await propsRef.current.onTouchStanceStone?.(stone);
+          openDialogue({ speaker: "Stance Stone", lines: [message ?? "The stone is cool and patient."] });
+        } catch (e) {
+          openDialogue({ speaker: "Stance Stone", lines: [e instanceof Error ? e.message : String(e)] });
+        }
+      })();
       return;
     }
     const sign = curSigns()[key(fx, fy)];
@@ -956,7 +1223,7 @@ export function Overworld(props: OverworldProps) {
     if (!w || dialogueRef.current || menuRef.current) return;
     const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
     const door = doorAt(gx, gy);
-    const sign = curSigns()[key(gx, gy)];
+    const sign = curSigns()[key(gx, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(gx, gy)] ? { title: "Stance Stone", text: "" } : undefined);
     const building = buildingAt(gx, gy);
     let goal: [number, number] | null = null;
     let interactTarget: [number, number] | null = null;
@@ -1064,9 +1331,11 @@ export function Overworld(props: OverworldProps) {
     const npc = w.npcs.find((n) => n.tx === fx && n.ty === fy);
     const door = doorAt(fx, fy);
     const sign = curSigns()[key(fx, fy)];
+    const stone = propsRef.current.city === "stillfist" ? STANCE_STONES[key(fx, fy)] : undefined;
     const exit = exitAt(fx, fy);
     const b = buildingAt(fx, fy);
     const text = npc ? `A: Talk to ${npc.def.name}`
+      : stone ? "A: Touch the stance stone"
       : door ? `${door.name} — walk in, or press A`
       : sign ? `A: Read the ${sign.title} sign`
       : exit ? `${exit.label} — walk on, or press A`
@@ -1432,11 +1701,11 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : "west district"}</span></h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Psychic + Fighting" : "west district"}</span></h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
               <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
-              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}
+              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
               aria-label="Open quick menu" onClick={() => setMenuOpen(true)}>☰ Menu</button>
@@ -1444,10 +1713,14 @@ export function Overworld(props: OverworldProps) {
         </div>
         <div className="gbc-box mt-1.5 px-2.5 py-1 text-[13px] font-black" role="status"
           style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
-          {p.storyStage < 6
+          {p.city === "stillfist"
+            ? p.stillfistMedal
+              ? "Objective: Open Palm Medal won! Rematch the masters for Stillfist Packs, finish sanctuary quests, or take Captain June's free ferry back to Tidehaven."
+              : "Objective: Stillfist Club — beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Both masters for the Open Palm Medal. Abbess Lian has the quest."
+            : p.storyStage < 6
             ? "Objective: Visit the Professor at his Lab (west side of town, red roof) — tutorial duel, then your starter deck. Then: two clubs on this island, two medals, and the ferry."
             : p.medal && p.harborMedal
-              ? "Objective: Both island medals won! Captain June's ferry at the Tidehaven pier is ready — begin the journey!"
+              ? "Objective: Both island medals won! Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary."
               : !p.medal && !p.harborMedal
                 ? "Objective: Earn both island medals — Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, Tidehaven, east on foot) — then take Captain June's ferry at the harbor pier."
                 : !p.medal
@@ -1457,11 +1730,11 @@ export function Overworld(props: OverworldProps) {
         <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-black">
           <span className="gbc-box px-2 py-0.5">{p.stats.wins} wins</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.cards} cards ({p.stats.unique} unique)</span>
-          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks} unopened pack{p.stats.unopenedPacks === 1 ? "" : "s"}</span>
+          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
               title="Paints per second. Town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
-          <span className="gbc-box px-2 py-0.5">{p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry ready at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
+          <span className="gbc-box px-2 py-0.5">{p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
         </div>
 
         <div className="relative mx-auto mt-2" style={{ maxWidth: 680 }}>
@@ -1476,13 +1749,13 @@ export function Overworld(props: OverworldProps) {
             className="town-canvas"
             style={{
               width: "100%", height: "auto", display: "block", borderRadius: 10,
-              border: "4px solid #1b2340", background: p.city === "harbor" ? "#f2d492" : "#58b368",
+              border: "4px solid #1b2340", background: p.city === "harbor" ? "#f2d492" : p.city === "stillfist" ? "#d9cfb8" : "#58b368",
             }}
           />
           <canvas
             ref={fgCanvasRef}
             role="img"
-            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : "Card Club Town west district"} overworld, on the starting island. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
+            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town west district"} overworld. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals and sails to Stillfist Sanctuary." : p.city === "stillfist" ? "Stillfist Tower north, Mind and Muscle west, Scroll Hall east, reflecting pond center, return ferry south." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -1533,13 +1806,14 @@ export function Overworld(props: OverworldProps) {
                   <TrainerSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
-                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : "Card Club Town"}` : ""}</div>
+                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town"}` : ""}</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-1.5">
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("collection")}>Collection{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("deck")}>Deck Lab{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks} unopened · {p.stats.coins} coins{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened · {p.stats.coins} coins{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("quests")}>Quest Log{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Art Studio</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Card Shop · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Lab</button>
@@ -1547,7 +1821,7 @@ export function Overworld(props: OverworldProps) {
                 </div>
                 <p className="mt-2 text-[11px] font-bold leading-snug">
                   Save: {p.stats.wins} wins · {p.stats.cards} cards · {p.stats.packs} packs opened ·{" "}
-                  {p.stats.unopenedPacks} unopened · {p.stats.coins} coins. Progress saves itself — position too.
+                  {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened · {p.stats.coins} coins. Progress saves itself — position too.
                 </p>
               </div>
             </div>
@@ -1592,8 +1866,10 @@ export function Overworld(props: OverworldProps) {
         </div>
       </div>
       <p className="mt-2 text-center text-xs font-bold text-white/85">
-        {p.city === "harbor"
-          ? "Walk into a door to enter. The Tidal Club is north, the boardwalk west walks back to Card Club Town, and Captain June's ferry at the pier needs both island medals."
+        {p.city === "stillfist"
+          ? "Walk into a door to enter. Stillfist Tower north (two masters, one Open Palm Medal), Mind & Muscle west for Stillfist Packs, Scroll Hall east, and Captain June's free return ferry at the south dock."
+          : p.city === "harbor"
+          ? "Walk into a door to enter. The Tidal Club is north, the boardwalk west walks back to Card Club Town, and Captain June's ferry at the pier sails to Stillfist Sanctuary with both island medals."
           : p.storyStage < 6
             ? "Your house is southwest if you need Mom or your PC. The Professor's Lab is northwest — red roof."
             : "Walk into a door to enter. The main street east walks to Tidehaven and the Tidal Club; Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
@@ -1629,9 +1905,9 @@ const STATIC_SCALE = 2;
 const SPRITE_SCALE = 4;
 const staticCache = new Map<string, HTMLCanvasElement>();
 
-function renderStatic(medal: boolean, harborMedal: boolean): HTMLCanvasElement {
+function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = false): HTMLCanvasElement {
   const city = activeCity;
-  const cacheKey = `${city.id}|${medal}|${harborMedal}`;
+  const cacheKey = `${city.id}|${medal}|${harborMedal}|${stillfistMedal}`;
   const cached = staticCache.get(cacheKey);
   if (cached) return cached;
   const c = document.createElement("canvas");
@@ -1645,16 +1921,27 @@ function renderStatic(medal: boolean, harborMedal: boolean): HTMLCanvasElement {
       const px = x * TILE, py = y * TILE, k = key(x, y);
       const T = city.terrain;
       if (T.water.has(k)) {
-        ctx.fillStyle = city.id === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3") : ((x + y) % 2 ? "#2e9fd8" : "#35aede");
+        ctx.fillStyle = city.id === "stillfist" ? ((x + y) % 2 ? "#2a7f8f" : "#3599a8") : city.id === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3") : ((x + y) % 2 ? "#2e9fd8" : "#35aede");
         ctx.fillRect(px, py, TILE, TILE);
         continue;
       }
       ctx.fillStyle = T.sand.has(k)
-        ? ((x + y) % 2 ? "#f2d492" : "#eccd85")
+        ? city.id === "stillfist" ? ((x + y) % 2 ? "#e8dfc8" : "#ded2b4") : ((x + y) % 2 ? "#f2d492" : "#eccd85")
+        : city.id === "stillfist"
+          ? ((x + y) % 2 ? "#7fae7a" : "#74a26e")
         : city.id === "harbor"
           ? ((x + y) % 2 ? "#7ec850" : "#74bd47")
           : ((x + y) % 2 ? "#63c274" : "#58b368");
       ctx.fillRect(px, py, TILE, TILE);
+      if (city.id === "stillfist" && T.sand.has(k) && !T.path.has(k) && !T.water.has(k)) {
+        ctx.strokeStyle = "rgba(150,130,90,.55)";
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(px + 16, py + 16, 5 + i * 5, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        }
+      }
       if (T.dock.has(k)) {
         // Pier planks over the sea.
         ctx.fillStyle = "#a9743f";
@@ -1665,7 +1952,7 @@ function renderStatic(medal: boolean, harborMedal: boolean): HTMLCanvasElement {
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
       } else if (T.path.has(k)) {
-        ctx.fillStyle = city.id === "harbor" ? "#c98d54" : "#e3c98f";
+        ctx.fillStyle = city.id === "harbor" ? "#c98d54" : city.id === "stillfist" ? "#b8ab8f" : "#e3c98f";
         ctx.fillRect(px, py, TILE, TILE);
         ctx.fillStyle = "#d4b678";
         const h = hash(x, y);
@@ -1745,8 +2032,9 @@ function renderStatic(medal: boolean, harborMedal: boolean): HTMLCanvasElement {
     }
   }
   if (city.id === "harbor") drawHarborProps(ctx);
+  if (city.id === "stillfist") drawStillfistProps(ctx);
   for (const b of city.buildings) {
-    drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : medal);
+    drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : b.dest === "stillfistClub" ? stillfistMedal : medal);
   }
   staticCache.set(cacheKey, c);
   return c;
@@ -1789,7 +2077,7 @@ function drawBackground(
   const camPx = Math.round(clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W) * TILE);
   const camPy = Math.round(clamp(w.py + 0.5 - VIEW_H / 2, 0, MAP_H - VIEW_H) * TILE);
   ctx.drawImage(
-    renderStatic(p.medal, p.harborMedal),
+    renderStatic(p.medal, p.harborMedal, p.stillfistMedal ?? false),
     camPx * STATIC_SCALE, camPy * STATIC_SCALE,
     VIEW_W * TILE * STATIC_SCALE, VIEW_H * TILE * STATIC_SCALE,
     0, 0, VIEW_W * TILE, VIEW_H * TILE,
@@ -2121,6 +2409,61 @@ function palmSprite(coconuts: boolean): HTMLCanvasElement {
   return c;
 }
 
+
+// Stillfist props: meditation huts, training-yard posts, bell posts,
+// and the four stance stones (pips hint the secret order).
+function drawStillfistProps(ctx: CanvasRenderingContext2D) {
+  const box = (x: number, y: number, w: number, h: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.8;
+    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+  };
+  // Meditation huts (west, tiles 2-5 x 14-15).
+  for (const hx of [2, 4]) {
+    box(hx * TILE + 2, 14 * TILE + 12, TILE * 2 - 4, TILE * 2 - 14, "#f3e9c8");
+    ctx.fillStyle = "#7a3b1d"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx * TILE - 2, 14 * TILE + 14);
+    ctx.lineTo(hx * TILE + TILE, 14 * TILE - 8);
+    ctx.lineTo(hx * TILE + TILE * 2 + 2, 14 * TILE + 14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    box(hx * TILE + TILE - 7, 15 * TILE + 2, 14, 24, "#5a3a22");
+  }
+  // Training-yard posts + striking stones (east).
+  for (const [x, y] of [[23,14],[26,14],[23,15],[26,15],[24,14],[25,15]] as [number,number][]) {
+    box(x * TILE + 9, y * TILE + 4, 14, 26, "#8d99ae");
+    ctx.fillStyle = "#c9d4e3";
+    ctx.fillRect(x * TILE + 9, y * TILE + 4, 14, 6);
+  }
+  // Bell posts flanking the tower plaza.
+  for (const bx of [11, 17]) {
+    box(bx * TILE + 13, 6 * TILE + 2, 6, 28, "#7a4a21");
+    ctx.fillStyle = "#ffd60a"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(bx * TILE + 16, 6 * TILE + 12, 8, Math.PI, 0);
+    ctx.lineTo(bx * TILE + 25, 6 * TILE + 20);
+    ctx.lineTo(bx * TILE + 7, 6 * TILE + 20);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Stance stones: grey standing stones with order pips.
+  for (const [k, n] of Object.entries(STANCE_STONES)) {
+    const [x, y] = k.split(",").map(Number) as [number, number];
+    ctx.fillStyle = "#8d99ae"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x * TILE + 16, y * TILE + 17, 11, 14, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#5a6b7f";
+    ctx.beginPath();
+    ctx.ellipse(x * TILE + 12, y * TILE + 11, 5, 7, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd60a";
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath();
+      ctx.arc(x * TILE + 16 + (i - (n - 1) / 2) * 7, y * TILE + 24, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean) {
   const px = b.x * TILE, py = b.y * TILE, pw = b.w * TILE, ph = b.h * TILE;
   const roofH = TILE * 1.15;
@@ -2186,7 +2529,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
     ctx.moveTo(wx, winY + 9); ctx.lineTo(wx + 18, winY + 9);
     ctx.stroke();
     // Awning stripes for shop/center.
-    if (b.dest === "shop" || b.dest === "center") {
+    if (b.dest === "shop" || b.dest === "center" || b.dest === "mindMuscle" || b.dest === "scrollHall") {
       for (let s = 0; s < 3; s++) {
         ctx.fillStyle = s % 2 ? "#f8f7ee" : b.accent;
         ctx.fillRect(wx - 2 + s * 8, winY - 7, 8, 6);
@@ -2229,9 +2572,23 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
   ctx.fillStyle = b.accent;
   ctx.fillRect(dx + 3, dy + TILE - 3, 26, 5);
   ctx.strokeRect(dx + 3, dy + TILE - 3, 26, 5);
-  if (b.dest === "club" || b.dest === "harborClub") {
-    // Leaf (Verdant) / wave (Tidal) emblem; gold medal badge once won.
-    if (b.dest === "harborClub") {
+  if (b.dest === "club" || b.dest === "harborClub" || b.dest === "stillfistClub") {
+    // Leaf (Verdant) / wave (Tidal) / open palm (Stillfist) emblem.
+    if (b.dest === "stillfistClub") {
+      ctx.fillStyle = "#ffd60a";
+      ctx.beginPath();
+      ctx.ellipse(px + pw / 2, py + roofH * 0.58, 7, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd60a";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      for (const dx of [-8, -4, 0, 4, 8]) {
+        ctx.beginPath();
+        ctx.moveTo(px + pw / 2 + dx, py + roofH * 0.52);
+        ctx.lineTo(px + pw / 2 + dx * 1.25, py + roofH * 0.52 - 9);
+        ctx.stroke();
+      }
+    } else if (b.dest === "harborClub") {
       ctx.strokeStyle = "#bfe6f7";
       ctx.lineWidth = 3.4;
       ctx.beginPath();

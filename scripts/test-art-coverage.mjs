@@ -21,7 +21,7 @@ writeFileSync(join(tmp, "node_modules", "react", "index.js"), "exports.useSyncEx
 const require = createRequire(import.meta.url);
 const { CARDS } = require(join(tmp, "game/cards.js"));
 const { BUILT_IN_ART_IDS, hasDefaultArt, defaultArtFor } = require(join(tmp, "default-art.js"));
-const { ART_V2_IDS, ART_V3_IDS, cloudArtUrl } = require(join(tmp, "supabase.js"));
+const { ART_V2_IDS, ART_V3_IDS, ART_V4_IDS, cloudArtUrl } = require(join(tmp, "supabase.js"));
 
 let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
@@ -45,8 +45,14 @@ check("ART_V3_IDS all real printings with built-in art", v3Orphans.length === 0,
 const v3BadUrl = [...ART_V3_IDS].filter((id) => !(cloudArtUrl(id, "thumb") ?? "").includes("/v3/thumb/"));
 check("ART_V3_IDS resolve to v3/ paths", v3BadUrl.length === 0, v3BadUrl.join(", "));
 check("ART_V2/V3 disjoint", [...ART_V3_IDS].every((id) => !ART_V2_IDS.has(id)));
-const v1BadUrl = poolIds.filter((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !(cloudArtUrl(id, "thumb") ?? "").includes("/v1/thumb/"));
-check("non-v2/v3 printings resolve to v1/ paths", v1BadUrl.length === 0, v1BadUrl.join(", "));
+const v4Orphans = [...ART_V4_IDS].filter((id) => !poolIds.includes(id) || !BUILT_IN_ART_IDS.has(id));
+check("ART_V4_IDS all real printings with built-in art", v4Orphans.length === 0, v4Orphans.join(", "));
+check("ART_V4_IDS count 46", ART_V4_IDS.size === 46, `${ART_V4_IDS.size}`);
+const v4BadUrl = [...ART_V4_IDS].filter((id) => !(cloudArtUrl(id, "thumb") ?? "").includes("/v4/thumb/"));
+check("ART_V4_IDS resolve to v4/ paths", v4BadUrl.length === 0, v4BadUrl.join(", "));
+check("ART_V4 disjoint from V2/V3", [...ART_V4_IDS].every((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id)));
+const v1BadUrl = poolIds.filter((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !ART_V4_IDS.has(id) && !(cloudArtUrl(id, "thumb") ?? "").includes("/v1/thumb/"));
+check("non-v2/v3/v4 printings resolve to v1/ paths", v1BadUrl.length === 0, v1BadUrl.join(", "));
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nAll art coverage checks passed");
 process.exit(failures ? 1 : 0);

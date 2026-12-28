@@ -2,7 +2,7 @@
 // from src/game/cards.ts so sell values and pack rolls are
 // validated/rolled consistently, never trusted from the client.
 // Regenerate when the card pool changes (rarities or new printings).
-// Pool: 162 printings (117 Card Club Town + 40 Tidehaven + 5 starters v2).
+// Pool: 208 printings (162 through starters v2 + 46 Stillfist).
 
 export const CARD_RARITY: Record<string, string> = {
   "riolu": "Common",
@@ -66,6 +66,9 @@ export const CARD_RARITY: Record<string, string> = {
   "drakloak": "Uncommon",
   "dragapult-ex": "Ultra Rare",
   "snorlax": "Rare",
+  "squirtle": "Common",
+  "wartortle": "Common",
+  "blastoise": "Rare",
   "totodile": "Common",
   "croconaw": "Uncommon",
   "mega-feraligatr-ex": "Ultra Rare",
@@ -98,9 +101,42 @@ export const CARD_RARITY: Record<string, string> = {
   "snom": "Common",
   "frosmoth": "Uncommon",
   "suicune": "Rare",
-  "squirtle": "Common",
-  "wartortle": "Common",
-  "blastoise": "Rare",
+  "abra": "Common",
+  "kadabra": "Uncommon",
+  "alakazam": "Rare",
+  "oranguru": "Rare",
+  "misdreavus": "Common",
+  "mismagius-ex": "Ultra Rare",
+  "mega-diancie-ex": "Ultra Rare",
+  "clefairy": "Common",
+  "mega-clefable-ex": "Ultra Rare",
+  "espurr": "Common",
+  "meowstic": "Uncommon",
+  "spoink": "Common",
+  "grumpig": "Uncommon",
+  "jynx": "Uncommon",
+  "bramblin": "Common",
+  "brambleghast": "Uncommon",
+  "nacli": "Common",
+  "naclstack": "Common",
+  "garganacl": "Rare",
+  "rolycoly": "Common",
+  "carkol": "Common",
+  "coalossal": "Rare",
+  "hitmonlee": "Uncommon",
+  "hitmonchan": "Uncommon",
+  "hitmontop": "Uncommon",
+  "tyrogue": "Common",
+  "meditite": "Common",
+  "medicham": "Uncommon",
+  "gligar": "Common",
+  "gliscor": "Uncommon",
+  "trapinch": "Common",
+  "vibrava": "Common",
+  "flygon": "Rare",
+  "regirock-ex": "Ultra Rare",
+  "mega-hawlucha-ex": "Ultra Rare",
+  "mega-zygarde-ex": "Ultra Rare",
   "mega-lucario-ex-gold": "Mega Hyper Rare",
   "mega-lucario-z-ex-gold": "Mega Hyper Rare",
   "mega-gardevoir-ex-gold": "Mega Hyper Rare",
@@ -125,6 +161,12 @@ export const CARD_RARITY: Record<string, string> = {
   "mega-sharpedo-ex-gold": "Mega Hyper Rare",
   "mega-abomasnow-ex-gold": "Mega Hyper Rare",
   "mega-charizard-y-ex-gold": "Mega Hyper Rare",
+  "mismagius-ex-gold": "Mega Hyper Rare",
+  "mega-diancie-ex-gold": "Mega Hyper Rare",
+  "mega-clefable-ex-gold": "Mega Hyper Rare",
+  "regirock-ex-gold": "Mega Hyper Rare",
+  "mega-hawlucha-ex-gold": "Mega Hyper Rare",
+  "mega-zygarde-ex-gold": "Mega Hyper Rare",
   "professors-research": "Uncommon",
   "iono": "Rare",
   "boss-orders": "Rare",
@@ -146,6 +188,9 @@ export const CARD_RARITY: Record<string, string> = {
   "great-haul-net": "Uncommon",
   "wallys-compassion": "Uncommon",
   "surfer": "Common",
+  "meditation-bell": "Uncommon",
+  "masters-lesson": "Rare",
+  "focus-sash": "Uncommon",
   "bravery-charm": "Uncommon",
   "heros-cape": "Ultra Rare",
   "rescue-board": "Common",
@@ -155,6 +200,7 @@ export const CARD_RARITY: Record<string, string> = {
   "spikemuth-gym": "Uncommon",
   "pokemon-center": "Rare",
   "surfing-beach": "Uncommon",
+  "zen-garden": "Uncommon",
   "jet-energy": "Uncommon",
   "luminous-energy": "Rare",
   "mist-energy": "Uncommon",
@@ -166,17 +212,12 @@ export const CARD_RARITY: Record<string, string> = {
   "psychic-energy": "Common",
   "fighting-energy": "Common",
   "darkness-energy": "Common",
-  "metal-energy": "Common",
+  "metal-energy": "Common"
 };
 
-export const PACK_POOL: Record<string, string[]> = {
-  Common: ["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","squirtle","wartortle","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","rescue-board"],
-  Uncommon: ["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","croconaw","golduck","weavile","avalugg","golisopod","crawdaunt","frosmoth","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","great-haul-net","wallys-compassion","bravery-charm","muscle-band","air-balloon","artazon","spikemuth-gym","surfing-beach","jet-energy","mist-energy"],
-  Rare: ["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","dewgong","keldeo","kyogre","clawitzer","suicune","blastoise","iono","boss-orders","pokemon-center","luminous-energy","bubbly-water-energy"],
-  Ultra: ["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","mega-charizard-y-ex","regice-ex","lapras-ex","prime-catcher","heros-cape"],
-  Gold: ["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold","mega-charizard-y-ex-gold"],
-  Energy: ["grass-energy","fire-energy","water-energy","lightning-energy","psychic-energy","fighting-energy","darkness-energy","metal-energy"],
-};
+export const PACK_POOL: Record<string, string[]> = {"Common":["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","squirtle","wartortle","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","abra","misdreavus","clefairy","espurr","spoink","bramblin","nacli","naclstack","rolycoly","carkol","tyrogue","meditite","gligar","trapinch","vibrava","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","rescue-board"],"Uncommon":["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","croconaw","golduck","weavile","avalugg","golisopod","crawdaunt","frosmoth","kadabra","meowstic","grumpig","jynx","brambleghast","hitmonlee","hitmonchan","hitmontop","medicham","gliscor","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","great-haul-net","wallys-compassion","meditation-bell","focus-sash","bravery-charm","muscle-band","air-balloon","artazon","spikemuth-gym","surfing-beach","zen-garden","jet-energy","mist-energy"],"Rare":["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","blastoise","dewgong","keldeo","kyogre","clawitzer","suicune","alakazam","oranguru","garganacl","coalossal","flygon","iono","boss-orders","masters-lesson","pokemon-center","luminous-energy","bubbly-water-energy"],"Ultra":["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","mega-charizard-y-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","regice-ex","lapras-ex","mismagius-ex","mega-diancie-ex","mega-clefable-ex","regirock-ex","mega-hawlucha-ex","mega-zygarde-ex","prime-catcher","heros-cape"],"Gold":["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold","mega-charizard-y-ex-gold","mismagius-ex-gold","mega-diancie-ex-gold","mega-clefable-ex-gold","regirock-ex-gold","mega-hawlucha-ex-gold","mega-zygarde-ex-gold"],"Energy":["grass-energy","fire-energy","water-energy","lightning-energy","psychic-energy","fighting-energy","darkness-energy","metal-energy"]};
+
+export const STILLFIST_PACK_POOL: Record<string, string[]> = {"Common":["abra","misdreavus","clefairy","espurr","spoink","bramblin","nacli","naclstack","rolycoly","carkol","tyrogue","meditite","gligar","trapinch","vibrava"],"Uncommon":["kadabra","meowstic","grumpig","jynx","brambleghast","hitmonlee","hitmonchan","hitmontop","medicham","gliscor","meditation-bell","focus-sash","zen-garden"],"Rare":["alakazam","oranguru","garganacl","coalossal","flygon","masters-lesson"],"Ultra":["mismagius-ex","mega-diancie-ex","mega-clefable-ex","regirock-ex","mega-hawlucha-ex","mega-zygarde-ex"],"Gold":["mismagius-ex-gold","mega-diancie-ex-gold","mega-clefable-ex-gold","regirock-ex-gold","mega-hawlucha-ex-gold","mega-zygarde-ex-gold"],"Energy":["psychic-energy","fighting-energy"]};
 
 export const SELL_VALUE: Record<string, number> = {
   Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
@@ -191,15 +232,23 @@ export const GOLD_CHASE_RATE = 0.00001;
 // Same slot mix as the client rollPack: 5 Common, 3 Uncommon,
 // 1 Basic Energy, chase slot GOLD_CHASE_RATE gold / 30% Ultra /
 // the rest Rare.
-export function rollPackServer(rng: () => number = Math.random): string[] {
-  const pick = (pool: string[] | undefined) => pool?.[Math.floor(rng() * pool.length)] ?? "pikachu";
+function rollFromPool(pool: Record<string, string[]>, rng: () => number): string[] {
+  const pick = (arr: string[] | undefined) => arr?.[Math.floor(rng() * arr.length)] ?? "pikachu";
   const pack: string[] = [];
-  for (let i = 0; i < 5; i++) pack.push(pick(PACK_POOL.Common));
-  for (let i = 0; i < 3; i++) pack.push(pick(PACK_POOL.Uncommon));
-  pack.push(pick(PACK_POOL.Energy));
+  for (let i = 0; i < 5; i++) pack.push(pick(pool.Common));
+  for (let i = 0; i < 3; i++) pack.push(pick(pool.Uncommon));
+  pack.push(pick(pool.Energy));
   const roll = rng();
-  if (roll < GOLD_CHASE_RATE) pack.push(pick(PACK_POOL.Gold));
-  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(PACK_POOL.Ultra));
-  else pack.push(pick(PACK_POOL.Rare));
+  if (roll < GOLD_CHASE_RATE) pack.push(pick(pool.Gold));
+  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(pool.Ultra));
+  else pack.push(pick(pool.Rare));
   return pack;
+}
+export function rollPackServer(rng: () => number = Math.random): string[] {
+  return rollFromPool(PACK_POOL, rng);
+}
+// Stillfist Pack: Psychic/Fighting new printings in Pokémon slots,
+// Psychic/Fighting Basic Energy in the Energy slot, same odds.
+export function rollStillfistPackServer(rng: () => number = Math.random): string[] {
+  return rollFromPool(STILLFIST_PACK_POOL, rng);
 }

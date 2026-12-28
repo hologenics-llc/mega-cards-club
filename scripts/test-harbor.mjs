@@ -36,15 +36,15 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // Pool sanity
-check("162 printings", cards.CARDS.length === 162, String(cards.CARDS.length));
-check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 162);
+check("208 printings", cards.CARDS.length === 208, String(cards.CARDS.length));
+check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 208);
 for (const [name, deck] of [["member1", cards.HARBOR_MEMBER1_DECK], ["member2", cards.HARBOR_MEMBER2_DECK], ["master", cards.HARBOR_MASTER_DECK]]) {
   const counts = {};
   for (const id of deck) counts[cards.cardDef(id).name] = (counts[cards.cardDef(id).name] ?? 0) + 1;
   const over = Object.entries(counts).filter(([n, c]) => c > 4 && n !== "Basic Water Energy" && n !== "Basic Darkness Energy");
   check(`${name} deck 60/legal`, deck.length === 60 && over.length === 0, `${deck.length} ${JSON.stringify(over)}`);
 }
-check("gold pool 24", cards.PACK_POOL.Gold.length === 24);
+check("gold pool 30", cards.PACK_POOL.Gold.length === 30);
 check("pack roll 10 with harbor possible", (() => {
   let sawHarbor = false;
   for (let i = 0; i < 400 && !sawHarbor; i++) {
@@ -165,7 +165,9 @@ r = await api.recordResult({ opponent: "harbor2", won: true, resultId: "t-h2-1" 
 check("Reef reward 25+pack", r.reward?.coinsGranted === 25 && r.save.harbor2Wins === 1);
 r = await api.recordResult({ opponent: "harborMaster", won: true, resultId: "t-hm-1" });
 check("Coralie reward 60+pack + Tidal Medal", r.reward?.coinsGranted === 60 && r.save.harborMedal === true && r.save.harborMasterWins === 1);
-check("ferryDeparture ready with both medals", (await api.ferryDeparture()).ready === true);
+const ferryRes = await api.ferryDeparture();
+check("ferryDeparture sails to Stillfist with both medals", ferryRes.ready === true && ferryRes.save.city === "stillfist");
+check("returnFerry back to Tidehaven", (await api.returnFerry({})).save.city === "harbor");
 
 // Pre-city save shape (current epoch) loads with defaults
 // (import code path uses same normalize)

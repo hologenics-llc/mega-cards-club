@@ -81,7 +81,24 @@ export type Effect =
   | { kind: "riptide"; energy: EnergyType; per: number }
   | { kind: "bonusIfEnergyInPlayAtLeast"; energy: EnergyType; count: number; bonus: number }
   | { kind: "attackLockCoin"; flips: number } // Defending must flip all heads to attack next turn
-  | { kind: "preventNextTurnIfKO" };
+  | { kind: "preventNextTurnIfKO" }
+  // Stillfist Sanctuary (City 2) additions
+  | { kind: "countersPerHandCard"; per: number } // Alakazam Powerful Hand: counters on Defending per card in your hand
+  | { kind: "scalePerBenchMegaEx"; per: number } // Oranguru Sage's Command
+  | { kind: "drawUntil"; n: number } // Mismagius ex Hexa-Magic
+  | { kind: "discardSelfEnergyChoiceForDamage"; max: number; per: number } // Mega Diancie ex Garland Ray
+  | { kind: "discardHandEnergyForBonus"; max: number; per: number } // Mega Clefable ex Shooting Moons
+  | { kind: "bonusPerDefendingEnergy"; per: number } // Meowstic/Jynx Psychic
+  | { kind: "countersAnyOpponent"; n: number } // Bramblin Sneaky Placement
+  | { kind: "damageEachOpponent"; n: number } // Hitmonlee Twister Kick
+  | { kind: "shuffleHandDrawSelf"; n: number } // Hitmontop Spin and Draw
+  | { kind: "flipUntilTails"; per: number } // Tyrogue Pow-Pow Punching
+  | { kind: "exactHandGate"; n: number } // Medicham Seventh Kick: attack does nothing unless hand size is exactly n
+  | { kind: "discardCountGate"; energy: EnergyType; count: number } // Coalossal Tar Cannon
+  | { kind: "bonusVsStage2"; n: number } // Regirock ex Giant Rock
+  | { kind: "stadiumBonusDiscard"; bonus: number } // Mega Hawlucha ex Somersault Dive
+  | { kind: "nullifyingZero"; n: number } // Mega Zygarde ex: flip per opposing Pokémon, heads = n damage
+  | { kind: "excitedPunch" }; // Hitmonchan: +60 next turn if it uses this attack again
 
 export interface Attack {
   name: string;
@@ -91,6 +108,7 @@ export interface Attack {
   text: string;
   effects?: Effect[];
   ignoreWeakResist?: boolean;
+  ignoreResistance?: boolean; // Naclstack Rock Hurl: Resistance only
   ignoreEffects?: boolean; // Nebula Beam: damage ignores effects on the Defending Pokémon
   reducedCostIfDamaged?: EnergyType[]; // Crawdaunt Cutting Riposte: cheaper while it has damage counters
 }
@@ -133,7 +151,18 @@ export type AbilityEffect =
   | { kind: "electricalGrounding" } // Raichu: when your Pokémon KO'd by attack damage, move a Lightning Energy to Raichu
   | { kind: "lastDitchCatch" } // Meowth ex: when played to Bench, search deck for a Supporter
   | { kind: "damp" } // Psyduck/Golduck passive: Abilities requiring self-KO can't be used (none in pool yet; gate is live in abilityUsable)
-  | { kind: "fallBackToReload" }; // Clawitzer triggered: Active→Bench, attach up to 2 Basic Water from hand
+  | { kind: "fallBackToReload" } // Clawitzer triggered: Active→Bench, attach up to 2 Basic Water from hand
+  // Stillfist Sanctuary additions
+  | { kind: "evolveDraw"; n: number } // Kadabra/Alakazam Psychic Draw (triggered on evolve)
+  | { kind: "swirlingProse" } // Mismagius ex: opponent's new Active Confused when theirs moves to Bench (passive trigger)
+  | { kind: "diamondCoat"; n: number } // Mega Diancie ex: takes n less damage from attacks
+  | { kind: "luminousWing" } // Mega Clefable ex: prevent effects of opponent's Abilities done to it
+  | { kind: "energizedSteps" } // Grumpig: on evolve, top 4 → attach Basic Energy found
+  | { kind: "prisonPanic" } // Brambleghast: on evolve, opponent's Active Confused
+  | { kind: "powerfulASalt"; n: number } // Garganacl: your Fighting attacks +n vs Active
+  | { kind: "counterattack"; counters: number } // Hitmonchan: 3 counters on attacker when damaged by attack
+  | { kind: "sandyFlapping" } // Flygon: on evolve (or KO'd while Active), mill opponent top 2
+  | { kind: "tenaciousBody" }; // Mega Hawlucha ex: coin flip to survive KO at 10 HP
 
 export interface Ability {
   name: string;
@@ -161,7 +190,9 @@ export type TrainerEffect =
   | { kind: "searchEnergy"; n: number; discardCost?: number }
   | { kind: "greatHaulNet" } // shuffle up to 3 Water Pokémon and/or up to 3 Basic Water Energy from discard into deck
   | { kind: "wallysCompassion" } // heal all damage from a Mega ex; return its Energy to hand
-  | { kind: "switchOwnDrawUntil"; n: number }; // Surfer
+  | { kind: "switchOwnDrawUntil"; n: number } // Surfer
+  | { kind: "healAndCure"; n: number } // Meditation Bell (Stillfist)
+  | { kind: "searchTwoTypes" }; // Master's Lesson (Stillfist): up to 2 Pokémon of different types
 
 export interface CardDef {
   id: string;
@@ -181,8 +212,8 @@ export interface CardDef {
   tera?: boolean; // Tera rule: prevent damage while on the Bench
   trainerEffect?: TrainerEffect;
   trainerText?: string;
-  toolEffect?: { hpBonus?: number; damageBonus?: number; damageBonusIfBehind?: number; retreatReduction?: number };
-  stadiumEffect?: { kind: "searchBasicBench" | "searchTypeHand" | "healActive" | "switchWater"; type?: EnergyType; n?: number };
+  toolEffect?: { hpBonus?: number; damageBonus?: number; damageBonusIfBehind?: number; retreatReduction?: number; focusSash?: boolean };
+  stadiumEffect?: { kind: "searchBasicBench" | "searchTypeHand" | "healActive" | "switchWater" | "retreatReductionTypes"; type?: EnergyType; types?: EnergyType[]; n?: number };
   energyProvides?: EnergyType[]; // ["Colorless"] special, or type; Luminous = all
   energyText?: string;
   setLabel: string; // real source printing, e.g. "Mega Evolution 77"
@@ -923,6 +954,201 @@ export const CARDS: CardDef[] = [
     attacks: [{ name: "Crystal Fall", cost: ["Water", "Water"], damage: 30, damageLabel: "30+", text: "If you have at least 4 Water Energy in play, this attack does 90 more damage.", effects: [{ kind: "bonusIfEnergyInPlayAtLeast", energy: "Water", count: 4, bonus: 90 }] }],
   }),
 
+
+  // ---------- Stillfist Sanctuary (City 2): Psychic ----------
+  // New printings only — none repeat earlier towns. Research + sources:
+  // ~/workspace/mega-card-clubs-supabase/stillfist-cards-research.md
+  P("abra", "Abra", "Basic", "Psychic", 50, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Mega Evolution 54",
+    attacks: [{ name: "Teleportation Attack", cost: ["Psychic"], damage: 10, text: "Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }],
+  }),
+  P("kadabra", "Kadabra", "Stage 1", "Psychic", 80, {
+    evolvesFrom: "Abra", weakness: "Darkness", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Mega Evolution 55",
+    ability: { name: "Psychic Draw", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may draw 2 cards.", effect: { kind: "evolveDraw", n: 2 } },
+    attacks: [{ name: "Super Psy Bolt", cost: ["Psychic"], damage: 30, text: "" }],
+  }),
+  P("alakazam", "Alakazam", "Stage 2", "Psychic", 140, {
+    evolvesFrom: "Kadabra", weakness: "Darkness", resistance: "Fighting", retreat: 1, rarity: "Rare", setLabel: "Mega Evolution 56",
+    ability: { name: "Psychic Draw", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may draw 3 cards.", effect: { kind: "evolveDraw", n: 3 } },
+    attacks: [{ name: "Powerful Hand", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Place 2 damage counters on your opponent's Active Pokémon for each card in your hand.", effects: [{ kind: "countersPerHandCard", per: 2 }] }],
+  }),
+  P("oranguru", "Oranguru", "Basic", "Psychic", 120, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 2, rarity: "Rare", setLabel: "Flowing Fists · Preview",
+    attacks: [
+      { name: "Whap Down", cost: ["Psychic"], damage: 20, text: "" },
+      { name: "Sage's Command", cost: ["Colorless", "Colorless", "Colorless"], damage: 0, damageLabel: "60×", text: "This attack does 60 damage for each Mega Evolution Pokémon ex on your Bench.", effects: [{ kind: "scalePerBenchMegaEx", per: 60 }] },
+    ],
+  }),
+  P("misdreavus", "Misdreavus", "Basic", "Psychic", 70, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Phantasmal Flames 35",
+    attacks: [{ name: "Petty Grudge", cost: ["Psychic"], damage: 20, text: "" }],
+  }),
+  P("mismagius-ex", "Mismagius ex", "Stage 1", "Psychic", 260, {
+    evolvesFrom: "Misdreavus", weakness: "Darkness", resistance: "Fighting", retreat: 1, prize: 2, rarity: "Ultra Rare", setLabel: "Phantasmal Flames 36",
+    ability: { name: "Swirling Prose", kind: "passive", text: "While this Pokémon is in the Active Spot, whenever your opponent's Active Pokémon moves to the Bench during their turn, their new Active Pokémon is now Confused.", effect: { kind: "swirlingProse" } },
+    attacks: [{ name: "Hexa-Magic", cost: ["Psychic", "Psychic"], damage: 150, text: "You may draw cards until you have 6 cards in your hand.", effects: [{ kind: "drawUntil", n: 6 }] }],
+  }),
+  P("mega-diancie-ex", "Mega Diancie ex", "Basic", "Psychic", 270, {
+    weakness: "Metal", retreat: 1, prize: 3, rarity: "Ultra Rare", setLabel: "Phantasmal Flames 41",
+    ability: { name: "Diamond Coat", kind: "passive", text: "This Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance).", effect: { kind: "diamondCoat", n: 30 } },
+    attacks: [{ name: "Garland Ray", cost: ["Psychic", "Psychic"], damage: 0, damageLabel: "120×", text: "Discard up to 2 Energy from this Pokémon. This attack does 120 damage for each card you discarded in this way.", effects: [{ kind: "discardSelfEnergyChoiceForDamage", max: 2, per: 120 }] }],
+  }),
+  P("clefairy", "Clefairy", "Basic", "Psychic", 70, {
+    weakness: "Metal", retreat: 1, setLabel: "Perfect Order 30",
+    attacks: [
+      { name: "Follow Me", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Switch in 1 of your opponent's Benched Pokémon to the Active Spot.", effects: [{ kind: "gust" }] },
+      { name: "Flop", cost: ["Psychic", "Psychic"], damage: 30, text: "" },
+    ],
+  }),
+  P("mega-clefable-ex", "Mega Clefable ex", "Stage 1", "Psychic", 320, {
+    evolvesFrom: "Clefairy", weakness: "Metal", retreat: 1, prize: 3, rarity: "Ultra Rare", setLabel: "Perfect Order 31",
+    ability: { name: "Luminous Wing", kind: "passive", text: "Prevent all effects of your opponent's Pokémon's Abilities done to this Pokémon.", effect: { kind: "luminousWing" } },
+    attacks: [{ name: "Shooting Moons", cost: ["Psychic", "Psychic"], damage: 120, damageLabel: "120+", text: "You may discard up to 4 Energy cards from your hand. This attack does 40 more damage for each card you discarded in this way.", effects: [{ kind: "discardHandEnergyForBonus", max: 4, per: 40 }] }],
+  }),
+  P("espurr", "Espurr", "Basic", "Psychic", 60, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Perfect Order 33",
+    attacks: [
+      { name: "Nap", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Heal 20 damage from this Pokémon.", effects: [{ kind: "healSelf", n: 20 }] },
+      { name: "Stampede", cost: ["Psychic"], damage: 10, text: "" },
+    ],
+  }),
+  P("meowstic", "Meowstic", "Stage 1", "Psychic", 100, {
+    evolvesFrom: "Espurr", weakness: "Darkness", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Perfect Order 34",
+    attacks: [
+      { name: "Perplex", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Your opponent's Active Pokémon is now Confused.", effects: [{ kind: "status", status: "Confused" }] },
+      { name: "Psychic", cost: ["Psychic"], damage: 30, damageLabel: "30+", text: "This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 30 }] },
+    ],
+  }),
+  P("spoink", "Spoink", "Basic", "Psychic", 70, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Mega Evolution 62",
+    attacks: [{ name: "Triple Spin", cost: ["Psychic"], damage: 0, damageLabel: "10×", text: "Flip 3 coins. This attack does 10 damage for each heads.", effects: [{ kind: "coinBonus", flips: 3, perHeads: 10 }] }],
+  }),
+  P("grumpig", "Grumpig", "Stage 1", "Psychic", 120, {
+    evolvesFrom: "Spoink", weakness: "Darkness", resistance: "Fighting", retreat: 2, rarity: "Uncommon", setLabel: "Mega Evolution 63",
+    ability: { name: "Energized Steps", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may look at the top 4 cards of your deck and attach any number of Basic Energy cards you find there to your Pokémon in any way you like. Shuffle the other cards back into your deck.", effect: { kind: "energizedSteps" } },
+    attacks: [{ name: "Psychic Sphere", cost: ["Psychic", "Colorless", "Colorless"], damage: 60, text: "" }],
+  }),
+  P("jynx", "Jynx", "Basic", "Psychic", 110, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Mega Evolution 57",
+    attacks: [{ name: "Psychic", cost: ["Psychic", "Psychic"], damage: 30, damageLabel: "30+", text: "This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 30 }] }],
+  }),
+  P("bramblin", "Bramblin", "Basic", "Psychic", 50, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Phantasmal Flames 46",
+    attacks: [{ name: "Sneaky Placement", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Place 1 damage counter on 1 of your opponent's Pokémon.", effects: [{ kind: "countersAnyOpponent", n: 1 }] }],
+  }),
+  P("brambleghast", "Brambleghast", "Stage 1", "Psychic", 100, {
+    evolvesFrom: "Bramblin", weakness: "Darkness", resistance: "Fighting", retreat: 2, rarity: "Uncommon", setLabel: "Phantasmal Flames 47",
+    ability: { name: "Prison Panic", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may make your opponent's Active Pokémon Confused.", effect: { kind: "prisonPanic" } },
+    attacks: [{ name: "Psychic Sphere", cost: ["Psychic", "Colorless", "Colorless"], damage: 80, text: "" }],
+  }),
+
+  // ---------- Stillfist Sanctuary (City 2): Fighting ----------
+  P("nacli", "Nacli", "Basic", "Fighting", 70, {
+    weakness: "Grass", retreat: 2, setLabel: "Mega Evolution 82",
+    attacks: [{ name: "Ram", cost: ["Colorless"], damage: 10, text: "" }],
+  }),
+  P("naclstack", "Naclstack", "Stage 1", "Fighting", 110, {
+    evolvesFrom: "Nacli", weakness: "Grass", retreat: 3, setLabel: "Mega Evolution 83",
+    attacks: [{ name: "Rock Hurl", cost: ["Fighting", "Colorless"], damage: 50, text: "This attack's damage isn't affected by Resistance.", ignoreResistance: true }],
+  }),
+  P("garganacl", "Garganacl", "Stage 2", "Fighting", 180, {
+    evolvesFrom: "Naclstack", weakness: "Grass", retreat: 4, rarity: "Rare", setLabel: "Mega Evolution 84",
+    ability: { name: "Powerful a-Salt", kind: "passive", text: "Attacks used by your Fighting Pokémon do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).", effect: { kind: "powerfulASalt", n: 30 } },
+    attacks: [{ name: "Hammer In", cost: ["Fighting", "Fighting", "Colorless"], damage: 130, text: "" }],
+  }),
+  P("rolycoly", "Rolycoly", "Basic", "Fighting", 80, {
+    weakness: "Grass", retreat: 3, setLabel: "Ascended Heroes 118",
+    attacks: [{ name: "Mud-Slap", cost: ["Fighting"], damage: 20, text: "" }],
+  }),
+  P("carkol", "Carkol", "Stage 1", "Fighting", 110, {
+    evolvesFrom: "Rolycoly", weakness: "Grass", retreat: 3, setLabel: "Ascended Heroes 119",
+    attacks: [
+      { name: "Guard Press", cost: ["Fighting"], damage: 20, text: "During your opponent's next turn, this Pokémon takes 20 less damage from attacks.", effects: [{ kind: "shieldNextTurn", n: 20 }] },
+      { name: "Power Gem", cost: ["Fighting", "Colorless", "Colorless"], damage: 60, text: "" },
+    ],
+  }),
+  P("coalossal", "Coalossal", "Stage 2", "Fighting", 180, {
+    evolvesFrom: "Carkol", weakness: "Grass", retreat: 4, rarity: "Rare", setLabel: "Ascended Heroes 120",
+    attacks: [
+      { name: "Tar Cannon", cost: ["Fighting"], damage: 0, damageLabel: "140", text: "If you have 10 or more Basic Fighting Energy cards in your discard pile, this attack does 140 damage to 1 of your opponent's Pokémon. If you don't, this attack does nothing.", effects: [{ kind: "discardCountGate", energy: "Fighting", count: 10 }, { kind: "damageAnyOpponent", n: 140 }] },
+      { name: "Bulky Bump", cost: ["Fighting", "Colorless", "Colorless", "Colorless"], damage: 220, text: "Discard 3 Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 3 }] },
+    ],
+  }),
+  P("hitmonlee", "Hitmonlee", "Basic", "Fighting", 120, {
+    weakness: "Psychic", retreat: 2, rarity: "Uncommon", setLabel: "151 106 · Classic",
+    attacks: [
+      { name: "Twister Kick", cost: ["Fighting"], damage: 0, damageLabel: "10", text: "This attack does 10 damage to each of your opponent's Pokémon. Then, switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "damageEachOpponent", n: 10 }, { kind: "switchSelf" }] },
+      { name: "Low Kick", cost: ["Fighting", "Fighting", "Fighting"], damage: 100, text: "" },
+    ],
+  }),
+  P("hitmonchan", "Hitmonchan", "Basic", "Fighting", 120, {
+    weakness: "Psychic", retreat: 1, rarity: "Uncommon", setLabel: "151 107 · Classic",
+    ability: { name: "Counterattack", kind: "passive", text: "If this Pokémon is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 3 damage counters on the Attacking Pokémon.", effect: { kind: "counterattack", counters: 3 } },
+    attacks: [{ name: "Excited Punch", cost: ["Fighting", "Fighting"], damage: 60, damageLabel: "60+", text: "During your next turn, this Pokémon's Excited Punch attack does 60 more damage (before applying Weakness and Resistance).", effects: [{ kind: "excitedPunch" }] }],
+  }),
+  P("hitmontop", "Hitmontop", "Basic", "Fighting", 100, {
+    weakness: "Psychic", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 102",
+    attacks: [
+      { name: "Spin and Draw", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Shuffle your hand into your deck. Then, draw 6 cards.", effects: [{ kind: "shuffleHandDrawSelf", n: 6 }] },
+      { name: "Low Kick", cost: ["Fighting", "Colorless"], damage: 50, text: "" },
+    ],
+  }),
+  P("tyrogue", "Tyrogue", "Basic", "Fighting", 30, {
+    weakness: "Psychic", retreat: 0, setLabel: "Mega Evolution 71",
+    attacks: [{ name: "Pow-Pow Punching", cost: [], damage: 10, damageLabel: "10+", text: "Flip a coin until you get tails. This attack does 30 more damage for each heads.", effects: [{ kind: "flipUntilTails", per: 30 }] }],
+  }),
+  P("meditite", "Meditite", "Basic", "Fighting", 70, {
+    weakness: "Psychic", retreat: 1, setLabel: "Ascended Heroes 103",
+    attacks: [
+      { name: "Collect", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Draw a card.", effects: [{ kind: "draw", n: 1 }] },
+      { name: "Gentle Slap", cost: ["Fighting"], damage: 10, text: "" },
+    ],
+  }),
+  P("medicham", "Medicham", "Stage 1", "Fighting", 120, {
+    evolvesFrom: "Meditite", weakness: "Psychic", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 104",
+    attacks: [{ name: "Seventh Kick", cost: ["Fighting"], damage: 150, text: "If you don't have exactly 7 cards in your hand, this attack does nothing.", effects: [{ kind: "exactHandGate", n: 7 }] }],
+  }),
+  P("gligar", "Gligar", "Basic", "Fighting", 70, {
+    weakness: "Grass", retreat: 1, setLabel: "Phantasmal Flames 49",
+    attacks: [{ name: "Poison Jab", cost: ["Fighting"], damage: 10, text: "Your opponent's Active Pokémon is now Poisoned.", effects: [{ kind: "status", status: "Poisoned" }] }],
+  }),
+  P("gliscor", "Gliscor", "Stage 1", "Fighting", 120, {
+    evolvesFrom: "Gligar", weakness: "Grass", retreat: 1, rarity: "Uncommon", setLabel: "Phantasmal Flames 50",
+    attacks: [{ name: "Poison Ring", cost: ["Fighting"], damage: 50, text: "Your opponent's Active Pokémon is now Poisoned. During your opponent's next turn, that Pokémon can't retreat.", effects: [{ kind: "status", status: "Poisoned" }, { kind: "cantRetreatNextTurn" }] }],
+  }),
+  P("trapinch", "Trapinch", "Basic", "Fighting", 70, {
+    weakness: "Grass", retreat: 1, setLabel: "Phantasmal Flames 51",
+    attacks: [{ name: "Double Headbutt", cost: ["Fighting"], damage: 0, damageLabel: "10×", text: "Flip 2 coins. This attack does 10 damage for each heads.", effects: [{ kind: "coinBonus", flips: 2, perHeads: 10 }] }],
+  }),
+  P("vibrava", "Vibrava", "Stage 1", "Fighting", 90, {
+    evolvesFrom: "Trapinch", weakness: "Grass", retreat: 1, setLabel: "Phantasmal Flames 52",
+    attacks: [{ name: "Super Vibration", cost: ["Fighting", "Fighting"], damage: 60, text: "" }],
+  }),
+  P("flygon", "Flygon", "Stage 2", "Fighting", 150, {
+    evolvesFrom: "Vibrava", weakness: "Grass", retreat: 1, rarity: "Rare", setLabel: "Phantasmal Flames 53",
+    ability: { name: "Sandy Flapping", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may discard the top 2 cards of your opponent's deck. You may also use this Ability if this Pokémon is in the Active Spot and is Knocked Out by damage from an attack from your opponent's Pokémon.", effect: { kind: "sandyFlapping" } },
+    attacks: [{ name: "Cutting Wind", cost: ["Fighting", "Fighting"], damage: 130, text: "" }],
+  }),
+  P("regirock-ex", "Regirock ex", "Basic", "Fighting", 230, {
+    weakness: "Grass", retreat: 3, prize: 2, rarity: "Ultra Rare", setLabel: "Ascended Heroes 107",
+    attacks: [
+      { name: "Regi Charge", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Attach up to 2 Basic Fighting Energy cards from your discard pile to this Pokémon.", effects: [{ kind: "attachFromDiscardSelf", energy: "Fighting", n: 2 }] },
+      { name: "Giant Rock", cost: ["Fighting", "Colorless", "Colorless", "Colorless"], damage: 140, damageLabel: "140+", text: "If your opponent's Active Pokémon is a Stage 2 Pokémon, this attack does 140 more damage.", effects: [{ kind: "bonusVsStage2", n: 140 }] },
+    ],
+  }),
+  P("mega-hawlucha-ex", "Mega Hawlucha ex", "Basic", "Fighting", 250, {
+    weakness: "Psychic", retreat: 1, prize: 3, rarity: "Ultra Rare", setLabel: "Ascended Heroes 116",
+    ability: { name: "Tenacious Body", kind: "passive", text: "If this Pokémon would be Knocked Out by damage from an attack, flip a coin. If heads, this Pokémon is not Knocked Out and its remaining HP becomes 10.", effect: { kind: "tenaciousBody" } },
+    attacks: [{ name: "Somersault Dive", cost: ["Fighting", "Fighting", "Colorless"], damage: 120, damageLabel: "120+", text: "If there is a Stadium in play, this attack does 140 more damage. Then, discard that Stadium.", effects: [{ kind: "stadiumBonusDiscard", bonus: 140 }] }],
+  }),
+  P("mega-zygarde-ex", "Mega Zygarde ex", "Basic", "Fighting", 310, {
+    weakness: "Grass", retreat: 2, prize: 3, rarity: "Ultra Rare", setLabel: "Perfect Order 47",
+    attacks: [
+      { name: "Gaia Wave", cost: ["Fighting", "Fighting", "Fighting"], damage: 200, text: "During your opponent's next turn, this Pokémon takes 30 less damage from attacks.", effects: [{ kind: "shieldNextTurn", n: 30 }] },
+      { name: "Nullifying Zero", cost: ["Fighting", "Fighting", "Fighting", "Fighting", "Fighting"], damage: 0, damageLabel: "150×", text: "For each of your opponent's Pokémon, flip a coin. If heads, this attack does 150 damage to that Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)", effects: [{ kind: "nullifyingZero", n: 150 }] },
+    ],
+  }),
+
   // Gold chase variants (same name/stats, gold/rainbow chase styling):
   // every Mega Evolution ex plus the other ex chases, each with its own
   // etched-gold-on-prismatic-rainbow default art (default-art.ts).
@@ -935,6 +1161,8 @@ export const CARDS: CardDef[] = [
     "latias-ex", "pidgeot-ex", "umbreon-ex", "meowth-ex", "greninja-ex", "dragapult-ex",
     "mega-feraligatr-ex", "mega-froslass-ex", "mega-sharpedo-ex", "mega-abomasnow-ex",
     "mega-charizard-y-ex",
+    "mismagius-ex", "mega-diancie-ex", "mega-clefable-ex",
+    "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
   ] as const).map(
     (baseId): CardDef => ({
       id: `${baseId}-gold`, name: baseId, category: "Pokemon", sub: "Basic",
@@ -991,7 +1219,18 @@ export const CARDS: CardDef[] = [
     "Switch your Active Pokémon with 1 of your Benched Pokémon. If you do, draw cards until you have 5 cards in your hand.",
     { kind: "switchOwnDrawUntil", n: 5 }, { setLabel: "Ascended Heroes 200" }),
 
+  // Stillfist Sanctuary Trainers (original designs for this game)
+  T("meditation-bell", "Meditation Bell", "Item", "Uncommon",
+    "Heal 30 damage from 1 of your Pokémon, and it recovers from all Special Conditions.",
+    { kind: "healAndCure", n: 30 }, { setLabel: "Stillfist Sanctuary" }),
+  T("masters-lesson", "Master's Lesson", "Supporter", "Rare",
+    "Search your deck for up to 2 Pokémon of different types, reveal them, and put them into your hand. Then, shuffle your deck.",
+    { kind: "searchTwoTypes" }, { setLabel: "Stillfist Sanctuary" }),
+
   // Tools
+  T("focus-sash", "Focus Sash", "Tool", "Uncommon",
+    "If the Pokémon this card is attached to would be Knocked Out by damage from an attack, it is not Knocked Out and its remaining HP becomes 10. Then, discard this card.",
+    { kind: "healPokemon", n: 0 }, { toolEffect: { focusSash: true }, setLabel: "Stillfist Sanctuary" }),
   T("bravery-charm", "Bravery Charm", "Tool", "Uncommon",
     "The Pokémon this card is attached to gets +50 HP.", { kind: "healPokemon", n: 0 }, { toolEffect: { hpBonus: 50 } }),
   T("heros-cape", "Hero's Cape", "Tool", "Ultra Rare",
@@ -1013,6 +1252,10 @@ export const CARDS: CardDef[] = [
   T("surfing-beach", "Surfing Beach", "Stadium", "Uncommon",
     "Once during each player's turn, that player may switch their Active Water Pokémon with 1 of their Benched Water Pokémon.",
     { kind: "healPokemon", n: 0 }, { stadiumEffect: { kind: "switchWater" }, setLabel: "Mega Evolution 129" }),
+
+  T("zen-garden", "Zen Garden", "Stadium", "Uncommon",
+    "The Retreat Cost of each Psychic Pokémon and each Fighting Pokémon in play is 1 less.",
+    { kind: "healPokemon", n: 0 }, { stadiumEffect: { kind: "retreatReductionTypes", types: ["Psychic", "Fighting"], n: 1 }, setLabel: "Stillfist Sanctuary" }),
 
   // Special Energy
   {
@@ -1341,6 +1584,104 @@ export const HARBOR_MASTER_DECK = deckOf([
   ["great-haul-net", 2], ["night-stretcher", 1], ["surfing-beach", 2],
   ["water-energy", 11], ["bubbly-water-energy", 2], ["luminous-energy", 2],
 ]);
+
+
+// ---------- Stillfist Club decks (City 2, duo masters) ----------
+// Trainer decks share NO Pokémon with either master's deck.
+export const STILLFIST_WREN_DECK = deckOf([
+  ["oranguru", 2], ["espurr", 4], ["meowstic", 2], ["misdreavus", 3], ["mega-diancie-ex", 1],
+  ["jynx", 3], ["bramblin", 3],
+  ["lillie", 3], ["masters-lesson", 2], ["boss-orders", 1], ["dawn", 1],
+  ["nest-ball", 3], ["ultra-ball", 2], ["poke-pad", 2], ["switch", 2],
+  ["meditation-bell", 3], ["potion", 2], ["energy-retrieval", 1], ["night-stretcher", 1],
+  ["zen-garden", 2],
+  ["psychic-energy", 16], ["luminous-energy", 1],
+]);
+export const STILLFIST_PELL_DECK = deckOf([
+  ["abra", 4], ["kadabra", 3], ["alakazam", 3], ["spoink", 3], ["grumpig", 3],
+  ["clefairy", 2], ["mega-clefable-ex", 1],
+  ["professors-research", 2], ["lillie", 3], ["masters-lesson", 1], ["boss-orders", 1], ["dawn", 2],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 2], ["poke-pad", 2],
+  ["switch", 2], ["meditation-bell", 1], ["energy-retrieval", 2], ["night-stretcher", 1],
+  ["zen-garden", 1],
+  ["psychic-energy", 15], ["luminous-energy", 1],
+]);
+export const STILLFIST_BRAM_DECK = deckOf([
+  ["nacli", 3], ["naclstack", 2], ["garganacl", 3], ["rolycoly", 3], ["carkol", 2], ["coalossal", 3],
+  ["regirock-ex", 1],
+  ["professors-research", 3], ["masters-lesson", 1], ["boss-orders", 2], ["arven", 1],
+  ["ultra-ball", 3], ["nest-ball", 3], ["rare-candy", 2], ["switch", 4],
+  ["earthen-vessel", 2], ["energy-retrieval", 2], ["night-stretcher", 1], ["focus-sash", 2],
+  ["zen-garden", 1],
+  ["fighting-energy", 16],
+]);
+export const STILLFIST_AYA_DECK = deckOf([
+  ["hitmonchan", 3], ["hitmonlee", 3], ["tyrogue", 2], ["hitmontop", 3],
+  ["meditite", 3], ["medicham", 2], ["gligar", 2], ["gliscor", 2],
+  ["lillie", 3], ["masters-lesson", 2], ["boss-orders", 2],
+  ["nest-ball", 3], ["ultra-ball", 2], ["poke-pad", 3], ["switch", 2],
+  ["meditation-bell", 1], ["focus-sash", 2], ["energy-retrieval", 1], ["night-stretcher", 1],
+  ["zen-garden", 2],
+  ["fighting-energy", 15], ["luminous-energy", 1],
+]);
+export const STILLFIST_SERENE_DECK = deckOf([
+  ["ralts", 4], ["kirlia", 3], ["mega-gardevoir-ex", 2], ["gardevoir-ex", 2],
+  ["munkidori", 2], ["drifloon", 3], ["drifblim", 2], ["mimikyu", 1],
+  ["professors-research", 3], ["iono", 2], ["boss-orders", 2], ["masters-lesson", 1], ["dawn", 1],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 2], ["poke-pad", 2],
+  ["switch", 2], ["meditation-bell", 1], ["night-stretcher", 2], ["energy-retrieval", 2],
+  ["zen-garden", 1],
+  ["psychic-energy", 13], ["darkness-energy", 2],
+]);
+export const STILLFIST_KAITO_DECK = deckOf([
+  ["riolu", 4], ["mega-lucario-ex", 3], ["makuhita", 3], ["hariyama", 3],
+  ["lunatone", 2], ["solrock", 2], ["terrakion", 1],
+  ["professors-research", 3], ["iono", 1], ["boss-orders", 2], ["masters-lesson", 1], ["arven", 1],
+  ["ultra-ball", 3], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["earthen-vessel", 2], ["energy-retrieval", 2], ["night-stretcher", 1], ["focus-sash", 1],
+  ["muscle-band", 2], ["zen-garden", 1],
+  ["fighting-energy", 15],
+]);
+
+// Stillfist Pack: Pokémon slots are Psychic/Fighting new printings
+// only; Trainer/Energy slots may repeat the wider pool. Same slot
+// mix and gold odds as the regular pack.
+export const STILLFIST_NEW_IDS: string[] = [
+  "abra", "kadabra", "alakazam", "oranguru", "misdreavus", "mismagius-ex", "mega-diancie-ex",
+  "clefairy", "mega-clefable-ex", "espurr", "meowstic", "spoink", "grumpig", "jynx",
+  "bramblin", "brambleghast",
+  "nacli", "naclstack", "garganacl", "rolycoly", "carkol", "coalossal", "hitmonlee",
+  "hitmonchan", "hitmontop", "tyrogue", "meditite", "medicham", "gligar", "gliscor",
+  "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
+  "meditation-bell", "masters-lesson", "focus-sash", "zen-garden",
+];
+export const STILLFIST_GOLD_IDS: string[] = [
+  "mismagius-ex-gold", "mega-diancie-ex-gold", "mega-clefable-ex-gold",
+  "regirock-ex-gold", "mega-hawlucha-ex-gold", "mega-zygarde-ex-gold",
+];
+export const STILLFIST_PACK_POOL: Record<string, string[]> = {
+  Common: STILLFIST_NEW_IDS.filter((id) => cardDef(id).rarity === "Common"),
+  Uncommon: STILLFIST_NEW_IDS.filter((id) => cardDef(id).rarity === "Uncommon"),
+  Rare: STILLFIST_NEW_IDS.filter((id) => cardDef(id).rarity === "Rare"),
+  Ultra: STILLFIST_NEW_IDS.filter((id) => cardDef(id).rarity === "Ultra Rare"),
+  Gold: STILLFIST_GOLD_IDS,
+  // Trainer/Energy repeat slots: Psychic/Fighting Energy + the new
+  // Stillfist Trainers ride along in their rarity slots above; the
+  // Energy slot is Psychic or Fighting only.
+  Energy: ["psychic-energy", "fighting-energy"],
+};
+export function rollStillfistPack(rng: () => number = Math.random): string[] {
+  const pick = (pool: string[]) => pool[Math.floor(rng() * pool.length)] ?? "meditite";
+  const pack: string[] = [];
+  for (let i = 0; i < 5; i++) pack.push(pick(STILLFIST_PACK_POOL.Common ?? []));
+  for (let i = 0; i < 3; i++) pack.push(pick(STILLFIST_PACK_POOL.Uncommon ?? []));
+  pack.push(pick(STILLFIST_PACK_POOL.Energy ?? []));
+  const roll = rng();
+  if (roll < GOLD_CHASE_RATE) pack.push(pick(STILLFIST_PACK_POOL.Gold ?? []));
+  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(STILLFIST_PACK_POOL.Ultra ?? []));
+  else pack.push(pick(STILLFIST_PACK_POOL.Rare ?? []));
+  return pack;
+}
 
 // Booster pack pool by rarity slot.
 export const PACK_POOL: Record<string, string[]> = {
