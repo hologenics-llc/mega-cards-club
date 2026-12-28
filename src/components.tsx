@@ -153,11 +153,15 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
       padding: compact ? 4 : 6, color: "#1a1c2c",
       boxShadow: "3px 3px 0 rgba(0,0,0,.4)", display: "flex", flexDirection: "column", gap: 3,
     }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
-        <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, lineHeight: 1.1, flex: "1 1 auto", minWidth: 0 }}>{d.name}</span>
-        {d.hp ? <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, whiteSpace: "nowrap", flex: "0 0 auto" }}>{d.hp} HP</span> : null}
+      {/* Name + HP: name wraps (overflowWrap anywhere so even one long
+          word like "Feraligatr"/"Determination" breaks instead of
+          painting over the HP), HP never wraps or shrinks. Reserved
+          two-line min-height keeps grid tiles aligned. */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4, minHeight: compact ? 22 : 27 }}>
+        <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, lineHeight: 1.1, flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>{d.name}</span>
+        {d.hp ? <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, lineHeight: 1.1, whiteSpace: "nowrap", flex: "0 0 auto", textAlign: "right" }}>{d.hp} HP</span> : null}
       </div>
-      <div style={{ fontSize: compact ? 8 : 10, fontWeight: 700, opacity: 0.85 }}>
+      <div style={{ fontSize: compact ? 8 : 10, fontWeight: 700, opacity: 0.85, overflowWrap: "anywhere" }}>
         {d.sub}{d.type && d.category === "Pokemon" ? ` · ${d.type}` : ""}{d.prize >= 2 ? ` · ${d.prize} Prizes` : ""}
       </div>
       {/* Art window: artwork fills it edge-to-edge — no side bars. The
@@ -193,7 +197,7 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
       {compact && d.ability && (
         <div style={{
           background: "#c1121f", color: "#fff", border: "2px solid #1a1c2c", borderRadius: 5,
-          fontSize: 8, fontWeight: 900, padding: "1px 4px", lineHeight: 1.2,
+          fontSize: 8, fontWeight: 900, padding: "1px 4px", lineHeight: 1.2, overflowWrap: "anywhere",
         }}>
           ★ Ability · {d.ability.name}
         </div>
@@ -249,11 +253,11 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
           <div style={{ marginTop: 2, opacity: 0.7, fontWeight: 700 }}>{d.setLabel}</div>
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: compact ? 8 : 10, fontWeight: 800 }}>
-        <span style={{ color: gold ? "#7a5b00" : undefined }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, fontSize: compact ? 8 : 10, fontWeight: 800 }}>
+        <span style={{ color: gold ? "#7a5b00" : undefined, flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>
           <span style={{ color: rarityColor(d.rarity), textShadow: "0 0 1px #1a1c2c" }}>●</span> {d.rarity}
         </span>
-        {owned !== undefined && <span>Owned ×{owned}{inDeck !== undefined ? ` · Deck ${inDeck}` : ""}</span>}
+        {owned !== undefined && <span style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}>Owned ×{owned}{inDeck !== undefined ? ` · Deck ${inDeck}` : ""}</span>}
       </div>
     </div>
   );
