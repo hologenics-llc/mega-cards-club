@@ -4019,6 +4019,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                     {attack.cost.map((c, j) => <EnergyPip key={j} type={c} size={16} />)}
                     {attack.name} — ~{estimateAttackDamage(game, 0, attack)} dmg
                   </span>
+                  {defOf(sheetOwn).type === "Water" &&
+                    ownInPlay.some((ip) => defOf(ip).ability?.effect.kind === "gushingPump") &&
+                    (attack.effects ?? []).some((e) => ["benchDamage", "eachBenchDamage", "damageAnyOpponent", "damageTwoOpponent"].includes(e.kind)) && (
+                    <span className="block text-xs normal-case">Gushing Pump: +30 to its Bench damage</span>
+                  )}
                   {!usable.ok && <span className="block text-xs normal-case">({usable.reason})</span>}
                 </button>
               );

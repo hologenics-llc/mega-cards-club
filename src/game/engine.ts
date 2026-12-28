@@ -1946,6 +1946,15 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
     if (attacker.tool && damage > 0) damage += cardDef(attacker.tool.cardId).toolEffect?.damageBonus ?? 0;
     damageActive(g, pi, damage, defOf(attacker).type, attacker, attack.ignoreWeakResist, attack.ignoreEffects, attack.ignoreResistance);
     for (const fn of deferred) fn();
+    // Gushing Pump clarity: it boosts Bench damage an attack already
+    // does; it does not grant splash. Say so when a Water attack with
+    // Blastoise in play has no Bench damage to boost, so the player
+    // doesn't read the Ability as broken.
+    const benchKinds = ["benchDamage", "eachBenchDamage", "damageAnyOpponent", "damageTwoOpponent"];
+    if (defOf(attacker).type === "Water" && hasAbilityKind(p, "gushingPump") &&
+        !(attack.effects ?? []).some((e) => benchKinds.includes(e.kind))) {
+      log(g, `Gushing Pump: ${attack.name} does no Bench damage, so there's no Bench damage to boost — the +30 only applies to attacks that already damage the Bench.`);
+    }
   }
   checkKOs(g, { byAttackFrom: pi, attackerPrize: defOf(attacker).prize });
   endTurnFlow(g);

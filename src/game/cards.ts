@@ -758,7 +758,7 @@ export const CARDS: CardDef[] = [
     evolvesFrom: "Wartortle", weakness: "Lightning", retreat: 3, rarity: "Rare", setLabel: "Flowing Fists 16 · Preview",
     ability: {
       name: "Gushing Pump", kind: "passive",
-      text: "As long as this Pokémon is in play, attacks used by your Water Pokémon do 30 more damage to your opponent's Benched Pokémon (before applying Weakness and Resistance). This Ability's effect doesn't stack.",
+      text: "As long as this Pokémon is in play, attacks used by your Water Pokémon do 30 more damage to your opponent's Benched Pokémon (before applying Weakness and Resistance). This Ability's effect doesn't stack. (It boosts Bench damage your attacks already do — it doesn't add splash to attacks that only hit the Active Pokémon.)",
       effect: { kind: "gushingPump" },
     },
     attacks: [{ name: "Heavy Splash", cost: ["Water", "Water", "Water"], damage: 140, text: "" }],
@@ -1359,7 +1359,7 @@ export const STARTERS: StarterDeck[] = [
     name: "Gushing Pump Deck",
     headline: "Blastoise",
     type: "Water",
-    style: "Bench pressure: Blastoise's Gushing Pump adds 30 damage to every Bench hit from your Water Pokémon — Squirtle's Splatter, Mega Starmie ex's Jetting Blow, and Frosmoth's Chilling Wings all sting harder. Starts lean — win packs to add more Blastoise and Mega Starmie ex. (Flowing Fists preview.)",
+    style: "Bench pressure: Blastoise's Gushing Pump adds 30 damage to Bench damage your Water Pokémon already deal (it doesn't grant splash to Active-only attacks like Heavy Splash) — Squirtle's Splatter, Mega Starmie ex's Jetting Blow, and Frosmoth's Chilling Wings all sting harder. Starts lean — win packs to add more Blastoise and Mega Starmie ex. (Flowing Fists preview.)",
     keyCards: ["Blastoise", "Mega Starmie ex", "Frosmoth", "Surfing Beach"],
     deck: deckOf([
       ["squirtle", 4], ["wartortle", 2], ["blastoise", 2],
