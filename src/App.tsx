@@ -18,7 +18,8 @@ import {
 import { CardFace, DialogueBox, EnergyPip, PokemonArt } from "./components";
 import { CustomArtProvider, useCustomArt, CUSTOM_ART_QUERY_KEY } from "./custom-art";
 import {
-  backupCustomArtToCloud, ensureCloudSession, fetchCloudArtRows, fetchCloudSave,
+  backupCustomArtToCloud, currentCloudSession, ensureCloudSession, fetchCloudArtRows, fetchCloudSave,
+  getCloudAuthNotice, useCloudAuthNotice,
   linkEmailToCloudAccount, loadArtManifest, readSyncMeta, requestEmailSignIn, saveHash,
   setCloudStatus, signOutCloud, signedUserArtUrl, updateCloudProfile, upsertCloudSave,
   useCloudStatus, writeSyncMeta,
@@ -937,6 +938,8 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
     bootTriedRef.current = true;
     void (async () => {
       const session = await ensureCloudSession();
+      const authNotice = getCloudAuthNotice();
+      if (authNotice) onNotice(authNotice);
       if (!session) { setCloudStatus({ kind: "offline" }); bootDoneRef.current = true; return; }
       const cloud = await fetchCloudSave(session);
       if (cloud === "error") { setCloudStatus({ kind: "offline" }); bootDoneRef.current = true; return; }
@@ -1214,12 +1217,16 @@ function SaveTransferSection() {
 // Cloud status + optional email upgrade, shown in Help (Professor's Lab).
 function CloudSaveSection() {
   const status = useCloudStatus();
+  const authNotice = useCloudAuthNotice();
+  const session = currentCloudSession();
+  const accountEmail = status.kind === "synced" && status.email ? status.email : session?.email ?? null;
+  const pendingEmail = !accountEmail ? session?.pendingEmail ?? null : null;
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const statusLine =
     status.kind === "synced"
-      ? `Cloud save: synced ${new Date(status.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${status.email ? ` · account: ${status.email}` : " · guest account"}`
+      ? `Cloud save: synced ${new Date(status.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${accountEmail ? ` · account: ${accountEmail}` : pendingEmail ? ` · confirmation pending for ${pendingEmail}` : " · guest account"}`
       : status.kind === "conflict"
         ? "Cloud save: waiting for you to pick which save to keep."
         : status.kind === "offline"
@@ -1245,6 +1252,13 @@ function CloudSaveSection() {
     <section className="gbc-box mt-3 p-4" aria-label="Cloud save">
       <h2 className="gbc-title text-sm">Cloud save &amp; card art</h2>
       <p className="mt-2 text-sm font-black" role="status">{statusLine}</p>
+      {authNotice && <p className="mt-2 text-sm font-bold" role="alert">{authNotice}</p>}
+      {pendingEmail && (
+        <p className="mt-2 text-sm font-bold" role="status">
+          Confirmation pending for {pendingEmail} — click the link in that email to finish linking.
+          Didn't get it? Wait a minute, check spam, then use Link email again.
+        </p>
+      )}
       <p className="mt-2 text-sm leading-relaxed">
         Card art loads from the cloud (Supabase) so the game starts lighter; if you're
         offline a placeholder stands in and the game stays playable. Your save syncs to a
@@ -1257,9 +1271,9 @@ function CloudSaveSection() {
         Link an email to make the same account recoverable on another device; your
         save carries over, nothing resets.
       </p>
-      {status.kind === "synced" && status.email ? (
+      {accountEmail ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-sm font-bold">Signed in: {status.email}</p>
+          <p className="text-sm font-bold">Signed in: {accountEmail}</p>
           <button type="button" className="gbc-btn" onClick={() => { signOutCloud(); setMessage("Signed out of the cloud account. This device's saves stay put, keyed per account; reload to continue as a guest."); }}>
             Sign out
           </button>

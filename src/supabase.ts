@@ -135,6 +135,9 @@ export interface CloudSession {
   userId: string;
   email: string | null;
   isAnonymous: boolean;
+  // Email awaiting confirmation (Supabase user.new_email) after
+  // Help -> Link email; cleared once the account email is confirmed.
+  pendingEmail?: string | null;
 }
 const SESSION_KEY = "mcc-supabase-session";
 let sessionCache: CloudSession | null | undefined; // undefined = not read yet
@@ -161,11 +164,19 @@ function storeSession(s: CloudSession | null) {
   if (s) storageSet(SESSION_KEY, JSON.stringify(s));
 }
 
+interface AuthUser {
+  id: string;
+  email?: string | null;
+  is_anonymous?: boolean;
+  // Present while an email change/link confirmation is outstanding.
+  new_email?: string | null;
+  email_change_sent_at?: string | null;
+}
 interface AuthResponse {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
-  user?: { id: string; email?: string | null; is_anonymous?: boolean };
+  user?: AuthUser;
 }
 function sessionFromAuth(d: AuthResponse): CloudSession | null {
   if (!d.access_token || !d.refresh_token || !d.user?.id) return null;
@@ -174,8 +185,9 @@ function sessionFromAuth(d: AuthResponse): CloudSession | null {
     refreshToken: d.refresh_token,
     expiresAt: Date.now() + (d.expires_in ?? 3600) * 1000,
     userId: d.user.id,
-    email: d.user.email ?? null,
+    email: d.user.email || null,
     isAnonymous: d.user.is_anonymous ?? !d.user.email,
+    pendingEmail: d.user.new_email || null,
   };
 }
 
@@ -227,28 +239,148 @@ async function freshGuestSession(): Promise<CloudSession | null> {
   }
 }
 
-// Resolve a usable session: stored if fresh, else refresh, else a
-// new guest (local save adopted by re-upload). `hint` is a session a
-// caller captured earlier — it may be stale, so it is only a
-// fallback identity, never trusted for its token.
+// ---- Auth redirect hash (magic link / email change / errors) ----
+// Supabase email links return to the game with tokens (or an error)
+// in the URL hash. This MUST be consumed before any stored-session
+// shortcut: a fresh stored guest session previously won the race, so
+// clicking a sign-in link landed back in the game still a "guest".
+let authNotice: string | null = null;
+const authNoticeListeners = new Set<() => void>();
+function setAuthNotice(message: string | null) {
+  authNotice = message;
+  for (const l of authNoticeListeners) l();
+}
+export function getCloudAuthNotice(): string | null {
+  return authNotice;
+}
+export function useCloudAuthNotice(): string | null {
+  return useSyncExternalStore(
+    (cb) => { authNoticeListeners.add(cb); return () => { authNoticeListeners.delete(cb); }; },
+    () => authNotice,
+    () => authNotice,
+  );
+}
+
+function cleanLocationHash() {
+  try {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.location.hash = "";
+  } catch { /* non-browser/test shells */ }
+}
+
+const AUTH_HASH_TYPES = new Set(["magiclink", "email_change", "signup"]);
+
+// Consume an auth redirect hash exactly once. Returns the adopted
+// session for token hashes; for error hashes, records a friendly
+// notice and returns null so the stored guest session/save continue
+// untouched. Non-auth hashes are left alone.
+function consumeAuthHash(): CloudSession | null {
+  try {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return null;
+    const params = new URLSearchParams(hash);
+    if (params.has("error") || params.has("error_code")) {
+      const code = params.get("error_code") ?? "";
+      cleanLocationHash();
+      setAuthNotice(
+        code === "otp_expired"
+          ? "That email link expired — request a new one below. Your save on this device is untouched."
+          : "That email link didn't work — request a new one below. Your save on this device is untouched.",
+      );
+      return null;
+    }
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+    if (!accessToken || !refreshToken) return null;
+    const type = params.get("type");
+    if (type && !AUTH_HASH_TYPES.has(type)) return null;
+    // User id + email live in the JWT payload (email may be absent,
+    // e.g. right after an email change — enriched via /auth/v1/user).
+    const segment = (accessToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(segment.padEnd(Math.ceil(segment.length / 4) * 4, "="))) as {
+      sub?: string; email?: string; is_anonymous?: boolean; exp?: number;
+    };
+    if (!payload.sub) return null;
+    cleanLocationHash();
+    const adopted: CloudSession = {
+      accessToken,
+      refreshToken,
+      expiresAt: payload.exp ? payload.exp * 1000 : Date.now() + 3600_000,
+      userId: payload.sub,
+      email: payload.email || null,
+      isAnonymous: payload.is_anonymous ?? !payload.email,
+      pendingEmail: null,
+    };
+    storeSession(adopted);
+    setAuthNotice(null);
+    return adopted;
+  } catch {
+    return null;
+  }
+}
+
+// Fetch the account profile and fold email / pending-email state
+// into the stored session. Used after hash adoption (JWT may carry
+// no email) and to notice a link confirmation completed elsewhere.
+async function enrichSessionFromProfile(session: CloudSession): Promise<CloudSession> {
+  try {
+    const res = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+    }, 8000);
+    if (!res.ok) return session;
+    const user = (await res.json()) as AuthUser;
+    if (!user?.id || user.id !== session.userId) return session;
+    const enriched: CloudSession = {
+      ...session,
+      email: user.email || session.email,
+      isAnonymous: user.is_anonymous ?? !(user.email || session.email),
+      pendingEmail: user.new_email || null,
+    };
+    // Only persist if this session is still the stored one (a newer
+    // sign-in/sign-out may have replaced it while fetching).
+    if (readStoredSession()?.accessToken === session.accessToken) storeSession(enriched);
+    return enriched;
+  } catch {
+    return session;
+  }
+}
+
+// Resolve a usable session: auth-hash tokens first (magic-link /
+// email-change return beats any stored guest), then stored if fresh,
+// else refresh, else a new guest (local save adopted by re-upload).
+// `hint` is a session a caller captured earlier — it may be stale,
+// so it is only a fallback identity, never trusted for its token.
 let sessionPromise: Promise<CloudSession | null> | null = null;
 export function ensureCloudSession(hint?: CloudSession | null): Promise<CloudSession | null> {
+  const fromHash = consumeAuthHash();
+  if (fromHash) {
+    // Adopted email session: enrich email if the JWT lacked it, so
+    // Help/cloud status show the account, not "guest account". Boot
+    // reconciliation then offers the cloud save; local save is never
+    // silently overwritten.
+    return fromHash.email ? Promise.resolve(fromHash) : enrichSessionFromProfile(fromHash);
+  }
   const stored = readStoredSession() ?? hint ?? null;
-  if (stored && sessionFresh(stored)) return Promise.resolve(stored);
+  if (stored && sessionFresh(stored)) {
+    // A pending link confirmation may have completed since last
+    // boot; refresh profile state so Help stops saying "pending".
+    return stored.pendingEmail ? enrichSessionFromProfile(stored) : Promise.resolve(stored);
+  }
   if (sessionPromise) return sessionPromise;
   sessionPromise = (async () => {
     try {
-      // Magic-link return: Supabase redirects back with tokens in the
-      // URL hash. Adopt that session (it may be a different account
-      // than the guest — local save/art re-key by user id, and the
-      // boot reconciliation offers the cloud save) and clean the URL.
-      const fromHash = sessionFromLocationHash();
-      if (fromHash) { storeSession(fromHash); return fromHash; }
       const current = readStoredSession() ?? hint ?? null;
       if (current && sessionFresh(current)) return current;
       if (current?.refreshToken) {
         const refreshed = await refreshSession(current);
-        if (refreshed) return refreshed;
+        if (refreshed) {
+          return refreshed.email || !refreshed.pendingEmail
+            ? refreshed
+            : enrichSessionFromProfile(refreshed);
+        }
         // Refresh token dead (project paused long / revoked): fresh
         // guest. Old cloud save stays under the old user; local save
         // is untouched and re-uploads as the new guest's save.
@@ -289,8 +421,10 @@ export function currentCloudSession(): CloudSession | null {
 // confirmation/magic-link email via Supabase Auth.
 export async function linkEmailToCloudAccount(email: string): Promise<{ ok: boolean; message: string }> {
   try {
-    const res = await authedFetch(null, (session) =>
-      fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, {
+    let usedSession: CloudSession | null = null;
+    const res = await authedFetch(null, (session) => {
+      usedSession = session;
+      return fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, {
         method: "PUT",
         headers: {
           apikey: SUPABASE_PUBLISHABLE_KEY,
@@ -298,7 +432,8 @@ export async function linkEmailToCloudAccount(email: string): Promise<{ ok: bool
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ email }),
-      }, 8000));
+      }, 8000);
+    });
     if (!res) return { ok: false, message: "Cloud is unreachable right now — your local save is safe. Try again when you're back online." };
     if (!res.ok) {
       const message = res.status === 422
@@ -308,36 +443,22 @@ export async function linkEmailToCloudAccount(email: string): Promise<{ ok: bool
           : "Couldn't link that email just now — your local save is safe. Try again in a bit.";
       return { ok: false, message };
     }
-    return { ok: true, message: `Confirmation email sent to ${email}. Click the link in it and this guest account — with its cloud save — becomes your email account.` };
+    // PUT /auth/v1/user starts an email change: the returned user
+    // carries new_email + email_change_sent_at while confirmation is
+    // outstanding (account email itself is unchanged until clicked).
+    let pendingEmail = email;
+    try {
+      const user = (await res.json()) as AuthUser;
+      if (user?.new_email) pendingEmail = user.new_email;
+      else if (user?.email && !user.email_change_sent_at) pendingEmail = user.email;
+    } catch { /* empty body: the requested address is the pending one */ }
+    const used = usedSession as CloudSession | null; // assigned inside authedFetch callback
+    if (used && readStoredSession()?.accessToken === used.accessToken) {
+      storeSession({ ...used, pendingEmail });
+    }
+    return { ok: true, message: `Confirmation pending for ${pendingEmail} — click the link in the email we just sent, and this guest account (with its cloud save) becomes your email account.` };
   } catch {
     return { ok: false, message: "Cloud is unreachable right now — your local save is safe. Try again when you're back online." };
-  }
-}
-
-function sessionFromLocationHash(): CloudSession | null {
-  try {
-    const hash = window.location.hash.replace(/^#/, "");
-    if (!hash.includes("access_token=")) return null;
-    const params = new URLSearchParams(hash);
-    const accessToken = params.get("access_token");
-    const refreshToken = params.get("refresh_token");
-    if (!accessToken || !refreshToken) return null;
-    // User id + email live in the JWT payload.
-    const payload = JSON.parse(atob(accessToken.split(".")[1]?.replace(/-/g, "+").replace(/_/g, "/") ?? "")) as {
-      sub?: string; email?: string; is_anonymous?: boolean; exp?: number;
-    };
-    if (!payload.sub) return null;
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    return {
-      accessToken,
-      refreshToken,
-      expiresAt: payload.exp ? payload.exp * 1000 : Date.now() + 3600_000,
-      userId: payload.sub,
-      email: payload.email ?? null,
-      isAnonymous: payload.is_anonymous ?? !payload.email,
-    };
-  } catch {
-    return null;
   }
 }
 

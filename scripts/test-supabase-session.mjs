@@ -4,6 +4,10 @@
 //  1. link-email refreshes first and sends the NEW token (never the dead one)
 //  2. a 403 bad_jwt on an authed call forces one refresh + retry
 //  3. dead refresh token recovers as a fresh guest; friendly message, no raw JSON
+//  4. magic-link hash adoption beats a FRESH stored guest; email enriched
+//     via GET /auth/v1/user when the JWT carries none; hash cleaned
+//  5. error hash (otp_expired): friendly notice, guest session preserved
+//  6. link-email pending state: new_email surfaced + persisted
 // Run: node scripts/test-supabase-session.mjs
 import { execSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
@@ -27,8 +31,8 @@ globalThis.window = {
     setItem: (k, v) => { store[k] = v; },
     removeItem: (k) => { delete store[k]; },
   },
-  location: { hash: "", origin: "https://example.test", pathname: "/" },
-  history: { replaceState() {} },
+  location: { hash: "", origin: "https://example.test", pathname: "/mega-cards-club/", search: "" },
+  history: { replaceState(_s, _t, url) { globalThis.__replacedUrl = url; } },
 };
 
 const calls = [];
@@ -47,6 +51,12 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (u.endsWith("/auth/v1/user")) {
     if (auth === "Bearer DEAD-TOKEN") return json({ code: 403, error_code: "bad_jwt", msg: "token expired" }, 403);
+    if ((init.method ?? "GET") === "PUT") {
+      return json({ id: "user-1", email: "", is_anonymous: true,
+        new_email: "rusty@example.com", email_change_sent_at: "2026-12-27T00:00:00Z" });
+    }
+    // GET profile for the hash-adopted email account (JWT had no email).
+    if (auth.startsWith("Bearer eyJ")) return json({ id: "email-user", email: "rusty@example.com", is_anonymous: false });
     return json({ id: "user-1" });
   }
   if (u.includes("/rest/v1/saves")) {
@@ -77,6 +87,8 @@ check("refresh grant called", calls.some((c) => c.url.includes("grant_type=refre
 check("dead token never sent to /user", !calls.some((c) => c.url.endsWith("/auth/v1/user") && c.auth === "Bearer DEAD-TOKEN"));
 check("new token sent to /user", calls.some((c) => c.url.endsWith("/auth/v1/user") && c.auth === "Bearer NEW-TOKEN"));
 check("rotated tokens persisted", JSON.parse(store["mcc-supabase-session"]).refreshToken === "NEW-REFRESH");
+check("link-email reports confirmation pending for address", /Confirmation pending for rusty@example\.com/.test(r.message));
+check("pending email persisted on session", JSON.parse(store["mcc-supabase-session"]).pendingEmail === "rusty@example.com");
 
 // 2. Token looks fresh locally but server says 403 bad_jwt: one refresh + retry.
 store = { "mcc-supabase-session": JSON.stringify({
@@ -100,6 +112,38 @@ r = await supa.linkEmailToCloudAccount("rusty@example.com");
 check("guest recovery link-email ok", r.ok === true);
 check("guest session persisted", JSON.parse(store["mcc-supabase-session"]).userId === "guest-2");
 check("message friendly, no raw error JSON", !/bad_jwt|token expired|\{/.test(r.message));
+
+// 4. Fresh stored guest + magic-link hash: hash wins, email enriched.
+const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+const hashJwt = `${b64url({ alg: "none" })}.${b64url({ sub: "email-user", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+store = { "mcc-supabase-session": JSON.stringify({
+  accessToken: "GUEST-TOKEN", refreshToken: "GUEST-REFRESH",
+  expiresAt: Date.now() + 3600_000, userId: "guest-1", email: null, isAnonymous: true,
+}) };
+window.location.hash = `#access_token=${hashJwt}&refresh_token=HASH-REFRESH&expires_in=3600&token_type=bearer&type=magiclink`;
+calls.length = 0; mode = "refresh-ok";
+delete require.cache[join(tmp, "supabase.js")];
+supa = require(join(tmp, "supabase.js"));
+let adopted = await supa.ensureCloudSession();
+check("hash session adopted over fresh guest", adopted?.userId === "email-user");
+check("account email enriched from /auth/v1/user", adopted?.email === "rusty@example.com" && adopted?.isAnonymous === false);
+check("adopted session persisted with email", JSON.parse(store["mcc-supabase-session"]).email === "rusty@example.com");
+check("hash cleaned from URL", window.location.hash === "" && globalThis.__replacedUrl === "/mega-cards-club/");
+check("no refresh/signup needed for hash adoption", !calls.some((c) => c.url.includes("grant_type=refresh_token") || c.url.endsWith("/auth/v1/signup")));
+
+// 5. Error hash: friendly notice, fresh guest preserved untouched.
+const guestBefore = store["mcc-supabase-session"] = JSON.stringify({
+  accessToken: "GUEST-TOKEN", refreshToken: "GUEST-REFRESH",
+  expiresAt: Date.now() + 3600_000, userId: "guest-1", email: null, isAnonymous: true,
+});
+window.location.hash = "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=";
+calls.length = 0;
+delete require.cache[join(tmp, "supabase.js")];
+supa = require(join(tmp, "supabase.js"));
+const guest = await supa.ensureCloudSession();
+check("error hash keeps guest session", guest?.userId === "guest-1" && store["mcc-supabase-session"] === guestBefore);
+check("error hash friendly notice", /That email link expired — request a new one/.test(supa.getCloudAuthNotice() ?? ""));
+check("error hash cleaned from URL", window.location.hash === "");
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nALL PASS");
 process.exit(failures ? 1 : 0);
