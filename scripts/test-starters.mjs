@@ -180,7 +180,8 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   let g = board({ active: "volcanion" });
   give(g.players[0].active, "fire-energy");
   g = engine.doAttack(g, 0, 0, {});
-  check("Singe burns Active", g.players[1].active.statuses.includes("Burned"));
+  // Burn may cure on the between-turns coin flip; log proves it applied.
+  check("Singe burns Active", g.players[1].active.statuses.includes("Burned") || logHas(g, "Burned"));
   let g2 = board({ active: "volcanion" });
   give(g2.players[0].active, "fire-energy", "fire-energy", "fire-energy");
   g2 = engine.doAttack(g2, 0, 1, {});
@@ -312,6 +313,53 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   check("Bind Down 10 + retreat lock",
     g.players[1].active.damage === 10 && g.players[1].active.cantRetreatUntilTurn >= g.turnCount,
     `dmg=${g.players[1].active.damage} lockUntil=${g.players[1].active.cantRetreatUntilTurn} turn=${g.turnCount}`);
+}
+
+// ================= Rare Candy (all lines) =================
+// Regression: hardcoded Stage2->Basic map missed Blastoise/Charizard Y/
+// Alakazam/Garganacl/Coalossal/Flygon. Chain now derived from data.
+{
+  const lines = [
+    ["squirtle", "blastoise", "Blastoise"], ["charmander", "mega-charizard-y-ex", "Mega Charizard Y ex"],
+    ["charmander", "mega-charizard-x-ex", "Mega Charizard X ex"], ["bulbasaur", "mega-venusaur-ex", "Mega Venusaur ex"],
+    ["ralts", "mega-gardevoir-ex", "Mega Gardevoir ex"], ["ralts", "gardevoir-ex", "Gardevoir ex"],
+    ["abra", "alakazam", "Alakazam"], ["nacli", "garganacl", "Garganacl"],
+    ["rolycoly", "coalossal", "Coalossal"], ["trapinch", "flygon", "Flygon"],
+    ["totodile", "mega-feraligatr-ex", "Mega Feraligatr ex"], ["pidgey", "pidgeot-ex", "Pidgeot ex"],
+    ["gastly", "mega-gengar-ex", "Mega Gengar ex"], ["froakie", "mega-greninja-ex", "Mega Greninja ex"],
+    ["dreepy", "dragapult-ex", "Dragapult ex"],
+  ];
+  for (const [basic, stage2, name] of lines) {
+    let g = board({ active: basic, hand: ["rare-candy", stage2] });
+    const targets = engine.rareCandyTargets(g, 0);
+    check(`Rare Candy target ${basic}->${name}`, targets.length === 1);
+    g = engine.playTrainer(g, 0, "me-hand-0", { targetUid: "me-active", secondaryUid: "me-hand-1" });
+    check(`Rare Candy evolves ${basic}->${name}`, engine.nameOf(g.players[0].active) === name,
+      g.log[g.log.length - 1]);
+  }
+  // Every Stage 2 in pool resolves to a Basic name
+  const unresolved = cards.CARDS.filter((d) => d.sub === "Stage 2" && !engine.stage2BasicName(d));
+  check("All Stage 2 chains resolve", unresolved.length === 0, unresolved.map((d) => d.name).join(","));
+  // Both Charizards in hand = two options for one Charmander
+  const g2 = board({ active: "charmander", hand: ["rare-candy", "mega-charizard-x-ex", "mega-charizard-y-ex"] });
+  check("Rare Candy offers X and Y", engine.rareCandyTargets(g2, 0).length === 2);
+}
+{
+  // Block reasons, specific not generic
+  let g = board({ active: "squirtle", hand: ["rare-candy", "blastoise"] });
+  g.turnCount = 1;
+  check("Rare Candy first-turn reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("first turn"));
+  g = board({ active: "squirtle", hand: ["rare-candy"] });
+  check("Rare Candy no-Stage2 reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("No Stage 2"));
+  g = board({ active: "squirtle", hand: ["rare-candy", "alakazam"] });
+  check("Rare Candy mismatch reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("Alakazam needs Abra"));
+  g = board({ active: "squirtle", hand: ["rare-candy", "blastoise"] });
+  g.players[0].active.playedTurn = g.turnCount;
+  check("Rare Candy played-this-turn reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("played this turn"));
+  check("Rare Candy no targets when played this turn", engine.rareCandyTargets(g, 0).length === 0);
+  // Legal: no block reason
+  g = board({ active: "squirtle", hand: ["rare-candy", "blastoise"] });
+  check("Rare Candy legal has no block reason", engine.rareCandyBlockReason(g, 0) === null);
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nALL PASS");

@@ -13,7 +13,7 @@ import {
 import {
   abilityUsable, aiStep, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
   createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
-  nameOf, playBasic, playTrainer, promote, rareCandyTargets, remainingHp,
+  nameOf, playBasic, playTrainer, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
   retreat, retreatCostOf, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
   type Choice, type Game, type InPlay, type Inst,
 } from "./game/engine";
@@ -3215,14 +3215,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       const targets = rareCandyTargets(game, 0);
       ask({
         title: "Rare Candy: evolve which Basic?",
+        hint: targets.length === 0
+          ? (rareCandyBlockReason(game, 0) ?? "Rare Candy has no valid target right now.")
+          : undefined,
         options: targets.map((t) => ({
-          key: t.basic.uid, label: nameOf(t.basic), cardId: defOf(t.basic).id,
+          key: `${t.basic.uid}:${t.stage2.uid}`, label: nameOf(t.basic), cardId: defOf(t.basic).id,
           sub: `→ ${cardDef(t.stage2.cardId).name}`,
           inPlay: { ip: t.basic, position: positionOf(t.basic) },
         })),
         onPick: ([k]) => {
-          const t = targets.find((x) => x.basic.uid === k);
-          finish({ targetUid: k, secondaryUid: t?.stage2.uid });
+          const t = targets.find((x) => `${x.basic.uid}:${x.stage2.uid}` === k);
+          finish({ targetUid: t?.basic.uid, secondaryUid: t?.stage2.uid });
         },
       });
     } else {

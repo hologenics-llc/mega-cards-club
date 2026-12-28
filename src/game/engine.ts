@@ -1,4 +1,4 @@
-import { cardDef, type Attack, type CardDef, type EnergyType, type Status } from "./cards";
+import { CARDS, cardDef, type Attack, type CardDef, type EnergyType, type Status } from "./cards";
 
 export interface Inst { uid: string; cardId: string }
 export interface InPlay {
@@ -971,7 +971,7 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
         if (ab?.kind === "passive") log(g, `${nameOf(target)}'s ${ab.name} is now in effect.`);
         onEvolveTriggers(g, pi, target);
       } else {
-        log(g, "Rare Candy had no valid target.");
+        log(g, rareCandyBlockReason(g, pi) ?? "Rare Candy had no valid target.");
       }
       break;
     }
@@ -1149,27 +1149,57 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
   return g;
 }
 
-const STAGE2_FROM_BASIC: Record<string, string> = {
-  "Mega Gardevoir ex": "Ralts", "Gardevoir ex": "Ralts",
-  "Mega Charizard X ex": "Charmander", "Mega Venusaur ex": "Bulbasaur",
-  "Pidgeot ex": "Pidgey", "Mega Gengar ex": "Gastly",
-  "Greninja ex": "Froakie", "Mega Greninja ex": "Froakie", "Dragapult ex": "Dreepy",
-  "Mega Feraligatr ex": "Totodile",
-};
+// Rare Candy chain, derived from card data (never a hardcoded list —
+// a hand-maintained map silently missed Blastoise/Charizard Y/
+// Alakazam/...): Stage 2 evolvesFrom a Stage 1 name; that Stage 1's
+// evolvesFrom is the Basic Rare Candy can target.
+export function stage2BasicName(stage2: CardDef): string | null {
+  if (stage2.sub !== "Stage 2" || !stage2.evolvesFrom) return null;
+  const stage1 = CARDS.find((d) => d.name === stage2.evolvesFrom && d.sub === "Stage 1");
+  return stage1?.evolvesFrom ?? null;
+}
 function evolvesInto(stage2: CardDef, basicName: string): boolean {
-  return STAGE2_FROM_BASIC[stage2.name] === basicName;
+  return stage2BasicName(stage2) === basicName;
 }
 export function rareCandyTargets(g: Game, pi: number): { basic: InPlay; stage2: Inst }[] {
   const p = g.players[pi] as PlayerState;
   const out: { basic: InPlay; stage2: Inst }[] = [];
-  if (g.turnCount <= 2) return out;
+  if (g.turnCount <= 2) return out; // can't use during your first turn
   for (const ip of allInPlay(p)) {
     if (defOf(ip).sub !== "Basic") continue;
     if (ip.playedTurn === g.turnCount || ip.evolvedTurn === g.turnCount) continue;
-    const s2 = p.hand.find((c) => cardDef(c.cardId).sub === "Stage 2" && evolvesInto(cardDef(c.cardId), nameOf(ip)));
-    if (s2) out.push({ basic: ip, stage2: s2 });
+    // Every matching Stage 2 copy is its own option (e.g. Charmander
+    // can become Charizard X or Y if both are in hand).
+    for (const c of p.hand) {
+      if (cardDef(c.cardId).sub === "Stage 2" && evolvesInto(cardDef(c.cardId), nameOf(ip))) {
+        out.push({ basic: ip, stage2: c });
+      }
+    }
   }
   return out;
+}
+// Why Rare Candy can't be played right now, in plain language —
+// shown in the choice dialog and battle log instead of a generic
+// "no valid target". Null when a legal target exists.
+export function rareCandyBlockReason(g: Game, pi: number): string | null {
+  if (rareCandyTargets(g, pi).length > 0) return null;
+  const p = g.players[pi] as PlayerState;
+  if (g.turnCount <= 2) return "Rare Candy can't be used during your first turn.";
+  const stage2s = p.hand.filter((c) => cardDef(c.cardId).sub === "Stage 2");
+  if (stage2s.length === 0) return "No Stage 2 Pokémon in your hand for Rare Candy to evolve into.";
+  const basics = allInPlay(p).filter((ip) => defOf(ip).sub === "Basic");
+  const matching = basics.filter((ip) =>
+    stage2s.some((c) => evolvesInto(cardDef(c.cardId), nameOf(ip))));
+  if (matching.length === 0) {
+    const needs = [...new Set(stage2s.map((c) => {
+      const d = cardDef(c.cardId);
+      const basic = stage2BasicName(d);
+      return basic ? `${d.name} needs ${basic} in play` : `${d.name} has no Basic it can evolve from`;
+    }))].join("; ");
+    return `No Stage 2 in your hand evolves from a Basic Pokémon you have in play (${needs}).`;
+  }
+  const names = [...new Set(matching.map((ip) => nameOf(ip)))].join(", ");
+  return `${names} was played this turn — Rare Candy can't be used on a Pokémon played this turn. Wait until next turn.`;
 }
 
 function cardValue(cardId: string): number {
