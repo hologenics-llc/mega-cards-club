@@ -66,9 +66,11 @@ workflow can also be run manually from the Actions tab.
 
 ## Card art
 
-The 117 built-in illustrations (768px full + 320px thumbs, WebP) live in
+The 157 built-in illustrations (768px full + 320px thumbs, WebP) live in
 the public Supabase Storage bucket `card-art`
-(`v1/full/<slug>.webp`, `v1/thumb/<slug>.webp`), with the manifest in
+(`v1/full/<slug>.webp` + `v1/thumb/<slug>.webp` for the original 117,
+`v2/full/<slug>.webp` + `v2/thumb/<slug>.webp` for the 40 Tidehaven
+printings), with the manifest in
 `supabase/art-manifest.json` and the `card_art` table. If the CDN is
 unreachable, cards render a generated placeholder and the game stays
 playable; Art Studio uploads always override built-in art and are stored

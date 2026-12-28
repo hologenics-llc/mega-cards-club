@@ -22,16 +22,16 @@ export const SUPABASE_URL = "https://xnphtnhtudwygzyuzjwq.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_dWxl8m9RA0mJiqNgLT7EPA_C0wK30I7";
 const ART_VERSION = "v1";
 
-// Tidehaven (City #2) art ships under v2/ paths. Until the parent
-// uploads art-v2/ to the bucket, these URLs 404 and the placeholder
-// fallback covers them; the manifest fetch overrides paths once the
-// card_art rows exist.
-const ART_V2_IDS = new Set<string>([
+// Tidehaven (City #2) art ships under v2/ paths (uploaded; manifest
+// rows in card_art). Every id here must also be in BUILT_IN_ART_IDS
+// (default-art.ts) or the card renders a placeholder — guarded by
+// scripts/test-art-coverage.mjs.
+export const ART_V2_IDS = new Set<string>([
   "totodile", "croconaw", "mega-feraligatr-ex", "snorunt", "mega-froslass-ex", "carvanha", "mega-sharpedo-ex", "snover", "mega-abomasnow-ex", "psyduck", "golduck", "sneasel", "weavile", "regice-ex", "seel", "dewgong", "lapras-ex", "remoraid", "octillery", "keldeo", "bergmite", "avalugg", "wimpod", "golisopod", "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom", "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy", "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold"
 ]);
 
 // Game card IDs are stable for saves; a few predate card renames, and
-// the bucket uses slugified card names. Every one of the 117 printings
+// the bucket uses slugified card names. Every one of the 157 printings
 // maps through this table (identity otherwise).
 const SLUG_ALIASES: Record<string, string> = {
   "terrakion": "stonjourner",

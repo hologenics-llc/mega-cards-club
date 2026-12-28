@@ -9,11 +9,12 @@
 // work before/without the manifest fetch; supabase.ts still fetches
 // the card_art manifest on boot so a future art version can ship by
 // updating the table, no rebuild needed. Regenerate this list when
-// the card pool changes.
+// the card pool changes — scripts/test-art-coverage.mjs fails if
+// any pool printing is missing here.
 
 import { cloudArtUrl } from "./supabase";
 
-const BUILT_IN_ART_IDS = new Set<string>([
+export const BUILT_IN_ART_IDS = new Set<string>([
   "riolu", "mega-lucario-ex", "mega-lucario-z-ex", "makuhita", "hariyama", "lunatone",
   "solrock", "sudowoodo", "terrakion", "ralts", "kirlia", "mega-gardevoir-ex",
   "gardevoir-ex", "munkidori", "drifloon", "drifblim", "mimikyu", "charmander",
@@ -34,6 +35,14 @@ const BUILT_IN_ART_IDS = new Set<string>([
   "artazon", "spikemuth-gym", "pokemon-center", "surfing-beach", "jet-energy", "luminous-energy",
   "mist-energy", "grass-energy", "fire-energy", "water-energy", "lightning-energy", "psychic-energy",
   "fighting-energy", "darkness-energy", "metal-energy",
+  // Tidehaven (City #2) — art under v2/ paths (see ART_V2_IDS in supabase.ts).
+  "totodile", "croconaw", "mega-feraligatr-ex", "snorunt", "mega-froslass-ex", "carvanha",
+  "mega-sharpedo-ex", "snover", "mega-abomasnow-ex", "psyduck", "golduck", "sneasel",
+  "weavile", "regice-ex", "seel", "dewgong", "lapras-ex", "remoraid",
+  "octillery", "keldeo", "bergmite", "avalugg", "wimpod", "golisopod",
+  "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom",
+  "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy",
+  "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold",
 ]);
 
 export function hasDefaultArt(cardId: string): boolean {
