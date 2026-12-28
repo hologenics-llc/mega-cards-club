@@ -147,21 +147,39 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
     : d.category === "Trainer" ? "#e8e3d3"
     : d.category === "Energy" ? TYPE_COLORS[d.type ?? "Colorless"]
     : (d.type ? TYPE_COLORS[d.type] : "#ccc");
+  // Header type scale: long names / long single words step down a
+  // size so normal word wrapping (never mid-word breaks) fits narrow
+  // tiles (74px Deck Lab thumb) and stays readable.
+  const longestWord = Math.max(...d.name.split(/\s+/).map((w) => w.length));
+  const nameFontSize = compact
+    ? longestWord >= 12 ? 8.5 : d.name.length > 18 ? 9.5 : d.name.length > 14 ? 10 : 11
+    : d.name.length > 18 ? 12 : 13;
   return (
     <div style={{
       background: frame, border: "3px solid #1a1c2c", borderRadius: 10,
       padding: compact ? 4 : 6, color: "#1a1c2c",
       boxShadow: "3px 3px 0 rgba(0,0,0,.4)", display: "flex", flexDirection: "column", gap: 3,
     }}>
-      {/* Name + HP: name wraps (overflowWrap anywhere so even one long
-          word like "Feraligatr"/"Determination" breaks instead of
-          painting over the HP), HP never wraps or shrinks. Reserved
-          two-line min-height keeps grid tiles aligned. */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4, minHeight: compact ? 22 : 27 }}>
-        <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, lineHeight: 1.1, flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>{d.name}</span>
-        {d.hp ? <span style={{ fontWeight: 900, fontSize: compact ? 10 : 12, lineHeight: 1.1, whiteSpace: "nowrap", flex: "0 0 auto", textAlign: "right" }}>{d.hp} HP</span> : null}
+      {/* Header, two rows (Rusty's layout): HP alone in the top-right
+          corner, then the name full-width below it with normal word
+          wrapping only — words are never broken mid-name. The HP row
+          is always reserved (empty for Trainer/Energy) and the name
+          reserves two lines, so grid tiles stay aligned. */}
+      <div aria-hidden={!d.hp} style={{
+        textAlign: "right", fontWeight: 900, whiteSpace: "nowrap",
+        fontSize: compact ? 9 : 11, lineHeight: 1.15,
+        minHeight: compact ? 11 : 13, opacity: 0.9,
+      }}>
+        {d.hp ? `${d.hp} HP` : "\u00a0"}
       </div>
-      <div style={{ fontSize: compact ? 8 : 10, fontWeight: 700, opacity: 0.85, overflowWrap: "anywhere" }}>
+      <div style={{
+        fontWeight: 900, fontSize: nameFontSize, lineHeight: 1.15,
+        letterSpacing: -0.2, overflowWrap: "normal", wordBreak: "normal",
+        minHeight: Math.ceil(nameFontSize * 1.15 * 2),
+      }}>
+        {d.name}
+      </div>
+      <div style={{ fontSize: compact ? 8 : 10, fontWeight: 700, opacity: 0.85, overflowWrap: "normal" }}>
         {d.sub}{d.type && d.category === "Pokemon" ? ` · ${d.type}` : ""}{d.prize >= 2 ? ` · ${d.prize} Prizes` : ""}
       </div>
       {/* Art window: artwork fills it edge-to-edge — no side bars. The
@@ -197,7 +215,7 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
       {compact && d.ability && (
         <div style={{
           background: "#c1121f", color: "#fff", border: "2px solid #1a1c2c", borderRadius: 5,
-          fontSize: 8, fontWeight: 900, padding: "1px 4px", lineHeight: 1.2, overflowWrap: "anywhere",
+          fontSize: 8, fontWeight: 900, padding: "1px 4px", lineHeight: 1.2, overflowWrap: "normal",
         }}>
           ★ Ability · {d.ability.name}
         </div>
@@ -253,8 +271,8 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
           <div style={{ marginTop: 2, opacity: 0.7, fontWeight: 700 }}>{d.setLabel}</div>
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, fontSize: compact ? 8 : 10, fontWeight: 800 }}>
-        <span style={{ color: gold ? "#7a5b00" : undefined, flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 4, rowGap: 1, fontSize: compact ? 8 : 10, fontWeight: 800 }}>
+        <span style={{ color: gold ? "#7a5b00" : undefined, flex: "1 1 auto", minWidth: 0, overflowWrap: "normal" }}>
           <span style={{ color: rarityColor(d.rarity), textShadow: "0 0 1px #1a1c2c" }}>●</span> {d.rarity}
         </span>
         {owned !== undefined && <span style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}>Owned ×{owned}{inDeck !== undefined ? ` · Deck ${inDeck}` : ""}</span>}

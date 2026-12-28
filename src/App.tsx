@@ -1400,8 +1400,8 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
         <PokemonArt cardId={d.id} size={62} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="min-w-0 text-[15px] font-black leading-tight [overflow-wrap:anywhere]">{d.name}</span>
+        <span className="block text-[15px] font-black leading-tight">{d.name}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
           <span className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#1b2340", color: "#fdf6df" }}>
             {info.position}
           </span>
@@ -2396,7 +2396,7 @@ function InPlayView({ ip, size, onClick, label, position, highlighted = false, a
             {position.replace("Your ", "").replace("Opponent's ", "")}{d.prize >= 2 ? ` · ${d.prize} Prizes` : ""}
           </span>
         )}
-        <span className="block font-black leading-tight" style={{ overflowWrap: "anywhere", wordBreak: "break-word", fontSize: size >= 80 ? 11 : 10 }}>{d.name}</span>
+        <span className="block font-black leading-tight" style={{ overflowWrap: "normal", wordBreak: "normal", fontSize: size >= 80 ? 11 : 10 }}>{d.name}</span>
         <HpBar ip={ip} />
         <span className="mt-0.5 flex flex-wrap items-center justify-center gap-0.5">
           <AttachedEnergy ip={ip} pipSize={14} emptyLabel="No Energy" />
@@ -3939,7 +3939,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
             <div key={d.id} className="gbc-box flex items-center gap-3 p-2">
               <div style={{ width: 74, flex: "0 0 auto" }}><CardFace cardId={d.id} compact /></div>
               <div className="min-w-0 flex-1">
-                <div className="font-black leading-tight [overflow-wrap:anywhere]">{d.name}</div>
+                <div className="font-black leading-tight">{d.name}</div>
                 <div className="text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {d.rarity}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}</div>
                 <div className="text-xs font-bold">Owned ×{owned} · In deck {inDeck}</div>
               </div>

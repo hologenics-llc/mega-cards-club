@@ -582,7 +582,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
             <div key={c.id} className="gbc-box flex items-center gap-3 p-2">
               <div style={{ width: 88, flex: "0 0 auto" }}><CardFace cardId={c.id} compact /></div>
               <div className="min-w-0 flex-1">
-                <div className="font-black leading-tight [overflow-wrap:anywhere]">{printingLabel(c)}</div>
+                <div className="font-black leading-tight">{printingLabel(c)}</div>
                 <div className="text-xs font-bold">
                   {c.sub}{c.type ? ` · ${c.type}` : ""} · {c.rarity} · {c.setLabel}
                 </div>
