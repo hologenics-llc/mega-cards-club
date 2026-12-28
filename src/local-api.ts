@@ -36,6 +36,7 @@ export interface Save {
   harbor2Wins: number;
   harborMasterWins: number;
   harborMedal: boolean;
+  islandWins: Record<string, number>;
   stillfistWins: Record<string, number>;
   stillfistMedal: boolean;
   stillfistPosX: number;
@@ -165,6 +166,13 @@ export function normalizeSave(raw: unknown): Save | null {
     harbor2Wins: num(s.harbor2Wins),
     harborMasterWins: num(s.harborMasterWins),
     harborMedal: bool(s.harborMedal),
+    islandWins: (() => {
+      const out: Record<string, number> = {};
+      if (s.islandWins && typeof s.islandWins === "object") {
+        for (const [k, v] of Object.entries(s.islandWins as Record<string, unknown>)) out[k] = num(v);
+      }
+      return out;
+    })(),
     stillfistWins: (() => {
       const out: Record<string, number> = {};
       if (s.stillfistWins && typeof s.stillfistWins === "object") {
@@ -266,13 +274,18 @@ function requireSave(): Save {
 // ---- Story / economy constants (mirrored from the server build) ----
 const STORY_RESET_FLAG = "storyResetV2";
 const REWARD_COINS: Record<string, number> = {
-  milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
+  milo: 5,
+  islandSasha: 10, islandTess: 12, islandHollis: 10,
+  islandSable: 15, islandOpal: 12, islandKade: 15, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
   stillfistWren: 25, stillfistPell: 30, stillfistBram: 25, stillfistAya: 30,
   stillfistSerene: 70, stillfistKaito: 70,
   emberPippa: 35, emberDario: 40, emberJuno: 45, emberAurelia: 90,
 };
 const REWARD_FLAG: Record<string, string> = {
-  milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
+  milo: "rewardMiloUntil",
+  islandSasha: "rewardIslandSashaUntil", islandTess: "rewardIslandTessUntil",
+  islandHollis: "rewardIslandHollisUntil", islandSable: "rewardIslandSableUntil",
+  islandOpal: "rewardIslandOpalUntil", islandKade: "rewardIslandKadeUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
   harbor1: "rewardHarbor1Until", harbor2: "rewardHarbor2Until", harborMaster: "rewardHarborMasterUntil",
   stillfistWren: "rewardStillfistWrenUntil", stillfistPell: "rewardStillfistPellUntil",
   stillfistBram: "rewardStillfistBramUntil", stillfistAya: "rewardStillfistAyaUntil",
@@ -283,12 +296,18 @@ const REWARD_FLAG: Record<string, string> = {
 };
 export type OpponentId =
   | "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster"
+  | "islandSasha" | "islandTess" | "islandHollis" | "islandSable" | "islandOpal" | "islandKade"
   | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya"
   | "stillfistSerene" | "stillfistKaito"
   | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
 const isEmberOpponent = (o: string) => o.startsWith("ember") && o !== "emberRoost";
+export const ISLAND_BATTLERS = [
+  "islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade",
+] as const;
+export const ISLAND_QUEST_TRAINERS = ["boss-orders", "arven", "iono", "ultra-ball"] as const;
 const QUEST_FLAG: Record<string, string> = {
+  islandCircuit: "questIslandCircuit",
   main: "questMain", tetsu: "questTetsu", noa: "questNoa",
   emberMain: "questEmberMain", glassFeathers: "questGlassFeathers", postHaste: "questPostHaste",
 };
@@ -321,6 +340,7 @@ function storyStartSave(
     harbor2Wins: 0,
     harborMasterWins: 0,
     harborMedal: false,
+    islandWins: {},
     stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0,
     emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0,
     city: "town",
@@ -518,7 +538,7 @@ export const localApi = {
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, islandWins: {}, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -618,6 +638,10 @@ export const localApi = {
       flags.lastRewardCoins = coinsGranted;
       flags.lastRewardUntil = flags[flagKey] ?? 0;
     }
+    const islandWins = { ...current.islandWins };
+    if (args.won && (ISLAND_BATTLERS as readonly string[]).includes(args.opponent)) {
+      islandWins[args.opponent] = (islandWins[args.opponent] ?? 0) + 1;
+    }
     const stillfistWins = { ...current.stillfistWins };
     if (args.won && isStillfistOpponent(args.opponent)) {
       stillfistWins[args.opponent] = (stillfistWins[args.opponent] ?? 0) + 1;
@@ -635,6 +659,7 @@ export const localApi = {
       ...current,
       flags,
       collection,
+      islandWins,
       stillfistWins,
       emberWins,
       // Updraft Medal: Master Aurelia Vane must fall.
@@ -793,7 +818,7 @@ export const localApi = {
   // ---- Stillfist quests + secret ----
   // Quest state lives in flags: quest<Name> 0=not taken 1=active
   // 2=claimed; questTetsuProgress counts no-retreat wins (0-3).
-  async acceptQuest(args: { quest: "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste" }): Promise<{ save: Save; accepted: boolean }> {
+  async acceptQuest(args: { quest: "islandCircuit" | "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste" }): Promise<{ save: Save; accepted: boolean }> {
     const current = requireSave();
     const key = QUEST_FLAG[args.quest] as string;
     if ((current.flags[key] ?? 0) !== 0) return { save: current, accepted: false };
@@ -805,8 +830,8 @@ export const localApi = {
   },
 
   async claimQuest(args: {
-    quest: "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
-    choice?: "gardevoir-ex" | "mega-lucario-ex";
+    quest: "islandCircuit" | "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
+    choice?: "gardevoir-ex" | "mega-lucario-ex" | "boss-orders" | "arven" | "iono" | "ultra-ball";
   }): Promise<{ save: Save; claimed: boolean; rewardText: string }> {
     const current = requireSave();
     const key = QUEST_FLAG[args.quest] as string;
@@ -816,7 +841,19 @@ export const localApi = {
     let currency = current.currency;
     let unopenedEmberloftPacks = current.unopenedEmberloftPacks;
     let rewardText = "";
-    if (args.quest === "main") {
+    if (args.quest === "islandCircuit") {
+      // Island Circuit: defeat 3 DISTINCT roaming island battlers
+      // (wins count even if earned before accepting), then choose
+      // exactly one Trainer. No/invalid choice = no claim, so the
+      // reward can never default to a card the player didn't pick.
+      const distinct = ISLAND_BATTLERS.filter((o) => (current.islandWins[o] ?? 0) > 0).length;
+      if (distinct < 3) return { save: current, claimed: false, rewardText: "" };
+      if (!args.choice || !(ISLAND_QUEST_TRAINERS as readonly string[]).includes(args.choice)) {
+        return { save: current, claimed: false, rewardText: "" };
+      }
+      grant(args.choice, 1);
+      rewardText = CARDS.find((c) => c.id === args.choice)?.name ?? args.choice;
+    } else if (args.quest === "main") {
       const serene = (current.stillfistWins.stillfistSerene ?? 0) > 0;
       const kaito = (current.stillfistWins.stillfistKaito ?? 0) > 0;
       if (!serene || !kaito) return { save: current, claimed: false, rewardText: "" };
@@ -1110,7 +1147,9 @@ export const localApi = {
         Object.values(incoming.stillfistWins).reduce((a, b) => a + b, 0) <
           Object.values(existing.stillfistWins).reduce((a, b) => a + b, 0) ||
         Object.values(incoming.emberWins).reduce((a, b) => a + b, 0) <
-          Object.values(existing.emberWins).reduce((a, b) => a + b, 0)
+          Object.values(existing.emberWins).reduce((a, b) => a + b, 0) ||
+        Object.values(incoming.islandWins).reduce((a, b) => a + b, 0) <
+          Object.values(existing.islandWins).reduce((a, b) => a + b, 0)
       ) {
         throw new Error(
           "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",

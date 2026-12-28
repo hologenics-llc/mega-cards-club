@@ -33,7 +33,9 @@ import {
 export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall";
 export type CityId = "town" | "harbor" | "stillfist" | "emberloft";
 export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help" | "quests";
-export type QuestId = "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
+export type QuestId = "islandCircuit" | "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
+export type QuestChoice = "gardevoir-ex" | "mega-lucario-ex" | "boss-orders" | "arven" | "iono" | "ultra-ball";
+export type IslandOpponentId = "islandSasha" | "islandTess" | "islandHollis" | "islandSable" | "islandOpal" | "islandKade";
 
 interface Building {
   dest: BuildingDest; name: string; sign: string;
@@ -215,6 +217,23 @@ const NPCS: NpcDef[] = [
     appearance: { skin: "#ffd9b8", hair: "#d93a3a", top: "#1c6b5e", bottom: "#23263f", accent: "#ef6aa5", shoes: "#f8f7ee", hairStyle: "ponytail" },
     start: [20, 5], facing: "down", patrol: [[20, 5], [21, 5], [21, 6], [20, 6]], pauseMs: 1800,
   },
+  // Roaming island battlers (town): optional street duels, pack +
+  // 10-15 coins once per opponent per 24h. See ISLAND_BATTLERS.
+  {
+    id: "sasha", name: "Sasha",
+    appearance: { skin: "#c98a5e", hair: "#c1121f", top: "#e4572e", bottom: "#3b2f2f", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "long" },
+    start: [7, 17], facing: "up", patrol: [[7, 16], [7, 17], [7, 18], [7, 17]], pauseMs: 1700,
+  },
+  {
+    id: "tess", name: "Tess",
+    appearance: { skin: "#ffd9b8", hair: "#f2c418", top: "#33415c", bottom: "#f2c418", accent: "#ffffff", shoes: "#d93a3a", hairStyle: "ponytail" },
+    start: [22, 10], facing: "down", patrol: [[22, 9], [22, 10], [22, 11], [22, 10]], pauseMs: 1500,
+  },
+  {
+    id: "hollis", name: "Hollis",
+    appearance: { skin: "#8a5a3b", hair: "#8a5a3b", top: "#d8d3c3", bottom: "#5a7a3a", accent: "#2e86de", shoes: "#4a3220", hairStyle: "bucket" },
+    start: [7, 10], facing: "down", patrol: [[7, 9], [7, 10], [7, 11], [7, 10]], pauseMs: 1900,
+  },
 ];
 
 
@@ -324,6 +343,22 @@ const HARBOR_NPCS: NpcDef[] = [
     id: "bram", name: "Fisher Bram",
     appearance: { skin: "#e8a97e", hair: "#3a2a1a", top: "#1c6b5e", bottom: "#33415c", accent: "#f2c418", shoes: "#4a3220", hairStyle: "bucket" },
     start: [18, 14], facing: "down",
+  },
+  // Roaming island battlers (harbor).
+  {
+    id: "sable", name: "Sable",
+    appearance: { skin: "#f2c49b", hair: "#241a3a", top: "#3b3b58", bottom: "#1b2340", accent: "#a55eea", shoes: "#241a3a", hairStyle: "long" },
+    start: [7, 10], facing: "down", patrol: [[7, 9], [7, 10], [7, 11], [7, 10]], pauseMs: 1800,
+  },
+  {
+    id: "opal", name: "Opal",
+    appearance: { skin: "#ffd9b8", hair: "#ef6aa5", top: "#e6dcff", bottom: "#7b2ff7", accent: "#ffffff", shoes: "#f8f7ee", hairStyle: "bob", glasses: true },
+    start: [22, 10], facing: "down", patrol: [[22, 9], [22, 10], [22, 11], [22, 10]], pauseMs: 2000,
+  },
+  {
+    id: "kade", name: "Kade",
+    appearance: { skin: "#8a5a3b", hair: "#3a2a1a", top: "#c96f2e", bottom: "#33415c", accent: "#fdf6df", shoes: "#4a3220", hairStyle: "spiky" },
+    start: [24, 13], facing: "left", patrol: [[23, 13], [24, 13]], pauseMs: 1600,
   },
 ];
 
@@ -707,7 +742,7 @@ export interface OverworldProps {
   onEmberloftDeparture?: () => void;
   onReturnFromEmberloft?: () => void;
   onAcceptQuest?: (quest: QuestId) => Promise<string>;
-  onClaimQuest?: (quest: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex") => Promise<string>;
+  onClaimQuest?: (quest: QuestId, choice?: QuestChoice) => Promise<string>;
   onTouchStanceStone?: (stone: number) => Promise<string>;
   onLightBrazier?: (brazier: number) => Promise<string>;
   onRepairGlider?: () => Promise<string>;
@@ -727,6 +762,11 @@ export interface OverworldProps {
   // When Milo's win reward (pack + 5 coins) pays again; rematches are
   // always playable, only the reward waits out the 24 hours.
   miloRewardUntil: number;
+  // Roaming island battlers: per-opponent reward-ready timestamps,
+  // lifetime wins (Island Circuit distinct progress), duel starter.
+  islandRewardUntil?: Partial<Record<IslandOpponentId, number>>;
+  islandWins?: Record<string, number>;
+  onDuelIslandNpc?: (opponent: IslandOpponentId) => void;
   stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; unopenedEmberloftPacks?: number; coins: number };
   spawn: { x: number; y: number; facing: Facing };
   onEnter: (dest: BuildingDest) => void;
@@ -874,6 +914,76 @@ export function Overworld(props: OverworldProps) {
         : !p.medal
           ? "the Verdant Medal — Master Skyler guards it at the Verdant Club in Card Club Town, west on foot"
           : "the Tidal Medal — Master Coralie guards it at the Tidal Club, just north of this pier";
+    // Roaming island battlers: one shared dialogue shape, per-NPC
+    // type lesson. Reward = pack + coins, once per opponent / 24h.
+    const ISLAND_BATTLERS: Record<string, {
+      opponent: IslandOpponentId; coins: number; intro: string; lesson: string;
+    }> = {
+      sasha: { opponent: "islandSasha", coins: 10,
+        intro: `Sasha, pond-side Fire duelist. Fern's Grass club walling you out? That's what I'm here for — beat my Fire deck, take a booster pack + 10 Club Coins, and learn the matchup on the way.`,
+        lesson: "Fire hits Grass for double — Weakness is printed on every card. And when Shaymin's Flower Curtain shields Fern's Bench, don't splash the Bench: Boss's Orders Shaymin itself to the Active Spot and Knock it Out there. The Curtain only protects Benched Pokémon." },
+      tess: { opponent: "islandTess", coins: 12,
+        intro: `Tess, Lightning lane. I duel anyone passing the Card Center — pack + 12 Club Coins if you win, once a day.`,
+        lesson: "Lightning is the Tidal Club answer: Mega Feraligatr ex and Mega Starmie ex are weak to it, so one good hit lands for double. Pikachu's Random Spark can also poke a Benched Pokémon — small damage, right target, big Prize swing." },
+      hollis: { opponent: "islandHollis", coins: 10,
+        intro: `Hollis. Birds, Snorlax, and no type loyalty — Colorless attacks run on any Energy. Pack + 10 Club Coins says you can't outlast the flock.`,
+        lesson: "Retreat math wins street duels: retreating costs Energy off your Active, so Switch and Rescue Board save a damaged attacker for free. And a 1-Prize Pokémon trading into a 2-Prize ex is a good trade even when yours falls." },
+      sable: { opponent: "islandSable", coins: 15,
+        intro: `Sable. Darkness deck, beachfront office. Pack + 15 Club Coins — the best street pay on the island, because Umbreon ex doesn't do charity.`,
+        lesson: "Darkness hits Psychic for double — remember that when a Psychic club ever walls you. Grass is my deck's fear: Carvanha, Crawdaunt, and Umbreon ex are all weak to it. Every deck has a printed Weakness; read it before you build." },
+      opal: { opponent: "islandOpal", coins: 12,
+        intro: `Opal, Psychic duelist by the lighthouse lane. Pack + 12 Club Coins if your deck can think as fast as mine draws.`,
+        lesson: "Psychic hits Fighting for double, and Mimikyu's Safeguard stops Pokémon ex cold — attack it with a regular Pokémon or don't attack it at all. Kirlia's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
+      kade: { opponent: "islandKade", coins: 15,
+        intro: `Kade. Fighting deck, beachfront dojo, no roof required. Pack + 15 Club Coins — earn them standing up.`,
+        lesson: "Fighting hits Darkness and Colorless for double — Reef's Mega Sharpedo ex and Umbreon ex hate seeing me. Hariyama even drags a Benched Pokémon forward when it evolves: gust effects like Boss's Orders pick your target instead of accepting theirs." },
+    };
+    const battler = ISLAND_BATTLERS[npc.def.id];
+    if (battler) {
+      if (p.storyStage < 6) {
+        return { speaker: npc.def.name, appearance: npc.def.appearance, lines: [
+          `No deck yet, ${name}? Professor's Lab in Card Club Town first — starter deck, then street duels. I'll be here.`,
+          battler.lesson,
+        ] };
+      }
+      const wins = p.islandWins?.[battler.opponent] ?? 0;
+      const remainMs = (p.islandRewardUntil?.[battler.opponent] ?? 0) - Date.now();
+      const questState = p.questFlags?.questIslandCircuit ?? 0;
+      const distinct = ["islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade"]
+        .filter((o) => (p.islandWins?.[o] ?? 0) > 0).length;
+      const questLine = questState === 1
+        ? wins > 0
+          ? `Island Circuit: you've beaten me already — ${distinct} of 3 distinct battlers down. Milo by the Card Shop keeps the list; the other five of us are spread across town and harbor.`
+          : `Island Circuit: beat me and that's one of your 3 distinct battlers (${distinct} of 3 so far). Milo by the Card Shop pays out in Trainer cards.`
+        : questState === 0
+          ? "Milo by the Card Shop runs the Island Circuit — beat any 3 of us six roaming battlers and choose a Trainer card: Boss's Orders, Arven, Iono, or Ultra Ball."
+          : "";
+      if (remainMs > 0) {
+        const mins = Math.ceil(remainMs / 60000);
+        const wait = mins < 60 ? `${mins} minute${mins === 1 ? "" : "s"}`
+          : `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`;
+        return {
+          speaker: npc.def.name, appearance: npc.def.appearance,
+          lines: [`Rematch? Always, ${name}. The pack + ${battler.coins} coins reward pays again in about ${wait} — once per opponent per 24 hours, same as the clubs. The win still counts.`,
+                  battler.lesson,
+                  ...(questLine ? [questLine] : [])],
+          choices: [
+            { label: `Rematch ${npc.def.name}!`, action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelIslandNpc?.(battler.opponent); } },
+            { label: "Not now", action: closeDialogue },
+          ],
+        };
+      }
+      return {
+        speaker: npc.def.name, appearance: npc.def.appearance,
+        lines: [wins > 0 ? `Back for more, ${name}? Pack + ${battler.coins} Club Coins on the line again — reward's refreshed.` : battler.intro,
+                battler.lesson,
+                ...(questLine ? [questLine] : [])],
+        choices: [
+          { label: `Duel ${npc.def.name}!`, action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelIslandNpc?.(battler.opponent); } },
+          { label: "Not now", action: closeDialogue },
+        ],
+      };
+    }
     switch (npc.def.id) {
       case "professor":
         if (p.storyStage < 6) {
@@ -927,6 +1037,32 @@ export function Overworld(props: OverworldProps) {
           : p.medal
             ? "Verdant Medal! Tidal Club's east in Tidehaven — Marina, Reef, then Coralie. Their Water lines fear Lightning and Metal, printed right on the cards. Check Weakness before you build."
             : "I run a Grass deck — Solar Transfer moves Energy around, so don't count on one big hit slowing me down. Fire hits my Grass for double, though. Weakness is no joke.";
+        // Island Circuit quest: Milo keeps the list of the six
+        // roaming battlers; beat 3 distinct, choose one Trainer.
+        const circuitState = p.questFlags?.questIslandCircuit ?? 0;
+        const circuitDistinct = ["islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade"]
+          .filter((o) => (p.islandWins?.[o] ?? 0) > 0).length;
+        const circuitLine = circuitState === 2
+          ? "Island Circuit: done and paid. The six of them still duel daily, though — packs don't open themselves."
+          : circuitState === 1 && circuitDistinct >= 3
+            ? `Island Circuit: ${circuitDistinct} distinct battlers beaten — that's the three! Pick your Trainer, champ: Boss's Orders drags a Benched Pokémon Active (hello, Shaymin), Arven searches a Pokémon + Item, Iono redraws both hands by Prize count, Ultra Ball finds any Pokémon for 2 discards.`
+            : circuitState === 1
+              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Lightning, Card Center lane), Hollis (Colorless, west lane) here in town; Sable (Darkness), Opal (Psychic), Kade (Fighting) over in Tidehaven. Wins you already had count.`
+              : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Tidehaven. Pack + 10-15 coins each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Trainer: Boss's Orders, Arven, Iono, or Ultra Ball.";
+        const circuitChoices: { label: string; action: () => void }[] =
+          circuitState === 0
+            ? [{ label: "Accept: Island Circuit", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("islandCircuit"), "Milo", npc.def.appearance); } }]
+            : circuitState === 1 && circuitDistinct >= 3
+              ? ([
+                  ["Claim Boss's Orders", "boss-orders"],
+                  ["Claim Arven", "arven"],
+                  ["Claim Iono", "iono"],
+                  ["Claim Ultra Ball", "ultra-ball"],
+                ] as [string, QuestChoice][]).map(([label, choice]) => ({
+                  label,
+                  action: () => { void questAction(() => propsRef.current.onClaimQuest?.("islandCircuit", choice), "Milo", npc.def.appearance); },
+                }))
+              : [];
         if (remain > 0) {
           const mins = Math.ceil(remain / 60000);
           const wait = mins < 60 ? `${mins} minute${mins === 1 ? "" : "s"}`
@@ -935,9 +1071,11 @@ export function Overworld(props: OverworldProps) {
             speaker: "Milo", appearance: npc.def.appearance,
             lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
                     miloTip,
-                    "Retreat tip while you wait: retreating costs Energy off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Switch cards and free-retreat Abilities are gold."],
+                    "Retreat tip while you wait: retreating costs Energy off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Switch cards and free-retreat Abilities are gold.",
+                    circuitLine],
             choices: [
               { label: "Rematch Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
+              ...circuitChoices,
               { label: "Not now", action: closeDialogue },
             ],
           };
@@ -946,9 +1084,11 @@ export function Overworld(props: OverworldProps) {
           speaker: "Milo", appearance: npc.def.appearance,
           lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Club Coins land in your Packs — same deal as the clubs, no medal on the line, reward once per 24 hours.`,
                   miloTip,
-                  `Coins buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`],
+                  `Coins buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`,
+                  circuitLine],
           choices: [
             { label: "Duel Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
+            ...circuitChoices,
             { label: "Not now", action: closeDialogue },
           ],
         };

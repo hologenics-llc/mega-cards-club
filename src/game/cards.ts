@@ -1834,6 +1834,67 @@ export const HARBOR_MASTER_DECK = deckOf([
 ]);
 
 
+// ---------- Roaming island battlers (tutorial island) ----------
+// Optional street duels for the grind loop: deliberately weaker than
+// club members (no Mega ex, at most one regular ex, thinner search),
+// one clear type lesson each. Existing pool cards only. Rewards are
+// a regular booster pack + 10-15 coins once per opponent per 24h
+// (see REWARD_COINS in App.tsx / local-api.ts).
+export const ISLAND_SASHA_DECK = deckOf([ // Fire — the Fern answer
+  ["charmander", 4], ["charmeleon", 2], ["vulpix", 3], ["ninetales", 1],
+  ["magmar", 3], ["magmortar", 1], ["volcanion", 2],
+  ["professors-research", 2], ["lillie", 2], ["boss-orders", 1], ["arven", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["potion", 3], ["energy-retrieval", 2], ["night-stretcher", 1],
+  ["earthen-vessel", 2], ["muscle-band", 1], ["buddy-poffin", 2], ["rescue-board", 1],
+  ["fire-energy", 16], ["jet-energy", 1],
+]);
+export const ISLAND_TESS_DECK = deckOf([ // Lightning — the Tidal answer
+  ["pikachu", 4], ["raichu", 2], ["electabuzz", 3], ["heatran", 1],
+  ["eevee", 2], ["dunsparce", 2], ["dudunsparce", 1],
+  ["professors-research", 2], ["lillie", 2], ["iono", 1], ["boss-orders", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 3], ["switch", 2],
+  ["potion", 2], ["energy-retrieval", 2], ["night-stretcher", 1],
+  ["earthen-vessel", 2], ["air-balloon", 1], ["buddy-poffin", 2],
+  ["lightning-energy", 18], ["jet-energy", 1],
+]);
+export const ISLAND_HOLLIS_DECK = deckOf([ // Colorless — retreat/switch lesson
+  ["pidgey", 4], ["pidgeotto", 2], ["larrys-starly", 3], ["larrys-staravia", 2],
+  ["dunsparce", 3], ["dudunsparce", 1], ["snorlax", 1], ["eevee", 2],
+  ["lillie", 3], ["professors-research", 2], ["boss-orders", 1], ["arven", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 2], ["switch", 3],
+  ["potion", 2], ["night-stretcher", 1], ["rescue-board", 2], ["air-balloon", 1],
+  ["buddy-poffin", 1],
+  ["fire-energy", 8], ["lightning-energy", 8], ["jet-energy", 2],
+]);
+export const ISLAND_SABLE_DECK = deckOf([ // Darkness — the Psychic answer
+  ["eevee", 3], ["umbreon-ex", 1], ["gastly", 3], ["haunter", 2],
+  ["carvanha", 3], ["corphish", 2], ["crawdaunt", 1], ["munkidori", 1],
+  ["professors-research", 2], ["lillie", 2], ["iono", 1], ["boss-orders", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["potion", 2], ["energy-retrieval", 1], ["night-stretcher", 1],
+  ["bravery-charm", 1], ["muscle-band", 1], ["buddy-poffin", 2],
+  ["darkness-energy", 16], ["psychic-energy", 4], ["luminous-energy", 1],
+]);
+export const ISLAND_OPAL_DECK = deckOf([ // Psychic — the Fighting answer
+  ["ralts", 4], ["kirlia", 2], ["espurr", 3], ["meowstic", 1],
+  ["drifloon", 3], ["drifblim", 1], ["mimikyu", 1], ["oranguru", 1],
+  ["professors-research", 2], ["lillie", 3], ["boss-orders", 1], ["dawn", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 3], ["switch", 2],
+  ["potion", 3], ["energy-retrieval", 1], ["night-stretcher", 1],
+  ["bravery-charm", 1], ["buddy-poffin", 2],
+  ["psychic-energy", 18], ["luminous-energy", 1],
+]);
+export const ISLAND_KADE_DECK = deckOf([ // Fighting — Darkness/Colorless answer
+  ["riolu", 3], ["makuhita", 3], ["hariyama", 1], ["hitmonchan", 2],
+  ["hitmonlee", 2], ["sudowoodo", 2], ["terrakion", 1], ["tyrogue", 2],
+  ["professors-research", 2], ["lillie", 2], ["boss-orders", 2], ["arven", 1],
+  ["ultra-ball", 2], ["nest-ball", 3], ["poke-pad", 2], ["switch", 2],
+  ["potion", 2], ["energy-retrieval", 2], ["night-stretcher", 1],
+  ["earthen-vessel", 2], ["focus-sash", 1], ["muscle-band", 1], ["buddy-poffin", 1],
+  ["fighting-energy", 17], ["jet-energy", 1],
+]);
+
 // ---------- Stillfist Club decks (City 2, duo masters) ----------
 // Trainer decks share NO Pokémon with either master's deck.
 export const STILLFIST_WREN_DECK = deckOf([

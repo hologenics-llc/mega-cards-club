@@ -981,7 +981,7 @@ export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
 
 // ---------- Chibi NPC sprites (same pixel language) ----------
 
-export type NpcKind = "player" | "professor" | "fern" | "skyler" | "milo" | "marina" | "reef" | "coralie" | "pearl" | "wren" | "pell" | "bram" | "aya" | "serene" | "kaito" | "pippa" | "dario" | "juno" | "aurelia";
+export type NpcKind = "player" | "professor" | "fern" | "skyler" | "milo" | "marina" | "reef" | "coralie" | "pearl" | "wren" | "pell" | "bram" | "aya" | "serene" | "kaito" | "pippa" | "dario" | "juno" | "aurelia" | "sasha" | "tess" | "hollis" | "sable" | "opal" | "kade";
 
 function drawNpc(ctx: Ctx, kind: NpcKind) {
   const skin = "#f6c89f";
@@ -1005,6 +1005,12 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     dario: { hair: "#241a12", top: "#5a4632", bottom: "#3b2f2f", accent: "#f4842c" },
     juno: { hair: "#c1121f", top: "#1b2340", bottom: "#33415c", accent: "#ffd60a" },
     aurelia: { hair: "#8d99ae", top: "#3b3b3b", bottom: "#2b2b2b", accent: "#e4572e" },
+    sasha: { hair: "#c1121f", top: "#e4572e", bottom: "#3b2f2f", accent: "#ffd60a" },
+    tess: { hair: "#f2c418", top: "#33415c", bottom: "#f2c418", accent: "#ffffff" },
+    hollis: { hair: "#8a5a3b", top: "#d8d3c3", bottom: "#5a7a3a", accent: "#2e86de" },
+    sable: { hair: "#241a3a", top: "#3b3b58", bottom: "#1b2340", accent: "#a55eea" },
+    opal: { hair: "#ef6aa5", top: "#e6dcff", bottom: "#7b2ff7", accent: "#ffffff" },
+    kade: { hair: "#3a2a1a", top: "#c96f2e", bottom: "#33415c", accent: "#fdf6df" },
   };
   const p = palettes[kind];
   if (kind === "skyler") poly(ctx, [[9, 16], [23, 16], [26, 34], [6, 34]], "#5e3a8c"); // cape
@@ -1061,6 +1067,10 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     poly(ctx, [[11, 22], [21, 22], [21, 25], [11, 25]], p.accent, null); // Stillfist sash
     dot(ctx, 16, 19, 1.7, "#ffffff");
   }
+  if (kind === "sasha" || kind === "tess" || kind === "hollis" || kind === "sable" || kind === "opal" || kind === "kade") {
+    poly(ctx, [[11, 22], [21, 22], [21, 25], [11, 25]], p.accent, null); // island battler sash
+    dot(ctx, 16, 19, 1.7, "#ffffff");
+  }
   if (kind === "pippa" || kind === "dario" || kind === "juno") {
     poly(ctx, [[11, 22], [21, 22], [21, 25], [11, 25]], p.accent, null); // Emberloft sash
     dot(ctx, 16, 19, 1.7, "#ffffff");
@@ -1101,13 +1111,13 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
   } else if (kind === "milo") {
     poly(ctx, [[9, 9], [9, 5], [12, 1.4], [14.4, 4.6], [17, 1], [19, 4.6], [22.4, 2.4], [23, 9], [19, 6.4], [13, 6.4]], p.hair); // spiky hair
     poly(ctx, [[8.8, 7.6], [23.2, 7.6], [23.2, 9.6], [8.8, 9.6]], p.accent, null); // headband
-  } else if (kind === "marina" || kind === "coralie" || kind === "pearl" || kind === "wren" || kind === "serene" || kind === "pippa" || kind === "aurelia") {
+  } else if (kind === "marina" || kind === "coralie" || kind === "pearl" || kind === "wren" || kind === "serene" || kind === "pippa" || kind === "aurelia" || kind === "sasha" || kind === "sable" || kind === "opal") {
     poly(ctx, [[9, 10], [9, 4], [23, 4], [23, 10], [19, 6], [13, 6]], p.hair);
     poly(ctx, [[9, 9], [7, 20], [11, 17]], p.hair); // long wave hair
     poly(ctx, [[23, 9], [25, 20], [21, 17]], p.hair);
     dot(ctx, 21, 4, 2.2, "#ffd60a"); // shell clip
     dot(ctx, 21, 4, 1, "#ef476f");
-  } else if (kind === "reef" || kind === "aya" || kind === "kaito" || kind === "juno") {
+  } else if (kind === "reef" || kind === "aya" || kind === "kaito" || kind === "juno" || kind === "tess" || kind === "kade") {
     poly(ctx, [[9, 9], [10, 3], [22, 3], [23, 9], [19, 6], [13, 6]], p.hair);
     poly(ctx, [[8.8, 7.6], [23.2, 7.6], [23.2, 9.6], [8.8, 9.6]], "#2e9fd8", null); // swim band
   } else {

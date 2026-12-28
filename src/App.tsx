@@ -7,6 +7,7 @@ import {
   STILLFIST_AYA_DECK, STILLFIST_BRAM_DECK, STILLFIST_KAITO_DECK, STILLFIST_PELL_DECK,
   STILLFIST_SERENE_DECK, STILLFIST_WREN_DECK,
   EMBER_AURELIA_DECK, EMBER_DARIO_DECK, EMBER_JUNO_DECK, EMBER_PIPPA_DECK, EMBER_ROOST_DECK,
+  ISLAND_HOLLIS_DECK, ISLAND_KADE_DECK, ISLAND_OPAL_DECK, ISLAND_SABLE_DECK, ISLAND_SASHA_DECK, ISLAND_TESS_DECK,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
   encodeDeckCode, hasRuleBox, parseDeckCode,
   type CardDef, type EnergyType,
@@ -30,13 +31,13 @@ import {
 } from "./supabase";
 import { ArtStudioScreen } from "./ArtStudio";
 import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, TrainerSprite, characterById, type Facing, type NpcKind } from "./sprites";
-import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type MenuDest, type QuestId } from "./Overworld";
+import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId } from "./Overworld";
 import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
 
 type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
 type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall" | "quests" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
-type OpponentKey = "member" | "master" | "milo" | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito" | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
+type OpponentKey = "member" | "master" | "milo" | IslandOpponentId | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito" | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 type DuelOpponentKey = Exclude<OpponentKey, "professor">;
 type PackType = "regular" | "stillfist" | "emberloft";
 
@@ -74,13 +75,18 @@ function epochOf(state: unknown): number {
   return typeof epoch === "number" && Number.isFinite(epoch) ? epoch : 0;
 }
 const REWARD_COINS: Record<DuelOpponentKey, number> = {
-  milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
+  milo: 5,
+  islandSasha: 10, islandTess: 12, islandHollis: 10,
+  islandSable: 15, islandOpal: 12, islandKade: 15, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
   stillfistWren: 25, stillfistPell: 30, stillfistBram: 25, stillfistAya: 30,
   stillfistSerene: 70, stillfistKaito: 70,
   emberPippa: 35, emberDario: 40, emberJuno: 45, emberAurelia: 90, emberRoost: 0,
 };
 const REWARD_FLAG: Record<DuelOpponentKey, string> = {
-  milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
+  milo: "rewardMiloUntil",
+  islandSasha: "rewardIslandSashaUntil", islandTess: "rewardIslandTessUntil",
+  islandHollis: "rewardIslandHollisUntil", islandSable: "rewardIslandSableUntil",
+  islandOpal: "rewardIslandOpalUntil", islandKade: "rewardIslandKadeUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
   harbor1: "rewardHarbor1Until", harbor2: "rewardHarbor2Until", harborMaster: "rewardHarborMasterUntil",
   stillfistWren: "rewardStillfistWrenUntil", stillfistPell: "rewardStillfistPellUntil",
   stillfistBram: "rewardStillfistBramUntil", stillfistAya: "rewardStillfistAyaUntil",
@@ -164,6 +170,42 @@ const OPPONENTS: Record<OpponentKey, {
     pre: "Town rules: winner takes a booster pack and Club Coins! My Grass deck, your best 60. Let's go!",
     win: "Oof, you got me. Pack and coins are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
     lose: "Ha! Town champ stays champ. Tweak that deck and come back any time.",
+  },
+  islandSasha: {
+    name: "Sasha", title: "Roaming Battler · Fire", deck: ISLAND_SASHA_DECK, skill: 1, npc: "sasha", spriteType: "Fire",
+    pre: "Pond-side Fire deck, no Mega, no mercy for Grass. Charmander, Vulpix, Magmar — beat me and the pack + 10 coins are yours.",
+    win: "Burned fair and square. Pack and coins are in your Packs — now go show Fern what Fire does to Grass.",
+    lose: "Too hot to handle. Bring Water, or bring a plan for the Bench — Shaymin hates being dragged Active.",
+  },
+  islandTess: {
+    name: "Tess", title: "Roaming Battler · Lightning", deck: ISLAND_TESS_DECK, skill: 1, npc: "tess", spriteType: "Lightning",
+    pre: "Lightning lane, best lane. Pikachu pokes the Bench, Raichu drops the thunder. Pack + 12 coins if you can ground me.",
+    win: "Short-circuited. Pack and coins in your Packs — the Tidal Club fears this exact type, you know.",
+    lose: "Zapped. Fighting hits Lightning for double, if you're shopping for answers.",
+  },
+  islandHollis: {
+    name: "Hollis", title: "Roaming Battler · Colorless", deck: ISLAND_HOLLIS_DECK, skill: 1, npc: "hollis", spriteType: "Colorless",
+    pre: "Birds, a Snorlax, and Energy of every color. Colorless runs on anything — pack + 10 coins says the flock outlasts you.",
+    win: "The flock scatters. Pack and coins are yours — retreat math, learned the fun way.",
+    lose: "Outlasted. Switch cards and cheap retreats beat a wall that never stays put.",
+  },
+  islandSable: {
+    name: "Sable", title: "Roaming Battler · Darkness", deck: ISLAND_SABLE_DECK, skill: 1, npc: "sable", spriteType: "Darkness",
+    pre: "Darkness on the beachfront. Gastly, Carvanha, and one Umbreon ex with expensive tastes. Pack + 15 coins — best street pay on the island.",
+    win: "Even the dark pays its debts. Pack and coins in your Packs.",
+    lose: "The beach keeps its secrets. Grass hits my whole deck for double — try that next time.",
+  },
+  islandOpal: {
+    name: "Opal", title: "Roaming Battler · Psychic", deck: ISLAND_OPAL_DECK, skill: 1, npc: "opal", spriteType: "Psychic",
+    pre: "Psychic by the lighthouse lane. Kirlia draws, Mimikyu refuses ex, Drifblim explodes politely. Pack + 12 coins.",
+    win: "Out-thought. Pack and coins are in your Packs — Darkness is my type's fear, for the record.",
+    lose: "The mind wanders, the duel slips. Attack Mimikyu with a regular Pokémon, not an ex.",
+  },
+  islandKade: {
+    name: "Kade", title: "Roaming Battler · Fighting", deck: ISLAND_KADE_DECK, skill: 1, npc: "kade", spriteType: "Fighting",
+    pre: "Beachfront dojo, Fighting deck, Hariyama drags your Bench forward. Pack + 15 coins — earn them standing up.",
+    win: "Clean stance, clean win. Pack and coins are yours.",
+    lose: "Footing first. Psychic hits Fighting for double — Opal down the lane will happily demonstrate.",
   },
   harbor1: {
     name: "Marina", title: "Club Member", deck: HARBOR_MEMBER1_DECK, skill: 1, npc: "marina", spriteType: "Water",
@@ -547,7 +589,9 @@ export function App() {
     const res = await api.acceptQuest({ quest });
     setSaveCache(res.save);
     if (!res.accepted) return "That quest is already in your log — check the Quest Log in the quick menu.";
-    return quest === "main"
+    return quest === "islandCircuit"
+      ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Card Club Town; Sable, Opal, Kade in Tidehaven (wins you already had count) — then return to Milo or the Quest Log to choose Boss's Orders, Arven, Iono, or Ultra Ball."
+      : quest === "main"
       ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Gardevoir ex or Mega Lucario ex."
       : quest === "tetsu"
         ? "Quest accepted: win 3 duels without retreating. Progress is in your Quest Log."
@@ -559,7 +603,7 @@ export function App() {
               ? "Quest accepted: Glass Feathers. Own a Staraptor, a Braviary, and a Talonflame (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
               : "Quest accepted: Post Haste. Deliver Quill's 3 parcels to Wicket, Sister Bell, and Fenn within 10 minutes, before the wind shifts.";
   };
-  const claimQuest = async (quest: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex"): Promise<string> => {
+  const claimQuest = async (quest: QuestId, choice?: QuestChoice): Promise<string> => {
     const res = await api.claimQuest({ quest, choice });
     setSaveCache(res.save);
     if (!res.claimed) return "Not complete yet — check the Quest Log for what remains.";
@@ -977,6 +1021,16 @@ export function App() {
             memberWins={save.memberWins}
             giftClaimed={!!save.flags.beaGift}
             miloRewardUntil={rewardReadyAt(save, "milo")}
+            islandRewardUntil={{
+              islandSasha: rewardReadyAt(save, "islandSasha"), islandTess: rewardReadyAt(save, "islandTess"),
+              islandHollis: rewardReadyAt(save, "islandHollis"), islandSable: rewardReadyAt(save, "islandSable"),
+              islandOpal: rewardReadyAt(save, "islandOpal"), islandKade: rewardReadyAt(save, "islandKade"),
+            }}
+            islandWins={save.islandWins}
+            onDuelIslandNpc={(opp) => {
+              if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
+              startDuel(opp, "town");
+            }}
             storyStage={storyStage}
             stats={{
               wins: save.totalWins,
@@ -2322,7 +2376,7 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
             </>) : (<>
               <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — Pokémon, Trainers, Tools, Stadiums, and Energy.</li>
               <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
-              <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
+              <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
             </>)}
             <li>35 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
             <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
@@ -2454,7 +2508,7 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="book" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">Quest Log</div>
-            <p className="text-xs font-bold">Sanctuary &amp; Emberloft quests</p>
+            <p className="text-xs font-bold">Island, Sanctuary &amp; Emberloft quests</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("quests")}>Open quest log</button>
           </div>
           <div className="gbc-box p-3 text-center">
@@ -2841,7 +2895,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
 function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
   save: Save;
   onAccept: (q: QuestId) => Promise<string>;
-  onClaim: (q: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex") => Promise<string>;
+  onClaim: (q: QuestId, choice?: QuestChoice) => Promise<string>;
   onBack: () => void;
 }) {
   const [message, setMessage] = useState("");
@@ -2860,10 +2914,19 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
   const parcels = ["Wicket", "Bell", "Fenn"].filter((r) => save.flags[`parcel${r}`]).length;
   const parcelDeadline = save.flags.questPostHasteDeadline ?? 0;
   const parcelMins = Math.max(0, Math.ceil((parcelDeadline - Date.now()) / 60000));
+  const circuitDistinct = ["islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade"]
+    .filter((o) => (save.islandWins[o] ?? 0) > 0).length;
   const quests: {
     id: QuestId; title: string; giver: string; desc: string; progress: string;
     state: number; complete: boolean; reward: string;
   }[] = [
+    {
+      id: "islandCircuit", title: "Island Circuit", giver: "Milo, by the Card Shop in Card Club Town",
+      desc: "Defeat 3 distinct roaming island battlers: Sasha (Fire), Tess (Lightning), and Hollis (Colorless) in Card Club Town; Sable (Darkness), Opal (Psychic), and Kade (Fighting) in Tidehaven. Each also pays a pack + 10-15 coins once per 24 hours. Wins earned before accepting count.",
+      progress: `${Math.min(3, circuitDistinct)} of 3 distinct battlers beaten (${circuitDistinct} of 6 total)`,
+      state: save.flags.questIslandCircuit ?? 0, complete: circuitDistinct >= 3,
+      reward: "Choice of ONE Trainer: Boss's Orders OR Arven OR Iono OR Ultra Ball",
+    },
     {
       id: "main", title: "Two Palms, One Medal", giver: "Abbess Lian, Stillfist Tower plaza",
       desc: "Defeat both Stillfist masters: Master Serene (beat Wren + Pell first) and Master Kaito (beat Bram + Aya first).",
@@ -2916,7 +2979,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
           <PixelIcon kind="book" size={26} /> Quest Log
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          Sanctuary and Emberloft quests. Accept here or from the quest-giver in town; rewards grant exactly once.
+          Island, Sanctuary, and Emberloft quests. Accept here or from the quest-giver in town; rewards grant exactly once.
         </p>
         {message && (
           <p className="gbc-box mx-auto mt-3 max-w-2xl px-3 py-2 text-sm font-black" role="status">{message}</p>
@@ -2945,7 +3008,17 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
                     onClick={() => void run(() => onClaim("main", "mega-lucario-ex"))}>Claim Mega Lucario ex</button>
                 </>)}
-                {q.state === 1 && q.complete && q.id !== "main" && (
+                {q.state === 1 && q.complete && q.id === "islandCircuit" && (<>
+                  <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
+                    onClick={() => void run(() => onClaim("islandCircuit", "boss-orders"))}>Claim Boss's Orders</button>
+                  <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
+                    onClick={() => void run(() => onClaim("islandCircuit", "arven"))}>Claim Arven</button>
+                  <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
+                    onClick={() => void run(() => onClaim("islandCircuit", "iono"))}>Claim Iono</button>
+                  <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
+                    onClick={() => void run(() => onClaim("islandCircuit", "ultra-ball"))}>Claim Ultra Ball</button>
+                </>)}
+                {q.state === 1 && q.complete && q.id !== "main" && q.id !== "islandCircuit" && (
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
                     onClick={() => void run(() => onClaim(q.id))}>Claim reward</button>
                 )}
@@ -4918,13 +4991,13 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "Leaving the island: Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary — but only once you hold BOTH island medals, Verdant and Tidal. The return ferry is free, and your position in each town is remembered separately.",
       "Stillfist Sanctuary (City 2) is a Psychic + Fighting Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Psychic) and Kaito (Fighting) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Psychic printings) — track them in the Quest Log (quick menu or Scroll Hall).",
       "Emberloft (City 3) is a Fire + Colorless-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her Mega Charizard X ex (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Staraptor, Braviary, and Talonflame), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Feather Charm for you, and medal holders may find something roosting behind the top brazier…",
-      "Townsfolk: Milo by the Card Shop duels for a pack + coins (reward once per 24 hours, rematch any time), Granny Bea by the pond has a one-time welcome pack, and everyone else has tips worth hearing.",
+      "Townsfolk: Milo by the Card Shop duels for a pack + coins and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Tidehaven) duel for a pack + 10-15 coins each once per 24 hours; Granny Bea by the pond has a one-time welcome pack.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
       "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
       "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
       "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
