@@ -8,11 +8,11 @@ import {
   STILLFIST_SERENE_DECK, STILLFIST_WREN_DECK,
   EMBER_AURELIA_DECK, EMBER_DARIO_DECK, EMBER_JUNO_DECK, EMBER_PIPPA_DECK, EMBER_ROOST_DECK,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
-  encodeDeckCode, parseDeckCode,
+  encodeDeckCode, hasRuleBox, parseDeckCode,
   type CardDef, type EnergyType,
 } from "./game/cards";
 import {
-  abilityUsable, aiStep, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
+  abilityUsable, aiStep, benchDamageProtection, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
   createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
   nameOf, playBasic, playTrainer, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
   retreat, retreatCostOf, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
@@ -3454,7 +3454,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         ? (d: CardDef) => d.category === "Pokemon" && (
             e.filter === "any" ? true
             : e.filter === "basic" ? d.sub === "Basic"
-            : e.filter === "noRuleBox" ? d.prize === 1
+            : e.filter === "noRuleBox" ? !hasRuleBox(d)
             : d.sub !== "Basic")
         : (d: CardDef) => d.category === "Trainer" && (d.sub === "Item" || d.sub === "Tool");
       ask({
@@ -3595,23 +3595,23 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       if (needsTwoTargets) {
         ask({
           title: `${attack.name}: choose the first target (120 damage)`,
-          options: inPlayOptions(oppInPlay),
+          options: inPlayOptions(oppInPlay, (ip) => ip.uid === opp.active?.uid ? undefined : benchDamageProtection(game, 1, ip, me.active ?? undefined) ?? undefined),
           onPick: ([k]) => ask({
             title: `${attack.name}: choose the second target`,
-            options: inPlayOptions(oppInPlay.filter((x) => x.uid !== k)),
+            options: inPlayOptions(oppInPlay.filter((x) => x.uid !== k), (ip) => ip.uid === opp.active?.uid ? undefined : benchDamageProtection(game, 1, ip, me.active ?? undefined) ?? undefined),
             onPick: ([k2]) => stepSearch({ ...ch, targetUid: k, secondaryUid: k2 }),
           }),
         });
       } else if (needsAnyTarget) {
         ask({
           title: `${attack.name}: choose a target`,
-          options: inPlayOptions(oppInPlay),
+          options: inPlayOptions(oppInPlay, (ip) => ip.uid === opp.active?.uid ? undefined : benchDamageProtection(game, 1, ip, me.active ?? undefined) ?? undefined),
           onPick: ([k]) => stepSearch({ ...ch, targetUid: k }),
         });
       } else if (needsBenchTarget) {
         ask({
           title: `${attack.name}: choose a Benched target`,
-          options: inPlayOptions(opp.bench),
+          options: inPlayOptions(opp.bench, (ip) => benchDamageProtection(game, 1, ip, me.active ?? undefined) ?? undefined),
           onPick: ([k]) => stepSearch({ ...ch, targetUid: k }),
         });
       } else stepSearch(ch);

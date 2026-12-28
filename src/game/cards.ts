@@ -1555,6 +1555,11 @@ for (const card of CARDS) {
 
 export const CARD_MAP: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
+// Rule Box: Pokémon ex (incl. Mega Evolution ex and Tera ex) have one;
+// regular Pokémon do not. Prize value encodes it pool-wide (1 = no Rule
+// Box, 2 = ex, 3 = Mega ex) — audited against every printing's name.
+export const hasRuleBox = (d: CardDef): boolean => d.category === "Pokemon" && d.prize >= 2;
+
 export function cardDef(id: string): CardDef {
   const def = CARD_MAP[id];
   if (!def) throw new Error(`Unknown card ${id}`);

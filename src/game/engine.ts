@@ -1,4 +1,4 @@
-import { CARDS, cardDef, type Attack, type CardDef, type EnergyType, type Status } from "./cards";
+import { CARDS, cardDef, hasRuleBox, type Attack, type CardDef, type EnergyType, type Status } from "./cards";
 
 export interface Inst { uid: string; cardId: string }
 export interface InPlay {
@@ -500,9 +500,35 @@ function damageActive(g: Game, attackerPi: number, rawDamage: number, attackType
   }
 }
 
-// Damage to a Benched Pokémon from an attack: Tera and Flower Curtain
-// prevent it. Blastoise's Gushing Pump adds 30 when the attacker is a
-// Water Pokémon and its owner has Blastoise in play (doesn't stack).
+// Why Bench damage to this Pokémon would be prevented/reduced, or
+// null. Exported so the target picker can warn BEFORE the player
+// commits — a Bench full of Flower Curtain/Tera protection must read
+// as rules, not as the game swallowing damage. Rule Box = ex/Mega ex
+// (hasRuleBox); regular Pokémon have none and ARE Flower-Curtain
+// protected, ex are NOT (Tera ex are separately Bench-immune).
+export function benchDamageProtection(
+  g: Game, ownerPi: number, target: InPlay, attacker?: InPlay,
+): string | null {
+  const owner = g.players[ownerPi] as PlayerState;
+  const td = defOf(target);
+  if (td.tera) return "Tera rule: no Bench damage";
+  if (!hasRuleBox(td) && hasAbilityKind(owner, "flowerCurtain"))
+    return "Flower Curtain: no Rule Box, Bench damage prevented";
+  if (attacker && td.ability?.effect.kind === "preventExDamage" && hasRuleBox(defOf(attacker)))
+    return "Safeguard: no damage from Pokémon ex";
+  if (target.shield > 0 && g.turnCount <= target.shieldUntilTurn)
+    return target.shield >= 999 ? "Protected this turn: damage prevented" : `Protected: ${target.shield} less damage`;
+  if (td.ability?.effect.kind === "diamondCoat")
+    return `Diamond Coat: ${td.ability.effect.n} less damage`;
+  return null;
+}
+
+// Damage to a Benched Pokémon from an attack. Weakness/Resistance do
+// NOT apply on the Bench. Prevention: Tera rule, Shaymin's Flower
+// Curtain (non-Rule-Box only), Mimikyu's Safeguard (vs ex), turn
+// shields; Diamond Coat reduces. Damage COUNTERS bypass all of this
+// (separate code paths). Blastoise's Gushing Pump adds 30 when the
+// attacker is a Water Pokémon and its owner has Blastoise in play.
 function damageBench(g: Game, ownerPi: number, target: InPlay, dmg: number, attacker?: InPlay) {
   const owner = g.players[ownerPi] as PlayerState;
   if (attacker && dmg > 0 && defOf(attacker).type === "Water" &&
@@ -510,13 +536,28 @@ function damageBench(g: Game, ownerPi: number, target: InPlay, dmg: number, atta
     dmg += 30;
     log(g, `Gushing Pump added 30 damage to the Bench hit (${dmg} total).`);
   }
-  if (defOf(target).tera) {
+  const td = defOf(target);
+  if (td.tera) {
     log(g, `${nameOf(target)}'s Tera rule prevented the Bench damage!`);
     return;
   }
-  if (defOf(target).prize === 1 && hasAbilityKind(owner, "flowerCurtain")) {
-    log(g, `Shaymin's Flower Curtain prevented the damage to ${nameOf(target)}!`);
+  if (!hasRuleBox(td) && hasAbilityKind(owner, "flowerCurtain")) {
+    log(g, `Shaymin's Flower Curtain prevented the damage to ${nameOf(target)} (it has no Rule Box)!`);
     return;
+  }
+  if (attacker && td.ability?.effect.kind === "preventExDamage" && hasRuleBox(defOf(attacker))) {
+    log(g, `${nameOf(target)}'s Safeguard prevented all the damage!`);
+    return;
+  }
+  if (target.shield > 0 && g.turnCount <= target.shieldUntilTurn) {
+    dmg = Math.max(0, dmg - target.shield);
+    log(g, `${nameOf(target)}'s protection reduced Bench damage to ${dmg}.`);
+    if (dmg === 0) return;
+  }
+  if (td.ability?.effect.kind === "diamondCoat") {
+    dmg = Math.max(0, dmg - td.ability.effect.n);
+    log(g, `${nameOf(target)}'s Diamond Coat reduced Bench damage to ${dmg}.`);
+    if (dmg === 0) return;
   }
   target.damage += dmg;
   log(g, `${nameOf(target)} on the Bench took ${dmg} damage (${remainingHp(target)}/${maxHp(target)} HP left).`);
@@ -825,12 +866,12 @@ function searchDeck(g: Game, pi: number, predicate: (d: CardDef) => boolean, cho
 }
 
 
-// Poké Pad searches Pokémon without a Rule Box (prize value 1 here).
+// Poké Pad searches Pokémon without a Rule Box.
 function searchPokemonPredicate(filter: string): (d: CardDef) => boolean {
   return (d) => d.category === "Pokemon" && (
     filter === "any" ? true
     : filter === "basic" ? d.sub === "Basic"
-    : filter === "noRuleBox" ? d.prize === 1
+    : filter === "noRuleBox" ? !hasRuleBox(d)
     : d.sub !== "Basic");
 }
 
