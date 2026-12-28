@@ -12,7 +12,7 @@
 // a determined player can edit their own save. Acceptable for a
 // single-player fan game; multiplayer will need a referee.
 
-import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollPackServer, rollStillfistPackServer } from "./game/card-economy";
+import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollEmberloftPackServer, rollPackServer, rollStillfistPackServer } from "./game/card-economy";
 import { CARDS } from "./game/cards";
 import { currentCloudSession } from "./supabase";
 
@@ -42,6 +42,12 @@ export interface Save {
   stillfistPosY: number;
   stillfistFacing: string;
   unopenedStillfistPacks: number;
+  emberWins: Record<string, number>;
+  emberMedal: boolean;
+  emberPosX: number;
+  emberPosY: number;
+  emberFacing: string;
+  unopenedEmberloftPacks: number;
   city: string;
   harborPosX: number;
   harborPosY: number;
@@ -171,7 +177,19 @@ export function normalizeSave(raw: unknown): Save | null {
     stillfistPosY: num(s.stillfistPosY, 17),
     stillfistFacing: ["up", "down", "left", "right"].includes(str(s.stillfistFacing)) ? str(s.stillfistFacing) : "up",
     unopenedStillfistPacks: num(s.unopenedStillfistPacks),
-    city: str(s.city) === "harbor" ? "harbor" : str(s.city) === "stillfist" ? "stillfist" : "town",
+    emberWins: (() => {
+      const out: Record<string, number> = {};
+      if (s.emberWins && typeof s.emberWins === "object") {
+        for (const [k, v] of Object.entries(s.emberWins as Record<string, unknown>)) out[k] = num(v);
+      }
+      return out;
+    })(),
+    emberMedal: bool(s.emberMedal),
+    emberPosX: num(s.emberPosX, 14),
+    emberPosY: num(s.emberPosY, 17),
+    emberFacing: ["up", "down", "left", "right"].includes(str(s.emberFacing)) ? str(s.emberFacing) : "up",
+    unopenedEmberloftPacks: num(s.unopenedEmberloftPacks),
+    city: str(s.city) === "harbor" ? "harbor" : str(s.city) === "stillfist" ? "stillfist" : str(s.city) === "emberloft" ? "emberloft" : "town",
     harborPosX: num(s.harborPosX, 14),
     harborPosY: num(s.harborPosY, 12),
     harborFacing: ["up", "down", "left", "right"].includes(str(s.harborFacing)) ? str(s.harborFacing) : "down",
@@ -251,6 +269,7 @@ const REWARD_COINS: Record<string, number> = {
   milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
   stillfistWren: 25, stillfistPell: 30, stillfistBram: 25, stillfistAya: 30,
   stillfistSerene: 70, stillfistKaito: 70,
+  emberPippa: 35, emberDario: 40, emberJuno: 45, emberAurelia: 90,
 };
 const REWARD_FLAG: Record<string, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
@@ -258,12 +277,21 @@ const REWARD_FLAG: Record<string, string> = {
   stillfistWren: "rewardStillfistWrenUntil", stillfistPell: "rewardStillfistPellUntil",
   stillfistBram: "rewardStillfistBramUntil", stillfistAya: "rewardStillfistAyaUntil",
   stillfistSerene: "rewardStillfistSereneUntil", stillfistKaito: "rewardStillfistKaitoUntil",
+  emberPippa: "rewardEmberPippaUntil", emberDario: "rewardEmberDarioUntil",
+  emberJuno: "rewardEmberJunoUntil", emberAurelia: "rewardEmberAureliaUntil",
+  emberRoost: "rewardEmberRoostUntil",
 };
 export type OpponentId =
   | "member" | "master" | "milo" | "harbor1" | "harbor2" | "harborMaster"
   | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya"
-  | "stillfistSerene" | "stillfistKaito";
+  | "stillfistSerene" | "stillfistKaito"
+  | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
+const isEmberOpponent = (o: string) => o.startsWith("ember") && o !== "emberRoost";
+const QUEST_FLAG: Record<string, string> = {
+  main: "questMain", tetsu: "questTetsu", noa: "questNoa",
+  emberMain: "questEmberMain", glassFeathers: "questGlassFeathers", postHaste: "questPostHaste",
+};
 const REWARD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 function hashResultId(resultId: string): number {
@@ -294,6 +322,7 @@ function storyStartSave(
     harborMasterWins: 0,
     harborMedal: false,
     stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0,
+    emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0,
     city: "town",
     harborPosX: 14,
     harborPosY: 12,
@@ -489,7 +518,7 @@ export const localApi = {
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, harborMedal: false, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -576,7 +605,9 @@ export const localApi = {
     const flagKey = REWARD_FLAG[args.opponent] as string;
     const now = Date.now();
     const nextRewardAt = flags[flagKey] ?? 0;
-    const paysOut = args.won && now >= nextRewardAt;
+    // Ash Roost secret duel: no coins/pack/cooldown — the first win
+    // grants a guaranteed Moltres (below), rematches are for honor.
+    const paysOut = args.won && args.opponent !== "emberRoost" && now >= nextRewardAt;
     const coinsGranted = paysOut ? (REWARD_COINS[args.opponent] ?? 0) : 0;
     // Cooldown starts only on actual payment, in the same write as
     // the coins + pack, so the three can never drift apart.
@@ -591,10 +622,23 @@ export const localApi = {
     if (args.won && isStillfistOpponent(args.opponent)) {
       stillfistWins[args.opponent] = (stillfistWins[args.opponent] ?? 0) + 1;
     }
+    const emberWins = { ...current.emberWins };
+    if (args.won && args.opponent.startsWith("ember")) {
+      emberWins[args.opponent] = (emberWins[args.opponent] ?? 0) + 1;
+    }
+    const collection = { ...current.collection };
+    if (args.won && args.opponent === "emberRoost" && !flags.ashRoostDone) {
+      flags.ashRoostDone = 1;
+      collection.moltres = (collection.moltres ?? 0) + 1;
+    }
     const save = storeSave({
       ...current,
       flags,
+      collection,
       stillfistWins,
+      emberWins,
+      // Updraft Medal: Master Aurelia Vane must fall.
+      emberMedal: current.emberMedal || (args.won && args.opponent === "emberAurelia"),
       // Open Palm Medal: BOTH duo masters must fall.
       stillfistMedal: current.stillfistMedal ||
         ((stillfistWins.stillfistSerene ?? 0) > 0 && (stillfistWins.stillfistKaito ?? 0) > 0),
@@ -608,9 +652,11 @@ export const localApi = {
       totalWins: current.totalWins + (args.won ? 1 : 0),
       medal: current.medal || (args.won && args.opponent === "master"),
       currency: current.currency + coinsGranted,
-      // Stillfist duels pay in Stillfist Packs; island duels in regular packs.
-      unopenedPacks: current.unopenedPacks + (paysOut && !isStillfistOpponent(args.opponent) ? 1 : 0),
+      // Stillfist duels pay in Stillfist Packs, Emberloft duels in
+      // Emberloft Packs; island duels in regular packs.
+      unopenedPacks: current.unopenedPacks + (paysOut && !isStillfistOpponent(args.opponent) && !isEmberOpponent(args.opponent) ? 1 : 0),
       unopenedStillfistPacks: current.unopenedStillfistPacks + (paysOut && isStillfistOpponent(args.opponent) ? 1 : 0),
+      unopenedEmberloftPacks: current.unopenedEmberloftPacks + (paysOut && isEmberOpponent(args.opponent) ? 1 : 0),
     });
     return {
       save,
@@ -677,6 +723,8 @@ export const localApi = {
         storeSave({ ...current, harborPosX: x, harborPosY: y, harborFacing: args.facing });
       } else if ((args.city ?? current.city) === "stillfist") {
         storeSave({ ...current, stillfistPosX: x, stillfistPosY: y, stillfistFacing: args.facing });
+      } else if ((args.city ?? current.city) === "emberloft") {
+        storeSave({ ...current, emberPosX: x, emberPosY: y, emberFacing: args.facing });
       } else {
         storeSave({ ...current, posX: x, posY: y, facing: args.facing });
       }
@@ -687,8 +735,12 @@ export const localApi = {
   // Card Club Town and Tidehaven are districts of one city now:
   // moving between them is on foot and free both ways, no medal
   // gate. (The gated ferry below is for sailing beyond them.)
-  async travelToCity(args: { city: "town" | "harbor" | "stillfist" }): Promise<{ save: Save }> {
+  async travelToCity(args: { city: "town" | "harbor" | "stillfist" | "emberloft" }): Promise<{ save: Save }> {
     const current = requireSave();
+    // Emberloft is gated on the Open Palm Medal even via direct travel.
+    if (args.city === "emberloft" && !current.stillfistMedal) {
+      throw new Error("The updraft lift only carries Open Palm Medal holders up to Emberloft.");
+    }
     return { save: storeSave({ ...current, city: args.city }) };
   },
 
@@ -707,6 +759,29 @@ export const localApi = {
     };
   },
 
+  // Updraft lift Stillfist → Emberloft (City 3). Captain June only
+  // runs the lift for Open Palm Medal holders; the gate dialogue
+  // lives in the Overworld, this is the authoritative check.
+  // Arrival: Emberloft lift platform at the kiln yards.
+  async emberloftDeparture(_args?: Record<string, never>): Promise<{ save: Save; ready: true }> {
+    const current = requireSave();
+    if (!current.stillfistMedal) {
+      throw new Error("Captain June shakes her head: \"Open Palm Medal first — the lift doesn't carry tourists.\"");
+    }
+    return {
+      save: storeSave({ ...current, city: "emberloft", emberPosX: 14, emberPosY: 17, emberFacing: "up" }),
+      ready: true,
+    };
+  },
+
+  // Return lift Emberloft → Stillfist dock. Always free.
+  async returnFromEmberloft(_args?: Record<string, never>): Promise<{ save: Save }> {
+    const current = requireSave();
+    return {
+      save: storeSave({ ...current, city: "stillfist", stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up" }),
+    };
+  },
+
   // Return ferry Stillfist → Tidehaven pier. Always free.
   async returnFerry(_args?: Record<string, never>): Promise<{ save: Save }> {
     const current = requireSave();
@@ -718,23 +793,28 @@ export const localApi = {
   // ---- Stillfist quests + secret ----
   // Quest state lives in flags: quest<Name> 0=not taken 1=active
   // 2=claimed; questTetsuProgress counts no-retreat wins (0-3).
-  async acceptQuest(args: { quest: "main" | "tetsu" | "noa" }): Promise<{ save: Save; accepted: boolean }> {
+  async acceptQuest(args: { quest: "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste" }): Promise<{ save: Save; accepted: boolean }> {
     const current = requireSave();
-    const key = args.quest === "main" ? "questMain" : args.quest === "tetsu" ? "questTetsu" : "questNoa";
+    const key = QUEST_FLAG[args.quest] as string;
     if ((current.flags[key] ?? 0) !== 0) return { save: current, accepted: false };
-    return { save: storeSave({ ...current, flags: { ...current.flags, [key]: 1 } }), accepted: true };
+    const flags = { ...current.flags, [key]: 1 };
+    // Post Haste: the wind shifts in 10 minutes (soft timer — a late
+    // delivery restarts the run, see deliverParcel).
+    if (args.quest === "postHaste") flags.questPostHasteDeadline = Date.now() + 10 * 60 * 1000;
+    return { save: storeSave({ ...current, flags }), accepted: true };
   },
 
   async claimQuest(args: {
-    quest: "main" | "tetsu" | "noa";
+    quest: "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
     choice?: "gardevoir-ex" | "mega-lucario-ex";
   }): Promise<{ save: Save; claimed: boolean; rewardText: string }> {
     const current = requireSave();
-    const key = args.quest === "main" ? "questMain" : args.quest === "tetsu" ? "questTetsu" : "questNoa";
+    const key = QUEST_FLAG[args.quest] as string;
     if ((current.flags[key] ?? 0) !== 1) return { save: current, claimed: false, rewardText: "" };
     const collection = { ...current.collection };
     const grant = (cardId: string, n: number) => { collection[cardId] = (collection[cardId] ?? 0) + n; };
     let currency = current.currency;
+    let unopenedEmberloftPacks = current.unopenedEmberloftPacks;
     let rewardText = "";
     if (args.quest === "main") {
       const serene = (current.stillfistWins.stillfistSerene ?? 0) > 0;
@@ -747,16 +827,37 @@ export const localApi = {
       if ((current.flags.questTetsuProgress ?? 0) < 3) return { save: current, claimed: false, rewardText: "" };
       grant("focus-sash", 2);
       rewardText = "Focus Sash ×2";
-    } else {
+    } else if (args.quest === "noa") {
       const psychicOwned = CARDS.filter((c) => c.type === "Psychic" && (current.collection[c.id] ?? 0) > 0).length;
       if (psychicOwned < 10) return { save: current, claimed: false, rewardText: "" };
       grant("meditation-bell", 2);
       currency += 50;
       rewardText = "Meditation Bell ×2 + 50 Club Coins";
+    } else if (args.quest === "emberMain") {
+      // The Cold Column: medal earned, braziers lit, glider repaired.
+      const braziers = [1, 2, 3].filter((n) => current.flags[`brazier${n}`]).length;
+      if (!current.emberMedal || braziers < 3 || !current.flags.gliderRepaired) {
+        return { save: current, claimed: false, rewardText: "" };
+      }
+      currency += 60;
+      unopenedEmberloftPacks += 1;
+      rewardText = "60 Club Coins + 1 Emberloft Pack";
+    } else if (args.quest === "glassFeathers") {
+      const owns = (id: string) => (current.collection[id] ?? 0) > 0;
+      if (!owns("larrys-staraptor") || !owns("larrys-braviary") || !owns("talonflame")) {
+        return { save: current, claimed: false, rewardText: "" };
+      }
+      grant("ember-pellet", 2);
+      rewardText = "Ember Pellet ×2 + a glass feather keepsake";
+    } else {
+      const delivered = ["Wicket", "Bell", "Fenn"].filter((r) => current.flags[`parcel${r}`]).length;
+      if (delivered < 3) return { save: current, claimed: false, rewardText: "" };
+      grant("stoke-the-flames", 1);
+      rewardText = "Stoke the Flames";
     }
     return {
       save: storeSave({
-        ...current, collection, currency,
+        ...current, collection, currency, unopenedEmberloftPacks,
         flags: { ...current.flags, [key]: 2 },
       }),
       claimed: true,
@@ -807,6 +908,100 @@ export const localApi = {
     };
   },
 
+  // ---- Emberloft quest actions ----
+  // Relight a terrace brazier (The Cold Column). Idempotent per brazier.
+  async lightBrazier(args: { brazier: number }): Promise<{ save: Save; lit: number }> {
+    const current = requireSave();
+    const n = Math.min(3, Math.max(1, Math.trunc(args.brazier)));
+    const flags = { ...current.flags, [`brazier${n}`]: 1 };
+    const lit = [1, 2, 3].filter((i) => flags[`brazier${i}`]).length;
+    if (current.flags[`brazier${n}`]) return { save: current, lit };
+    return { save: storeSave({ ...current, flags }), lit };
+  },
+
+  // Wicket repairs the glider once the braziers are lit and Pippa +
+  // Dario have been beaten (The Cold Column).
+  async repairGlider(_args?: Record<string, never>): Promise<{ save: Save; repaired: boolean }> {
+    const current = requireSave();
+    if (current.flags.gliderRepaired) return { save: current, repaired: true };
+    const braziers = [1, 2, 3].filter((n) => current.flags[`brazier${n}`]).length;
+    const ready = braziers >= 3 &&
+      (current.emberWins.emberPippa ?? 0) > 0 && (current.emberWins.emberDario ?? 0) > 0;
+    if (!ready) return { save: current, repaired: false };
+    return {
+      save: storeSave({ ...current, flags: { ...current.flags, gliderRepaired: 1 } }),
+      repaired: true,
+    };
+  },
+
+  // Post Haste parcel delivery. Soft timer: delivering after the
+  // wind shifts resets the run with a fresh 10-minute window.
+  async deliverParcel(args: { recipient: "Wicket" | "Bell" | "Fenn" }): Promise<{ save: Save; delivered: number; reset: boolean }> {
+    const current = requireSave();
+    const deliveredCount = (flags: Record<string, number>) =>
+      ["Wicket", "Bell", "Fenn"].filter((r) => flags[`parcel${r}`]).length;
+    if ((current.flags.questPostHaste ?? 0) !== 1) {
+      return { save: current, delivered: deliveredCount(current.flags), reset: false };
+    }
+    if (Date.now() > (current.flags.questPostHasteDeadline ?? 0)) {
+      const flags: Record<string, number> = { ...current.flags, questPostHasteDeadline: Date.now() + 10 * 60 * 1000 };
+      delete flags.parcelWicket; delete flags.parcelBell; delete flags.parcelFenn;
+      return { save: storeSave({ ...current, flags }), delivered: 0, reset: true };
+    }
+    if (current.flags[`parcel${args.recipient}`]) {
+      return { save: current, delivered: deliveredCount(current.flags), reset: false };
+    }
+    const flags = { ...current.flags, [`parcel${args.recipient}`]: 1 };
+    return { save: storeSave({ ...current, flags }), delivered: deliveredCount(flags), reset: false };
+  },
+
+  // Quill's daily one-parcel errand (after Post Haste): 10 coins / 24h.
+  async dailyParcel(_args?: Record<string, never>): Promise<{ save: Save; claimed: boolean; nextAt: number }> {
+    const current = requireSave();
+    const nextAt = current.flags.dailyParcelUntil ?? 0;
+    if ((current.flags.questPostHaste ?? 0) !== 2 || Date.now() < nextAt) {
+      return { save: current, claimed: false, nextAt };
+    }
+    const until = Date.now() + REWARD_COOLDOWN_MS;
+    return {
+      save: storeSave({
+        ...current,
+        currency: current.currency + 10,
+        flags: { ...current.flags, dailyParcelUntil: until },
+      }),
+      claimed: true,
+      nextAt: until,
+    };
+  },
+
+  // Fenn's one-time Feather Charm gift.
+  async claimFennGift(_args?: Record<string, never>): Promise<{ save: Save; claimed: boolean }> {
+    const current = requireSave();
+    if (current.flags.fennGift) return { save: current, claimed: false };
+    const collection = { ...current.collection };
+    collection["feather-charm"] = (collection["feather-charm"] ?? 0) + 1;
+    return {
+      save: storeSave({ ...current, collection, flags: { ...current.flags, fennGift: 1 } }),
+      claimed: true,
+    };
+  },
+
+  // Old Tam sells Ember Pellets (10 coins) after Glass Feathers.
+  async buyEmberPellet(_args?: Record<string, never>): Promise<{ save: Save }> {
+    const current = requireSave();
+    if ((current.flags.questGlassFeathers ?? 0) !== 2) {
+      throw new Error("Old Tam only sells Ember Pellets to trainers who finished Glass Feathers.");
+    }
+    if (current.currency < 10) {
+      throw new Error(`An Ember Pellet costs 10 Club Coins — you have ${current.currency}.`);
+    }
+    const collection = { ...current.collection };
+    collection["ember-pellet"] = (collection["ember-pellet"] ?? 0) + 1;
+    return {
+      save: storeSave({ ...current, collection, currency: current.currency - 10 }),
+    };
+  },
+
   async claimGift(_args: Record<string, never>): Promise<{ save: Save; claimed: boolean }> {
     const current = requireSave();
     if (current.flags.beaGift) return { save: current, claimed: false };
@@ -820,37 +1015,41 @@ export const localApi = {
     };
   },
 
-  async buyPack(args: { packType?: "regular" | "stillfist" } = {}): Promise<{ save: Save }> {
+  async buyPack(args: { packType?: "regular" | "stillfist" | "emberloft" } = {}): Promise<{ save: Save }> {
     const current = requireSave();
     if (current.currency < PACK_PRICE) {
       throw new Error(`A booster pack costs ${PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
     }
     const stillfist = args.packType === "stillfist";
+    const emberloft = args.packType === "emberloft";
     return {
       save: storeSave({
         ...current,
         currency: current.currency - PACK_PRICE,
-        unopenedPacks: current.unopenedPacks + (stillfist ? 0 : 1),
+        unopenedPacks: current.unopenedPacks + (stillfist || emberloft ? 0 : 1),
         unopenedStillfistPacks: current.unopenedStillfistPacks + (stillfist ? 1 : 0),
+        unopenedEmberloftPacks: current.unopenedEmberloftPacks + (emberloft ? 1 : 0),
       }),
     };
   },
 
-  async openPack(args: { packType?: "regular" | "stillfist" } = {}): Promise<{ save: Save; cards: string[] }> {
+  async openPack(args: { packType?: "regular" | "stillfist" | "emberloft" } = {}): Promise<{ save: Save; cards: string[] }> {
     const current = requireSave();
     const stillfist = args.packType === "stillfist";
-    if ((stillfist ? current.unopenedStillfistPacks : current.unopenedPacks) < 1) {
+    const emberloft = args.packType === "emberloft";
+    if ((emberloft ? current.unopenedEmberloftPacks : stillfist ? current.unopenedStillfistPacks : current.unopenedPacks) < 1) {
       throw new Error("No unopened booster packs — win a duel or buy one for 60 Club Coins.");
     }
-    const cards = stillfist ? rollStillfistPackServer() : rollPackServer();
+    const cards = emberloft ? rollEmberloftPackServer() : stillfist ? rollStillfistPackServer() : rollPackServer();
     const collection = { ...current.collection };
     for (const cardId of cards) collection[cardId] = (collection[cardId] ?? 0) + 1;
     return {
       save: storeSave({
         ...current,
         collection,
-        unopenedPacks: current.unopenedPacks - (stillfist ? 0 : 1),
+        unopenedPacks: current.unopenedPacks - (stillfist || emberloft ? 0 : 1),
         unopenedStillfistPacks: current.unopenedStillfistPacks - (stillfist ? 1 : 0),
+        unopenedEmberloftPacks: current.unopenedEmberloftPacks - (emberloft ? 1 : 0),
         packsOpened: current.packsOpened + 1,
       }),
       cards,
@@ -909,7 +1108,9 @@ export const localApi = {
         incoming.harborMemberWins < existing.harborMemberWins ||
         incoming.harborMasterWins < existing.harborMasterWins ||
         Object.values(incoming.stillfistWins).reduce((a, b) => a + b, 0) <
-          Object.values(existing.stillfistWins).reduce((a, b) => a + b, 0)
+          Object.values(existing.stillfistWins).reduce((a, b) => a + b, 0) ||
+        Object.values(incoming.emberWins).reduce((a, b) => a + b, 0) <
+          Object.values(existing.emberWins).reduce((a, b) => a + b, 0)
       ) {
         throw new Error(
           "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",

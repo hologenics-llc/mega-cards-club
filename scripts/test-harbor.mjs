@@ -36,15 +36,15 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // Pool sanity
-check("208 printings", cards.CARDS.length === 208, String(cards.CARDS.length));
-check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 208);
+check("255 printings", cards.CARDS.length === 255, String(cards.CARDS.length));
+check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 255);
 for (const [name, deck] of [["member1", cards.HARBOR_MEMBER1_DECK], ["member2", cards.HARBOR_MEMBER2_DECK], ["master", cards.HARBOR_MASTER_DECK]]) {
   const counts = {};
   for (const id of deck) counts[cards.cardDef(id).name] = (counts[cards.cardDef(id).name] ?? 0) + 1;
   const over = Object.entries(counts).filter(([n, c]) => c > 4 && n !== "Basic Water Energy" && n !== "Basic Darkness Energy");
   check(`${name} deck 60/legal`, deck.length === 60 && over.length === 0, `${deck.length} ${JSON.stringify(over)}`);
 }
-check("gold pool 30", cards.PACK_POOL.Gold.length === 30);
+check("gold pool 35", cards.PACK_POOL.Gold.length === 35);
 check("pack roll 10 with harbor possible", (() => {
   let sawHarbor = false;
   for (let i = 0; i < 400 && !sawHarbor; i++) {

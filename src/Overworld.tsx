@@ -30,10 +30,10 @@ import {
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
 
-export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage" | "stillfistClub" | "mindMuscle" | "scrollHall";
-export type CityId = "town" | "harbor" | "stillfist";
+export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall";
+export type CityId = "town" | "harbor" | "stillfist" | "emberloft";
 export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help" | "quests";
-export type QuestId = "main" | "tetsu" | "noa";
+export type QuestId = "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
 
 interface Building {
   dest: BuildingDest; name: string; sign: string;
@@ -70,6 +70,9 @@ export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Fa
   stillfistClub: { x: 14, y: 6, facing: "down" },
   mindMuscle: { x: 4, y: 5, facing: "down" },
   scrollHall: { x: 25, y: 5, facing: "down" },
+  emberloftClub: { x: 14, y: 6, facing: "down" },
+  kilnShop: { x: 4, y: 5, facing: "down" },
+  roostHall: { x: 25, y: 5, facing: "down" },
 };
 
 // Same dest, different street: the harbor shop sits where the lab is in
@@ -458,6 +461,140 @@ const STILLFIST_NPCS: NpcDef[] = [
   },
 ];
 
+
+// ---- Emberloft: City 3 (Fire + Colorless flying) ----
+// Cliff town in stacked terraces around a permanent thermal
+// updraft: kiln yards + glassworks at the base, market terraces,
+// roost rooftops, and the open-air Updraft Club at the top. The
+// thermal vent (lava pool) sits center; three terrace braziers
+// (main quest) and the Ash Roost alcove behind the top brazier
+// (post-medal secret) are interactable fence tiles.
+export const BRAZIERS: Record<string, number> = {
+  "6,14": 1, "22,14": 2, "11,6": 3,
+};
+export const ASH_ROOST = "10,6";
+const EMBERLOFT_BUILDINGS: Building[] = [
+  { dest: "kilnShop", name: "Kiln & Feather Card Shop", sign: "KILN & FEATHER", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#f7d9a0", roof: "#c1121f", accent: "#f4842c", hint: "Emberloft Packs — Fire and Colorless-flying printings, 60 Club Coins." },
+  { dest: "emberloftClub", name: "Emberloft Updraft Club", sign: "UPDRAFT CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#fdf6df", roof: "#e4572e", accent: "#ffd60a", hint: "Pippa, Dario, and Juno guard the path to Master Aurelia Vane and the Updraft Medal." },
+  { dest: "roostHall", name: "Roost Hall", sign: "ROOST HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#7a3b1d", accent: "#2e86de", hint: "Collection, Deck Lab, Art Studio, and the quest log with the best view in town." },
+];
+
+function buildEmberloftTerrain() {
+  const path = new Set<string>(); // terrace walkways + switchbacks
+  const water = new Set<string>(); // thermal vent + sky below the cliff
+  const trees = new Set<string>(); // cliff pines
+  const fences = new Set<string>(); // kilns, perch rails, braziers, alcove
+  const flowers = new Set<string>(); // ember plantings
+  const sand = new Set<string>(); // stone terraces
+  const dock = new Set<string>(); // updraft lift platform
+  const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
+  };
+  // Stone terrace court around the thermal vent.
+  addRect(sand, 8, 9, 20, 16);
+  // Walkways: top terrace street, door paths, vent ring, lanes.
+  addRect(path, 2, 7, 27, 8);
+  addRect(path, 4, 5, 4, 7);
+  addRect(path, 12, 6, 16, 6);
+  addRect(path, 25, 5, 25, 7);
+  addRect(path, 10, 9, 18, 9);
+  addRect(path, 10, 16, 18, 16);
+  addRect(path, 10, 9, 10, 16);
+  addRect(path, 18, 9, 18, 16);
+  addRect(path, 14, 16, 14, 19);
+  addRect(path, 7, 8, 7, 16); // west switchback lane
+  addRect(path, 21, 8, 21, 16); // east switchback lane
+  addRect(path, 2, 13, 7, 13); // kiln-yard market terrace
+  addRect(path, 21, 13, 27, 13); // roost market terrace
+  // Thermal vent.
+  addRect(water, 12, 11, 16, 14);
+  addRect(water, 11, 12, 11, 13);
+  addRect(water, 17, 12, 17, 13);
+  // Sky below the cliff + lift platform south.
+  addRect(water, 9, 19, 19, 20);
+  addRect(dock, 13, 17, 15, 19);
+  addRect(path, 13, 17, 15, 19);
+  for (const k of dock) water.delete(k);
+  // Ember plantings.
+  addRect(flowers, 3, 10, 6, 12);
+  addRect(flowers, 22, 10, 26, 12);
+  addRect(flowers, 3, 15, 6, 16);
+  addRect(flowers, 22, 15, 26, 16);
+  addRect(flowers, 8, 3, 9, 4);
+  addRect(flowers, 19, 3, 20, 4);
+  // Kilns (west) + perch rails (east): blocked props.
+  addRect(fences, 2, 14, 5, 15);
+  for (const [x, y] of [[23,14],[26,14],[23,15],[26,15],[24,14],[25,15]] as [number,number][]) fences.add(key(x, y));
+  // Terrace braziers + Ash Roost alcove + wind-sock post.
+  for (const k of Object.keys(BRAZIERS)) fences.add(k);
+  fences.add(ASH_ROOST);
+  fences.add(key(17, 6));
+  // Border pines + clusters.
+  for (let x = 0; x < MAP_W; x++) trees.add(key(x, 0));
+  for (let y = 0; y < MAP_H; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  for (let x = 0; x < MAP_W; x++) if (x < 9 || x > 19) trees.add(key(x, MAP_H - 1));
+  const clusters: [number, number][] = [
+    [8, 2], [20, 2], [1, 6], [28, 6], [2, 17], [6, 18], [22, 18], [27, 17],
+    [8, 17], [20, 17], [1, 11], [28, 11],
+  ];
+  for (const [x, y] of clusters) trees.add(key(x, y));
+  for (const b of EMBERLOFT_BUILDINGS) {
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+      trees.delete(key(x, y)); fences.delete(key(x, y)); flowers.delete(key(x, y)); sand.delete(key(x, y));
+    }
+  }
+  for (const k of path) { trees.delete(k); fences.delete(k); }
+  for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
+  return { path, water, trees, fences, flowers, sand, dock };
+}
+const EMBERLOFT_TERRAIN = buildEmberloftTerrain();
+
+const EMBERLOFT_SIGNS: Record<string, { title: string; text: string }> = {
+  "18,6": { title: "Updraft Club", text: "EMBERLOFT UPDRAFT CLUB — Updraft Medal. Pippa, then Dario, then Captain Juno; Master Aurelia Vane waits at the top of the column. The braziers must burn and your glider must fly before Juno races you." },
+  "5,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Colorless-flying printings only in the Pokémon slots. Odds posted inside." },
+  "26,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Staraptor bends them." },
+  "13,9": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
+  "6,15": { title: "Kiln Yards", text: "KILN YARDS — glassworks and firing kilns keep the thermal column rising. Old Tam blows glass feathers here; the west brazier stands by the lane." },
+  "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Starly. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
+  "12,16": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
+  "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Stillfist Sanctuary. Always free; your medals travel with you." },
+};
+
+const EMBERLOFT_NPCS: NpcDef[] = [
+  {
+    id: "oldtam", name: "Old Tam",
+    appearance: { skin: "#e8a97e", hair: "#cfd8e3", top: "#5a4632", bottom: "#3b2f2f", accent: "#f4842c", shoes: "#4a3220", hairStyle: "swept" },
+    start: [5, 13], facing: "down", patrol: [[3, 13], [4, 13], [5, 13], [4, 13]], pauseMs: 2400,
+  },
+  {
+    id: "wicket", name: "Wicket",
+    appearance: { skin: "#c98a5e", hair: "#5a3a22", top: "#7a3b1d", bottom: "#33415c", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "beanie" },
+    start: [21, 11], facing: "left", patrol: [[21, 10], [21, 11], [21, 12], [21, 11]], pauseMs: 2100,
+  },
+  {
+    id: "sisterbell", name: "Sister Bell",
+    appearance: { skin: "#f2c49b", hair: "#3b3b3b", top: "#2b2b2b", bottom: "#1b2340", accent: "#e4572e", shoes: "#4a3220", hairStyle: "bun", dress: true },
+    start: [16, 6], facing: "down", patrol: [[15, 6], [16, 6], [16, 7], [15, 7]], pauseMs: 2600,
+  },
+  {
+    id: "fenn", name: "Fenn",
+    appearance: { skin: "#ffd9b8", hair: "#f4842c", top: "#2e86de", bottom: "#fdf6df", accent: "#ffd60a", shoes: "#d93a3a", hairStyle: "cap" },
+    start: [12, 8], facing: "right",
+    patrol: [[10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [16, 8], [17, 8], [18, 8], [17, 8], [16, 8], [15, 8], [14, 8], [13, 8], [12, 8], [11, 8]],
+    pauseMs: 550, scale: 0.82,
+  },
+  {
+    id: "quill", name: "Postmaster Quill",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#1565c0", bottom: "#33415c", accent: "#ffffff", shoes: "#4a3220", hairStyle: "bob", glasses: true },
+    start: [23, 6], facing: "down", patrol: [[22, 6], [23, 6], [24, 6], [23, 6]], pauseMs: 2000,
+  },
+  {
+    id: "captain-ember", name: "Captain June",
+    appearance: { skin: "#8a5a3b", hair: "#241a12", top: "#1565c0", bottom: "#fdf6df", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "cap" },
+    start: [15, 18], facing: "up", patrol: [[15, 18], [15, 17], [14, 17], [14, 18]], pauseMs: 2200,
+  },
+];
+
 // A walk-off-the-edge exit tile: stepping on it crosses to the
 // other district on foot via onTravel (the same district switch
 // the ferry used to make). Entry tile is just inside the far edge,
@@ -502,6 +639,11 @@ const CITIES: Record<CityId, CityDef> = {
     id: "stillfist", name: "Stillfist Sanctuary", buildings: STILLFIST_BUILDINGS, terrain: STILLFIST_TERRAIN,
     signs: STILLFIST_SIGNS, npcs: STILLFIST_NPCS, exits: [],
     treeRows: treeRowsFor(STILLFIST_TERRAIN),
+  },
+  emberloft: {
+    id: "emberloft", name: "Emberloft", buildings: EMBERLOFT_BUILDINGS, terrain: EMBERLOFT_TERRAIN,
+    signs: EMBERLOFT_SIGNS, npcs: EMBERLOFT_NPCS, exits: [],
+    treeRows: treeRowsFor(EMBERLOFT_TERRAIN),
   },
 };
 
@@ -554,14 +696,26 @@ export interface OverworldProps {
   harborMedal: boolean;
   stillfistMedal?: boolean;
   stillfistWins?: Record<string, number>;
+  emberMedal?: boolean;
+  emberWins?: Record<string, number>;
   questFlags?: Record<string, number>;
   psychicOwned?: number;
+  glassFeathersOwned?: number;
   onTravel: (city: CityId) => void;
   onFerryDeparture?: () => void;
   onReturnFerry?: () => void;
+  onEmberloftDeparture?: () => void;
+  onReturnFromEmberloft?: () => void;
   onAcceptQuest?: (quest: QuestId) => Promise<string>;
   onClaimQuest?: (quest: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex") => Promise<string>;
   onTouchStanceStone?: (stone: number) => Promise<string>;
+  onLightBrazier?: (brazier: number) => Promise<string>;
+  onRepairGlider?: () => Promise<string>;
+  onDeliverParcel?: (recipient: "Wicket" | "Bell" | "Fenn") => Promise<string>;
+  onDailyParcel?: () => Promise<string>;
+  onClaimFennGift?: () => Promise<string>;
+  onBuyEmberPellet?: () => Promise<string>;
+  onAshRoost?: () => void;
   playerName: string;
   character: string;
   medal: boolean;
@@ -573,7 +727,7 @@ export interface OverworldProps {
   // When Milo's win reward (pack + 5 coins) pays again; rematches are
   // always playable, only the reward waits out the 24 hours.
   miloRewardUntil: number;
-  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; coins: number };
+  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; unopenedEmberloftPacks?: number; coins: number };
   spawn: { x: number; y: number; facing: Facing };
   onEnter: (dest: BuildingDest) => void;
   onNavigate: (dest: MenuDest) => void;
@@ -652,7 +806,7 @@ export function Overworld(props: OverworldProps) {
         ? props.spawn
         : props.city === "harbor"
           ? { x: 14, y: 12, facing: "down" as Facing }
-          : props.city === "stillfist"
+          : props.city === "stillfist" || props.city === "emberloft"
             ? { x: 14, y: 17, facing: "up" as Facing }
             : { x: 4, y: 13, facing: "down" as Facing };
     world.current = {
@@ -1020,9 +1174,139 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
           lines: [`${name}! Stillfist suits you. The return ferry to Tidehaven is free whenever you want it — medals, packs, and all.`,
-                  p.stillfistMedal ? "Open Palm Medalist on my dock. The next shore is not ready for you yet, but it is getting closer." : "Two masters up in that tower, remember. Both of them. Then the Open Palm Medal."],
+                  p.stillfistMedal
+                    ? "Open Palm Medalist on my dock. And see that column of hot air past the ridge? Emberloft, cliff town, Fire and flying types. My updraft lift carries medal holders up — say the word."
+                    : "Two masters up in that tower, remember. Both of them. Then the Open Palm Medal — and then, if the rumors of a cliff town past the ridge are true, my lift goes higher."],
           choices: [
+            ...(p.stillfistMedal ? [{ label: "Ride the lift to Emberloft!", action: () => { closeDialogue(); savePos(true); propsRef.current.onEmberloftDeparture?.(); } }] : []),
             { label: "Sail back to Tidehaven", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFerry?.(); } },
+            { label: "Stay a while", action: closeDialogue },
+          ] };
+      case "oldtam": {
+        const q = p.questFlags?.questGlassFeathers ?? 0;
+        const owned = p.glassFeathersOwned ?? 0;
+        if (q === 2) return {
+          speaker: "Old Tam", appearance: npc.def.appearance,
+          lines: ["Three glass feathers on my shelf, catching the kiln light. Finest work of my life, and I owe it to your birds.",
+                  "Ember Pellets, 10 coins apiece — heal 40 and clear Special Conditions. For you, always in stock."],
+          choices: [
+            { label: "Buy Ember Pellet (10 coins)", action: () => { void questAction(() => propsRef.current.onBuyEmberPellet?.(), "Old Tam", npc.def.appearance); } },
+            { label: "Just admiring", action: closeDialogue },
+          ] };
+        if (q === 1 && owned >= 3) return {
+          speaker: "Old Tam", appearance: npc.def.appearance,
+          lines: ["Staraptor, Braviary, Talonflame — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
+                  "Take two Ember Pellets and a glass feather keepsake. And from now on, my shop sells Ember Pellets to you for 10 coins."],
+          choices: [
+            { label: "Claim Ember Pellet ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+        if (q === 1) return { speaker: "Old Tam", appearance: npc.def.appearance, lines: [
+          `Feathers copied so far: ${owned} of 3. I need to see a Larry's Staraptor, a Larry's Braviary, and a Talonflame in your collection — any printing.`,
+          "Emberloft Packs at Kiln & Feather are Fire and flying printings only. The birds you need all fly out of those."] };
+        return {
+          speaker: "Old Tam", appearance: npc.def.appearance,
+          lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Larry's Staraptor, a Larry's Braviary, and a Talonflame — any printing — and let me study their feathers.",
+                  "Reward: Ember Pellet ×2, a glass feather keepsake, and my shop will sell you Ember Pellets after."],
+          choices: [
+            { label: "Accept: Glass Feathers", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+      }
+      case "wicket": {
+        const flags = p.questFlags ?? {};
+        const braziers = [1, 2, 3].filter((n) => flags[`brazier${n}`]).length;
+        const parcel = (flags.questPostHaste ?? 0) === 1 && !flags.parcelWicket;
+        const choices: { label: string; action: () => void }[] = [];
+        if (parcel) choices.push({ label: "Deliver Quill's parcel", action: () => { void questAction(() => propsRef.current.onDeliverParcel?.("Wicket"), "Wicket", npc.def.appearance); } });
+        if (!flags.gliderRepaired) choices.push({ label: "Ask about the glider", action: () => { void questAction(() => propsRef.current.onRepairGlider?.(), "Wicket", npc.def.appearance); } });
+        choices.push({ label: "Just passing", action: closeDialogue });
+        return {
+          speaker: "Wicket", appearance: npc.def.appearance,
+          lines: [flags.gliderRepaired
+                    ? "Glider's flying true again. Mind the Staraptor on the east rails — bent three this month, tally's on the post."
+                    : braziers >= 3
+                      ? "Braziers lit, column rising. Your glider still needs my hands, though — spar's cracked clean through."
+                      : `Perch-rail carpenter, glider repairer, tally-keeper of bent rails. Your glider? Cracked spar. I'll fix it when the column's strong — relight the three terrace braziers (${braziers}/3 lit) and prove the club still flies: beat Pippa and Dario first.`,
+                  "Fire decks burn their own Energy for the big hits — Inferno X, Crimson Blast. Stoke the Flames and Energy Retrieval keep the fire fed."],
+          choices };
+      }
+      case "sisterbell": {
+        const flags = p.questFlags ?? {};
+        const braziers = [1, 2, 3].filter((n) => flags[`brazier${n}`]).length;
+        const parcel = (flags.questPostHaste ?? 0) === 1 && !flags.parcelBell;
+        const choices: { label: string; action: () => void }[] = [];
+        if (parcel) choices.push({ label: "Deliver Quill's parcel", action: () => { void questAction(() => propsRef.current.onDeliverParcel?.("Bell"), "Sister Bell", npc.def.appearance); } });
+        if ((flags.questEmberMain ?? 0) === 0) choices.push({ label: "Accept: The Cold Column", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("emberMain"), "Sister Bell", npc.def.appearance); } });
+        if ((flags.questEmberMain ?? 0) === 1 && p.emberMedal && braziers >= 3 && flags.gliderRepaired) choices.push({ label: "Claim: 60 coins + Emberloft Pack", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("emberMain"), "Sister Bell", npc.def.appearance); } });
+        choices.push({ label: "Amen", action: closeDialogue });
+        return {
+          speaker: "Sister Bell", appearance: npc.def.appearance,
+          lines: [p.emberMedal
+                    ? "Updraft Medalist. It was warm when Aurelia pinned it, yes? The mountain's blessing. Not the brazier I keep them beside. The mountain."
+                    : `I tend the braziers and warm the medals. The mountain blesses them. (${braziers}/3 terrace braziers lit — west by the kilns, east by the roosts, and the top one here by the club.)`,
+                  "The Cold Column, child: beat Pippa and Dario, relight my three braziers, let Wicket mend your glider. Then Juno. Then Aurelia. In that order, like a liturgy."],
+          choices };
+      }
+      case "fenn": {
+        const flags = p.questFlags ?? {};
+        const parcel = (flags.questPostHaste ?? 0) === 1 && !flags.parcelFenn;
+        const choices: { label: string; action: () => void }[] = [];
+        if (parcel) choices.push({ label: "Deliver Quill's parcel", action: () => { void questAction(() => propsRef.current.onDeliverParcel?.("Fenn"), "Fenn", npc.def.appearance); } });
+        if (!flags.fennGift) choices.push({ label: "Accept the Feather Charm", action: () => { void questAction(() => propsRef.current.onClaimFennGift?.(), "Fenn", npc.def.appearance); } });
+        choices.push({ label: "Race you later", action: closeDialogue });
+        return {
+          speaker: "Fenn", appearance: npc.def.appearance,
+          lines: [flags.fennGift
+                    ? "I raced the updraft to the top terrace today. The updraft won. Again. My kite sends its regards."
+                    : "Race you to the top terrace! …You win, you always win. Here — a Feather Charm I found by the roosts. +20 HP and retreat for 1 less. Loser's gift, winner's tool.",
+                  "Thermal Updraft Stadium makes Fire and Colorless retreat for 1 less, too. Stack them and everything flies for free!"],
+          choices };
+      }
+      case "quill": {
+        const q = p.questFlags?.questPostHaste ?? 0;
+        const flags = p.questFlags ?? {};
+        const delivered = ["Wicket", "Bell", "Fenn"].filter((r) => flags[`parcel${r}`]).length;
+        if (q === 2) {
+          const nextAt = flags.dailyParcelUntil ?? 0;
+          const ready = Date.now() >= nextAt;
+          return {
+            speaker: "Postmaster Quill", appearance: npc.def.appearance,
+            lines: [ready
+                      ? "My Fan Rotom rearranged the mail again — one parcel, needs running up the terraces. 10 coins, same as always?"
+                      : "Post's sorted for today. Come back tomorrow — there is always one more parcel."],
+            choices: ready ? [
+              { label: "Run the parcel (10 coins)", action: () => { void questAction(() => propsRef.current.onDailyParcel?.(), "Postmaster Quill", npc.def.appearance); } },
+              { label: "Not today", action: closeDialogue },
+            ] : [{ label: "Tomorrow, then", action: closeDialogue }] };
+        }
+        if (q === 1 && delivered >= 3) return {
+          speaker: "Postmaster Quill", appearance: npc.def.appearance,
+          lines: ["Three parcels, three rooftops, before the wind shifted. The Starly are jealous and the Fan Rotom is pretending it helped.",
+                  "Your pay: Stoke the Flames — pull 2 Basic Energy back from your discard. And there's a daily one-parcel errand here whenever you want 10 coins."],
+          choices: [
+            { label: "Claim Stoke the Flames", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+        if (q === 1) return { speaker: "Postmaster Quill", appearance: npc.def.appearance, lines: [
+          `Parcels delivered: ${delivered} of 3 — Wicket on the east lane, Sister Bell by the club, Fenn on the top terrace. The wind shifts in minutes; if it does, we start the run over. No shame in it.`,
+          "Talk to each of them and hand the parcel over. Go, go!"] };
+        return {
+          speaker: "Postmaster Quill", appearance: npc.def.appearance,
+          lines: ["Postmaster Quill, Starly post. My Fan Rotom keeps rearranging the mail with its fan, and three parcels need rooftop delivery before the wind shifts: Wicket, Sister Bell, and Fenn.",
+                  "Ten minutes, no battles, just legs and terraces. Pay is Stoke the Flames, plus a daily coin errand after."],
+          choices: [
+            { label: "Accept: Post Haste", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
+            { label: "Later", action: closeDialogue },
+          ] };
+      }
+      case "captain-ember":
+        return {
+          speaker: "Captain June", appearance: npc.def.appearance,
+          lines: [`${name}! Emberloft suits you — mind the thermal, it has opinions. The lift down to Stillfist is free whenever you want it.`,
+                  p.emberMedal ? "Updraft Medalist on my platform. Verdant, Tidal, Open Palm, Updraft — four medals. The sky's the limit, literally." : "Pippa, Dario, Juno, then Aurelia at the top of the column. Braziers lit and glider mended before Juno races you, remember."],
+          choices: [
+            { label: "Ride the lift to Stillfist", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFromEmberloft?.(); } },
             { label: "Stay a while", action: closeDialogue },
           ] };
       default:
@@ -1109,6 +1393,36 @@ export function Overworld(props: OverworldProps) {
           openDialogue({ speaker: "Stance Stone", lines: [e instanceof Error ? e.message : String(e)] });
         }
       })();
+      return;
+    }
+    const brazier = propsRef.current.city === "emberloft" ? BRAZIERS[key(fx, fy)] : undefined;
+    if (brazier) {
+      void (async () => {
+        try {
+          const message = await propsRef.current.onLightBrazier?.(brazier);
+          openDialogue({ speaker: "Terrace Brazier", lines: [message ?? "The brazier crackles."] });
+        } catch (e) {
+          openDialogue({ speaker: "Terrace Brazier", lines: [e instanceof Error ? e.message : String(e)] });
+        }
+      })();
+      return;
+    }
+    if (propsRef.current.city === "emberloft" && key(fx, fy) === ASH_ROOST) {
+      if (!propsRef.current.emberMedal) {
+        openDialogue({ speaker: "Ash Roost", lines: ["A soot-dark alcove behind the top brazier. Something vast shifts in the dark, and the updraft is not strong enough to lift you in. Earn the Updraft Medal first."] });
+      } else {
+        const done = !!propsRef.current.questFlags?.ashRoostDone;
+        openDialogue({
+          speaker: "Ash Roost",
+          lines: [done
+            ? "The alcove is quiet now — the best lookout in Emberloft. But a great shadow still circles the column at dawn. Duel the roost again?"
+            : "Heat shimmers off the stone. A wild Moltres roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
+          choices: [
+            { label: "Challenge the roost!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshRoost?.(); } },
+            { label: "Back away slowly", action: closeDialogue },
+          ],
+        });
+      }
       return;
     }
     const sign = curSigns()[key(fx, fy)];
@@ -1223,7 +1537,8 @@ export function Overworld(props: OverworldProps) {
     if (!w || dialogueRef.current || menuRef.current) return;
     const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
     const door = doorAt(gx, gy);
-    const sign = curSigns()[key(gx, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(gx, gy)] ? { title: "Stance Stone", text: "" } : undefined);
+    const sign = curSigns()[key(gx, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(gx, gy)] ? { title: "Stance Stone", text: "" } : undefined)
+      ?? (propsRef.current.city === "emberloft" && (BRAZIERS[key(gx, gy)] || key(gx, gy) === ASH_ROOST) ? { title: "Brazier", text: "" } : undefined);
     const building = buildingAt(gx, gy);
     let goal: [number, number] | null = null;
     let interactTarget: [number, number] | null = null;
@@ -1332,10 +1647,14 @@ export function Overworld(props: OverworldProps) {
     const door = doorAt(fx, fy);
     const sign = curSigns()[key(fx, fy)];
     const stone = propsRef.current.city === "stillfist" ? STANCE_STONES[key(fx, fy)] : undefined;
+    const brazier = propsRef.current.city === "emberloft" ? BRAZIERS[key(fx, fy)] : undefined;
+    const roost = propsRef.current.city === "emberloft" && key(fx, fy) === ASH_ROOST;
     const exit = exitAt(fx, fy);
     const b = buildingAt(fx, fy);
     const text = npc ? `A: Talk to ${npc.def.name}`
       : stone ? "A: Touch the stance stone"
+      : brazier ? "A: Tend the terrace brazier"
+      : roost ? "A: Peer into the Ash Roost"
       : door ? `${door.name} — walk in, or press A`
       : sign ? `A: Read the ${sign.title} sign`
       : exit ? `${exit.label} — walk on, or press A`
@@ -1701,11 +2020,11 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Psychic + Fighting" : "west district"}</span></h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Psychic + Fighting" : p.city === "emberloft" ? "Fire + flying" : "west district"}</span></h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
               <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
-              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}
+              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
               aria-label="Open quick menu" onClick={() => setMenuOpen(true)}>☰ Menu</button>
@@ -1713,9 +2032,13 @@ export function Overworld(props: OverworldProps) {
         </div>
         <div className="gbc-box mt-1.5 px-2.5 py-1 text-[13px] font-black" role="status"
           style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
-          {p.city === "stillfist"
+          {p.city === "emberloft"
+            ? p.emberMedal
+              ? "Objective: Updraft Medal won! Rematch the club for Emberloft Packs, finish town quests, peer behind the top brazier… or ride Captain June's free lift back to Stillfist."
+              : "Objective: Updraft Club — Pippa, then Dario, relight the 3 terrace braziers, Wicket mends your glider, then Juno and Master Aurelia. Sister Bell has the quest."
+            : p.city === "stillfist"
             ? p.stillfistMedal
-              ? "Objective: Open Palm Medal won! Rematch the masters for Stillfist Packs, finish sanctuary quests, or take Captain June's free ferry back to Tidehaven."
+              ? "Objective: Open Palm Medal won! Captain June's updraft lift at the dock now carries you to Emberloft — or take her free ferry back to Tidehaven."
               : "Objective: Stillfist Club — beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Both masters for the Open Palm Medal. Abbess Lian has the quest."
             : p.storyStage < 6
             ? "Objective: Visit the Professor at his Lab (west side of town, red roof) — tutorial duel, then your starter deck. Then: two clubs on this island, two medals, and the ferry."
@@ -1730,11 +2053,11 @@ export function Overworld(props: OverworldProps) {
         <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-black">
           <span className="gbc-box px-2 py-0.5">{p.stats.wins} wins</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.cards} cards ({p.stats.unique} unique)</span>
-          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}</span>
+          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}{(p.stats.unopenedEmberloftPacks ?? 0) > 0 ? ` (${p.stats.unopenedEmberloftPacks} Emberloft)` : ""}</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
               title="Paints per second. Town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
-          <span className="gbc-box px-2 py-0.5">{p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
+          <span className="gbc-box px-2 py-0.5">{p.city === "emberloft" ? (p.emberMedal ? "Updraft Medal won!" : "Rise on what burns — Updraft Club") : p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won — lift to Emberloft!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
         </div>
 
         <div className="relative mx-auto mt-2" style={{ maxWidth: 680 }}>
@@ -1749,13 +2072,13 @@ export function Overworld(props: OverworldProps) {
             className="town-canvas"
             style={{
               width: "100%", height: "auto", display: "block", borderRadius: 10,
-              border: "4px solid #1b2340", background: p.city === "harbor" ? "#f2d492" : p.city === "stillfist" ? "#d9cfb8" : "#58b368",
+              border: "4px solid #1b2340", background: p.city === "harbor" ? "#f2d492" : p.city === "stillfist" ? "#d9cfb8" : p.city === "emberloft" ? "#8f9c5f" : "#58b368",
             }}
           />
           <canvas
             ref={fgCanvasRef}
             role="img"
-            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town west district"} overworld. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals and sails to Stillfist Sanctuary." : p.city === "stillfist" ? "Stillfist Tower north, Mind and Muscle west, Scroll Hall east, reflecting pond center, return ferry south." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
+            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft cliff town" : "Card Club Town west district"} overworld. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals and sails to Stillfist Sanctuary." : p.city === "stillfist" ? "Stillfist Tower north, Mind and Muscle west, Scroll Hall east, reflecting pond center, return ferry south." : p.city === "emberloft" ? "Updraft Club north, Kiln and Feather west, Roost Hall east, thermal vent center, lift platform south." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -1806,13 +2129,13 @@ export function Overworld(props: OverworldProps) {
                   <TrainerSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
-                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : "Card Club Town"}` : ""}</div>
+                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}` : ""}</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-1.5">
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("collection")}>Collection{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("deck")}>Deck Lab{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened · {p.stats.coins} coins{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.coins} coins{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("quests")}>Quest Log{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Art Studio</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Card Shop · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
@@ -1821,7 +2144,7 @@ export function Overworld(props: OverworldProps) {
                 </div>
                 <p className="mt-2 text-[11px] font-bold leading-snug">
                   Save: {p.stats.wins} wins · {p.stats.cards} cards · {p.stats.packs} packs opened ·{" "}
-                  {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0)} unopened · {p.stats.coins} coins. Progress saves itself — position too.
+                  {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.coins} coins. Progress saves itself — position too.
                 </p>
               </div>
             </div>
@@ -1866,7 +2189,9 @@ export function Overworld(props: OverworldProps) {
         </div>
       </div>
       <p className="mt-2 text-center text-xs font-bold text-white/85">
-        {p.city === "stillfist"
+        {p.city === "emberloft"
+          ? "Walk into a door to enter. Updraft Club north (Pippa, Dario, Juno, then Master Aurelia), Kiln & Feather west for Emberloft Packs, Roost Hall east, and Captain June's free lift at the south platform."
+          : p.city === "stillfist"
           ? "Walk into a door to enter. Stillfist Tower north (two masters, one Open Palm Medal), Mind & Muscle west for Stillfist Packs, Scroll Hall east, and Captain June's free return ferry at the south dock."
           : p.city === "harbor"
           ? "Walk into a door to enter. The Tidal Club is north, the boardwalk west walks back to Card Club Town, and Captain June's ferry at the pier sails to Stillfist Sanctuary with both island medals."
@@ -1905,9 +2230,10 @@ const STATIC_SCALE = 2;
 const SPRITE_SCALE = 4;
 const staticCache = new Map<string, HTMLCanvasElement>();
 
-function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = false): HTMLCanvasElement {
+function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = false, emberMedal = false): HTMLCanvasElement {
   const city = activeCity;
-  const cacheKey = `${city.id}|${medal}|${harborMedal}|${stillfistMedal}`;
+  const braziersLit = [1, 2, 3].filter((n) => currentProps.questFlags?.[`brazier${n}`]).length;
+  const cacheKey = `${city.id}|${medal}|${harborMedal}|${stillfistMedal}|${emberMedal}|${braziersLit}`;
   const cached = staticCache.get(cacheKey);
   if (cached) return cached;
   const c = document.createElement("canvas");
@@ -1921,12 +2247,14 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
       const px = x * TILE, py = y * TILE, k = key(x, y);
       const T = city.terrain;
       if (T.water.has(k)) {
-        ctx.fillStyle = city.id === "stillfist" ? ((x + y) % 2 ? "#2a7f8f" : "#3599a8") : city.id === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3") : ((x + y) % 2 ? "#2e9fd8" : "#35aede");
+        ctx.fillStyle = city.id === "emberloft" ? ((x + y) % 2 ? "#e4572e" : "#c1121f") : city.id === "stillfist" ? ((x + y) % 2 ? "#2a7f8f" : "#3599a8") : city.id === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3") : ((x + y) % 2 ? "#2e9fd8" : "#35aede");
         ctx.fillRect(px, py, TILE, TILE);
         continue;
       }
       ctx.fillStyle = T.sand.has(k)
-        ? city.id === "stillfist" ? ((x + y) % 2 ? "#e8dfc8" : "#ded2b4") : ((x + y) % 2 ? "#f2d492" : "#eccd85")
+        ? city.id === "emberloft" ? ((x + y) % 2 ? "#cbb9a0" : "#bfae94") : city.id === "stillfist" ? ((x + y) % 2 ? "#e8dfc8" : "#ded2b4") : ((x + y) % 2 ? "#f2d492" : "#eccd85")
+        : city.id === "emberloft"
+          ? ((x + y) % 2 ? "#9aa86b" : "#8f9c5f")
         : city.id === "stillfist"
           ? ((x + y) % 2 ? "#7fae7a" : "#74a26e")
         : city.id === "harbor"
@@ -1952,7 +2280,7 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
       } else if (T.path.has(k)) {
-        ctx.fillStyle = city.id === "harbor" ? "#c98d54" : city.id === "stillfist" ? "#b8ab8f" : "#e3c98f";
+        ctx.fillStyle = city.id === "harbor" ? "#c98d54" : city.id === "stillfist" ? "#b8ab8f" : city.id === "emberloft" ? "#a89a86" : "#e3c98f";
         ctx.fillRect(px, py, TILE, TILE);
         ctx.fillStyle = "#d4b678";
         const h = hash(x, y);
@@ -1962,7 +2290,7 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
       } else if (T.flowers.has(k)) {
-        const colors = ["#f28ba0", "#ffd60a", "#ffffff", "#c77dff"];
+        const colors = city.id === "emberloft" ? ["#f4842c", "#e4572e", "#ffd60a", "#ffffff"] : ["#f28ba0", "#ffd60a", "#ffffff", "#c77dff"];
         for (let i = 0; i < 5; i++) {
           const h = hash(x * 7 + i, y * 13 + i);
           const fx = px + 5 + h * 22, fy = py + 5 + hash(x + i, y * 3 + i) * 22;
@@ -2033,8 +2361,9 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
   }
   if (city.id === "harbor") drawHarborProps(ctx);
   if (city.id === "stillfist") drawStillfistProps(ctx);
+  if (city.id === "emberloft") drawEmberloftProps(ctx, emberMedal);
   for (const b of city.buildings) {
-    drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : b.dest === "stillfistClub" ? stillfistMedal : medal);
+    drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : b.dest === "stillfistClub" ? stillfistMedal : b.dest === "emberloftClub" ? emberMedal : medal);
   }
   staticCache.set(cacheKey, c);
   return c;
@@ -2077,7 +2406,7 @@ function drawBackground(
   const camPx = Math.round(clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W) * TILE);
   const camPy = Math.round(clamp(w.py + 0.5 - VIEW_H / 2, 0, MAP_H - VIEW_H) * TILE);
   ctx.drawImage(
-    renderStatic(p.medal, p.harborMedal, p.stillfistMedal ?? false),
+    renderStatic(p.medal, p.harborMedal, p.stillfistMedal ?? false, p.emberMedal ?? false),
     camPx * STATIC_SCALE, camPy * STATIC_SCALE,
     VIEW_W * TILE * STATIC_SCALE, VIEW_H * TILE * STATIC_SCALE,
     0, 0, VIEW_W * TILE, VIEW_H * TILE,
@@ -2464,6 +2793,91 @@ function drawStillfistProps(ctx: CanvasRenderingContext2D) {
   }
 }
 
+
+// Emberloft props: kilns, perch rails, terrace braziers (flame
+// grows when lit), the Ash Roost alcove, and the wind-sock post.
+function drawEmberloftProps(ctx: CanvasRenderingContext2D, emberMedal: boolean) {
+  const box = (x: number, y: number, w: number, h: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.8;
+    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+  };
+  // Kilns (west, tiles 2-5 x 14-15): brick domes + chimneys.
+  for (const hx of [2, 4]) {
+    box(hx * TILE + 2, 14 * TILE + 12, TILE * 2 - 4, TILE * 2 - 14, "#b5651d");
+    ctx.fillStyle = "#7a3b1d"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx * TILE + TILE, 14 * TILE + 14, TILE - 4, Math.PI, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    box(hx * TILE + TILE + 8, 14 * TILE - 12, 10, 18, "#5a4632");
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath(); ctx.arc(hx * TILE + TILE + 13, 14 * TILE - 18, 5, 0, Math.PI * 2); ctx.fill();
+    box(hx * TILE + TILE - 7, 15 * TILE + 2, 14, 24, "#3b2f2f");
+    ctx.fillStyle = "#f4842c";
+    ctx.beginPath(); ctx.arc(hx * TILE + TILE, 15 * TILE + 16, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // Perch rails (east): posts with horizontal rails.
+  for (const [x, y] of [[23,14],[26,14],[23,15],[26,15],[24,14],[25,15]] as [number,number][]) {
+    box(x * TILE + 13, y * TILE + 8, 6, 24, "#7a4a21");
+    ctx.strokeStyle = "#5a3a22"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x * TILE + 2, y * TILE + 10);
+    ctx.lineTo(x * TILE + 30, y * TILE + 10);
+    ctx.stroke();
+  }
+  // Terrace braziers: stone bowl, flame when lit.
+  for (const [k, n] of Object.entries(BRAZIERS)) {
+    const [x, y] = k.split(",").map(Number) as [number, number];
+    const lit = !!currentProps.questFlags?.[`brazier${n}`];
+    box(x * TILE + 13, y * TILE + 18, 6, 12, "#5a4632");
+    ctx.fillStyle = "#3b3b3b"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x * TILE + 6, y * TILE + 12);
+    ctx.lineTo(x * TILE + 26, y * TILE + 12);
+    ctx.lineTo(x * TILE + 21, y * TILE + 20);
+    ctx.lineTo(x * TILE + 11, y * TILE + 20);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (lit) {
+      ctx.fillStyle = "#f4842c";
+      ctx.beginPath();
+      ctx.moveTo(x * TILE + 16, y * TILE - 4);
+      ctx.quadraticCurveTo(x * TILE + 23, y * TILE + 6, x * TILE + 20, y * TILE + 12);
+      ctx.lineTo(x * TILE + 12, y * TILE + 12);
+      ctx.quadraticCurveTo(x * TILE + 9, y * TILE + 6, x * TILE + 16, y * TILE - 4);
+      ctx.fill();
+      ctx.fillStyle = "#ffd60a";
+      ctx.beginPath(); ctx.arc(x * TILE + 16, y * TILE + 9, 3, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = "#8d99ae";
+      ctx.beginPath(); ctx.ellipse(x * TILE + 16, y * TILE + 12, 7, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Ash Roost alcove behind the top brazier: dark arch, ember glow
+  // once the medal is won.
+  {
+    const [x, y] = ASH_ROOST.split(",").map(Number) as [number, number];
+    ctx.fillStyle = "#2b2b2b"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x * TILE + 4, y * TILE + 30);
+    ctx.lineTo(x * TILE + 4, y * TILE + 14);
+    ctx.arc(x * TILE + 16, y * TILE + 14, 12, Math.PI, 0);
+    ctx.lineTo(x * TILE + 28, y * TILE + 30);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (emberMedal) {
+      ctx.fillStyle = "#f4842c";
+      ctx.beginPath(); ctx.arc(x * TILE + 13, y * TILE + 16, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x * TILE + 19, y * TILE + 16, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Wind-sock post flanking the club plaza (east).
+  box(17 * TILE + 13, 6 * TILE + 2, 6, 28, "#7a4a21");
+  ctx.fillStyle = "#e4572e"; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(17 * TILE + 16, 6 * TILE + 2);
+  ctx.lineTo(17 * TILE + 30, 6 * TILE + 6);
+  ctx.lineTo(17 * TILE + 16, 6 * TILE + 10);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
 function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean) {
   const px = b.x * TILE, py = b.y * TILE, pw = b.w * TILE, ph = b.h * TILE;
   const roofH = TILE * 1.15;
@@ -2529,7 +2943,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
     ctx.moveTo(wx, winY + 9); ctx.lineTo(wx + 18, winY + 9);
     ctx.stroke();
     // Awning stripes for shop/center.
-    if (b.dest === "shop" || b.dest === "center" || b.dest === "mindMuscle" || b.dest === "scrollHall") {
+    if (b.dest === "shop" || b.dest === "center" || b.dest === "mindMuscle" || b.dest === "scrollHall" || b.dest === "kilnShop" || b.dest === "roostHall") {
       for (let s = 0; s < 3; s++) {
         ctx.fillStyle = s % 2 ? "#f8f7ee" : b.accent;
         ctx.fillRect(wx - 2 + s * 8, winY - 7, 8, 6);
@@ -2572,9 +2986,22 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
   ctx.fillStyle = b.accent;
   ctx.fillRect(dx + 3, dy + TILE - 3, 26, 5);
   ctx.strokeRect(dx + 3, dy + TILE - 3, 26, 5);
-  if (b.dest === "club" || b.dest === "harborClub" || b.dest === "stillfistClub") {
-    // Leaf (Verdant) / wave (Tidal) / open palm (Stillfist) emblem.
-    if (b.dest === "stillfistClub") {
+  if (b.dest === "club" || b.dest === "harborClub" || b.dest === "stillfistClub" || b.dest === "emberloftClub") {
+    // Leaf (Verdant) / wave (Tidal) / open palm (Stillfist) /
+    // rising flame (Emberloft) emblem.
+    if (b.dest === "emberloftClub") {
+      ctx.fillStyle = "#ffd60a";
+      ctx.beginPath();
+      ctx.moveTo(px + pw / 2, py + roofH * 0.58 - 11);
+      ctx.quadraticCurveTo(px + pw / 2 + 8, py + roofH * 0.58 - 1, px + pw / 2 + 5, py + roofH * 0.58 + 7);
+      ctx.quadraticCurveTo(px + pw / 2, py + roofH * 0.58 + 11, px + pw / 2 - 5, py + roofH * 0.58 + 7);
+      ctx.quadraticCurveTo(px + pw / 2 - 8, py + roofH * 0.58 - 1, px + pw / 2, py + roofH * 0.58 - 11);
+      ctx.fill();
+      ctx.fillStyle = "#e4572e";
+      ctx.beginPath();
+      ctx.ellipse(px + pw / 2, py + roofH * 0.58 + 4, 3, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.dest === "stillfistClub") {
       ctx.fillStyle = "#ffd60a";
       ctx.beginPath();
       ctx.ellipse(px + pw / 2, py + roofH * 0.58, 7, 8, 0, 0, Math.PI * 2);

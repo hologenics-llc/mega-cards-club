@@ -1,4 +1,4 @@
-// Built-in default artwork, standalone edition: the 208 original
+// Built-in default artwork, standalone edition: the 255 original
 // illustrations live in the public Supabase `card-art` bucket
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the
@@ -54,6 +54,19 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
   "meditation-bell", "masters-lesson", "focus-sash", "zen-garden", "mismagius-ex-gold", "mega-diancie-ex-gold",
   "mega-clefable-ex-gold", "regirock-ex-gold", "mega-hawlucha-ex-gold", "mega-zygarde-ex-gold",
+  // Emberloft (City 3) — art under v5/ paths (see ART_V5_IDS).
+  // Mega Zygarde ex (+ gold) also moved to v5 for its art redo.
+  "moltres", "reshiram", "charcadet", "ceruledge", "vulpix", "ninetales",
+  "fennekin", "braixen", "delphox", "litleo", "mega-pyroar-ex", "numel",
+  "mega-camerupt-ex", "tepig", "pignite", "mega-emboar-ex", "entei",
+  "ethans-slugma", "ethans-magcargo", "ethans-ho-oh-ex", "salandit",
+  "salazzle-ex", "fletchinder", "talonflame", "fletchling", "spearow",
+  "fearow", "delibird", "larrys-starly", "larrys-staravia",
+  "larrys-staraptor", "fan-rotom", "larrys-rufflet", "larrys-braviary",
+  "hops-cramorant", "hoothoot", "noctowl", "drampa", "thermal-updraft",
+  "feather-charm", "stoke-the-flames", "ember-pellet",
+  "mega-pyroar-ex-gold", "mega-camerupt-ex-gold", "mega-emboar-ex-gold",
+  "ethans-ho-oh-ex-gold", "salazzle-ex-gold",
 ]);
 
 export function hasDefaultArt(cardId: string): boolean {

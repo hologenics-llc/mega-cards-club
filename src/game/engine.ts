@@ -20,6 +20,8 @@ export interface InPlay {
   inkLockUntilTurn: number; // Jet of Ink: must flip 2 heads to attack
   reloadUsedTurn: number; // Fall Back to Reload once-per-turn gate
   punchBonusUntilTurn: number; // Hitmonchan Excited Punch: +60 if used again by this turn
+  attackDebuff?: number; // Mega Pyroar ex Ferocious Bellow: this Pokémon's attacks do this much less
+  attackDebuffUntilTurn?: number;
 }
 export interface PlayerState {
   name: string;
@@ -159,6 +161,7 @@ function toInPlay(c: Inst, turn: number): InPlay {
     statusTurn: {}, playedTurn: turn, evolvedTurn: 0, abilityUsedTurn: 0,
     cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0,
     cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0, punchBonusUntilTurn: 0,
+    attackDebuff: 0, attackDebuffUntilTurn: 0,
   };
 }
 
@@ -624,7 +627,7 @@ export function canEvolveNow(g: Game, pi: number, target: InPlay, evoCardId: str
 // Triggered-on-evolve Abilities (Stillfist lines). Beneficial ones
 // resolve automatically and are logged; Prison Panic is optional in
 // print but strictly good here, so it resolves too.
-function onEvolveTriggers(g: Game, pi: number, target: InPlay) {
+function onEvolveTriggers(g: Game, pi: number, target: InPlay, choice: Choice = {}) {
   const p = g.players[pi] as PlayerState;
   const opp = g.players[1 - pi] as PlayerState;
   const ab = defOf(target).ability;
@@ -654,6 +657,22 @@ function onEvolveTriggers(g: Game, pi: number, target: InPlay) {
     }
     p.deck = shuffle([...p.deck, ...rest]);
     if (attached === 0) log(g, `${nameOf(target)}'s Energized Steps found no Basic Energy in the top 4.`);
+  } else if (ab.effect.kind === "jewelSeeker") {
+    // Printed text requires a Tera Pokémon in play; dropped in-game
+    // (no Tera line in Emberloft) so the Ability is live — see the
+    // card text in cards.ts. Player picks via choice.cardIds (an
+    // explicit empty list declines); the AI takes its best Trainers.
+    const isTrainer = (d: CardDef) => d.category === "Trainer";
+    if (choice.cardIds !== undefined) {
+      for (const cid of choice.cardIds.slice(0, 2)) {
+        searchDeck(g, pi, isTrainer, { cardId: cid }, "hand", true);
+      }
+    } else {
+      for (let i = 0; i < 2; i++) {
+        const pick = aiBestSearchPick(g, pi, isTrainer);
+        if (!pick || !searchDeck(g, pi, isTrainer, { cardId: pick }, "hand", true)) break;
+      }
+    }
   }
 }
 
@@ -676,7 +695,7 @@ export function evolve(g0: Game, pi: number, handUid: string, targetUid: string,
   log(g, `${p.name} evolved ${oldName} into ${nameOf(target)}!${boosted ? " (Boosted Evolution)" : ""}`);
   const ab = defOf(target).ability;
   if (ab?.kind === "passive") log(g, `${nameOf(target)}'s ${ab.name} is now in effect.`);
-  onEvolveTriggers(g, pi, target);
+  onEvolveTriggers(g, pi, target, choice);
   // Heave-Ho Catcher (triggered on evolve): optional gust, target chosen by caller.
   if (ab?.effect.kind === "heaveHoCatcher" && choice.targetUid) {
     const opp = g.players[1 - pi] as PlayerState;
@@ -969,7 +988,7 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
         log(g, `Rare Candy evolved ${old} straight into ${nameOf(target)}!`);
         const ab = defOf(target).ability;
         if (ab?.kind === "passive") log(g, `${nameOf(target)}'s ${ab.name} is now in effect.`);
-        onEvolveTriggers(g, pi, target);
+        onEvolveTriggers(g, pi, target, choice);
       } else {
         log(g, rareCandyBlockReason(g, pi) ?? "Rare Candy had no valid target.");
       }
@@ -1101,7 +1120,7 @@ export function playTrainer(g0: Game, pi: number, handUid: string, choice: Choic
         target.damage = Math.max(0, target.damage - e.n);
         target.statuses = [];
         target.statusTurn = {};
-        log(g, `Meditation Bell healed ${e.n} damage from ${nameOf(target)} and cured its Special Conditions.`);
+        log(g, `${def.name} healed ${e.n} damage from ${nameOf(target)} and cured its Special Conditions.`);
       }
       break;
     }
@@ -1273,6 +1292,22 @@ export function abilityUsable(g: Game, pi: number, ip: InPlay): boolean {
       // and only while a Supporter remains in the deck.
       return p.active?.uid === ip.uid &&
         p.deck.some((c) => cardDef(c.cardId).category === "Trainer" && cardDef(c.cardId).sub === "Supporter");
+    // Emberloft (City 3)
+    case "flaringMagic":
+      return p.hand.some((c) => isBasicEnergyOf(c, "Fire")) &&
+        p.deck.length > 0 && p.hand.length <= ab.effect.n;
+    case "goldenFlame":
+      return p.hand.some((c) => isBasicEnergyOf(c, "Fire")) &&
+        p.bench.some((b) => nameOf(b).startsWith("Ethan's"));
+    case "skyHunt":
+      return opp.hand.length > 0;
+    case "fanCall":
+      // Printed: once during your first turn (once per name).
+      return g.turnCount === (pi === g.firstPlayer ? 1 : 2) &&
+        p.deck.some((c) => {
+          const d = cardDef(c.cardId);
+          return d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100;
+        });
     default:
       return false;
   }
@@ -1465,6 +1500,67 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       searchDeck(g, pi, isSupporter, { cardId: pick }, "hand", true);
       break;
     }
+    // Emberloft (City 3)
+    case "flaringMagic": {
+      const pickUid = (choice.discardUids ?? []).find((u) =>
+        p.hand.some((c) => c.uid === u && isBasicEnergyOf(c, "Fire")));
+      const idx = pickUid
+        ? p.hand.findIndex((c) => c.uid === pickUid)
+        : p.hand.findIndex((c) => isBasicEnergyOf(c, "Fire"));
+      const [dc] = idx >= 0 ? p.hand.splice(idx, 1) : [];
+      if (dc) {
+        p.discard.push(dc);
+        log(g, `${p.name} discarded ${cardDef(dc.cardId).name}.`);
+        if (p.hand.length < ab.effect.n) drawCards(g, pi, ab.effect.n - p.hand.length);
+      }
+      break;
+    }
+    case "goldenFlame": {
+      const valid = p.bench.filter((b) => nameOf(b).startsWith("Ethan's"));
+      const target = valid.find((b) => b.uid === choice.targetUid) ?? valid[0];
+      if (target) {
+        let attached = 0;
+        for (let i = 0; i < 2; i++) {
+          const idx = p.hand.findIndex((c) => isBasicEnergyOf(c, "Fire"));
+          if (idx < 0) break;
+          const [energy] = p.hand.splice(idx, 1);
+          if (energy) { target.energy.push(energy); attached++; }
+        }
+        if (attached > 0) log(g, `Golden Flame attached ${attached} Basic Fire Energy to Benched ${nameOf(target)}.`);
+      }
+      break;
+    }
+    case "skyHunt": {
+      if (coin()) {
+        log(g, "Coin flip: heads!");
+        if (opp.hand.length > 0) {
+          const idx = Math.floor(Math.random() * opp.hand.length);
+          const [dc] = opp.hand.splice(idx, 1);
+          if (dc) {
+            opp.discard.push(dc);
+            log(g, `Sky Hunt discarded ${cardDef(dc.cardId).name} from ${opp.name}'s hand!`);
+          }
+        }
+      } else {
+        log(g, "Coin flip: tails.");
+      }
+      break;
+    }
+    case "fanCall": {
+      const pred = (d: CardDef) =>
+        d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100;
+      if (choice.cardIds !== undefined) {
+        for (const cid of choice.cardIds.slice(0, 3)) {
+          searchDeck(g, pi, pred, { cardId: cid }, "hand", true);
+        }
+      } else {
+        for (let i = 0; i < 3; i++) {
+          const pick = aiBestSearchPick(g, pi, pred);
+          if (!pick || !searchDeck(g, pi, pred, { cardId: pick }, "hand", true)) break;
+        }
+      }
+      break;
+    }
     default:
       break;
   }
@@ -1639,6 +1735,33 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
       case "excitedPunch":
         if (g.turnCount <= p.active.punchBonusUntilTurn) dmg += 60;
         break;
+      // Emberloft (City 3)
+      case "discardHandEnergyGate":
+        if (p.hand.filter((c) => isBasicEnergyOf(c, e.energy)).length < e.n) return 0;
+        break;
+      case "moveBenchDamageToActive":
+        dmg += Math.max(0, ...p.bench.map((b) => b.damage));
+        break;
+      case "scaleAllEnergyInPlay": {
+        const opp = g.players[1 - pi] as PlayerState;
+        dmg += e.per * [...allInPlay(p), ...allInPlay(opp)].reduce((s, x) => s + x.energy.length, 0);
+        break;
+      }
+      case "minusPerSelfCounter":
+        dmg = Math.max(0, dmg - e.per * Math.floor(p.active.damage / 10));
+        break;
+      case "bonusIfStatus": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        if (oppActive?.statuses.includes(e.status)) dmg += e.n;
+        break;
+      }
+      case "bonusIfSelfStatus":
+        if (e.statuses.some((s) => p.active?.statuses.includes(s))) dmg += e.n;
+        break;
+      case "requiresStadium": if (!g.stadium) return 0; break;
+      case "prizeCountGate":
+        if (!e.counts.includes((g.players[1 - pi] as PlayerState).prizes.length)) return 0;
+        break;
       default: break;
     }
   }
@@ -1646,13 +1769,18 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
     dmg += 30 * allInPlay(p).filter((x) => defOf(x).ability?.effect.kind === "powerfulASalt").length;
   }
   if (p.active.tool) dmg += cardDef(p.active.tool.cardId).toolEffect?.damageBonus ?? 0;
+  // Ferocious Bellow debuff: attacks do less (before Weakness/Resistance).
+  if (dmg > 0 && g.turnCount <= (p.active.attackDebuffUntilTurn ?? 0)) {
+    dmg = Math.max(0, dmg - (p.active.attackDebuff ?? 0));
+  }
   const target = (g.players[1 - pi] as PlayerState).active;
-  if (target && !attack.ignoreWeakResist && defOf(p.active).type && defOf(target).weakness === defOf(p.active).type) dmg *= 2;
-  if (target && !attack.ignoreWeakResist && !attack.ignoreResistance && defOf(p.active).type && defOf(target).resistance === defOf(p.active).type) dmg = Math.max(0, dmg - 30);
+  // Damage counters placed by an effect (Powerful Hand, Nine-Tailed
+  // Transfer) ignore Weakness/Resistance and Diamond Coat.
+  const placesCounters = (attack.effects ?? []).some(
+    (e) => e.kind === "countersPerHandCard" || e.kind === "moveBenchDamageToActive");
+  if (target && !placesCounters && !attack.ignoreWeakResist && defOf(p.active).type && defOf(target).weakness === defOf(p.active).type) dmg *= 2;
+  if (target && !placesCounters && !attack.ignoreWeakResist && !attack.ignoreResistance && defOf(p.active).type && defOf(target).resistance === defOf(p.active).type) dmg = Math.max(0, dmg - 30);
   const targetAbility = target ? defOf(target).ability?.effect : undefined;
-  // Diamond Coat reduces attack damage, not damage counters placed
-  // by an attack effect (Powerful Hand).
-  const placesCounters = (attack.effects ?? []).some((e) => e.kind === "countersPerHandCard");
   if (target && !attack.ignoreEffects && !placesCounters && targetAbility?.kind === "diamondCoat") dmg = Math.max(0, dmg - targetAbility.n);
   if (target && !attack.ignoreEffects && defOf(target).ability?.effect.kind === "preventExDamage" && defOf(p.active).prize >= 2) return 0;
   return dmg;
@@ -1962,6 +2090,82 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
           }
         });
         break;
+      // Emberloft (City 3)
+      case "discardHandEnergyGate": {
+        const inHand = p.hand.filter((c) => isBasicEnergyOf(c, e.energy));
+        if (inHand.length < e.n) {
+          log(g, `${p.name} has only ${inHand.length} Basic ${e.energy} Energy in hand (needs ${e.n}) — the attack does nothing.`);
+          failed = true;
+          damage = 0;
+        } else {
+          let toDiscard = e.n;
+          for (let i = p.hand.length - 1; i >= 0 && toDiscard > 0; i--) {
+            const c = p.hand[i] as Inst;
+            if (isBasicEnergyOf(c, e.energy)) {
+              p.hand.splice(i, 1);
+              p.discard.push(c);
+              toDiscard--;
+            }
+          }
+          log(g, `Discarded ${e.n} Basic ${e.energy} Energy from hand.`);
+        }
+        break;
+      }
+      case "scaleAllEnergyInPlay": {
+        const opp = g.players[1 - pi] as PlayerState;
+        const count = [...allInPlay(p), ...allInPlay(opp)].reduce((s, x) => s + x.energy.length, 0);
+        damage += e.per * count;
+        log(g, `${count} Energy attached to all Pokémon → ${damage} damage.`);
+        break;
+      }
+      case "minusPerSelfCounter": {
+        const counters = Math.floor(attacker.damage / 10);
+        if (counters > 0) {
+          damage = Math.max(0, damage - e.per * counters);
+          log(g, `${counters} damage counter(s) on ${nameOf(attacker)} → ${damage} damage.`);
+        }
+        break;
+      }
+      case "bonusIfStatus": {
+        const oppActive = (g.players[1 - pi] as PlayerState).active;
+        if (oppActive?.statuses.includes(e.status)) {
+          damage += e.n;
+          log(g, `${nameOf(oppActive)} is ${e.status} — ${attack.name} does ${e.n} more damage (${damage} total before Weakness/Resistance).`);
+        }
+        break;
+      }
+      case "bonusIfSelfStatus":
+        if (e.statuses.some((s) => attacker.statuses.includes(s))) {
+          damage += e.n;
+          log(g, `${nameOf(attacker)} is ${e.statuses.filter((s) => attacker.statuses.includes(s)).join("/")} — ${attack.name} does ${e.n} more damage (${damage} total before Weakness/Resistance).`);
+        }
+        break;
+      case "discardOpponentTools": {
+        // Pluck: before damage.
+        const opp = g.players[1 - pi] as PlayerState;
+        if (opp.active?.tool) {
+          log(g, `${attack.name} discarded ${cardDef(opp.active.tool.cardId).name} from ${nameOf(opp.active)}!`);
+          opp.discard.push(opp.active.tool);
+          opp.active.tool = null;
+        }
+        break;
+      }
+      case "requiresStadium":
+        if (!g.stadium) {
+          log(g, "No Stadium in play — the attack does nothing.");
+          failed = true;
+          damage = 0;
+        }
+        break;
+      case "prizeCountGate": {
+        const left = (g.players[1 - pi] as PlayerState).prizes.length;
+        if (!e.counts.includes(left)) {
+          log(g, `Opponent has ${left} Prize card(s) remaining (needs exactly ${e.counts.join(" or ")}) — the attack does nothing.`);
+          failed = true;
+          damage = 0;
+        }
+        break;
+      }
       default:
         deferred.push(() => applyAttackEffect(g, pi, attacker, attack, e, choice));
         break;
@@ -1974,6 +2178,12 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
       if (aura > 0) { damage += aura; log(g, `Powerful a-Salt added ${aura} damage (${damage} total before Weakness/Resistance).`); }
     }
     if (attacker.tool && damage > 0) damage += cardDef(attacker.tool.cardId).toolEffect?.damageBonus ?? 0;
+    // Ferocious Bellow debuff (before Weakness/Resistance). Applies to
+    // the attack's main damage; Bench-damage effects are not reduced.
+    if (damage > 0 && g.turnCount <= (attacker.attackDebuffUntilTurn ?? 0) && (attacker.attackDebuff ?? 0) > 0) {
+      damage = Math.max(0, damage - (attacker.attackDebuff ?? 0));
+      log(g, `${nameOf(attacker)}'s attacks do ${attacker.attackDebuff} less damage — ${damage} total before Weakness/Resistance.`);
+    }
     damageActive(g, pi, damage, defOf(attacker).type, attacker, attack.ignoreWeakResist, attack.ignoreEffects, attack.ignoreResistance);
     for (const fn of deferred) fn();
     // Gushing Pump clarity: it boosts Bench damage an attack already
@@ -2162,11 +2372,29 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
       }
       break;
     }
-    case "searchAnyCard":
-      searchDeck(g, pi, () => true, choice, "hand");
+    case "searchAnyCard": {
+      const n = e.n ?? 1;
+      if (choice.cardIds !== undefined) {
+        for (const cid of choice.cardIds.slice(0, n)) {
+          searchDeck(g, pi, () => true, { cardId: cid }, "hand");
+        }
+      } else if (choice.cardId) {
+        searchDeck(g, pi, () => true, choice, "hand");
+        for (let i = 1; i < n; i++) {
+          const pick = aiBestSearchPick(g, pi, () => true);
+          if (!pick || !searchDeck(g, pi, () => true, { cardId: pick }, "hand")) break;
+        }
+      } else {
+        for (let i = 0; i < n; i++) {
+          const pick = aiBestSearchPick(g, pi, () => true);
+          if (!pick || !searchDeck(g, pi, () => true, { cardId: pick }, "hand")) break;
+        }
+      }
       break;
+    }
     case "searchPokemonToHand": {
-      const isPokemon = (d: CardDef) => d.category === "Pokemon";
+      const isPokemon = (d: CardDef) =>
+        d.category === "Pokemon" && (!e.resistance || d.resistance === e.resistance);
       const wanted = (choice.cardIds ?? []).slice(0, e.n);
       let found = 0;
       for (const cid of wanted) {
@@ -2329,6 +2557,35 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
         owner.discard.push(g.stadium.inst);
         log(g, `${cardDef(g.stadium.inst.cardId).name} was discarded.`);
         g.stadium = null;
+      }
+      break;
+    // Emberloft (City 3)
+    case "moveBenchDamageToActive": {
+      const source = (choice.targetUid ? p.bench.find((b) => b.uid === choice.targetUid) : undefined) ??
+        [...p.bench].sort((a, b) => b.damage - a.damage)[0];
+      if (source && opp.active && source.damage > 0) {
+        const moved = source.damage;
+        source.damage = 0;
+        opp.active.damage += moved;
+        log(g, `Nine-Tailed Transfer moved ${moved / 10} damage counter(s) from ${nameOf(source)} to ${nameOf(opp.active)} (${remainingHp(opp.active)}/${maxHp(opp.active)} HP left).`);
+      } else if (source) {
+        log(g, `${nameOf(source)} has no damage counters to move.`);
+      }
+      break;
+    }
+    case "attackDebuffNextTurn":
+      if (opp.active) {
+        opp.active.attackDebuff = Math.max(opp.active.attackDebuff ?? 0, e.n);
+        opp.active.attackDebuffUntilTurn = g.turnCount + 1;
+        log(g, `${nameOf(opp.active)}'s attacks will do ${e.n} less damage next turn.`);
+      }
+      break;
+    case "healAllOwn":
+      for (const x of allInPlay(p)) {
+        if (x.damage > 0) {
+          x.damage = Math.max(0, x.damage - e.n);
+          log(g, `${nameOf(x)} healed ${e.n} damage.`);
+        }
       }
       break;
     default:
@@ -2665,6 +2922,32 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay): Choice | null {
       const target = targets[0];
       return target ? { targetUid: target.uid } : null;
     }
+    // Emberloft (City 3)
+    case "flaringMagic":
+      return p.hand.length <= 5 ? {} : null;
+    case "goldenFlame": {
+      const target = [...p.bench]
+        .filter((b) => nameOf(b).startsWith("Ethan's"))
+        .sort((a, b) => needsEnergy(b) - needsEnergy(a))[0];
+      return target ? { targetUid: target.uid } : null;
+    }
+    case "skyHunt":
+      return {};
+    case "fanCall": {
+      const pred = (d: CardDef) =>
+        d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100;
+      const picks: string[] = [];
+      const pool = [...p.deck];
+      while (picks.length < 3) {
+        const options = [...new Set(pool.filter((c) => pred(cardDef(c.cardId))).map((c) => c.cardId))];
+        if (options.length === 0) break;
+        const best = options.sort((a, b) => cardValue(b) - cardValue(a))[0] as string;
+        picks.push(best);
+        const i = pool.findIndex((c) => c.cardId === best);
+        if (i >= 0) pool.splice(i, 1);
+      }
+      return picks.length > 0 ? { cardIds: picks } : null;
+    }
     default:
       return null;
   }
@@ -2851,7 +3134,24 @@ export function aiStep(g0: Game, pi = 1): Game {
           choice.secondaryUid = anyByHp[1]?.uid;
         }
         if (effects.some((e) => e.kind === "searchAnyCard")) {
-          choice.cardId = aiBestSearchPick(g, pi, () => true);
+          const search = effects.find((e) => e.kind === "searchAnyCard");
+          const n = search && search.kind === "searchAnyCard" ? (search.n ?? 1) : 1;
+          const picks: string[] = [];
+          const pool = [...p.deck];
+          while (picks.length < n) {
+            const options = [...new Set(pool.map((c) => c.cardId))];
+            if (options.length === 0) break;
+            const best = options.sort((a, b) => cardValue(b) - cardValue(a))[0] as string;
+            picks.push(best);
+            const i = pool.findIndex((c) => c.cardId === best);
+            if (i >= 0) pool.splice(i, 1);
+          }
+          choice.cardId = picks[0];
+          choice.cardIds = picks;
+        }
+        if (effects.some((e) => e.kind === "moveBenchDamageToActive")) {
+          // Source is our own most-damaged Benched Pokémon.
+          choice.targetUid = [...p.bench].sort((a, b) => b.damage - a.damage)[0]?.uid;
         }
         for (const e of effects) {
           if (e.kind === "searchBenchBasics") {
@@ -2871,7 +3171,7 @@ export function aiStep(g0: Game, pi = 1): Game {
           if (e.kind === "searchEnergyToHand" || e.kind === "searchPokemonToHand") {
             const pred = e.kind === "searchEnergyToHand"
               ? (d: CardDef) => d.sub === "Basic Energy"
-              : (d: CardDef) => d.category === "Pokemon";
+              : (d: CardDef) => d.category === "Pokemon" && (!e.resistance || d.resistance === e.resistance);
             const picks: string[] = [];
             const pool = [...p.deck];
             while (picks.length < e.n) {

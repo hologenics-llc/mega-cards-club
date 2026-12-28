@@ -6,6 +6,7 @@ import {
   LUCARIO_Z_DECK, LUCARIO_Z_PRESET_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
   STILLFIST_AYA_DECK, STILLFIST_BRAM_DECK, STILLFIST_KAITO_DECK, STILLFIST_PELL_DECK,
   STILLFIST_SERENE_DECK, STILLFIST_WREN_DECK,
+  EMBER_AURELIA_DECK, EMBER_DARIO_DECK, EMBER_JUNO_DECK, EMBER_PIPPA_DECK, EMBER_ROOST_DECK,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
   encodeDeckCode, parseDeckCode,
   type CardDef, type EnergyType,
@@ -34,10 +35,10 @@ import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interio
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
 
 type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
-type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "stillfistClub" | "mindMuscle" | "scrollHall" | "quests" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
-type OpponentKey = "member" | "master" | "milo" | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito";
+type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall" | "quests" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
+type OpponentKey = "member" | "master" | "milo" | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito" | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 type DuelOpponentKey = Exclude<OpponentKey, "professor">;
-type PackType = "regular" | "stillfist";
+type PackType = "regular" | "stillfist" | "emberloft";
 
 interface PendingPack {
   cards: string[];
@@ -76,6 +77,7 @@ const REWARD_COINS: Record<DuelOpponentKey, number> = {
   milo: 5, member: 15, master: 40, harbor1: 20, harbor2: 25, harborMaster: 60,
   stillfistWren: 25, stillfistPell: 30, stillfistBram: 25, stillfistAya: 30,
   stillfistSerene: 70, stillfistKaito: 70,
+  emberPippa: 35, emberDario: 40, emberJuno: 45, emberAurelia: 90, emberRoost: 0,
 };
 const REWARD_FLAG: Record<DuelOpponentKey, string> = {
   milo: "rewardMiloUntil", member: "rewardMemberUntil", master: "rewardMasterUntil",
@@ -83,9 +85,13 @@ const REWARD_FLAG: Record<DuelOpponentKey, string> = {
   stillfistWren: "rewardStillfistWrenUntil", stillfistPell: "rewardStillfistPellUntil",
   stillfistBram: "rewardStillfistBramUntil", stillfistAya: "rewardStillfistAyaUntil",
   stillfistSerene: "rewardStillfistSereneUntil", stillfistKaito: "rewardStillfistKaitoUntil",
+  emberPippa: "rewardEmberPippaUntil", emberDario: "rewardEmberDarioUntil",
+  emberJuno: "rewardEmberJunoUntil", emberAurelia: "rewardEmberAureliaUntil",
+  emberRoost: "rewardEmberRoostUntil",
 };
 const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
-const packLabel = (o: string) => isStillfistOpponent(o) ? "Stillfist Pack" : "booster pack";
+const isEmberOpponent = (o: string) => o.startsWith("ember") && o !== "emberRoost";
+const packLabel = (o: string) => isStillfistOpponent(o) ? "Stillfist Pack" : isEmberOpponent(o) ? "Emberloft Pack" : "booster pack";
 function sellableCount(save: Save, cardId: string): number {
   const owned = save.collection[cardId] ?? 0;
   const inDeck = save.deck.filter((id) => id === cardId).length;
@@ -213,6 +219,36 @@ const OPPONENTS: Record<OpponentKey, {
     win: "Clean stance, clean win. Pack and coins are yours. Serene's mind is the other half of the medal.",
     lose: "Your footing broke first. Plant it, rebuild, come back.",
   },
+  emberPippa: {
+    name: "Pippa Larkspur", title: "Updraft Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Colorless",
+    pre: "Pippa Larkspur, Starly post, fastest wings on the lower terraces! My whole deck flies — Larry's Staraptor, Larry's Braviary, Talonflame. Catch the mail if you can!",
+    win: "Delivered! Emberloft Pack and coins are in your Packs — Dario's kilns are next. Mind the heat down there!",
+    lose: "Return to sender! Shuffle up and try the route again.",
+  },
+  emberDario: {
+    name: "Dario Flint", title: "Updraft Club · Kiln-Keeper", deck: EMBER_DARIO_DECK, skill: 2, npc: "dario", spriteType: "Fire",
+    pre: "Dario Flint. I keep the kilns, and the kilns keep me. Mega Emboar ex and Mega Camerupt ex — slow fire, patient fire. The column's been cold, duelist. Let's see if you're warm.",
+    win: "Good firing. Pack and coins are yours — Captain Juno rides the thermals above the roosts. She won't go easy.",
+    lose: "Cracked in the kiln. Come back with a deck that can take the heat.",
+  },
+  emberJuno: {
+    name: "Captain Juno Reyes", title: "Updraft Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Colorless",
+    pre: "Captain Juno Reyes, sky-racer. Talonflame, Larry's Braviary, Noctowl reading your Trainers like weather. The glider's fixed and the braziers burn — now show me you can climb.",
+    win: "Clean line, no wasted altitude. Pack and coins in your Packs — Master Aurelia waits at the top of the column.",
+    lose: "You flew straight into my thermal. Watch the wind, then come back.",
+  },
+  emberAurelia: {
+    name: "Master Aurelia Vane", title: "Updraft Master · Fire", deck: EMBER_AURELIA_DECK, skill: 3, npc: "aurelia", spriteType: "Fire",
+    pre: "Aurelia Vane. I raced the sky before I kept this club, and Mega Charizard X ex still flies my colors. Oricorio ex and Magmortar pace the burn — I test whether you can pace yours. Rise on what burns, challenger.",
+    win: "Steady climb, clean landing. The Updraft Medal is yours — warm to the touch, as it should be. Pack and coins are in your Packs.",
+    lose: "You burned too fast and stalled. Pace the fire, then climb again.",
+  },
+  emberRoost: {
+    name: "The Ash Roost", title: "Secret Roost Duel", deck: EMBER_ROOST_DECK, skill: 3, npc: "aurelia", spriteType: "Fire",
+    pre: "Behind the top brazier, the alcove breathes heat. A Moltres roosts in the ash, wings folded like banked coals — and it does not intend to move. No pack, no coins: win, and the Moltres is yours.",
+    win: "The Moltres rises, circles the column once, and settles on your arm. A guaranteed Moltres card is in your Collection — the alcove is just a lookout now.",
+    lose: "The roost keeps its fire. The Moltres watches you go, unbothered.",
+  },
   professor: {
     name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Grass",
     pre: "A loaner deck for you, a gentle Grass deck for me. We'll learn by dueling: coin toss first, then setup, Energy, evolving, attacking — and Prize cards. Ready?",
@@ -256,7 +292,7 @@ export function App() {
   // panel shows it with a retry button instead of promising a pack
   // that never landed.
   const [rewardError, setRewardError] = useState("");
-  const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "harborClub" | "stillfistClub" | "shop" | "mindMuscle" | "scrollHall" | "quests">("hub");
+  const [packsReturn, setPacksReturn] = useState<"hub" | "club" | "harborClub" | "stillfistClub" | "emberloftClub" | "shop" | "mindMuscle" | "scrollHall" | "kilnShop" | "roostHall" | "quests">("hub");
   const [battleKind, setBattleKind] = useState<"duel" | "tutorial">("duel");
   const [homeRoom, setHomeRoom] = useState<HomeRoom>("bedroom");
   const [homeSpawn, setHomeSpawn] = useState<HomeSpawn>("bed");
@@ -275,7 +311,7 @@ export function App() {
   // they were standing when they opened the quick menu / dueled Milo.
   const [spawnOverride, setSpawnOverride] = useState<{ x: number; y: number; facing: Facing } | null>(null);
   const lastPosRef = useRef<{ x: number; y: number; facing: Facing } | null>(null);
-  const [battleOrigin, setBattleOrigin] = useState<"club" | "harborClub" | "stillfistClub" | "town" | "lab">("club");
+  const [battleOrigin, setBattleOrigin] = useState<"club" | "harborClub" | "stillfistClub" | "emberloftClub" | "town" | "lab">("club");
   const saveRef = useRef<Save | null>(null);
   saveRef.current = save;
   const screenRef = useRef<Screen>("title");
@@ -414,7 +450,9 @@ export function App() {
       setSpawnOverride(null);
       setNotice(res.save.city === "harbor"
         ? "Welcome to Tidehaven, the harbor district of our starting island! The Tidal Club is the big blue roof north — Marina and Reef duel first. Card Club Town is a walk back whenever you like."
-        : "Back in Card Club Town. Tidehaven's harbor district is just a walk away — no ferry needed. Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary once you hold both island medals.");
+        : res.save.city === "emberloft"
+          ? "Welcome to Emberloft! Kilns below, roosts above, the Updraft Club at the top of the terraces. Captain June's lift back down to Stillfist is free."
+          : "Back in Card Club Town. Tidehaven's harbor district is just a walk away — no ferry needed. Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary once you hold both island medals.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
@@ -444,6 +482,67 @@ export function App() {
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
+  const emberloftDeparture = useMutation({
+    mutationFn: () => api.emberloftDeparture({}),
+    onSuccess: (res) => {
+      setSaveCache(res.save);
+      setSpawnOverride({ x: 14, y: 17, facing: "up" });
+      setNotice("Welcome to Emberloft, the cliff town on the thermal! The Updraft Club crowns the terraces — Pippa, Dario, and Juno guard the path to Master Aurelia Vane. Sister Bell by the club plaza has your quest; Captain June's lift back down is free.");
+      setScreen("hub");
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
+  });
+  const returnFromEmberloft = useMutation({
+    mutationFn: () => api.returnFromEmberloft({}),
+    onSuccess: (res) => {
+      setSaveCache(res.save);
+      setSpawnOverride({ x: 14, y: 17, facing: "up" });
+      setNotice("Back at the Stillfist dock. Emberloft is a lift ride away whenever the column calls.");
+      setScreen("hub");
+    },
+    onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
+  });
+  const lightBrazier = async (brazier: number): Promise<string> => {
+    const res = await api.lightBrazier({ brazier });
+    setSaveCache(res.save);
+    return res.lit >= 3
+      ? "The third brazier catches — all three terrace flames burn again, and the column stirs. Wicket can repair the glider now (beat Pippa and Dario first, if you haven't)."
+      : `The brazier catches with a soft whoomph. ${res.lit} of 3 terrace braziers lit.`;
+  };
+  const repairGlider = async (): Promise<string> => {
+    const res = await api.repairGlider({});
+    setSaveCache(res.save);
+    return res.repaired
+      ? "Wicket splices the last spar and the glider flexes true. The way up to Captain Juno is open — duel her at the Updraft Club."
+      : "Wicket shakes his head: the glider needs the column warm (all 3 braziers lit) and proof you can climb (beat Pippa and Dario at the club) before he'll trust it to the wind.";
+  };
+  const deliverParcel = async (recipient: "Wicket" | "Bell" | "Fenn"): Promise<string> => {
+    const res = await api.deliverParcel({ recipient });
+    setSaveCache(res.save);
+    if (res.reset) return "The wind shifted mid-route — Postmaster Quill recalls the parcels and re-times the run. Fresh 10 minutes: Wicket, Sister Bell, and Fenn, before the wind turns again.";
+    return res.delivered >= 3
+      ? "Last parcel delivered! Report back to Postmaster Quill at the roost hall for your reward."
+      : `Parcel delivered. ${res.delivered} of 3 — keep moving before the wind shifts.`;
+  };
+  const dailyParcel = async (): Promise<string> => {
+    const res = await api.dailyParcel({});
+    setSaveCache(res.save);
+    return res.claimed
+      ? "One parcel, one rooftop, done. +10 Club Coins — Quill will have another tomorrow."
+      : `No parcel today — Quill's next errand pays again ${formatWait(res.nextAt)}.`;
+  };
+  const claimFennGift = async (): Promise<string> => {
+    const res = await api.claimFennGift({});
+    setSaveCache(res.save);
+    return res.claimed
+      ? "Fenn presses a Feather Charm into your hand — +20 HP and easier retreats for whichever Pokémon holds it. It's in your Collection!"
+      : "Fenn already gave you the Feather Charm — it's in your Collection.";
+  };
+  const buyEmberPellet = async (): Promise<string> => {
+    const res = await api.buyEmberPellet({});
+    setSaveCache(res.save);
+    return `Ember Pellet bought for 10 Club Coins (balance ${res.save.currency}) — it's in your Collection.`;
+  };
   const acceptQuest = async (quest: QuestId): Promise<string> => {
     const res = await api.acceptQuest({ quest });
     setSaveCache(res.save);
@@ -452,13 +551,19 @@ export function App() {
       ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Gardevoir ex or Mega Lucario ex."
       : quest === "tetsu"
         ? "Quest accepted: win 3 duels without retreating. Progress is in your Quest Log."
-        : "Quest accepted: own 10 different Psychic printings. Progress is in your Quest Log.";
+        : quest === "noa"
+          ? "Quest accepted: own 10 different Psychic printings. Progress is in your Quest Log."
+          : quest === "emberMain"
+            ? "Quest accepted: The Cold Column. Beat Pippa and Dario, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia for the Updraft Medal."
+            : quest === "glassFeathers"
+              ? "Quest accepted: Glass Feathers. Own a Staraptor, a Braviary, and a Talonflame (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
+              : "Quest accepted: Post Haste. Deliver Quill's 3 parcels to Wicket, Sister Bell, and Fenn within 10 minutes, before the wind shifts.";
   };
   const claimQuest = async (quest: QuestId, choice?: "gardevoir-ex" | "mega-lucario-ex"): Promise<string> => {
     const res = await api.claimQuest({ quest, choice });
     setSaveCache(res.save);
     if (!res.claimed) return "Not complete yet — check the Quest Log for what remains.";
-    return `Quest complete! Reward granted: ${res.rewardText}. It is in your Collection${quest === "noa" ? " and coin purse" : ""}.`;
+    return `Quest complete! Reward granted: ${res.rewardText}. It is in your Collection${quest === "noa" || quest === "emberMain" ? " and coin purse" : ""}.`;
   };
   const touchStanceStone = async (stone: number): Promise<string> => {
     const res = await api.touchStanceStone({ stone });
@@ -505,7 +610,7 @@ export function App() {
       setLastReward(res.reward);
       if (screenRef.current !== "battle" && args.won) {
         setNotice(res.reward.packGranted
-          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${res.save.unopenedPacks + res.save.unopenedStillfistPacks} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
+          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${res.save.unopenedPacks + res.save.unopenedStillfistPacks + res.save.unopenedEmberloftPacks} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
           : `Your earlier duel win was recorded. The pack + coins reward pays again ${formatWait(res.reward.nextRewardAt)}.`);
       }
     },
@@ -563,7 +668,7 @@ export function App() {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : old);
       invalidate();
-      setNotice(`${packType === "stillfist" ? "Stillfist Pack" : "Booster pack"} bought for ${PACK_PRICE} Club Coins — it's in your Packs below.`);
+      setNotice(`${packType === "stillfist" ? "Stillfist Pack" : packType === "emberloft" ? "Emberloft Pack" : "Booster pack"} bought for ${PACK_PRICE} Club Coins — it's in your Packs below.`);
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
@@ -575,7 +680,7 @@ export function App() {
       invalidate();
       setPendingPack({
         cards: res.cards,
-        source: packType === "stillfist" ? "Stillfist Pack" : "Booster pack",
+        source: packType === "stillfist" ? "Stillfist Pack" : packType === "emberloft" ? "Emberloft Pack" : "Booster pack",
         ownedBefore: openOwnedBeforeRef.current,
       });
       setScreen("booster");
@@ -602,7 +707,7 @@ export function App() {
     chooseStarterMutation.mutate({ starter: key, collection, deck: starter.deck });
   };
 
-  const startDuel = (opp: DuelOpponentKey, origin: "club" | "harborClub" | "stillfistClub" | "town" = "club") => {
+  const startDuel = (opp: DuelOpponentKey, origin: "club" | "harborClub" | "stillfistClub" | "emberloftClub" | "town" = "club") => {
     if (!save || save.deck.length !== 60) {
       setNotice("You don't have a deck yet — visit the Professor at his Lab first.");
       return;
@@ -708,7 +813,7 @@ export function App() {
 
   // Sticky Back bar + Esc/X: every menu screen backs out the same
   // way its bottom button does, without scrolling to find it.
-  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : save?.city === "stillfist" ? "Stillfist Sanctuary · Psychic + Fighting" : "Card Club Town · starting island";
+  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : save?.city === "stillfist" ? "Stillfist Sanctuary · Psychic + Fighting" : save?.city === "emberloft" ? "Emberloft · Fire + flying" : "Card Club Town · starting island";
   const screenBar: { title: string; sub?: string; back: () => void } | null = (() => {
     switch (screen) {
       case "collection": return { title: "Collection", back: () => setScreen("hub") };
@@ -720,6 +825,9 @@ export function App() {
       case "mindMuscle": return { title: "Mind & Muscle Card Shop", sub: "Stillfist Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); } };
       case "scrollHall": return { title: "Scroll Hall", sub: "Stillfist Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.scrollHall); setScreen("hub"); } };
       case "stillfistClub": return { title: "Stillfist Club", sub: "Open Palm Medal · two masters", back: () => { setSpawnOverride(DOOR_FRONT.stillfistClub); setScreen("hub"); } };
+      case "emberloftClub": return { title: "Updraft Club", sub: "Emberloft · Updraft Medal", back: () => { setSpawnOverride(DOOR_FRONT.emberloftClub); setScreen("hub"); } };
+      case "kilnShop": return { title: "Kiln & Feather Card Shop", sub: "Emberloft", back: () => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); } };
+      case "roostHall": return { title: "Roost Hall", sub: "Emberloft", back: () => { setSpawnOverride(DOOR_FRONT.roostHall); setScreen("hub"); } };
       case "help": return { title: "Help", back: () => setScreen(save ? "hub" : "title") };
       case "club": return { title: "Verdant Club", back: () => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); } };
       case "harborClub": return { title: "Tidal Club", sub: "Tidehaven harbor district", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
@@ -836,15 +944,30 @@ export function App() {
         {screen === "hub" && save && (
           <Overworld
             key={save.city}
-            city={save.city === "harbor" ? "harbor" : save.city === "stillfist" ? "stillfist" : "town"}
+            city={save.city === "harbor" ? "harbor" : save.city === "stillfist" ? "stillfist" : save.city === "emberloft" ? "emberloft" : "town"}
             harborMedal={save.harborMedal}
             stillfistMedal={save.stillfistMedal}
             stillfistWins={save.stillfistWins}
+            emberMedal={save.emberMedal}
+            emberWins={save.emberWins}
+            glassFeathersOwned={["larrys-staraptor", "larrys-braviary", "talonflame"].filter((id) => (save.collection[id] ?? 0) > 0).length}
             questFlags={save.flags}
             psychicOwned={CARDS.filter((c) => c.type === "Psychic" && (save.collection[c.id] ?? 0) > 0).length}
             onTravel={(city) => travel.mutate(city)}
             onFerryDeparture={() => ferryDeparture.mutate()}
             onReturnFerry={() => returnFerry.mutate()}
+            onEmberloftDeparture={() => emberloftDeparture.mutate()}
+            onReturnFromEmberloft={() => returnFromEmberloft.mutate()}
+            onLightBrazier={lightBrazier}
+            onRepairGlider={repairGlider}
+            onDeliverParcel={deliverParcel}
+            onDailyParcel={dailyParcel}
+            onClaimFennGift={claimFennGift}
+            onBuyEmberPellet={buyEmberPellet}
+            onAshRoost={() => {
+              if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
+              startDuel("emberRoost", "town");
+            }}
             onAcceptQuest={acceptQuest}
             onClaimQuest={claimQuest}
             onTouchStanceStone={touchStanceStone}
@@ -862,15 +985,18 @@ export function App() {
               packs: save.packsOpened,
               unopenedPacks: save.unopenedPacks,
               unopenedStillfistPacks: save.unopenedStillfistPacks,
+              unopenedEmberloftPacks: save.unopenedEmberloftPacks,
               coins: save.currency,
             }}
             spawn={spawnOverride ?? (save.city === "harbor"
               ? { x: save.harborPosX, y: save.harborPosY, facing: (["up", "down", "left", "right"].includes(save.harborFacing) ? save.harborFacing : "down") as Facing }
               : save.city === "stillfist"
                 ? { x: save.stillfistPosX, y: save.stillfistPosY, facing: (["up", "down", "left", "right"].includes(save.stillfistFacing) ? save.stillfistFacing : "up") as Facing }
-                : { x: save.posX, y: save.posY, facing: (["up", "down", "left", "right"].includes(save.facing) ? save.facing : "down") as Facing })}
+                : save.city === "emberloft"
+                  ? { x: save.emberPosX, y: save.emberPosY, facing: (["up", "down", "left", "right"].includes(save.emberFacing) ? save.emberFacing : "up") as Facing }
+                  : { x: save.posX, y: save.posY, facing: (["up", "down", "left", "right"].includes(save.facing) ? save.facing : "down") as Facing })}
             onEnter={(dest: BuildingDest) => {
-              setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : save.city === "stillfist" ? "stillfist" : "town", dest));
+              setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : save.city === "stillfist" ? "stillfist" : save.city === "emberloft" ? "emberloft" : "town", dest));
               if (dest === "house") { goHome("downstairs", "door"); return; }
               if (dest === "lab") {
                 setScreen(storyStage >= 6 ? "help" : storyStage === 5 ? "starter" : "lab");
@@ -887,6 +1013,7 @@ export function App() {
               if (lastPosRef.current) setSpawnOverride(lastPosRef.current);
               if (dest === "packs") setPacksReturn("hub");
               if (dest === "shop" && save.city === "stillfist") { setScreen("mindMuscle"); return; }
+              if (dest === "shop" && save.city === "emberloft") { setScreen("kilnShop"); return; }
               setScreen(dest as Screen);
             }}
             onDuelMilo={() => {
@@ -929,6 +1056,23 @@ export function App() {
         {screen === "scrollHall" && save && (
           <CenterScreen save={save} scrollHall go={(dest) => { if (dest === "deck") setDeckReturn("hub"); if (dest === "packs") setPacksReturn("scrollHall"); setScreen(dest); }}
             onBack={() => { setSpawnOverride(DOOR_FRONT.scrollHall); setScreen("hub"); }} />
+        )}
+        {screen === "emberloftClub" && save && (
+          <EmberloftClubScreen save={save} onDuel={(o) => startDuel(o, "emberloftClub")}
+            onPacks={() => { setPacksReturn("emberloftClub"); setScreen("packs"); }}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.emberloftClub); setScreen("hub"); }} />
+        )}
+        {screen === "kilnShop" && save && (
+          <ShopScreen save={save} emberloft
+            onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }}
+            onCollection={() => setScreen("collection")}
+            onPacks={() => { setPacksReturn("kilnShop"); setScreen("packs"); }}
+            onBuyPack={() => buyPack.mutate("emberloft")} buyBusy={buyPack.isPending}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }} />
+        )}
+        {screen === "roostHall" && save && (
+          <CenterScreen save={save} roostHall go={(dest) => { if (dest === "deck") setDeckReturn("hub"); if (dest === "packs") setPacksReturn("roostHall"); setScreen(dest); }}
+            onBack={() => { setSpawnOverride(DOOR_FRONT.roostHall); setScreen("hub"); }} />
         )}
         {screen === "quests" && save && (
           <QuestLogScreen save={save} onAccept={acceptQuest} onClaim={claimQuest}
@@ -989,17 +1133,17 @@ export function App() {
                 });
               }
             }}
-            unopenedPacks={(save?.unopenedPacks ?? 0) + (save?.unopenedStillfistPacks ?? 0)}
+            unopenedPacks={(save?.unopenedPacks ?? 0) + (save?.unopenedStillfistPacks ?? 0) + (save?.unopenedEmberloftPacks ?? 0)}
             tutorial={battleKind === "tutorial"}
             onOpenPacks={() => {
               setBattle(null);
-              setPacksReturn(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" ? battleOrigin : "hub");
+              setPacksReturn(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : "hub");
               setScreen("packs");
             }}
             onTutorialFinish={finishTutorial}
             onTutorialRetry={startTutorial}
-            onExit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
-            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onExit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
+            onForfeit={() => { setBattle(null); setScreen(battleOrigin === "club" || battleOrigin === "harborClub" || battleOrigin === "stillfistClub" || battleOrigin === "emberloftClub" ? battleOrigin : battleOrigin === "lab" ? "lab" : "hub"); }}
           />
         )}
         {screen === "booster" && pendingPack && (
@@ -1847,11 +1991,15 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
               ▶ Continue{save.playerName ? ` as ${save.playerName}` : ""}
               {(save.flags.story ?? 6) < 6
                 ? ` — ${objectiveFor(save.flags.story ?? 1).replace("Objective: ", "")}`
-                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}{save.harborMedal && <><PixelIcon kind="medal" size={22} /> Tidal Medal</>}{save.medal && save.harborMedal
-                    ? " — both island medals! Captain June's ferry sails to Stillfist Sanctuary"
-                    : save.medal
-                      ? " — walk to the Tidehaven harbor district for the Tidal Medal"
-                      : " — earn the Verdant Medal, then walk to Tidehaven for the Tidal Medal"}</>}
+                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}{save.harborMedal && <><PixelIcon kind="medal" size={22} /> Tidal Medal</>}{save.stillfistMedal && <><PixelIcon kind="medal" size={22} /> Open Palm Medal</>}{save.emberMedal && <><PixelIcon kind="medal" size={22} /> Updraft Medal</>}{save.emberMedal
+                    ? " — the column is warm and Emberloft is yours"
+                    : save.stillfistMedal
+                      ? " — Captain June's lift at the Stillfist dock rises to Emberloft"
+                      : save.medal && save.harborMedal
+                        ? " — both island medals! Captain June's ferry sails to Stillfist Sanctuary"
+                        : save.medal
+                          ? " — walk to the Tidehaven harbor district for the Tidal Medal"
+                          : " — earn the Verdant Medal, then walk to Tidehaven for the Tidal Medal"}</>}
             </span>
           </button>
         )}
@@ -2072,7 +2220,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
             <div className="gbc-title text-base">{save.playerName || "Trainer"}</div>
             <div className="text-sm font-bold">
               {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Professor first!" : "Custom deck")}
-              {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}
+              {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}{save.emberMedal ? " · Updraft Medal holder" : ""}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1 text-[13px] font-black">
               <span>{save.totalWins} duel wins</span>
@@ -2084,9 +2232,9 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>vs Marina: {save.harbor1Wins} wins</span>
               <span>vs Reef: {save.harbor2Wins} wins</span>
               <span>vs Coralie: {save.harborMasterWins} wins</span>
-              <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : "Currently in Card Club Town (starting island)"}</span>
+              <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : save.city === "emberloft" ? "Currently in Emberloft" : "Currently in Card Club Town (starting island)"}</span>
               <span>{save.currency} Club Coins</span>
-              <span>{save.unopenedPacks + save.unopenedStillfistPacks} unopened packs ({save.unopenedStillfistPacks} Stillfist)</span>
+              <span>{save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft)</span>
             </div>
           </div>
         </div>
@@ -2119,21 +2267,24 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
   );
 }
 
-function ShopScreen({ save, stillfist = false, onDuelMilo, onCollection, onPacks, onBuyPack, buyBusy, onBack }: {
-  save: Save; stillfist?: boolean; onDuelMilo: () => void; onCollection: () => void; onPacks: () => void;
+function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, onCollection, onPacks, onBuyPack, buyBusy, onBack }: {
+  save: Save; stillfist?: boolean; emberloft?: boolean; onDuelMilo: () => void; onCollection: () => void; onPacks: () => void;
   onBuyPack: () => void; buyBusy: boolean; onBack: () => void;
 }) {
-  const unopened = stillfist ? save.unopenedStillfistPacks : save.unopenedPacks;
+  const unopened = emberloft ? save.unopenedEmberloftPacks : stillfist ? save.unopenedStillfistPacks : save.unopenedPacks;
+  const packName = emberloft ? "Emberloft Pack" : stillfist ? "Stillfist Pack" : "Booster pack";
   const miloRewardAt = rewardReadyAt(save, "milo");
   const miloRewardReady = Date.now() >= miloRewardAt;
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="pack" size={26} /> {stillfist ? "Mind & Muscle Card Shop" : "Card Shop"}
+          <PixelIcon kind="pack" size={26} /> {emberloft ? "Kiln & Feather Card Shop" : stillfist ? "Mind & Muscle Card Shop" : "Card Shop"}
         </h1>
         <div className="mt-3">
-          {stillfist ? (
+          {emberloft ? (
+            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Trainer"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Colorless-flying printings only in the Pokémon slots, plus the Emberloft Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+          ) : stillfist ? (
             <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Trainer"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Psychic and Fighting printings only in the Pokémon slots, plus the sanctuary Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : (
             <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Trainer"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
@@ -2143,25 +2294,29 @@ function ShopScreen({ save, stillfist = false, onDuelMilo, onCollection, onPacks
           <div>
             <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="coin" size={20} /> {save.currency} Club Coins</div>
             <p className="mt-1 text-sm font-bold">
-              {stillfist ? "Stillfist Pack" : "Booster pack"}: {PACK_PRICE} coins · Unopened: {unopened}
+              {packName}: {PACK_PRICE} coins · Unopened: {unopened}
               {save.currency < PACK_PRICE ? ` · ${PACK_PRICE - save.currency} more coins to buy one` : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < PACK_PRICE || buyBusy}
-              aria-label={`Buy a ${stillfist ? "Stillfist Pack" : "booster pack"} for ${PACK_PRICE} Club Coins`} onClick={onBuyPack}>
-              Buy {stillfist ? "Stillfist Pack" : "pack"} · {PACK_PRICE} coins
+              aria-label={`Buy a ${packName.toLowerCase()} for ${PACK_PRICE} Club Coins`} onClick={onBuyPack}>
+              Buy {emberloft || stillfist ? packName : "pack"} · {PACK_PRICE} coins
             </button>
             <button type="button" className="gbc-btn" onClick={onPacks}>
-              My Packs ({save.unopenedPacks + save.unopenedStillfistPacks} unopened)
+              My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
             </button>
           </div>
         </div>
         <div className="gbc-box mt-3 p-4">
-          <h2 className="gbc-title text-sm">{stillfist ? "Stillfist Pack odds (10 cards)" : "Booster pack odds (10 cards)"}</h2>
+          <h2 className="gbc-title text-sm">{packName} odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
-            {stillfist ? (<>
-              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Psychic or Fighting Energy, and a chase slot. Pokémon slots are Psychic/Fighting printings from Stillfist Sanctuary only — no repeats from the island towns. Trainer slots include Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden.</li>
+            {emberloft ? (<>
+              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Basic Fire Energy, and a chase slot. Pokémon slots are Fire and Colorless-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Trainer slots include Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft.</li>
+              <li>The chase slot is an Emberloft Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare (5 Emberloft golds: Mega Pyroar ex, Mega Camerupt ex, Mega Emboar ex, Ethan's Ho-Oh ex, Salazzle ex). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Emberloft duels pay in Emberloft Packs: Pippa 35 coins, Dario 40, Juno 45, Master Aurelia 90 — once per opponent per 24 hours, rematches still count as wins.</li>
+            </>) : stillfist ? (<>
+              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Psychic or Fighting Energy, and a chase slot. Pokémon slots are Psychic/Fighting printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Trainer slots include Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden.</li>
               <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Stillfist duels pay in Stillfist Packs: Wren 25 coins, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : (<>
@@ -2169,12 +2324,16 @@ function ShopScreen({ save, stillfist = false, onDuelMilo, onCollection, onPacks
               <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
             </>)}
-            <li>30 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
+            <li>35 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
             <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
           </ul>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {stillfist ? (
+          {emberloft ? (
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={onDuelMilo}>
+              Back to the terraces — the club crowns the climb
+            </button>
+          ) : stillfist ? (
             <button type="button" className="gbc-btn gbc-btn-primary" onClick={onDuelMilo}>
               Back to the sanctuary — the tower awaits
             </button>
@@ -2188,7 +2347,7 @@ function ShopScreen({ save, stillfist = false, onDuelMilo, onCollection, onPacks
           <button type="button" className="gbc-btn" onClick={onCollection}>Browse my collection</button>
         </div>
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {stillfist ? "Stillfist Sanctuary" : "town"}</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {emberloft ? "Emberloft" : stillfist ? "Stillfist Sanctuary" : "town"}</button>
     </div>
   );
 }
@@ -2239,6 +2398,8 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
             `Full-pool mix. The last slot can hide an Ultra Rare — or an extremely rare gold chase (${GOLD_ODDS_LONG})!`)}
           {card("stillfist", save.unopenedStillfistPacks, "Stillfist Pack",
             `Psychic/Fighting printings only, plus sanctuary Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
+          {card("emberloft", save.unopenedEmberloftPacks, "Emberloft Pack",
+            `Fire and Colorless-flying printings only, plus Emberloft Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
         </div>
         <div className="mx-auto mt-3 grid max-w-2xl gap-2">
           <button type="button" className="gbc-btn" onClick={onCollection}>
@@ -2250,8 +2411,9 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
           Ultra Rare 30 · Gold Chase 150), and win duels for a pack + coins — Milo 5, Fern 15,
           Skyler 40, Marina 20, Reef 25, Coralie 60, Wren 25, Pell 30, Bram 25, Aya 30,
-          Serene 70, Kaito 70, once per opponent per 24 hours. Stillfist duels pay Stillfist Packs.
-          Coins only buy booster packs.
+          Serene 70, Kaito 70, Pippa 35, Dario 40, Juno 45, Aurelia 90, once per opponent
+          per 24 hours. Stillfist duels pay Stillfist Packs; Emberloft duels pay Emberloft Packs.
+          Coins only buy booster packs (Old Tam's Ember Pellets aside, once you've earned them).
         </div>
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
@@ -2259,16 +2421,16 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
   );
 }
 
-function CenterScreen({ save, scrollHall = false, go, onBack }: {
-  save: Save; scrollHall?: boolean; go: (s: Screen) => void; onBack: () => void;
+function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack }: {
+  save: Save; scrollHall?: boolean; roostHall?: boolean; go: (s: Screen) => void; onBack: () => void;
 }) {
   const unique = Object.values(save.collection).filter((n) => n > 0).length;
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
-        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{scrollHall ? "Scroll Hall" : "Card Center"}</h1>
+        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{roostHall ? "Roost Hall" : scrollHall ? "Scroll Hall" : "Card Center"}</h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          {scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Trainer"} — the Scroll Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Trainer"} — three counters, one roof.`}
+          {roostHall ? `Feathers on the floor, thermals at the windows, ${save.playerName || "Trainer"} — the Roost Hall keeps your binder, deck, art, and quest log.` : scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Trainer"} — the Scroll Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Trainer"} — three counters, one roof.`}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="gbc-box p-3 text-center">
@@ -2286,13 +2448,13 @@ function CenterScreen({ save, scrollHall = false, go, onBack }: {
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="pack" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">My Packs</div>
-            <p className="text-xs font-bold">{save.unopenedPacks + save.unopenedStillfistPacks} unopened ({save.unopenedStillfistPacks} Stillfist) · {save.currency} Club Coins</p>
+            <p className="text-xs font-bold">{save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft) · {save.currency} Club Coins</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("packs")}>Open packs</button>
           </div>
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="book" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">Quest Log</div>
-            <p className="text-xs font-bold">Sanctuary quests &amp; rewards</p>
+            <p className="text-xs font-bold">Sanctuary &amp; Emberloft quests</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("quests")}>Open quest log</button>
           </div>
           <div className="gbc-box p-3 text-center">
@@ -2330,7 +2492,7 @@ function CenterScreen({ save, scrollHall = false, go, onBack }: {
           </div>
         )}
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {scrollHall ? "Stillfist Sanctuary" : "town"}</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {roostHall ? "Emberloft" : scrollHall ? "Stillfist Sanctuary" : "town"}</button>
     </div>
   );
 }
@@ -2550,7 +2712,7 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
             </span>
           )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
-            My Packs ({save.unopenedPacks + save.unopenedStillfistPacks} unopened)
+            My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
           </button>
         </div>
         {section("Serene's Path — the Psychic mind", ["stillfistWren", "stillfistPell", "stillfistSerene"])}
@@ -2562,6 +2724,115 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
         ← Exit to Stillfist Sanctuary
+      </button>
+    </div>
+  );
+}
+
+function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
+  save: Save; onDuel: (o: DuelOpponentKey) => void; onPacks: () => void; onBack: () => void;
+}) {
+  const wins = (k: DuelOpponentKey) => save.emberWins[k] ?? 0;
+  const braziers = [1, 2, 3].filter((n) => save.flags[`brazier${n}`]).length;
+  const glider = !!save.flags.gliderRepaired;
+  const darioUnlocked = wins("emberPippa") > 0;
+  const junoUnlocked = darioUnlocked && wins("emberDario") > 0 && braziers >= 3 && glider;
+  const aureliaUnlocked = wins("emberJuno") > 0;
+  const [talking, setTalking] = useState<DuelOpponentKey>("emberPippa");
+  const rewardText = (key: DuelOpponentKey) =>
+    Date.now() >= rewardReadyAt(save, key) ? "right now" : formatWait(rewardReadyAt(save, key));
+  const lockedFor = (key: DuelOpponentKey) =>
+    key === "emberDario" ? !darioUnlocked
+    : key === "emberJuno" ? !junoUnlocked
+    : key === "emberAurelia" ? !aureliaUnlocked
+    : false;
+  const lockText = (key: DuelOpponentKey): string =>
+    key === "emberDario" ? "Beat Pippa Larkspur first — the post route comes before the kilns."
+    : key === "emberJuno" ? `The climb to Juno needs Pippa and Dario beaten, all 3 terrace braziers relit (${braziers}/3), and Wicket's glider repaired (${glider ? "done" : "not yet"}). Sister Bell has the quest.`
+    : "Beat Captain Juno Reyes first — the ace guards the Master's thermal.";
+  const talkText = (key: DuelOpponentKey): string => {
+    const name = save.playerName || "Trainer";
+    if (key === "emberAurelia") {
+      if (save.emberMedal) return `Updraft Medalist ${name}. My win reward (Emberloft Pack + ${REWARD_COINS.emberAurelia} coins) pays again ${rewardText(key)}. The column is warm, and something old stirs behind the top brazier…`;
+      if (!aureliaUnlocked) return "Juno first, challenger. The climb is the test — Pippa, Dario, the braziers, the glider, then my ace. Then me.";
+    }
+    if (key === "emberJuno" && !junoUnlocked && wins(key) === 0)
+      return `Not yet, ${name}. Pippa and Dario first, the three braziers relit, Wicket's glider mended — then we race. Sister Bell keeps the list.`;
+    if (key === "emberDario" && !darioUnlocked && wins(key) === 0)
+      return "Pippa first. The post-runner checks every climber before my kilns do.";
+    if (wins(key) > 0) return `Back for more, ${name}? My win reward (Emberloft Pack + ${REWARD_COINS[key]} coins) pays again ${rewardText(key)}. Rematches always count as wins.`;
+    return OPPONENTS[key].pre;
+  };
+  const keys: DuelOpponentKey[] = ["emberPippa", "emberDario", "emberJuno", "emberAurelia"];
+  return (
+    <div className="pt-2">
+      <div className="gbc-screen p-4">
+        <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
+          <PixelIcon kind="star" size={26} /> Updraft Club
+        </h1>
+        <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
+          One climb, four duels: Pippa the post-runner, Dario of the kilns, Captain Juno the
+          sky-racer, then Master Aurelia Vane and her Mega Charizard X ex for the Updraft Medal.
+          The column went cold — relight the 3 terrace braziers and get Wicket's glider repaired
+          before Juno will duel. Wins pay an Emberloft Pack + Club Coins, once per opponent per 24 hours.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
+            <PixelIcon kind="medal" size={15} /> Braziers {braziers}/3 · Glider {glider ? "repaired" : "broken"}
+          </span>
+          {save.emberMedal && (
+            <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
+              <PixelIcon kind="medal" size={15} /> Updraft Medal won
+            </span>
+          )}
+          <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
+            My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
+          </button>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {keys.map((key) => {
+            const opp = OPPONENTS[key];
+            const isMaster = key === "emberAurelia";
+            const locked = lockedFor(key);
+            const rewardAt = rewardReadyAt(save, key);
+            const rewardReady = Date.now() >= rewardAt;
+            return (
+              <div key={key} className="gbc-box p-3" style={{ opacity: locked ? 0.75 : 1 }}>
+                <div className="flex items-center gap-3">
+                  <NpcSprite kind={opp.npc} size={52} label={`${opp.name} sprite`} />
+                  <div>
+                    <div className="gbc-title text-sm">{opp.name}</div>
+                    <div className="flex items-center gap-1 text-xs font-black">{opp.title}{isMaster && save.emberMedal && <><PixelIcon kind="medal" size={15} /> Medal won</>}</div>
+                    <div className="text-xs font-bold">Your wins vs them: {wins(key)}</div>
+                    <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
+                      {rewardReady
+                        ? `Win reward ready: Emberloft Pack + ${REWARD_COINS[key]} coins`
+                        : `Next win reward ${formatWait(rewardAt)} (rematch any time)`}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="gbc-btn flex-1" aria-label={`Talk to ${opp.name}`} onClick={() => setTalking(key)}>Talk</button>
+                  <button type="button" className="gbc-btn gbc-btn-primary flex-1" disabled={locked}
+                    aria-label={`Duel ${opp.name}`} onClick={() => onDuel(key)}>
+                    {locked
+                      ? <span className="inline-flex items-center gap-1.5"><PixelIcon kind="lock" size={17} /> Locked</span>
+                      : <span className="inline-flex items-center gap-1.5"><PixelIcon kind="swords" size={17} /> Duel!</span>}
+                  </button>
+                </div>
+                {locked && <p className="mt-2 text-xs font-bold">{lockText(key)}</p>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-3">
+        <DialogueBox speaker={OPPONENTS[talking].name} npc={OPPONENTS[talking].npc}
+          text={talkText(talking)} />
+      </div>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
+        ← Exit to Emberloft
       </button>
     </div>
   );
@@ -2583,6 +2854,12 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
   const serene = (save.stillfistWins.stillfistSerene ?? 0) > 0;
   const kaito = (save.stillfistWins.stillfistKaito ?? 0) > 0;
   const psychicOwned = CARDS.filter((c) => c.type === "Psychic" && (save.collection[c.id] ?? 0) > 0).length;
+  const braziers = [1, 2, 3].filter((n) => save.flags[`brazier${n}`]).length;
+  const glider = !!save.flags.gliderRepaired;
+  const feathers = ["larrys-staraptor", "larrys-braviary", "talonflame"].filter((id) => (save.collection[id] ?? 0) > 0).length;
+  const parcels = ["Wicket", "Bell", "Fenn"].filter((r) => save.flags[`parcel${r}`]).length;
+  const parcelDeadline = save.flags.questPostHasteDeadline ?? 0;
+  const parcelMins = Math.max(0, Math.ceil((parcelDeadline - Date.now()) / 60000));
   const quests: {
     id: QuestId; title: string; giver: string; desc: string; progress: string;
     state: number; complete: boolean; reward: string;
@@ -2608,6 +2885,29 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
       state: save.flags.questNoa ?? 0, complete: psychicOwned >= 10,
       reward: "Meditation Bell ×2 + 50 Club Coins",
     },
+    {
+      id: "emberMain", title: "The Cold Column", giver: "Sister Bell, Emberloft club plaza",
+      desc: "Warm the column: beat Pippa and Dario at the Updraft Club, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia Vane for the Updraft Medal.",
+      progress: `Pippa ${(save.emberWins.emberPippa ?? 0) > 0 ? "beaten" : "unbeaten"} · Dario ${(save.emberWins.emberDario ?? 0) > 0 ? "beaten" : "unbeaten"} · Braziers ${braziers}/3 · Glider ${glider ? "repaired" : "broken"} · Juno ${(save.emberWins.emberJuno ?? 0) > 0 ? "beaten" : "unbeaten"}${save.emberMedal ? " · Updraft Medal won" : ""}`,
+      state: save.flags.questEmberMain ?? 0, complete: save.emberMedal && braziers >= 3 && glider,
+      reward: "60 Club Coins + 1 Emberloft Pack",
+    },
+    {
+      id: "glassFeathers", title: "Glass Feathers", giver: "Old Tam, Emberloft market terrace",
+      desc: "Own a Staraptor, a Braviary, and a Talonflame (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
+      progress: `${feathers} of 3 birds owned (Staraptor · Braviary · Talonflame)`,
+      state: save.flags.questGlassFeathers ?? 0, complete: feathers >= 3,
+      reward: "Ember Pellet ×2 + glass feather keepsake (Tam then sells Ember Pellets)",
+    },
+    {
+      id: "postHaste", title: "Post Haste", giver: "Postmaster Quill, Emberloft roost hall",
+      desc: "Deliver 3 parcels — to Wicket, Sister Bell, and Fenn — within 10 minutes of accepting, before the wind shifts. Late? The run simply restarts with a fresh window.",
+      progress: (save.flags.questPostHaste ?? 0) === 1
+        ? `${parcels} of 3 parcels delivered · ${parcelMins} min before the wind shifts`
+        : `${parcels} of 3 parcels delivered`,
+      state: save.flags.questPostHaste ?? 0, complete: parcels >= 3,
+      reward: "Stoke the Flames ×1 (then a daily one-parcel errand for 10 coins)",
+    },
   ];
   return (
     <div className="pt-2">
@@ -2616,7 +2916,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
           <PixelIcon kind="book" size={26} /> Quest Log
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          Sanctuary quests. Accept here or from the quest-giver in town; rewards grant exactly once.
+          Sanctuary and Emberloft quests. Accept here or from the quest-giver in town; rewards grant exactly once.
         </p>
         {message && (
           <p className="gbc-box mx-auto mt-3 max-w-2xl px-3 py-2 text-sm font-black" role="status">{message}</p>
@@ -2960,7 +3260,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   game: Game;
   setGame: (g: Game | null) => void;
   opponent: OpponentKey;
-  origin: "club" | "harborClub" | "stillfistClub" | "town" | "lab";
+  origin: "club" | "harborClub" | "stillfistClub" | "emberloftClub" | "town" | "lab";
   playerName: string;
   character: string;
   lastReward: { packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null;
@@ -3248,6 +3548,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     const needsTwoTargets = effects.some((e) => e.kind === "damageTwoOpponent");
     const needsSearch = effects.some((e) => e.kind === "searchAnyCard");
     const needsOwnBench = effects.some((e) => e.kind === "attachGrassHealBench" || e.kind === "moveEnergySelfToBench") && me.bench.length > 0;
+    const needsMoveBench = effects.some((e) => e.kind === "moveBenchDamageToActive") && me.bench.some((b) => b.damage > 0);
     const bonusEffect = effects.find((e) => e.kind === "returnEnergyForBonus");
     const summonEffect = effects.find((e) => e.kind === "searchPokemonToHand");
     const benchSearchEffect = effects.find((e) => e.kind === "searchBenchBasics");
@@ -3265,10 +3566,24 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           options: inPlayOptions(me.bench),
           onPick: ([k]) => finish({ ...ch, targetUid: ch.targetUid ?? k, secondaryUid: k }),
         });
+      } else if (needsMoveBench) {
+        ask({
+          title: `${attack.name}: move all damage counters from which of your Benched Pokémon to the opponent's Active?`,
+          options: inPlayOptions(me.bench.filter((b) => b.damage > 0), (b) => `${b.damage} damage to move`),
+          onPick: ([k]) => finish({ ...ch, targetUid: k }),
+        });
       } else finish(ch);
     };
     const stepSearch = (ch: Choice) => {
-      if (needsSearch) {
+      const searchEffect = effects.find((e) => e.kind === "searchAnyCard");
+      if (needsSearch && searchEffect && (searchEffect.n ?? 1) > 1) {
+        askPicks({
+          title: `${attack.name}: search your deck for up to ${searchEffect.n} cards (revealed)`,
+          max: searchEffect.n ?? 1,
+          options: (picks) => searchOptions(() => true, picks),
+          onDone: (picks) => stepOwnBench({ ...ch, cardIds: picks }),
+        });
+      } else if (needsSearch) {
         ask({
           title: `${attack.name}: search your deck (optional)`,
           options: [...searchOptions(() => true), { key: "__skip", label: "Don't search" }],
@@ -3332,9 +3647,12 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         });
       } else if (summonEffect) {
         askPicks({
-          title: `${attack.name}: choose Pokémon to put into your hand`,
+          title: summonEffect.resistance
+            ? `${attack.name}: choose Pokémon with ${summonEffect.resistance} Resistance to put into your hand`
+            : `${attack.name}: choose Pokémon to put into your hand`,
           max: summonEffect.n,
-          options: (picks) => searchOptions((d) => d.category === "Pokemon", picks),
+          options: (picks) => searchOptions(
+            (d) => d.category === "Pokemon" && (!summonEffect.resistance || d.resistance === summonEffect.resistance), picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
         });
       } else stepTargets(ch);
@@ -3482,6 +3800,39 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           options: inPlayOptions(oppInPlay, (x) => remainingHp(x) <= 60 ? "6 counters = KO!" : undefined),
           onPick: ([k]) => finish({ targetUid: k }),
         });
+        break;
+      case "flaringMagic": {
+        const fires = me.hand.filter((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Fire");
+        ask({
+          title: `${ab.name}: discard a Basic Fire Energy to draw until you have 7 cards`,
+          options: fires.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+          onPick: ([k]) => finish({ discardUids: [k as string] }),
+        });
+        break;
+      }
+      case "goldenFlame": {
+        const targets = me.bench.filter((b) => nameOf(b).startsWith("Ethan's"));
+        ask({
+          title: `${ab.name}: attach up to 2 Basic Fire Energy from your hand to which Benched Ethan's Pokémon?`,
+          options: inPlayOptions(targets),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      }
+      case "fanCall":
+        askPicks({
+          title: `${ab.name}: choose up to 3 Colorless Pokémon (100 HP or less) to put into your hand`,
+          max: 3,
+          options: (picks) => searchOptions(
+            (d) => d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100, picks),
+          onDone: (picks) => finish({ cardIds: picks }),
+        });
+        break;
+      case "skyHunt":
+      case "jewelSeeker":
+        // Sky Hunt flips a coin (no choice); Jewel Seeker triggers on
+        // evolving, handled in the evolve flow — never an activation.
+        finish({});
         break;
       default:
         finish({});
@@ -3853,14 +4204,20 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                     <>
                       <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
                         <PixelIcon kind="pack" size={20} />
-                        {isStillfistOpponent(opponent) ? "Stillfist Pack" : "Booster pack"} added to your Packs ({unopenedPacks} unopened) · +{lastReward.coinsGranted} Club Coins
+                        {packLabel(opponent) === "booster pack" ? "Booster pack" : packLabel(opponent)} added to your Packs ({unopenedPacks} unopened) · +{lastReward.coinsGranted} Club Coins
                       </span>
                       <button type="button" className="gbc-btn gbc-btn-primary text-base" onClick={onOpenPacks}>
                         <span className="inline-flex items-center gap-2"><PixelIcon kind="pack" size={20} /> Open packs</span>
                       </button>
                     </>
                   )}
-                  {game.winner === 0 && lastReward && !lastReward.packGranted && (
+                  {game.winner === 0 && lastReward && !lastReward.packGranted && opponent === "emberRoost" && (
+                    <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
+                      <PixelIcon kind="star" size={20} />
+                      The Ash Roost is quiet. Rematches are for honor — no pack, no coins.
+                    </span>
+                  )}
+                  {game.winner === 0 && lastReward && !lastReward.packGranted && opponent !== "emberRoost" && (
                     <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
                       <PixelIcon kind="coin" size={20} />
                       Win counted! The pack + coins reward pays again {formatWait(lastReward.nextRewardAt)} (once per opponent per 24 hours).
@@ -3880,7 +4237,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                       </button>
                     </>
                   )}
-                  <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" || origin === "harborClub" || origin === "stillfistClub" ? "Back to club" : "Back to town"}</button>
+                  <button type="button" className="gbc-btn" onClick={onExit}>{origin === "club" || origin === "harborClub" || origin === "stillfistClub" || origin === "emberloftClub" ? "Back to club" : "Back to town"}</button>
                 </>
               )}
             </div>
@@ -3961,8 +4318,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               options: inPlayOptions(ownInPlay.filter((ip) => canEvolveNow(game, 0, ip, sheetHand.cardId))),
               onPick: ([k]) => {
                 if (!k) { setChoice(null); return; }
+                // Jewel Seeker triggers on evolving into Noctowl:
+                // search up to 2 Trainer cards, revealed.
+                if (cardDef(sheetHand.cardId).ability?.effect.kind === "jewelSeeker") {
+                  askPicks({
+                    title: "Jewel Seeker: search your deck for up to 2 Trainer cards (revealed)",
+                    max: 2,
+                    options: (picks) => searchOptions((d) => d.category === "Trainer", picks),
+                    onDone: (picks) => { setChoice(null); setGame(evolve(game, 0, sheetHand.uid, k, { cardIds: picks })); },
+                  });
                 // Heave-Ho Catcher triggers on evolving into Hariyama.
-                if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoCatcher" && opp.bench.length > 0) {
+                } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoCatcher" && opp.bench.length > 0) {
                   ask({
                     title: "Heave-Ho Catcher — drag which opponent's Benched Pokémon into the Active Spot? (optional)",
                     options: [...inPlayOptions(opp.bench), { key: "__skip", label: "Don't use Heave-Ho Catcher" }],
@@ -4524,16 +4890,17 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (Mega Froslass ex) pays 20 coins, Reef (Mega Sharpedo ex) 25, and Master Coralie (Mega Feraligatr ex) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
       "Leaving the island: Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary — but only once you hold BOTH island medals, Verdant and Tidal. The return ferry is free, and your position in each town is remembered separately.",
       "Stillfist Sanctuary (City 2) is a Psychic + Fighting Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Psychic) and Kaito (Fighting) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Psychic printings) — track them in the Quest Log (quick menu or Scroll Hall).",
+      "Emberloft (City 3) is a Fire + Colorless-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her Mega Charizard X ex (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Staraptor, Braviary, and Talonflame), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Feather Charm for you, and medal holders may find something roosting behind the top brazier…",
       "Townsfolk: Milo by the Card Shop duels for a pack + coins (reward once per 24 hours, rematch any time), Granny Bea by the pond has a one-time welcome pack, and everyone else has tips worth hearing.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 208 printings, including the Tidehaven Water lines, the Kanto starter trio, and 46 Stillfist Psychic/Fighting printings.",
-      "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins).",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
+      "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
       "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
-      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden.",
+      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
       "Flowing Fists preview: Blastoise (the Water starter) and Mega Lucario Z ex (Metal, expected Feb 2027) arrive ahead of the set; Lucario Z is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
     ]],
@@ -4569,7 +4936,7 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
       "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Dive puts all 6 counters on 1 Benched Pokémon, Ruler's Roar always takes the Energy it finds, and Prize/mulligan draws are automatic.",
       "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them.",
       "Choosing a Pokémon (Boss's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Energy, Special Conditions, and Tool. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
-      "Card art: every Pokémon ships with generated default artwork, and the 30 gold chase printings (every Mega ex plus the other ex chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
+      "Card art: every Pokémon ships with generated default artwork, and the 35 gold chase printings (every Mega ex plus the other ex chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
     ]],
     ["About this fan project", [
       "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The Pokémon Company. Pokémon and Pokémon character names are trademarks of Nintendo.",

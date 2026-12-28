@@ -55,8 +55,8 @@ export type Effect =
   | { kind: "shieldNextTurn"; n: number }
   | { kind: "preventNextTurn" } // coin flip: prevent damage/effects next turn
   | { kind: "searchEnergyToHand"; n: number }
-  | { kind: "searchAnyCard" }
-  | { kind: "searchPokemonToHand"; n: number } // Summoning Jutsu: up to n Pokémon to hand
+  | { kind: "searchAnyCard"; n?: number } // up to n cards (default 1) to hand
+  | { kind: "searchPokemonToHand"; n: number; resistance?: EnergyType } // Summoning Jutsu: up to n Pokémon to hand; Fletchling Chirp filters by Resistance
   | { kind: "returnEnergyForBonus"; energy: EnergyType; bonus: number } // Ninja Spinner: may return 1 Energy for +bonus
   | { kind: "returnSelfToHand" } // Tuck Tail: this Pokémon + attached cards to hand
   | { kind: "searchBenchBasics"; n: number; name?: string }
@@ -98,7 +98,19 @@ export type Effect =
   | { kind: "bonusVsStage2"; n: number } // Regirock ex Giant Rock
   | { kind: "stadiumBonusDiscard"; bonus: number } // Mega Hawlucha ex Somersault Dive
   | { kind: "nullifyingZero"; n: number } // Mega Zygarde ex: flip per opposing Pokémon, heads = n damage
-  | { kind: "excitedPunch" }; // Hitmonchan: +60 next turn if it uses this attack again
+  | { kind: "excitedPunch" } // Hitmonchan: +60 next turn if it uses this attack again
+  // Emberloft (City 3) additions
+  | { kind: "discardHandEnergyGate"; energy: EnergyType; n: number } // Ceruledge Infernal Slash: discard exactly n Basic Energy of type from hand, else nothing
+  | { kind: "moveBenchDamageToActive" } // Ninetales Nine-Tailed Transfer: move all counters from 1 Benched own to opponent's Active
+  | { kind: "scaleAllEnergyInPlay"; per: number } // Delphox Energized Storm: per × Energy attached to ALL Pokémon
+  | { kind: "attackDebuffNextTurn"; n: number } // Mega Pyroar ex Ferocious Bellow: Defending's attacks do n less next turn
+  | { kind: "minusPerSelfCounter"; per: number } // Mega Pyroar ex Fiery Big Bang: −per per damage counter on itself
+  | { kind: "bonusIfStatus"; status: Status; n: number } // Mega Camerupt ex Roasting Heat
+  | { kind: "bonusIfSelfStatus"; statuses: Status[]; n: number } // Larry's Staraptor Facade
+  | { kind: "healAllOwn"; n: number } // Ethan's Ho-Oh ex Shining Feathers
+  | { kind: "discardOpponentTools" } // Spearow Pluck: before damage, discard all Tools from opponent's Active
+  | { kind: "requiresStadium" } // Fan Rotom Assault Landing: nothing without a Stadium
+  | { kind: "prizeCountGate"; counts: number[] }; // Hop's Cramorant: nothing unless opponent has exactly one of these Prize counts left
 
 export interface Attack {
   name: string;
@@ -162,7 +174,13 @@ export type AbilityEffect =
   | { kind: "powerfulASalt"; n: number } // Garganacl: your Fighting attacks +n vs Active
   | { kind: "counterattack"; counters: number } // Hitmonchan: 3 counters on attacker when damaged by attack
   | { kind: "sandyFlapping" } // Flygon: on evolve (or KO'd while Active), mill opponent top 2
-  | { kind: "tenaciousBody" }; // Mega Hawlucha ex: coin flip to survive KO at 10 HP
+  | { kind: "tenaciousBody" } // Mega Hawlucha ex: coin flip to survive KO at 10 HP
+  // Emberloft (City 3) additions
+  | { kind: "flaringMagic"; n: number } // Delphox: discard Basic Fire from hand, draw until n
+  | { kind: "goldenFlame" } // Ethan's Ho-Oh ex: attach up to 2 Basic Fire from hand to 1 Benched Ethan's Pokémon
+  | { kind: "skyHunt" } // Talonflame: flip a coin, heads discard a random card from opponent's hand
+  | { kind: "fanCall" } // Fan Rotom: first turn only, search up to 3 Colorless ≤100 HP to hand (once per name)
+  | { kind: "jewelSeeker" }; // Noctowl: on evolve, search up to 2 Trainer cards (printed Tera condition dropped in-game)
 
 export interface Ability {
   name: string;
@@ -1149,6 +1167,215 @@ export const CARDS: CardDef[] = [
     ],
   }),
 
+  // ---------- Emberloft (City 3): Fire ----------
+  // New printings only — none repeat earlier towns. Research + sources:
+  // ~/workspace/mega-card-clubs-supabase/city3-cards-research.md
+  P("moltres", "Moltres", "Basic", "Fire", 120, {
+    weakness: "Water", retreat: 1, rarity: "Rare", setLabel: "Phantasmal Flames 14",
+    attacks: [{ name: "Fighting Wings", cost: ["Fire"], damage: 20, damageLabel: "20+", text: "If your opponent's Active Pokémon is a Pokémon ex, this attack does 90 more damage.", effects: [{ kind: "bonusVsEx", n: 90 }] }],
+  }),
+  P("reshiram", "Reshiram", "Basic", "Fire", 130, {
+    weakness: "Water", retreat: 2, rarity: "Rare", setLabel: "Phantasmal Flames 17",
+    attacks: [
+      { name: "Combustion", cost: ["Fire"], damage: 30, text: "" },
+      { name: "Burning Flare", cost: ["Fire", "Fire", "Fire", "Fire"], damage: 240, text: "This Pokémon also does 60 damage to itself.", effects: [{ kind: "recoil", n: 60 }] },
+    ],
+  }),
+  P("charcadet", "Charcadet", "Basic", "Fire", 70, {
+    weakness: "Water", retreat: 2, setLabel: "Phantasmal Flames 19",
+    attacks: [
+      { name: "Gather Strength", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 Basic Energy cards, reveal them, and put them into your hand. Then, shuffle your deck.", effects: [{ kind: "searchEnergyToHand", n: 2 }] },
+      { name: "Chop", cost: ["Fire"], damage: 10, text: "" },
+    ],
+  }),
+  P("ceruledge", "Ceruledge", "Stage 1", "Fire", 140, {
+    evolvesFrom: "Charcadet", weakness: "Water", retreat: 2, rarity: "Uncommon", setLabel: "Phantasmal Flames 20",
+    attacks: [{ name: "Infernal Slash", cost: ["Fire"], damage: 220, text: "Discard 4 Basic Fire Energy cards from your hand. If you can't discard 4 cards in this way, this attack does nothing.", effects: [{ kind: "discardHandEnergyGate", energy: "Fire", n: 4 }] }],
+  }),
+  P("vulpix", "Vulpix", "Basic", "Fire", 70, {
+    weakness: "Water", retreat: 1, setLabel: "Chaos Rising 8",
+    attacks: [{ name: "Singe", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Your opponent's Active Pokémon is now Burned.", effects: [{ kind: "status", status: "Burned" }] }],
+  }),
+  P("ninetales", "Ninetales", "Stage 1", "Fire", 120, {
+    evolvesFrom: "Vulpix", weakness: "Water", retreat: 1, rarity: "Uncommon", setLabel: "Chaos Rising 9",
+    attacks: [
+      { name: "Nine-Tailed Transfer", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Move all damage counters from 1 of your Benched Pokémon to your opponent's Active Pokémon.", effects: [{ kind: "moveBenchDamageToActive" }] },
+      { name: "Will-O-Wisp", cost: ["Fire", "Fire"], damage: 70, text: "" },
+    ],
+  }),
+  P("fennekin", "Fennekin", "Basic", "Fire", 70, {
+    weakness: "Water", retreat: 1, setLabel: "Chaos Rising 11",
+    attacks: [
+      { name: "Call for Family", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck.", effects: [{ kind: "searchBenchBasics", n: 2 }] },
+      { name: "Steady Firebreathing", cost: ["Fire"], damage: 10, text: "" },
+    ],
+  }),
+  P("braixen", "Braixen", "Stage 1", "Fire", 100, {
+    evolvesFrom: "Fennekin", weakness: "Water", retreat: 1, setLabel: "Chaos Rising 12",
+    attacks: [{ name: "Flamethrower", cost: ["Fire", "Fire"], damage: 80, text: "Discard an Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 1 }] }],
+  }),
+  P("delphox", "Delphox", "Stage 2", "Fire", 160, {
+    evolvesFrom: "Braixen", weakness: "Water", retreat: 2, rarity: "Rare", setLabel: "Chaos Rising 13",
+    ability: { name: "Flaring Magic", kind: "activated", text: "Once during your turn, you may discard a Basic Fire Energy card from your hand. If you do, draw cards until you have 7 cards in your hand.", effect: { kind: "flaringMagic", n: 7 } },
+    attacks: [{ name: "Energized Storm", cost: ["Fire", "Fire"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage for each Energy attached to all Pokémon.", effects: [{ kind: "scaleAllEnergyInPlay", per: 30 }] }],
+  }),
+  P("litleo", "Litleo", "Basic", "Fire", 70, {
+    weakness: "Water", retreat: 1, setLabel: "Chaos Rising 14",
+    attacks: [{ name: "Tackle", cost: ["Colorless"], damage: 10, text: "" }],
+  }),
+  P("mega-pyroar-ex", "Mega Pyroar ex", "Stage 1", "Fire", 340, {
+    evolvesFrom: "Litleo", weakness: "Water", retreat: 2, prize: 3, rarity: "Ultra Rare", setLabel: "Chaos Rising 15",
+    attacks: [
+      { name: "Ferocious Bellow", cost: ["Fire", "Colorless"], damage: 80, text: "During your opponent's next turn, attacks used by the Defending Pokémon do 50 less damage (before applying Weakness and Resistance).", effects: [{ kind: "attackDebuffNextTurn", n: 50 }] },
+      { name: "Fiery Big Bang", cost: ["Fire", "Fire", "Colorless"], damage: 290, damageLabel: "290−", text: "This attack does 10 less damage for each damage counter on this Pokémon.", effects: [{ kind: "minusPerSelfCounter", per: 10 }] },
+    ],
+  }),
+  P("numel", "Numel", "Basic", "Fire", 80, {
+    weakness: "Water", retreat: 2, setLabel: "Mega Evolution 21",
+    attacks: [
+      { name: "Call for Family", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck.", effects: [{ kind: "searchBenchBasics", n: 2 }] },
+      { name: "Flare", cost: ["Fire", "Colorless", "Colorless"], damage: 30, text: "" },
+    ],
+  }),
+  P("mega-camerupt-ex", "Mega Camerupt ex", "Stage 1", "Fire", 340, {
+    evolvesFrom: "Numel", weakness: "Water", retreat: 4, prize: 3, rarity: "Ultra Rare", setLabel: "Mega Evolution 22",
+    attacks: [
+      { name: "Roasting Heat", cost: ["Fire"], damage: 80, damageLabel: "80+", text: "If your opponent's Active Pokémon is Burned, this attack does 160 more damage.", effects: [{ kind: "bonusIfStatus", status: "Burned", n: 160 }] },
+      { name: "Volcanic Meteor", cost: ["Fire", "Colorless", "Colorless", "Colorless"], damage: 280, text: "Discard 2 Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 2 }] },
+    ],
+  }),
+  P("tepig", "Tepig", "Basic", "Fire", 80, {
+    weakness: "Water", retreat: 2, setLabel: "Ascended Heroes 29",
+    attacks: [{ name: "Steady Firebreathing", cost: ["Fire"], damage: 20, text: "" }],
+  }),
+  P("pignite", "Pignite", "Stage 1", "Fire", 110, {
+    evolvesFrom: "Tepig", weakness: "Water", retreat: 3, rarity: "Uncommon", setLabel: "Ascended Heroes 30",
+    attacks: [{ name: "Super Singe", cost: ["Fire", "Fire", "Colorless"], damage: 70, text: "Your opponent's Active Pokémon is now Burned.", effects: [{ kind: "status", status: "Burned" }] }],
+  }),
+  P("mega-emboar-ex", "Mega Emboar ex", "Stage 2", "Fire", 380, {
+    evolvesFrom: "Pignite", weakness: "Water", retreat: 4, prize: 3, rarity: "Ultra Rare", setLabel: "Ascended Heroes 31",
+    attacks: [{ name: "Crimson Blast", cost: ["Fire", "Fire", "Colorless"], damage: 320, text: "This Pokémon also does 60 damage to itself.", effects: [{ kind: "recoil", n: 60 }] }],
+  }),
+  P("entei", "Entei", "Basic", "Fire", 140, {
+    weakness: "Water", retreat: 3, rarity: "Rare", setLabel: "Ascended Heroes 25",
+    attacks: [{ name: "Flare Fall", cost: ["Fire", "Fire"], damage: 30, damageLabel: "30+", text: "If you have at least 4 Fire Energy in play, this attack does 90 more damage.", effects: [{ kind: "bonusIfEnergyInPlayAtLeast", energy: "Fire", count: 4, bonus: 90 }] }],
+  }),
+  P("ethans-slugma", "Ethan's Slugma", "Basic", "Fire", 80, {
+    weakness: "Water", retreat: 2, setLabel: "Ascended Heroes 23",
+    attacks: [{ name: "Steady Firebreathing", cost: ["Fire"], damage: 20, text: "" }],
+  }),
+  P("ethans-magcargo", "Ethan's Magcargo", "Stage 1", "Fire", 130, {
+    evolvesFrom: "Ethan's Slugma", weakness: "Water", retreat: 3, rarity: "Rare", setLabel: "Ascended Heroes 24",
+    ability: { name: "Melt Away", kind: "passive", text: "If this Pokémon has no Energy attached, it has no Retreat Cost.", effect: { kind: "agile" } },
+    attacks: [{ name: "Lava Burst", cost: ["Fire", "Fire", "Fire"], damage: 0, damageLabel: "70×", text: "Discard up to 5 Fire Energy from this Pokémon. This attack does 70 damage for each card you discarded in this way.", effects: [{ kind: "discardSelfEnergyChoiceForDamage", max: 5, per: 70 }] }],
+  }),
+  P("ethans-ho-oh-ex", "Ethan's Ho-Oh ex", "Basic", "Fire", 230, {
+    weakness: "Water", retreat: 2, prize: 2, rarity: "Ultra Rare", setLabel: "Ascended Heroes 26",
+    ability: { name: "Golden Flame", kind: "activated", text: "Once during your turn, you may attach up to 2 Basic Fire Energy cards from your hand to 1 of your Benched Ethan's Pokémon.", effect: { kind: "goldenFlame" } },
+    attacks: [{ name: "Shining Feathers", cost: ["Fire", "Fire", "Fire", "Fire"], damage: 160, text: "Heal 50 damage from each of your Pokémon.", effects: [{ kind: "healAllOwn", n: 50 }] }],
+  }),
+  P("salandit", "Salandit", "Basic", "Fire", 70, {
+    weakness: "Water", retreat: 1, setLabel: "Perfect Order 15",
+    attacks: [{ name: "Ember", cost: ["Fire"], damage: 30, text: "Discard an Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 1 }] }],
+  }),
+  P("salazzle-ex", "Salazzle ex", "Stage 1", "Fire", 260, {
+    evolvesFrom: "Salandit", weakness: "Water", retreat: 1, prize: 2, rarity: "Ultra Rare", setLabel: "Perfect Order 16",
+    attacks: [
+      { name: "Nasty Plot", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck.", effects: [{ kind: "searchAnyCard", n: 2 }] },
+      { name: "Dire Nails", cost: ["Fire", "Fire"], damage: 100, text: "Your opponent's Active Pokémon is now Burned and Poisoned. Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "status", status: "Burned" }, { kind: "status", status: "Poisoned" }, { kind: "switchSelf" }] },
+    ],
+  }),
+  P("fletchinder", "Fletchinder", "Stage 1", "Fire", 90, {
+    evolvesFrom: "Fletchling", weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Perfect Order 13",
+    attacks: [{ name: "Flare", cost: ["Fire", "Fire"], damage: 60, text: "" }],
+  }),
+  P("talonflame", "Talonflame", "Stage 2", "Fire", 150, {
+    evolvesFrom: "Fletchinder", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Rare", setLabel: "Perfect Order 14",
+    ability: { name: "Sky Hunt", kind: "activated", text: "Once during your turn, you may flip a coin. If heads, discard a random card from your opponent's hand.", effect: { kind: "skyHunt" } },
+    attacks: [{ name: "Fire Wing", cost: ["Fire", "Fire"], damage: 110, text: "" }],
+  }),
+
+  // ---------- Emberloft (City 3): Colorless flying ----------
+  P("fletchling", "Fletchling", "Basic", "Colorless", 60, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Perfect Order 66",
+    attacks: [
+      { name: "Chirp", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 Pokémon that have Fighting Resistance, reveal them, and put them into your hand. Then, shuffle your deck.", effects: [{ kind: "searchPokemonToHand", n: 2, resistance: "Fighting" }] },
+      { name: "Peck", cost: ["Colorless", "Colorless"], damage: 20, text: "" },
+    ],
+  }),
+  P("spearow", "Spearow", "Basic", "Colorless", 60, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Mega Evolution 102",
+    attacks: [{ name: "Pluck", cost: ["Colorless"], damage: 10, text: "Before doing damage, discard all Pokémon Tools from your opponent's Active Pokémon.", effects: [{ kind: "discardOpponentTools" }] }],
+  }),
+  P("fearow", "Fearow", "Stage 1", "Colorless", 100, {
+    evolvesFrom: "Spearow", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Mega Evolution 103",
+    attacks: [{ name: "Repeating Drill", cost: ["Colorless"], damage: 0, damageLabel: "30×", text: "Flip 5 coins. This attack does 30 damage for each heads.", effects: [{ kind: "coinBonus", flips: 5, perHeads: 30 }] }],
+  }),
+  P("delibird", "Delibird", "Basic", "Colorless", 90, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Mega Evolution 105",
+    attacks: [
+      { name: "Quick Gift", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a card and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchAnyCard" }] },
+      { name: "Gentle Slap", cost: ["Colorless", "Colorless"], damage: 30, text: "" },
+    ],
+  }),
+  P("larrys-starly", "Larry's Starly", "Basic", "Colorless", 60, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Ascended Heroes 168",
+    attacks: [
+      { name: "Minor Errand-Running", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for up to 2 Basic Energy cards, reveal them, and put them into your hand. Then, shuffle your deck.", effects: [{ kind: "searchEnergyToHand", n: 2 }] },
+      { name: "Glide", cost: ["Colorless"], damage: 10, text: "" },
+    ],
+  }),
+  P("larrys-staravia", "Larry's Staravia", "Stage 1", "Colorless", 90, {
+    evolvesFrom: "Larry's Starly", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 169",
+    attacks: [
+      { name: "Flap", cost: ["Colorless"], damage: 20, text: "" },
+      { name: "Razor Wing", cost: ["Colorless", "Colorless"], damage: 50, text: "" },
+    ],
+  }),
+  P("larrys-staraptor", "Larry's Staraptor", "Stage 2", "Colorless", 150, {
+    evolvesFrom: "Larry's Staravia", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Rare", setLabel: "Ascended Heroes 170",
+    attacks: [
+      { name: "Facade", cost: ["Colorless"], damage: 60, damageLabel: "60+", text: "If this Pokémon is Burned or Poisoned, this attack does 100 more damage.", effects: [{ kind: "bonusIfSelfStatus", statuses: ["Burned", "Poisoned"], n: 100 }] },
+      { name: "Feathery Strike", cost: ["Colorless", "Colorless", "Colorless"], damage: 150, text: "Discard 2 Energy from this Pokémon. This attack also does 50 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)", effects: [{ kind: "discardEnergySelf", n: 2 }, { kind: "benchDamage", n: 50 }] },
+    ],
+  }),
+  P("fan-rotom", "Fan Rotom", "Basic", "Colorless", 70, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Ascended Heroes 171",
+    ability: { name: "Fan Call", kind: "activated", oncePerName: true, text: "Once during your first turn, you may search your deck for up to 3 Colorless Pokémon with 100 HP or less, reveal them, and put them into your hand. Then, shuffle your deck. You can't use more than 1 Fan Call Ability each turn.", effect: { kind: "fanCall" } },
+    attacks: [{ name: "Assault Landing", cost: ["Colorless"], damage: 70, text: "If there is no Stadium in play, this attack does nothing.", effects: [{ kind: "requiresStadium" }] }],
+  }),
+  P("larrys-rufflet", "Larry's Rufflet", "Basic", "Colorless", 70, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Ascended Heroes 173",
+    attacks: [{ name: "Peck the Wound", cost: ["Colorless", "Colorless"], damage: 20, damageLabel: "20+", text: "If your opponent's Active Pokémon already has any damage counters on it, this attack does 80 more damage.", effects: [{ kind: "bonusIfDamaged", who: "defending", n: 80 }] }],
+  }),
+  P("larrys-braviary", "Larry's Braviary", "Stage 1", "Colorless", 130, {
+    evolvesFrom: "Larry's Rufflet", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 174",
+    attacks: [
+      { name: "Clutch", cost: ["Colorless", "Colorless"], damage: 50, text: "During your opponent's next turn, the Defending Pokémon can't retreat.", effects: [{ kind: "cantRetreatNextTurn" }] },
+      { name: "Brave Bird", cost: ["Colorless", "Colorless", "Colorless"], damage: 120, text: "This Pokémon also does 30 damage to itself.", effects: [{ kind: "recoil", n: 30 }] },
+    ],
+  }),
+  P("hops-cramorant", "Hop's Cramorant", "Basic", "Colorless", 110, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Uncommon", setLabel: "Ascended Heroes 177",
+    attacks: [{ name: "Fickle Spitting", cost: ["Colorless"], damage: 120, text: "If your opponent doesn't have exactly 3 or 4 Prize cards remaining, this attack does nothing.", effects: [{ kind: "prizeCountGate", counts: [3, 4] }] }],
+  }),
+  P("hoothoot", "Hoothoot", "Basic", "Colorless", 70, {
+    weakness: "Lightning", resistance: "Fighting", retreat: 1, setLabel: "Stellar Crown 114 · Classic",
+    attacks: [{ name: "Triple Stab", cost: ["Colorless"], damage: 0, damageLabel: "10×", text: "Flip 3 coins. This attack does 10 damage for each heads.", effects: [{ kind: "coinBonus", flips: 3, perHeads: 10 }] }],
+  }),
+  P("noctowl", "Noctowl", "Stage 1", "Colorless", 100, {
+    evolvesFrom: "Hoothoot", weakness: "Lightning", resistance: "Fighting", retreat: 1, rarity: "Rare", setLabel: "Stellar Crown 115 · Classic",
+    ability: { name: "Jewel Seeker", kind: "triggered", text: "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may search your deck for up to 2 Trainer cards, reveal them, and put them into your hand. Then, shuffle your deck.", effect: { kind: "jewelSeeker" } },
+    attacks: [{ name: "Speed Wing", cost: ["Colorless", "Colorless"], damage: 60, text: "" }],
+  }),
+  P("drampa", "Drampa", "Basic", "Colorless", 130, {
+    weakness: "Fighting", retreat: 2, rarity: "Uncommon", setLabel: "Ascended Heroes 176",
+    attacks: [
+      { name: "Gentle Slap", cost: ["Colorless", "Colorless"], damage: 50, text: "" },
+      { name: "Dragon Strike", cost: ["Colorless", "Colorless", "Colorless"], damage: 120, text: "During your next turn, this Pokémon can't use Dragon Strike.", effects: [{ kind: "cannotUseNextTurn" }] },
+    ],
+  }),
+
   // Gold chase variants (same name/stats, gold/rainbow chase styling):
   // every Mega Evolution ex plus the other ex chases, each with its own
   // etched-gold-on-prismatic-rainbow default art (default-art.ts).
@@ -1163,6 +1390,8 @@ export const CARDS: CardDef[] = [
     "mega-charizard-y-ex",
     "mismagius-ex", "mega-diancie-ex", "mega-clefable-ex",
     "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
+    "mega-pyroar-ex", "mega-camerupt-ex", "mega-emboar-ex",
+    "ethans-ho-oh-ex", "salazzle-ex",
   ] as const).map(
     (baseId): CardDef => ({
       id: `${baseId}-gold`, name: baseId, category: "Pokemon", sub: "Basic",
@@ -1227,6 +1456,14 @@ export const CARDS: CardDef[] = [
     "Search your deck for up to 2 Pokémon of different types, reveal them, and put them into your hand. Then, shuffle your deck.",
     { kind: "searchTwoTypes" }, { setLabel: "Stillfist Sanctuary" }),
 
+  // Emberloft Trainers (original designs for this game)
+  T("ember-pellet", "Ember Pellet", "Item", "Common",
+    "Heal 40 damage from 1 of your Pokémon, and it recovers from all Special Conditions.",
+    { kind: "healAndCure", n: 40 }, { setLabel: "Emberloft" }),
+  T("stoke-the-flames", "Stoke the Flames", "Supporter", "Uncommon",
+    "Put up to 2 Basic Energy cards from your discard pile into your hand.",
+    { kind: "energyFromDiscard", n: 2 }, { setLabel: "Emberloft" }),
+
   // Tools
   T("focus-sash", "Focus Sash", "Tool", "Uncommon",
     "If the Pokémon this card is attached to would be Knocked Out by damage from an attack, it is not Knocked Out and its remaining HP becomes 10. Then, discard this card.",
@@ -1241,6 +1478,9 @@ export const CARDS: CardDef[] = [
     "Attacks used by the Pokémon this card is attached to do 20 more damage to your opponent's Active Pokémon.", { kind: "healPokemon", n: 0 }, { toolEffect: { damageBonus: 20 } }),
   T("air-balloon", "Air Balloon", "Tool", "Uncommon",
     "The Retreat Cost of the Pokémon this card is attached to is 2 less.", { kind: "healPokemon", n: 0 }, { toolEffect: { retreatReduction: 2 }, setLabel: "Black Bolt 79" }),
+  T("feather-charm", "Feather Charm", "Tool", "Uncommon",
+    "The Pokémon this card is attached to gets +20 HP and its Retreat Cost is 1 less.",
+    { kind: "healPokemon", n: 0 }, { toolEffect: { hpBonus: 20, retreatReduction: 1 }, setLabel: "Emberloft" }),
 
   // Stadiums
   T("artazon", "Artazon", "Stadium", "Uncommon",
@@ -1256,6 +1496,9 @@ export const CARDS: CardDef[] = [
   T("zen-garden", "Zen Garden", "Stadium", "Uncommon",
     "The Retreat Cost of each Psychic Pokémon and each Fighting Pokémon in play is 1 less.",
     { kind: "healPokemon", n: 0 }, { stadiumEffect: { kind: "retreatReductionTypes", types: ["Psychic", "Fighting"], n: 1 }, setLabel: "Stillfist Sanctuary" }),
+  T("thermal-updraft", "Thermal Updraft", "Stadium", "Uncommon",
+    "The Retreat Cost of each Fire Pokémon and each Colorless Pokémon in play is 1 less.",
+    { kind: "healPokemon", n: 0 }, { stadiumEffect: { kind: "retreatReductionTypes", types: ["Fire", "Colorless"], n: 1 }, setLabel: "Emberloft" }),
 
   // Special Energy
   {
@@ -1652,12 +1895,15 @@ export const STILLFIST_NEW_IDS: string[] = [
   "bramblin", "brambleghast",
   "nacli", "naclstack", "garganacl", "rolycoly", "carkol", "coalossal", "hitmonlee",
   "hitmonchan", "hitmontop", "tyrogue", "meditite", "medicham", "gligar", "gliscor",
-  "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex", "mega-zygarde-ex",
+  "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex",
   "meditation-bell", "masters-lesson", "focus-sash", "zen-garden",
 ];
+// Mega Zygarde ex (+ gold) was pulled from the Stillfist Pack
+// (2026-12-28) — it stays in the overall pool / regular packs so
+// existing collections and saves keep working.
 export const STILLFIST_GOLD_IDS: string[] = [
   "mismagius-ex-gold", "mega-diancie-ex-gold", "mega-clefable-ex-gold",
-  "regirock-ex-gold", "mega-hawlucha-ex-gold", "mega-zygarde-ex-gold",
+  "regirock-ex-gold", "mega-hawlucha-ex-gold",
 ];
 export const STILLFIST_PACK_POOL: Record<string, string[]> = {
   Common: STILLFIST_NEW_IDS.filter((id) => cardDef(id).rarity === "Common"),
@@ -1680,6 +1926,99 @@ export function rollStillfistPack(rng: () => number = Math.random): string[] {
   if (roll < GOLD_CHASE_RATE) pack.push(pick(STILLFIST_PACK_POOL.Gold ?? []));
   else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(STILLFIST_PACK_POOL.Ultra ?? []));
   else pack.push(pick(STILLFIST_PACK_POOL.Rare ?? []));
+  return pack;
+}
+
+
+// ---------- Emberloft Updraft Club decks (City 3) ----------
+// Trainer decks share NO Pokémon species with Master Aurelia's deck.
+export const EMBER_PIPPA_DECK = deckOf([
+  ["larrys-starly", 4], ["larrys-staravia", 3], ["larrys-staraptor", 2],
+  ["spearow", 3], ["fearow", 2], ["fan-rotom", 3], ["delibird", 2],
+  ["thermal-updraft", 3], ["nest-ball", 3], ["ultra-ball", 2], ["poke-pad", 2],
+  ["switch", 2], ["potion", 3], ["feather-charm", 2], ["professors-research", 2],
+  ["lillie", 3], ["boss-orders", 1], ["arven", 1], ["energy-retrieval", 2],
+  ["night-stretcher", 1], ["ember-pellet", 2],
+  ["fire-energy", 12],
+]);
+export const EMBER_DARIO_DECK = deckOf([
+  ["tepig", 4], ["pignite", 3], ["mega-emboar-ex", 2],
+  ["salandit", 3], ["salazzle-ex", 2], ["moltres", 2],
+  ["numel", 3], ["mega-camerupt-ex", 1],
+  ["professors-research", 3], ["lillie", 2], ["boss-orders", 2], ["dawn", 2],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 2], ["switch", 2],
+  ["potion", 2], ["ember-pellet", 2], ["stoke-the-flames", 2],
+  ["thermal-updraft", 2], ["arven", 1],
+  ["fire-energy", 13],
+]);
+export const EMBER_JUNO_DECK = deckOf([
+  ["fletchling", 4], ["fletchinder", 3], ["talonflame", 2],
+  ["larrys-rufflet", 3], ["larrys-braviary", 2], ["hops-cramorant", 1],
+  ["hoothoot", 3], ["noctowl", 2],
+  ["professors-research", 3], ["lillie", 2], ["boss-orders", 2], ["dawn", 2],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 1], ["switch", 3],
+  ["feather-charm", 2], ["thermal-updraft", 2], ["potion", 2],
+  ["poke-pad", 2], ["arven", 1],
+  ["fire-energy", 13],
+]);
+export const EMBER_AURELIA_DECK = deckOf([
+  ["charmander", 4], ["charmeleon", 3], ["mega-charizard-x-ex", 2],
+  ["oricorio-ex", 2], ["volcanion", 2], ["magmar", 3], ["magmortar", 2],
+  ["professors-research", 3], ["lillie", 2], ["boss-orders", 2], ["dawn", 1],
+  ["ultra-ball", 3], ["nest-ball", 2], ["rare-candy", 2], ["switch", 2],
+  ["stoke-the-flames", 3], ["energy-retrieval", 2], ["night-stretcher", 1],
+  ["thermal-updraft", 2], ["feather-charm", 1], ["potion", 1],
+  ["fire-energy", 15],
+]);
+// Ash Roost secret: the wild legendary roost duel (post-medal).
+export const EMBER_ROOST_DECK = deckOf([
+  ["moltres", 3], ["reshiram", 2], ["entei", 2],
+  ["ethans-ho-oh-ex", 1], ["ethans-slugma", 2], ["ethans-magcargo", 1],
+  ["fletchling", 2], ["fletchinder", 1], ["talonflame", 1],
+  ["charcadet", 2], ["ceruledge", 1], ["vulpix", 2], ["ninetales", 1],
+  ["professors-research", 3], ["lillie", 2], ["boss-orders", 2], ["dawn", 1],
+  ["ultra-ball", 3], ["nest-ball", 2], ["switch", 2], ["potion", 2],
+  ["ember-pellet", 2], ["stoke-the-flames", 2], ["thermal-updraft", 2],
+  ["feather-charm", 1], ["energy-retrieval", 1],
+  ["fire-energy", 14],
+]);
+
+// Emberloft Pack: Pokémon/Trainer slots are the Fire + Colorless-
+// flying new printings only; the Energy slot is Basic Fire Energy.
+// Same slot mix and gold odds as the regular pack.
+export const EMBERLOFT_NEW_IDS: string[] = [
+  "moltres", "reshiram", "charcadet", "ceruledge", "vulpix", "ninetales",
+  "fennekin", "braixen", "delphox", "litleo", "mega-pyroar-ex", "numel",
+  "mega-camerupt-ex", "tepig", "pignite", "mega-emboar-ex", "entei",
+  "ethans-slugma", "ethans-magcargo", "ethans-ho-oh-ex", "salandit",
+  "salazzle-ex", "fletchinder", "talonflame",
+  "fletchling", "spearow", "fearow", "delibird", "larrys-starly",
+  "larrys-staravia", "larrys-staraptor", "fan-rotom", "larrys-rufflet",
+  "larrys-braviary", "hops-cramorant", "hoothoot", "noctowl", "drampa",
+  "thermal-updraft", "feather-charm", "stoke-the-flames", "ember-pellet",
+];
+export const EMBERLOFT_GOLD_IDS: string[] = [
+  "mega-pyroar-ex-gold", "mega-camerupt-ex-gold", "mega-emboar-ex-gold",
+  "ethans-ho-oh-ex-gold", "salazzle-ex-gold",
+];
+export const EMBERLOFT_PACK_POOL: Record<string, string[]> = {
+  Common: EMBERLOFT_NEW_IDS.filter((id) => cardDef(id).rarity === "Common"),
+  Uncommon: EMBERLOFT_NEW_IDS.filter((id) => cardDef(id).rarity === "Uncommon"),
+  Rare: EMBERLOFT_NEW_IDS.filter((id) => cardDef(id).rarity === "Rare"),
+  Ultra: EMBERLOFT_NEW_IDS.filter((id) => cardDef(id).rarity === "Ultra Rare"),
+  Gold: EMBERLOFT_GOLD_IDS,
+  Energy: ["fire-energy"],
+};
+export function rollEmberloftPack(rng: () => number = Math.random): string[] {
+  const pick = (pool: string[]) => pool[Math.floor(rng() * pool.length)] ?? "larrys-starly";
+  const pack: string[] = [];
+  for (let i = 0; i < 5; i++) pack.push(pick(EMBERLOFT_PACK_POOL.Common ?? []));
+  for (let i = 0; i < 3; i++) pack.push(pick(EMBERLOFT_PACK_POOL.Uncommon ?? []));
+  pack.push(pick(EMBERLOFT_PACK_POOL.Energy ?? []));
+  const roll = rng();
+  if (roll < GOLD_CHASE_RATE) pack.push(pick(EMBERLOFT_PACK_POOL.Gold ?? []));
+  else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(EMBERLOFT_PACK_POOL.Ultra ?? []));
+  else pack.push(pick(EMBERLOFT_PACK_POOL.Rare ?? []));
   return pack;
 }
 

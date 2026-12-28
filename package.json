@@ -21,7 +21,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-art-coverage.mjs && node scripts/test-harbor.mjs && node scripts/test-stillfist.mjs && node scripts/test-starters.mjs && node scripts/test-supabase-session.mjs"
+    "test": "node scripts/test-art-coverage.mjs && node scripts/test-harbor.mjs && node scripts/test-stillfist.mjs && node scripts/test-emberloft.mjs && node scripts/test-starters.mjs && node scripts/test-supabase-session.mjs"
   },
   "type": "module",
   "version": "1.0.0"

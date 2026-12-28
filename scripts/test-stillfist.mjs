@@ -36,15 +36,16 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // ---- Pool / decks ----
-check("208 printings unique", cards.CARDS.length === 208 && new Set(cards.CARDS.map((c) => c.id)).size === 208);
-check("30 gold printings", cards.PACK_POOL.Gold.length === 30 && economy.PACK_POOL.Gold.length === 30);
-check("46 Stillfist printings (36 Pokemon + 4 Trainers + 6 gold)",
-  cards.STILLFIST_NEW_IDS.length === 40 && cards.STILLFIST_GOLD_IDS.length === 6 &&
-  cards.STILLFIST_NEW_IDS.filter((id) => cards.cardDef(id).category === "Pokemon").length === 36);
+check("255 printings unique", cards.CARDS.length === 255 && new Set(cards.CARDS.map((c) => c.id)).size === 255);
+check("35 gold printings", cards.PACK_POOL.Gold.length === 35 && economy.PACK_POOL.Gold.length === 35);
+check("44 Stillfist printings (35 Pokemon + 4 Trainers + 5 gold; Mega Zygarde ex pulled to regular pool)",
+  cards.STILLFIST_NEW_IDS.length === 39 && cards.STILLFIST_GOLD_IDS.length === 5 &&
+  cards.STILLFIST_NEW_IDS.filter((id) => cards.cardDef(id).category === "Pokemon").length === 35 &&
+  !cards.STILLFIST_NEW_IDS.includes("mega-zygarde-ex") && !cards.STILLFIST_GOLD_IDS.includes("mega-zygarde-ex-gold"));
 {
   const psych = cards.STILLFIST_NEW_IDS.filter((id) => cards.cardDef(id).type === "Psychic").length;
   const fight = cards.STILLFIST_NEW_IDS.filter((id) => cards.cardDef(id).type === "Fighting").length;
-  check("Stillfist Pokemon 16 Psychic / 20 Fighting", psych === 16 && fight === 20, `${psych}/${fight}`);
+  check("Stillfist Pokemon 16 Psychic / 19 Fighting", psych === 16 && fight === 19, `${psych}/${fight}`);
 }
 const DECKS = {
   Wren: cards.STILLFIST_WREN_DECK, Pell: cards.STILLFIST_PELL_DECK,
@@ -100,7 +101,7 @@ for (const [name, deck] of Object.entries(DECKS)) {
   }
   check("economy Stillfist pools match client",
     JSON.stringify(economy.STILLFIST_PACK_POOL) === JSON.stringify(cards.STILLFIST_PACK_POOL));
-  check("economy rarities cover 208", Object.keys(economy.CARD_RARITY).length === 208);
+  check("economy rarities cover 255", Object.keys(economy.CARD_RARITY).length === 255);
 }
 
 // ---- Save flow: ferry, rewards, medal, quests, secret ----
