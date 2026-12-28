@@ -792,19 +792,19 @@ export function Interior(props: InteriorProps) {
           />
           {dialogue && (
             <div className="absolute inset-x-2 bottom-2">
-              <div className="gbc-box" style={{ padding: "10px 14px", position: "relative" }}
+              <div className="gbc-box" style={{ padding: "10px 14px", position: "relative", background: "linear-gradient(180deg,#fffdf2,#fdf6df)", color: "#1b2340" }}
                 role="dialog" aria-label={`${dialogue.speaker} dialogue`}>
                 <div style={{
                   position: "absolute", top: -13, left: 12,
                   background: "linear-gradient(180deg,#ffe873,#ffd60a)",
                   border: "3px solid #1b2340", borderRadius: "6px 12px 6px 6px",
                   padding: "1px 10px", fontWeight: 900, fontSize: 12, letterSpacing: 1,
-                  textTransform: "uppercase", boxShadow: "2px 2px 0 rgba(10,16,40,.4)",
+                  textTransform: "uppercase", boxShadow: "2px 2px 0 rgba(10,16,40,.4)", color: "#1b2340",
                 }}>{dialogue.speaker}</div>
                 <button type="button" aria-label="Advance dialogue" onClick={advanceDialogue}
                   style={{ display: "flex", gap: 12, alignItems: "flex-start", width: "100%", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", padding: "6px 0 0", color: "#1b2340" }}>
                   {dialogue.appearance && <TrainerSprite appearance={dialogue.appearance} size={44} label={`${dialogue.speaker} sprite`} />}
-                  <span style={{ fontSize: 15, lineHeight: 1.45, minHeight: 44 }}>
+                  <span style={{ fontSize: 15, lineHeight: 1.45, minHeight: 44, color: "#1b2340" }}>
                     <span ref={typeSpanRef} />
                     {typedDone &&
                       (lineIdx < dialogue.lines.length - 1 || !dialogue.choices) &&

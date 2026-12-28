@@ -283,19 +283,19 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
 
 export function DialogueBox({ speaker, text, npc }: { speaker: string; text: string; npc?: NpcKind }) {
   return (
-    <div className="gbc-box" style={{ padding: "10px 14px", position: "relative" }}>
+    <div className="gbc-box" style={{ padding: "10px 14px", position: "relative", background: "linear-gradient(180deg,#fffdf2,#fdf6df)", color: "#1b2340" }}>
       <div style={{
         position: "absolute", top: -13, left: 12,
         background: "linear-gradient(180deg,#ffe873,#ffd60a)",
         border: "3px solid #1b2340", borderRadius: "6px 12px 6px 6px",
         padding: "1px 10px", fontWeight: 900, fontSize: 12, letterSpacing: 1,
-        textTransform: "uppercase", boxShadow: "2px 2px 0 rgba(10,16,40,.4)",
+        textTransform: "uppercase", boxShadow: "2px 2px 0 rgba(10,16,40,.4)", color: "#1b2340",
       }}>
         {speaker}
       </div>
       <div className="flex items-start gap-3" style={{ paddingTop: 6 }}>
         {npc && <NpcSprite kind={npc} size={44} label={`${speaker} sprite`} />}
-        <div style={{ fontSize: 15, lineHeight: 1.45 }}>{text} <span className="gbc-blink">▼</span></div>
+        <div style={{ fontSize: 15, lineHeight: 1.45, color: "#1b2340" }}>{text} <span className="gbc-blink">▼</span></div>
       </div>
     </div>
   );

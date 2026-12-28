@@ -4711,6 +4711,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
   const [codeText, setCodeText] = useState("");
   const [codeMsg, setCodeMsg] = useState("");
   const [copied, setCopied] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   const { filtered, controls } = useCardFilters(save);
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -4854,12 +4855,15 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
           if (owned === 0 && inDeck === 0) return null;
           return (
             <div key={d.id} className="gbc-box flex items-center gap-3 p-2">
-              <div style={{ width: 74, flex: "0 0 auto" }}><CardFace cardId={d.id} compact /></div>
-              <div className="min-w-0 flex-1">
-                <div className="font-black leading-tight">{d.name}</div>
-                <div className="text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {d.rarity}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}</div>
-                <div className="text-xs font-bold">Owned ×{owned} · In deck {inDeck}</div>
-              </div>
+              <button type="button" aria-label={`View ${d.name} details`} onClick={() => setDetail(d.id)}
+                style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: "none", cursor: "pointer", padding: 0, color: "#1b2340" }}>
+                <span style={{ width: 74, flex: "0 0 auto", display: "block" }}><CardFace cardId={d.id} compact /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-black leading-tight">{d.name} <span aria-hidden="true" style={{ opacity: 0.6 }}>ⓘ</span></span>
+                  <span className="block text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {d.rarity}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}</span>
+                  <span className="block text-xs font-bold">Owned ×{owned} · In deck {inDeck} · tap for details</span>
+                </span>
+              </button>
               <div className="flex items-center gap-1">
                 <button type="button" className="gbc-btn" aria-label={`Remove ${d.name} from deck`}
                   style={{ padding: "6px 12px" }} disabled={inDeck === 0} onClick={() => remove(d.id)}>−</button>
@@ -4872,6 +4876,29 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
           );
         })}
       </div>
+      {detail && (() => {
+        const d = cardDef(detail);
+        const owned = save.collection[detail] ?? 0;
+        const inDeck = counts[detail] ?? 0;
+        return (
+          <Modal title={d.name} onClose={() => setDetail(null)}>
+            <div className="mx-auto max-w-[300px]">
+              <CardFace cardId={detail} owned={owned} inDeck={inDeck} />
+            </div>
+            <p className="mt-3 text-center text-sm font-black" role="status">
+              Owned ×{owned} · In deck {inDeck} · Deck {deck.length}/60
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" className="gbc-btn flex-1" aria-label={`Remove ${d.name} from deck`}
+                disabled={inDeck === 0} onClick={() => remove(detail)}>− Remove</button>
+              <button type="button" className="gbc-btn gbc-btn-primary flex-1" aria-label={`Add ${d.name} to deck`}
+                disabled={inDeck >= owned || deck.length >= 60 || (d.sub !== "Basic Energy" && (nameCounts[d.name] ?? 0) >= 4)}
+                onClick={() => add(detail)}>+ Add</button>
+              <button type="button" className="gbc-btn flex-1" onClick={() => setDetail(null)}>Done</button>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }

@@ -20,7 +20,7 @@
    shading with a top highlight, saturated sky/grass town colors, and
    chunky stepped frames. Text stays high-contrast on cream plates. */
 :root {
-  color-scheme: light;
+  color-scheme: light only;
   --bg: #3a6bd8;
   --surface: #fdf6df;
   --text: #1b2340;
@@ -83,11 +83,15 @@ body {
 
 /* Dialogue / menu plate: cream with double frame and corner step. */
 .gbc-box {
-  background: linear-gradient(180deg, #fffdf2, var(--cream));
+  /* Explicit cream + ink, immune to phone dark-mode forcing/inversion:
+     dialogue must never render black-on-dark (Rusty, iPhone). */
+  background: linear-gradient(180deg, #fffdf2, #fdf6df);
+  forced-color-adjust: none;
   border: 3px solid var(--ink);
   border-radius: 8px;
   box-shadow: inset 0 0 0 2px #fffdf2, inset 0 0 0 4px var(--ink), 3px 3px 0 rgba(10,16,40,.4);
-  color: var(--ink);
+  color: #1b2340;
+  -webkit-text-fill-color: #1b2340;
 }
 
 .gbc-btn {
@@ -267,4 +271,14 @@ button:focus-visible, [role="button"]:focus-visible {
   .gold-flash, .gold-burst, .gold-confetti { display: none; }
   .gold-chase-banner, .gold-card-emphasis { animation: none; }
   .gold-card-emphasis { transform: none; }
+}
+
+/* Form fields: explicit light background + ink text so iOS dark mode
+   never renders black text on a dark field (or vice versa). */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+textarea, select {
+  background-color: #ffffff;
+  color: #1b2340;
+  -webkit-text-fill-color: #1b2340;
+  forced-color-adjust: none;
 }
