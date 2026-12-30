@@ -36,8 +36,8 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // Pool sanity
-check("255 printings", cards.CARDS.length === 255, String(cards.CARDS.length));
-check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 255);
+check("372 printings", cards.CARDS.length === 372, String(cards.CARDS.length));
+check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 372);
 for (const [name, deck] of [["member1", cards.HARBOR_MEMBER1_DECK], ["member2", cards.HARBOR_MEMBER2_DECK], ["master", cards.HARBOR_MASTER_DECK]]) {
   const counts = {};
   for (const id of deck) counts[cards.cardDef(id).name] = (counts[cards.cardDef(id).name] ?? 0) + 1;

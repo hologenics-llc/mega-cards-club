@@ -36,7 +36,7 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // ---- Pool / decks / species ----
-check("255 printings unique", cards.CARDS.length === 255 && new Set(cards.CARDS.map((c) => c.id)).size === 255);
+check("372 printings unique", cards.CARDS.length === 372 && new Set(cards.CARDS.map((c) => c.id)).size === 372);
 check("42 Emberloft printings + 5 golds",
   cards.EMBERLOFT_NEW_IDS.length === 42 && cards.EMBERLOFT_GOLD_IDS.length === 5 &&
   new Set(cards.EMBERLOFT_NEW_IDS).size === 42);

@@ -17,7 +17,13 @@ export type EnergyType =
   | "Fighting" | "Darkness" | "Metal" | "Dragon" | "Colorless";
 
 export type Status = "Poisoned" | "Burned" | "Paralyzed" | "Asleep" | "Confused";
-export type Rarity = "Common" | "Uncommon" | "Rare" | "Ultra Rare" | "Mega Hyper Rare";
+export type Rarity =
+  | "Common" | "Uncommon" | "Rare" | "Ultra Rare" | "Mega Hyper Rare"
+  // Mega Celebrations printings. `megaTier` (below) is the source of
+  // truth for pack pools / exclusion; rarity is display + sell value.
+  | "Illustration Rare" | "Special Illustration Rare" | "Futuristic Rare"
+  | "Classic Collection" | "Pikachu Rare" | "RGB Rare";
+export type MegaTier = "IR" | "SIR" | "FUR" | "Classic" | "Pikachu" | "RGB";
 export type Category = "Pokemon" | "Trainer" | "Energy";
 
 export type Effect =
@@ -90,7 +96,7 @@ export type Effect =
   | { kind: "discardHandEnergyForBonus"; max: number; per: number } // Mega Clefable ex Shooting Moons
   | { kind: "bonusPerDefendingEnergy"; per: number } // Meowstic/Jynx Psychic
   | { kind: "countersAnyOpponent"; n: number } // Bramblin Sneaky Placement
-  | { kind: "damageEachOpponent"; n: number } // Hitmonlee Twister Kick
+  | { kind: "damageEachOpponent"; n: number; applyWeakResist?: boolean } // Hitmonlee Twister Kick (no W/R); Hail/Spinning Tail opt in
   | { kind: "shuffleHandDrawSelf"; n: number } // Hitmontop Spin and Draw
   | { kind: "flipUntilTails"; per: number } // Tyrogue Pow-Pow Punching
   | { kind: "exactHandGate"; n: number } // Medicham Seventh Kick: attack does nothing unless hand size is exactly n
@@ -110,7 +116,53 @@ export type Effect =
   | { kind: "healAllOwn"; n: number } // Ethan's Ho-Oh ex Shining Feathers
   | { kind: "discardOpponentTools" } // Spearow Pluck: before damage, discard all Tools from opponent's Active
   | { kind: "requiresStadium" } // Fan Rotom Assault Landing: nothing without a Stadium
-  | { kind: "prizeCountGate"; counts: number[] }; // Hop's Cramorant: nothing unless opponent has exactly one of these Prize counts left
+  | { kind: "prizeCountGate"; counts: number[] } // Hop's Cramorant: nothing unless opponent has exactly one of these Prize counts left
+  // Mega Celebrations additions
+  | { kind: "scalePerPrizesTaken"; per: number } // Fuecoco ex Cheerful Flame
+  | { kind: "scalePerPrizesRemaining"; per: number } // Buzzwole-GX Absorption-GX (your remaining Prizes)
+  | { kind: "damageAnyPerSelfCounter"; per: number } // Greninja ex Stealthy Slash: per counter on itself, to 1 opposing Pokémon
+  | { kind: "damageEachOpponentEx"; n: number } // Mewtwo ex Photon Bullets
+  | { kind: "searchSupporterToHand" } // Lapras Ferry Across (committed search)
+  | { kind: "discardTopPickOne"; mill: number } // Morpeko Select a Snack
+  | { kind: "shuffleSelfIntoDeck" } // Drifloon Float Up (choice.count 0 declines)
+  | { kind: "returnSelfBottomDeck" } // Uxie Psychic Restore (choice.count 0 declines)
+  | { kind: "bonusLastTurnDamageTaken" } // Lycanroc Counter
+  | { kind: "oppShuffleHandDraw"; n: number } // Scraggy Nitpick
+  | { kind: "scalePerHandCard"; per: number } // Galarian Meowth Treasure Rush
+  | { kind: "scalePerSelfEnergyAny"; per: number } // Delcatty Max Energy Source / Dark Tyranitar Grind
+  | { kind: "celebration30" } // Gholdengo Celebration: exactly 30 in hand → 2 Prizes, shuffle hand in
+  | { kind: "attachHandEnergyAny" } // Pikachu ex Night Zip-Zap Frenzy (choice.count caps how many)
+  | { kind: "scalePerEnergyTypesAttachedAll"; per: number } // Sylveon ex Colorful Harmony
+  | { kind: "recoverDragonBench"; n: number } // Salamence ex Booming Call (any Dragon Pokémon, any stage)
+  | { kind: "millSelfTop"; n: number } // Salamence ex Dragon Pulse
+  | { kind: "healAllBoth"; n: number } // Erika's Jigglypuff Group Therapy
+  | { kind: "bonusIfDefendingUndamaged"; n: number } // Erika's Jigglypuff Pulled Punch
+  | { kind: "flipPerOwnPokemon"; per: number } // Sneasel Beat Up
+  | { kind: "healingWater" } // Shining Celebi: heal 1 Benched = 10 × Water attached to Celebi
+  | { kind: "miracleLeaf" } // Shining Celebi: flip per Energy on Defending; ≥1 heads → Asleep/Confused/Poisoned (choice.cardId)
+  | { kind: "bonusVsEvolved"; n: number } // Scizor ex Cross-Cut
+  | { kind: "discardAnyEnergyForDamage"; per: number } // Metagross δ Crush and Burn (choice.count)
+  | { kind: "moveAllEnergySelfToBench" } // Palkia LV.X Hydro Reflect (choice.count 0 declines)
+  | { kind: "toxicPoison"; counters: number } // Crobat G Toxic Fang: Poisoned, that many counters between turns
+  | { kind: "hurlIntoDarkness" } // Gengar Prime: look at opponent's hand, Pokémon → Lost Zone up to Psychic attached
+  | { kind: "countersDistribute"; n: number } // Gengar Prime Cursed Drop (choice target/secondary/count split)
+  | { kind: "lostZoneSelfEnergy"; n: number } // LEGEND Lost Crisis
+  | { kind: "moveCountersOpponent" } // LEGEND Moon's Invite (choice target/secondary/count)
+  | { kind: "millTopAttachEnergy"; mill: number } // Rayquaza-EX Celestial Roar
+  | { kind: "dragonBurst"; types: EnergyType[]; per: number } // Rayquaza-EX: discard all Basic R or all Basic L (choice.cardId)
+  | { kind: "searchAttachEnergyDeck"; n: number; energy?: EnergyType; target?: "any" | "one" | "V" } // Solgaleo-GX / Pikachu & Zekrom-GX / Arceus VSTAR (adapted) / Arceus V
+  | { kind: "tagBoltBench"; extraEnergy: EnergyType; extra: number; n: number } // Pikachu & Zekrom-GX Tag Bolt-GX
+  | { kind: "copyBenchAttack" } // Mew VMAX Cross Fusion Strike (adapted: any Benched Pokémon; choice secondaryUid/count)
+  | { kind: "coinBothHeadsBonus"; n: number } // Magikarp Expert Splasher
+  | { kind: "revealOpponentHand" } // Pikachu 04 Peer At
+  | { kind: "weaknessOverride"; type: EnergyType } // Pikachu 18 Overwriting Bolt
+  | { kind: "flipUntilTailsAttachEnergy"; energy: EnergyType } // Pikachu 20 Charge-Up Dash
+  | { kind: "recoverEnergyDiscardToHand"; n: number } // Pikachu 26 Store Up
+  | { kind: "bonusPerSelfCounter"; per: number } // Pikachu 30 Angry Bolt
+  | { kind: "discardAllEnergyTypeSelf"; energy: EnergyType } // Pikachu 29 Lightning Crash
+  | { kind: "millOpponentFlipPerNamed"; name: string; mill: number } // Maushold Gnaw Together
+  | { kind: "coinDiscardOpponentHand" } // Gimmighoul Astonish
+  | { kind: "attachFromDeckSelf"; energy: EnergyType; n: number }; // Lampent Flame Charge
 
 export interface Attack {
   name: string;
@@ -123,6 +175,7 @@ export interface Attack {
   ignoreResistance?: boolean; // Naclstack Rock Hurl: Resistance only
   ignoreEffects?: boolean; // Nebula Beam: damage ignores effects on the Defending Pokémon
   reducedCostIfDamaged?: EnergyType[]; // Crawdaunt Cutting Riposte: cheaper while it has damage counters
+  gx?: boolean; // GX attack: 1 per game (separate from the VSTAR Power flag)
 }
 
 // Every printed Ability in the pool, by category:
@@ -144,7 +197,7 @@ export type AbilityEffect =
   | { kind: "quickSearch" } // Pidgeot ex (once per name)
   | { kind: "flipTheScript" } // Fezandipiti ex: if your Pokémon KO'd on opponent's last turn, draw 3 (once per name)
   | { kind: "reconDirective" } // Drakloak: look at top 2, take 1, bottom the other
-  | { kind: "mortalShuriken" } // Mega Greninja ex: while Active, discard Basic Water from hand, 6 counters on 1 opposing Pokémon
+  | { kind: "mortalShuriken"; counters?: number; activeOnly?: boolean } // Mega Greninja ex (6, Active) / Greninja Water Shuriken (3) / Greninja BREAK Giant Water Shuriken (6, Active)
   | { kind: "auraSeeker" } // Mega Lucario Z ex: while Active, search deck for a Supporter
   | { kind: "washOut" } // Dewgong: as often as you like, move a Water Energy from a Benched Pokémon to your Active
   | { kind: "gushingPump" } // Blastoise: Water Pokémon attacks do +30 to Benched Pokémon (doesn't stack)
@@ -180,7 +233,28 @@ export type AbilityEffect =
   | { kind: "goldenFlame" } // Ethan's Ho-Oh ex: attach up to 2 Basic Fire from hand to 1 Benched Ethan's Pokémon
   | { kind: "skyHunt" } // Talonflame: flip a coin, heads discard a random card from opponent's hand
   | { kind: "fanCall" } // Fan Rotom: first turn only, search up to 3 Colorless ≤100 HP to hand (once per name)
-  | { kind: "jewelSeeker" }; // Noctowl: on evolve, search up to 2 Trainer cards (printed Tera condition dropped in-game)
+  | { kind: "jewelSeeker" } // Noctowl: on evolve, search up to 2 Trainer cards (printed Tera condition dropped in-game)
+  // Mega Celebrations additions
+  | { kind: "scaleUp"; energy: EnergyType; count: number; hp: number } // Alolan Exeggutor: +250 HP with 6+ Grass attached (passive)
+  | { kind: "birdFlapping"; energy: EnergyType; allies: string[] } // Moltres/Articuno/Zapdos: if the other two birds in play, attach Basic Energy of type from hand to self
+  | { kind: "memoryHelix" } // Mew ex: can use attacks of your Benched Pokémon (passive, pay costs)
+  | { kind: "faintingSpell" } // Gengar ex: KO'd by attack damage → flip, heads attacker is KO'd (triggered)
+  | { kind: "energyBurn" } // Charizard: all Energy on it provides Fire this turn (off with a Special Condition)
+  | { kind: "energyDraw" } // Delcatty: discard an Energy from hand, draw up to 3 (choice.count; off with a Special Condition)
+  | { kind: "dangerPerception"; hpAtMost: number; bonus: number } // Scizor ex: attacks +40 at ≤60 HP remaining (passive)
+  | { kind: "deltaControl" } // Metagross δ: look at top 4, 1 to hand, rest to bottom (choice.cardId / SEARCH_FAIL)
+  | { kind: "restructure" } // Palkia LV.X: opponent switches your Active↔Bench, then you switch Defending↔their Bench
+  | { kind: "setUp" } // Uxie: when played to Bench, draw until 7 (triggered)
+  | { kind: "flashBite" } // Crobat G: when played to Bench, 1 counter on 1 opposing Pokémon (triggered)
+  | { kind: "catastrophe" } // Gengar Prime: while Active, opponent's KO'd Pokémon go to the Lost Zone (passive)
+  | { kind: "crystalType" } // Lugia: attaching Basic Fire/Water/Psychic from hand makes it that type until end of turn (passive)
+  | { kind: "redSignal" } // Genesect-EX, adapted: attach Basic Grass from hand to it, then gust
+  | { kind: "ultraRoad" } // Solgaleo-GX: switch Active↔Bench
+  | { kind: "intrepidSword" } // Zacian V: look at top 3, attach Metal found to self, rest to hand, turn ends
+  | { kind: "starbirth" } // Arceus VSTAR Power: search 2 cards, 1 VSTAR Power per game
+  | { kind: "lonelyGaze"; n: number } // Pikachu 06: opponent's Active attacks do n less while this is Active (passive)
+  | { kind: "keepHidden" } // Pikachu 11: prevent damage/effects to it while Benched (passive)
+  | { kind: "transback" }; // Palkia: when played to Bench, may switch with Active (triggered; choice.count 0 declines)
 
 export interface Ability {
   name: string;
@@ -189,6 +263,7 @@ export interface Ability {
   kind: "activated" | "passive" | "triggered";
   oncePerName?: boolean; // "You can't use more than 1 [name] Ability each turn"
   asOften?: boolean; // "As often as you like during your turn"
+  vstarPower?: boolean; // VSTAR Power: 1 per game (separate from the GX attack flag)
 }
 
 export type TrainerEffect =
@@ -210,23 +285,36 @@ export type TrainerEffect =
   | { kind: "wallysCompassion" } // heal all damage from a Mega ex; return its Energy to hand
   | { kind: "switchOwnDrawUntil"; n: number } // Surfer
   | { kind: "healAndCure"; n: number } // Meditation Bell (Stillfist)
-  | { kind: "searchTwoTypes" }; // Master's Lesson (Stillfist): up to 2 Pokémon of different types
+  | { kind: "searchTwoTypes" } // Master's Lesson (Stillfist): up to 2 Pokémon of different types
+  // Mega Celebrations Classic Trainers
+  | { kind: "mistyWaterBonus"; discardCost: number } // Misty, adapted: +20 to your Water Pokémon's attacks this turn
+  | { kind: "nShuffleDrawPrizes" }; // N: each player shuffles hand in, draws = own remaining Prizes
 
 export interface CardDef {
   id: string;
   name: string;
   category: Category;
-  sub: string; // Basic / Stage 1 / Stage 2 / Item / Supporter / Tool / Stadium / Basic Energy / Special Energy
+  sub: string; // Basic / Stage 1 / Stage 2 / BREAK / LV.X / LEGEND / VMAX / VSTAR / Item / Supporter / Tool / Stadium / Basic Energy / Special Energy
   type?: EnergyType;
+  types?: EnergyType[]; // dual-type Pokémon (Metagross δ Lightning/Metal, LEGEND Darkness/Psychic); `type` stays the primary
   hp?: number;
   evolvesFrom?: string; // card name
   retreat?: number;
   weakness?: EnergyType;
+  weaknesses?: EnergyType[]; // dual Weakness (LEGEND: Fighting + Psychic)
   resistance?: EnergyType;
-  prize: number; // 1, 2 (ex), 3 (Mega ex)
+  resistances?: EnergyType[];
+  prize: number; // 1, 2 (ex/EX/GX/V/VSTAR/LEGEND), 3 (Mega ex/Tag Team/VMAX)
+  ruleBox?: boolean; // explicit Rule Box (ex/EX/GX/V/VMAX/VSTAR/Tag Team/LEGEND yes; Prime/BREAK/LV.X/Shining/Crystal/SP/δ no). Defaults to prize >= 2.
+  copyLimit?: number; // per-printing deck cap below 4 (Shining Celebi 1, each LEGEND half 2)
+  legendHalf?: "top" | "bottom"; // LEGEND: both halves Bench together as 1 Pokémon
+  legendPartner?: string; // card id of the other LEGEND half
+  inheritsUnder?: boolean; // BREAK / LV.X: retain the attacks, Abilities, Weakness, Resistance, Retreat of the card under it
+  megaTier?: MegaTier; // Mega Celebrations printing tier; source of truth for pack/exclusion (exactly 93 printings)
   rarity: Rarity;
   attacks: Attack[];
   ability?: Ability;
+  abilities?: Ability[]; // additional Abilities beyond `ability`
   tera?: boolean; // Tera rule: prevent damage while on the Bench
   trainerEffect?: TrainerEffect;
   trainerText?: string;
@@ -258,6 +346,19 @@ const E = (id: string, name: string, type: EnergyType): CardDef => ({
   id, name, category: "Energy", sub: "Basic Energy", type, prize: 0,
   rarity: "Common", attacks: [], energyProvides: [type], setLabel: "Prototype Pool",
 });
+
+const A = (
+  name: string, kind: Ability["kind"], text: string, effect: AbilityEffect,
+  extra?: Partial<Ability>,
+): Ability => ({ name, kind, text, effect, ...extra });
+
+// Mega Celebrations tier/rarity shorthands (megaTier is the contract).
+const M_IR = { megaTier: "IR", rarity: "Illustration Rare" } as const;
+const M_SIR = { megaTier: "SIR", rarity: "Special Illustration Rare" } as const;
+const M_FUR = { megaTier: "FUR", rarity: "Futuristic Rare" } as const;
+const M_CLASSIC = { megaTier: "Classic", rarity: "Classic Collection" } as const;
+const M_PIKA = { megaTier: "Pikachu", rarity: "Pikachu Rare" } as const;
+const M_RGB = { megaTier: "RGB", rarity: "RGB Rare" } as const;
 
 export const CARDS: CardDef[] = [
   // ---------- Fighting starter line (Mega Evolution) ----------
@@ -1500,6 +1601,632 @@ export const CARDS: CardDef[] = [
     "The Retreat Cost of each Fire Pokémon and each Colorless Pokémon in play is 1 less.",
     { kind: "healPokemon", n: 0 }, { stadiumEffect: { kind: "retreatReductionTypes", types: ["Fire", "Colorless"], n: 1 }, setLabel: "Emberloft" }),
 
+  // ---------- Mega Celebrations evolution bases (regular pool) ----------
+  // Obtainable from regular packs so the Mega Celebrations evolutions
+  // are playable; NOT in the Mega Celebrations pack (no megaTier).
+  P("exeggcute", "Exeggcute", "Basic", "Grass", 60, {
+    weakness: "Fire", retreat: 1, setLabel: "Paldea Evolved",
+    attacks: [{ name: "Absorb", cost: ["Grass"], damage: 10, text: "Heal 10 damage from this Pokémon.", effects: [{ kind: "healSelf", n: 10 }] }],
+  }),
+  P("toxel", "Toxel", "Basic", "Lightning", 60, {
+    weakness: "Fighting", retreat: 1, setLabel: "Surging Sparks",
+    attacks: [{ name: "Nuzzle", cost: ["Lightning"], damage: 10, text: "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "statusCoin", status: "Paralyzed" }] }],
+  }),
+  P("litwick", "Litwick", "Basic", "Fire", 60, {
+    weakness: "Water", retreat: 1, setLabel: "Twilight Masquerade",
+    attacks: [{ name: "Singe", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Your opponent's Active Pokémon is now Burned.", effects: [{ kind: "status", status: "Burned" }] }],
+  }),
+  P("lampent", "Lampent", "Stage 1", "Fire", 90, {
+    evolvesFrom: "Litwick", weakness: "Water", retreat: 1, rarity: "Uncommon", setLabel: "Twilight Masquerade",
+    attacks: [
+      { name: "Flame Charge", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a Basic Fire Energy card and attach it to this Pokémon. Then, shuffle your deck.", effects: [{ kind: "attachFromDeckSelf", energy: "Fire", n: 1 }] },
+      { name: "Flare", cost: ["Fire", "Colorless"], damage: 40, text: "" },
+    ],
+  }),
+  P("rockruff", "Rockruff", "Basic", "Fighting", 70, {
+    weakness: "Grass", retreat: 1, setLabel: "Paldea Evolved",
+    attacks: [{ name: "Rock Throw", cost: ["Fighting"], damage: 20, text: "" }],
+  }),
+  P("gimmighoul", "Gimmighoul", "Basic", "Metal", 60, {
+    weakness: "Fire", resistance: "Grass", retreat: 1, setLabel: "Paldea Evolved",
+    attacks: [{ name: "Astonish", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Flip a coin. If heads, discard a random card from your opponent's hand.", effects: [{ kind: "coinDiscardOpponentHand" }] }],
+  }),
+  P("jangmo-o", "Jangmo-o", "Basic", "Dragon", 60, {
+    retreat: 1, setLabel: "Stellar Crown",
+    attacks: [{ name: "Headbutt", cost: ["Fighting"], damage: 20, text: "" }],
+  }),
+  P("hakamo-o", "Hakamo-o", "Stage 1", "Dragon", 90, {
+    evolvesFrom: "Jangmo-o", retreat: 1, rarity: "Uncommon", setLabel: "Stellar Crown",
+    attacks: [{ name: "Dragon Claw", cost: ["Fighting", "Colorless"], damage: 50, text: "" }],
+  }),
+  P("tandemaus", "Tandemaus", "Basic", "Colorless", 50, {
+    weakness: "Fighting", retreat: 1, setLabel: "Paldea Evolved",
+    attacks: [{ name: "Call for Family", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a Tandemaus and put it onto your Bench. Then, shuffle your deck.", effects: [{ kind: "searchBenchBasics", n: 1, name: "Tandemaus" }] }],
+  }),
+  P("bagon", "Bagon", "Basic", "Dragon", 60, {
+    retreat: 1, setLabel: "Journey Together",
+    attacks: [{ name: "Bite", cost: ["Colorless"], damage: 20, text: "" }],
+  }),
+  P("shelgon", "Shelgon", "Stage 1", "Dragon", 100, {
+    evolvesFrom: "Bagon", retreat: 2, rarity: "Uncommon", setLabel: "Journey Together",
+    attacks: [{ name: "Ram", cost: ["Colorless", "Colorless"], damage: 40, text: "" }],
+  }),
+  P("skitty", "Skitty", "Basic", "Colorless", 60, {
+    weakness: "Fighting", retreat: 1, setLabel: "Scarlet & Violet",
+    attacks: [
+      { name: "Sing", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Flip a coin. If heads, your opponent's Active Pokémon is now Asleep.", effects: [{ kind: "statusCoin", status: "Asleep" }] },
+      { name: "Tackle", cost: ["Colorless", "Colorless"], damage: 20, text: "" },
+    ],
+  }),
+  P("larvitar", "Larvitar", "Basic", "Fighting", 60, {
+    weakness: "Grass", retreat: 1, setLabel: "Obsidian Flames",
+    attacks: [{ name: "Bite", cost: ["Fighting"], damage: 20, text: "" }],
+  }),
+  P("dark-pupitar", "Dark Pupitar", "Stage 1", "Darkness", 80, {
+    evolvesFrom: "Larvitar", weakness: "Fighting", resistance: "Psychic", retreat: 1, rarity: "Uncommon", setLabel: "EX Team Rocket Returns 40",
+    attacks: [{ name: "Poison Jab", cost: ["Darkness", "Colorless"], damage: 30, text: "Your opponent's Active Pokémon is now Poisoned.", effects: [{ kind: "status", status: "Poisoned" }] }],
+  }),
+  P("scyther", "Scyther", "Basic", "Grass", 70, {
+    weakness: "Fire", retreat: 1, setLabel: "151",
+    attacks: [{ name: "Fury Cutter", cost: ["Grass"], damage: 10, damageLabel: "10+", text: "Flip a coin. If heads, this attack does 20 more damage.", effects: [{ kind: "coinBonus", flips: 1, perHeads: 20 }] }],
+  }),
+  P("beldum", "Beldum", "Basic", "Metal", 60, {
+    weakness: "Fire", resistance: "Grass", retreat: 1, setLabel: "Stellar Crown",
+    attacks: [{ name: "Take Down", cost: ["Metal"], damage: 30, text: "This Pokémon also does 10 damage to itself.", effects: [{ kind: "recoil", n: 10 }] }],
+  }),
+  P("metang", "Metang", "Stage 1", "Metal", 100, {
+    evolvesFrom: "Beldum", weakness: "Fire", resistance: "Grass", retreat: 2, rarity: "Uncommon", setLabel: "Stellar Crown",
+    attacks: [{ name: "Metal Claw", cost: ["Metal", "Colorless"], damage: 40, text: "" }],
+  }),
+  P("palkia", "Palkia", "Basic", "Water", 110, {
+    weakness: "Lightning", retreat: 2, rarity: "Rare", setLabel: "Great Encounters 26",
+    ability: A("Transback", "triggered",
+      "Once during your turn, when you put this Pokémon from your hand onto your Bench, you may switch it with your Active Pokémon.",
+      { kind: "transback" }),
+    attacks: [{ name: "Spacial Rend", cost: ["Water", "Water", "Colorless"], damage: 80, text: "" }],
+  }),
+  P("gardevoir-ex-classic-base", "Gardevoir-EX", "Basic", "Psychic", 170, {
+    weakness: "Metal", resistance: "Darkness", retreat: 2, prize: 2, ruleBox: true, rarity: "Ultra Rare", setLabel: "Primal Clash 105",
+    attacks: [
+      { name: "Shining Wind", cost: ["Psychic", "Colorless"], damage: 50, text: "Heal 30 damage from this Pokémon.", effects: [{ kind: "healSelf", n: 30 }] },
+      { name: "Life Leap", cost: ["Psychic", "Colorless", "Colorless"], damage: 110, text: "" },
+    ],
+  }),
+  P("greninja", "Greninja", "Stage 2", "Water", 130, {
+    evolvesFrom: "Frogadier", weakness: "Grass", retreat: 1, rarity: "Rare", setLabel: "BREAKpoint 40",
+    ability: A("Water Shuriken", "activated",
+      "Once during your turn, you may discard a Basic Water Energy card from your hand. If you do, put 3 damage counters on 1 of your opponent's Pokémon.",
+      { kind: "mortalShuriken", counters: 3, activeOnly: false }),
+    attacks: [{ name: "Mist Slash", cost: ["Water"], damage: 50, ignoreEffects: true, text: "This attack's damage isn't affected by any effects on your opponent's Active Pokémon." }],
+  }),
+  P("cosmog", "Cosmog", "Basic", "Psychic", 60, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "Surging Sparks",
+    attacks: [{ name: "Teleport", cost: ["Colorless"], damage: 10, text: "Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }],
+  }),
+  P("cosmoem", "Cosmoem", "Stage 1", "Psychic", 90, {
+    evolvesFrom: "Cosmog", weakness: "Darkness", resistance: "Fighting", retreat: 2, rarity: "Uncommon", setLabel: "Surging Sparks",
+    attacks: [{ name: "Psybeam", cost: ["Psychic"], damage: 30, text: "Flip a coin. If heads, your opponent's Active Pokémon is now Confused.", effects: [{ kind: "statusCoin", status: "Confused" }] }],
+  }),
+  P("mew-v", "Mew V", "Basic", "Psychic", 70, {
+    weakness: "Darkness", resistance: "Fighting", retreat: 0, prize: 2, ruleBox: true, rarity: "Ultra Rare", setLabel: "Fusion Strike 113",
+    attacks: [{ name: "Psychic Leap", cost: ["Psychic"], damage: 70, text: "Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }],
+  }),
+  P("arceus-v", "Arceus V", "Basic", "Colorless", 220, {
+    weakness: "Fighting", retreat: 2, prize: 2, ruleBox: true, rarity: "Ultra Rare", setLabel: "Brilliant Stars 122",
+    attacks: [
+      { name: "Trinity Charge", cost: ["Colorless", "Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for up to 3 Basic Energy cards and attach them to your Pokémon V in any way you like. Then, shuffle your deck.", effects: [{ kind: "searchAttachEnergyDeck", n: 3, target: "V" }] },
+      { name: "Power Edge", cost: ["Colorless", "Colorless", "Colorless"], damage: 130, text: "" },
+    ],
+  }),
+
+  // ---------- Mega Celebrations: Illustration Rares 129–146 ----------
+  P("alolan-exeggutor-ir", "Alolan Exeggutor", "Stage 1", "Grass", 150, {
+    ...M_IR, evolvesFrom: "Exeggcute", weakness: "Fire", retreat: 4, setLabel: "30th Celebration 129",
+    ability: A("Scale Up", "passive",
+      "If this Pokémon has 6 or more Grass Energy attached to it, it gets +250 HP.",
+      { kind: "scaleUp", energy: "Grass", count: 6, hp: 250 }),
+    attacks: [{ name: "Mega Drain", cost: ["Grass", "Colorless", "Colorless", "Colorless"], damage: 150, text: "Heal 50 damage from this Pokémon.", effects: [{ kind: "healSelf", n: 50 }] }],
+  }),
+  P("moltres-ir", "Moltres", "Basic", "Fire", 120, {
+    ...M_IR, weakness: "Water", retreat: 1, setLabel: "30th Celebration 130",
+    ability: A("Fiery Flapping", "activated",
+      "Once during your turn, if Articuno and Zapdos are in play, you may attach a Basic Fire Energy card from your hand to this Pokémon.",
+      { kind: "birdFlapping", energy: "Fire", allies: ["Articuno", "Zapdos"] }),
+    attacks: [{ name: "Fire Spin", cost: ["Fire", "Fire", "Colorless"], damage: 130, text: "Discard 2 Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 2 }] }],
+  }),
+  P("lapras-ir", "Lapras", "Basic", "Water", 130, {
+    ...M_IR, weakness: "Metal", retreat: 2, setLabel: "30th Celebration 131",
+    attacks: [
+      { name: "Ferry Across", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a Supporter card, reveal it, and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchSupporterToHand" }] },
+      { name: "Ice Beam", cost: ["Water", "Colorless", "Colorless"], damage: 80, text: "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "statusCoin", status: "Paralyzed" }] },
+    ],
+  }),
+  P("articuno-ir", "Articuno", "Basic", "Water", 120, {
+    ...M_IR, weakness: "Metal", retreat: 1, setLabel: "30th Celebration 132",
+    ability: A("Frosty Flapping", "activated",
+      "Once during your turn, if Moltres and Zapdos are in play, you may attach a Basic Water Energy card from your hand to this Pokémon.",
+      { kind: "birdFlapping", energy: "Water", allies: ["Moltres", "Zapdos"] }),
+    attacks: [{ name: "Hail", cost: ["Water", "Water", "Colorless"], damage: 0, damageLabel: "30", text: "This attack does 30 damage to each of your opponent's Pokémon.", effects: [{ kind: "damageEachOpponent", n: 30, applyWeakResist: true }] }],
+  }),
+  P("zapdos-ir", "Zapdos", "Basic", "Lightning", 120, {
+    ...M_IR, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration 133",
+    ability: A("Flash-Pop Flapping", "activated",
+      "Once during your turn, if Moltres and Articuno are in play, you may attach a Basic Lightning Energy card from your hand to this Pokémon.",
+      { kind: "birdFlapping", energy: "Lightning", allies: ["Moltres", "Articuno"] }),
+    attacks: [{ name: "Thundering Lightning", cost: ["Lightning", "Lightning", "Lightning", "Colorless"], damage: 210, text: "This Pokémon also does 60 damage to itself.", effects: [{ kind: "recoil", n: 60 }] }],
+  }),
+  P("toxtricity-ir", "Toxtricity", "Stage 1", "Lightning", 140, {
+    ...M_IR, evolvesFrom: "Toxel", weakness: "Fighting", retreat: 2, setLabel: "30th Celebration 134",
+    attacks: [
+      { name: "Light Punch", cost: ["Lightning"], damage: 40, text: "" },
+      { name: "Thunderous Bolt", cost: ["Lightning", "Colorless", "Colorless"], damage: 150, text: "During your next turn, this Pokémon can't attack.", effects: [{ kind: "cannotAttackNextTurn" }] },
+    ],
+  }),
+  P("morpeko-ir", "Morpeko", "Basic", "Lightning", 70, {
+    ...M_IR, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration 135",
+    attacks: [
+      { name: "Select a Snack", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Discard the top 3 cards of your deck, then put 1 of those cards into your hand.", effects: [{ kind: "discardTopPickOne", mill: 3 }] },
+      { name: "Slap", cost: ["Lightning"], damage: 30, text: "" },
+    ],
+  }),
+  P("drifloon-ir", "Drifloon", "Basic", "Psychic", 70, {
+    ...M_IR, weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "30th Celebration 136",
+    attacks: [{ name: "Float Up", cost: ["Psychic"], damage: 20, text: "You may shuffle this Pokémon and all attached cards into your deck.", effects: [{ kind: "shuffleSelfIntoDeck" }] }],
+  }),
+  P("chandelure-ir", "Chandelure", "Stage 2", "Psychic", 140, {
+    ...M_IR, evolvesFrom: "Lampent", weakness: "Darkness", resistance: "Fighting", retreat: 2, setLabel: "30th Celebration 137",
+    attacks: [{ name: "Eerie Glow", cost: ["Psychic", "Psychic"], damage: 130, text: "Your opponent's Active Pokémon is now Burned and Confused.", effects: [{ kind: "status", status: "Burned" }, { kind: "status", status: "Confused" }] }],
+  }),
+  P("lycanroc-ir", "Lycanroc", "Stage 1", "Fighting", 130, {
+    ...M_IR, evolvesFrom: "Rockruff", weakness: "Grass", retreat: 2, setLabel: "30th Celebration 138",
+    attacks: [
+      { name: "Counter", cost: ["Fighting"], damage: 10, damageLabel: "10+", text: "This attack does 10 damage plus the amount of damage this Pokémon took from attacks during your opponent's last turn.", effects: [{ kind: "bonusLastTurnDamageTaken" }] },
+      { name: "Boulder Crush", cost: ["Fighting", "Fighting"], damage: 80, text: "" },
+    ],
+  }),
+  P("alolan-meowth-ir", "Alolan Meowth", "Basic", "Darkness", 60, {
+    ...M_IR, weakness: "Grass", retreat: 1, setLabel: "30th Celebration 139",
+    attacks: [{ name: "Pay Day", cost: [], damage: 10, text: "Draw a card.", effects: [{ kind: "draw", n: 1 }] }],
+  }),
+  P("scraggy-ir", "Scraggy", "Basic", "Darkness", 80, {
+    ...M_IR, weakness: "Grass", retreat: 2, setLabel: "30th Celebration 140",
+    attacks: [
+      { name: "Nitpick", cost: ["Darkness"], damage: 0, damageLabel: "—", text: "Your opponent shuffles their hand into their deck and draws 4 cards.", effects: [{ kind: "oppShuffleHandDraw", n: 4 }] },
+      { name: "Corkscrew Punch", cost: ["Darkness", "Colorless"], damage: 30, text: "" },
+    ],
+  }),
+  P("galarian-meowth-ir", "Galarian Meowth", "Basic", "Metal", 70, {
+    ...M_IR, weakness: "Fire", resistance: "Grass", retreat: 1, setLabel: "30th Celebration 141",
+    attacks: [
+      { name: "Pay Day", cost: ["Colorless"], damage: 10, text: "Draw a card.", effects: [{ kind: "draw", n: 1 }] },
+      { name: "Treasure Rush", cost: ["Metal"], damage: 0, damageLabel: "10×", text: "This attack does 10 damage for each card in your hand.", effects: [{ kind: "scalePerHandCard", per: 10 }] },
+    ],
+  }),
+  P("gholdengo-ir", "Gholdengo", "Stage 1", "Metal", 130, {
+    ...M_IR, evolvesFrom: "Gimmighoul", weakness: "Fire", resistance: "Grass", retreat: 2, setLabel: "30th Celebration 142",
+    attacks: [
+      { name: "Celebration", cost: ["Metal"], damage: 0, damageLabel: "—", text: "If you have exactly 30 cards in your hand, take 2 Prize cards. If you do, shuffle your hand into your deck.", effects: [{ kind: "celebration30" }] },
+      { name: "Triple Smash", cost: ["Metal"], damage: 0, damageLabel: "50×", text: "Flip 3 coins. This attack does 50 damage for each heads.", effects: [{ kind: "coinBonus", flips: 3, perHeads: 50 }] },
+    ],
+  }),
+  P("kommo-o-ir", "Kommo-o", "Stage 2", "Dragon", 180, {
+    ...M_IR, evolvesFrom: "Hakamo-o", retreat: 2, setLabel: "30th Celebration 143",
+    attacks: [{ name: "Blazing Uppercut", cost: ["Lightning", "Fighting", "Colorless"], damage: 250, text: "" }],
+  }),
+  P("meowth-ir", "Meowth", "Basic", "Colorless", 60, {
+    ...M_IR, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration 144",
+    attacks: [{ name: "Pay Day", cost: ["Colorless", "Colorless"], damage: 30, text: "Draw a card.", effects: [{ kind: "draw", n: 1 }] }],
+  }),
+  P("hisuian-zorua-ir", "Hisuian Zorua", "Basic", "Colorless", 60, {
+    ...M_IR, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration 145",
+    attacks: [{ name: "Scratch", cost: ["Colorless"], damage: 20, text: "" }],
+  }),
+  P("maushold-ir", "Maushold", "Stage 1", "Colorless", 80, {
+    ...M_IR, evolvesFrom: "Tandemaus", weakness: "Fighting", retreat: 1, setLabel: "30th Celebration 146",
+    attacks: [
+      { name: "Gnaw Together", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Flip a coin for each Maushold you have in play. For each heads, discard the top 2 cards of your opponent's deck.", effects: [{ kind: "millOpponentFlipPerNamed", name: "Maushold", mill: 2 }] },
+      { name: "Pound", cost: ["Colorless"], damage: 40, text: "" },
+    ],
+  }),
+
+  // ---------- Mega Celebrations: SIR 147–156, FUR 157–158, RGB Mew ----------
+  P("fuecoco-ex-sir", "Fuecoco ex", "Basic", "Fire", 210, {
+    ...M_SIR, weakness: "Water", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 147",
+    attacks: [
+      { name: "Singe", cost: ["Fire"], damage: 0, damageLabel: "—", text: "Your opponent's Active Pokémon is now Burned.", effects: [{ kind: "status", status: "Burned" }] },
+      { name: "Cheerful Flame", cost: ["Fire", "Fire", "Colorless"], damage: 0, damageLabel: "70×", text: "This attack does 70 damage for each Prize card you have taken.", effects: [{ kind: "scalePerPrizesTaken", per: 70 }] },
+    ],
+  }),
+  P("greninja-ex-sir", "Greninja ex", "Stage 2", "Water", 300, {
+    ...M_SIR, evolvesFrom: "Frogadier", weakness: "Lightning", retreat: 1, prize: 2, ruleBox: true, setLabel: "30th Celebration 148",
+    attacks: [
+      { name: "Stealthy Slash", cost: ["Water"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage to 1 of your opponent's Pokémon for each damage counter on this Pokémon.", effects: [{ kind: "damageAnyPerSelfCounter", per: 30 }] },
+      { name: "Aqua Edge", cost: ["Water", "Water"], damage: 160, text: "" },
+    ],
+  }),
+  P("pikachu-ex-day", "Pikachu ex", "Basic", "Lightning", 190, {
+    ...M_SIR, weakness: "Fighting", retreat: 1, prize: 2, ruleBox: true, setLabel: "30th Celebration 149 · Day",
+    attacks: [
+      { name: "Pika-Pika Parade", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for any number of Basic Pokémon and put them onto your Bench. Then, shuffle your deck.", effects: [{ kind: "searchBenchBasics", n: 5 }] },
+      { name: "Thunderbolt", cost: ["Lightning", "Lightning", "Colorless"], damage: 200, text: "Discard all Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 99 }] },
+    ],
+  }),
+  P("pikachu-ex-night", "Pikachu ex", "Basic", "Lightning", 190, {
+    ...M_SIR, weakness: "Fighting", retreat: 1, prize: 2, ruleBox: true, setLabel: "30th Celebration 150 · Night",
+    attacks: [
+      { name: "Zip-Zap Frenzy", cost: ["Lightning"], damage: 0, damageLabel: "—", text: "Attach any number of Basic Energy cards from your hand to your Pokémon in any way you like.", effects: [{ kind: "attachHandEnergyAny" }] },
+      { name: "Thunder", cost: ["Lightning", "Lightning", "Colorless"], damage: 200, text: "This Pokémon also does 30 damage to itself.", effects: [{ kind: "recoil", n: 30 }] },
+    ],
+  }),
+  P("mewtwo-ex-sir", "Mewtwo ex", "Basic", "Psychic", 230, {
+    ...M_SIR, weakness: "Darkness", resistance: "Fighting", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 151",
+    attacks: [
+      { name: "Photon Bullets", cost: ["Psychic", "Psychic"], damage: 0, damageLabel: "50", text: "This attack does 50 damage to each of your opponent's Pokémon ex.", effects: [{ kind: "damageEachOpponentEx", n: 50 }] },
+      { name: "Psychic Powers", cost: ["Psychic", "Psychic", "Psychic"], damage: 230, text: "During your next turn, this Pokémon can't attack.", effects: [{ kind: "cannotAttackNextTurn" }] },
+    ],
+  }),
+  P("mew-ex-sir", "Mew ex", "Basic", "Psychic", 160, {
+    ...M_SIR, weakness: "Darkness", resistance: "Fighting", retreat: 0, prize: 2, ruleBox: true, setLabel: "30th Celebration 152",
+    ability: A("Memory Helix", "passive",
+      "This Pokémon can use the attacks of your Benched Pokémon. (You still need the necessary Energy to use each attack.)",
+      { kind: "memoryHelix" }),
+    attacks: [{ name: "Teleportation Burst", cost: ["Psychic"], damage: 30, text: "You may switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }],
+  }),
+  P("sylveon-ex-sir", "Sylveon ex", "Stage 1", "Psychic", 270, {
+    ...M_SIR, evolvesFrom: "Eevee", weakness: "Metal", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 153",
+    attacks: [{ name: "Colorful Harmony", cost: ["Psychic", "Colorless", "Colorless"], damage: 0, damageLabel: "50×", text: "This attack does 50 damage for each type of Basic Energy attached to all of your Pokémon.", effects: [{ kind: "scalePerEnergyTypesAttachedAll", per: 50 }] }],
+  }),
+  P("gengar-ex-sir", "Gengar ex", "Stage 2", "Darkness", 280, {
+    ...M_SIR, evolvesFrom: "Haunter", weakness: "Fighting", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 154",
+    ability: A("Fainting Spell", "triggered",
+      "If this Pokémon is Knocked Out by damage from an attack from your opponent's Pokémon, flip a coin. If heads, the Attacking Pokémon is Knocked Out.",
+      { kind: "faintingSpell" }),
+    attacks: [{ name: "Chaotic Pain", cost: ["Darkness", "Darkness"], damage: 0, damageLabel: "—", text: "Put 13 damage counters on 1 of your opponent's Pokémon.", effects: [{ kind: "countersAnyOpponent", n: 13 }] }],
+  }),
+  P("jirachi-ex-sir", "Jirachi ex", "Basic", "Metal", 160, {
+    ...M_SIR, weakness: "Fire", resistance: "Grass", retreat: 1, prize: 2, ruleBox: true, setLabel: "30th Celebration 155",
+    attacks: [
+      { name: "Wish Granter", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Draw cards until you have 7 cards in your hand.", effects: [{ kind: "drawUntil", n: 7 }] },
+      { name: "Swift", cost: ["Colorless", "Colorless", "Colorless"], damage: 150, ignoreWeakResist: true, ignoreEffects: true, text: "This attack's damage isn't affected by Weakness, Resistance, or any effects on your opponent's Active Pokémon." },
+    ],
+  }),
+  P("salamence-ex-sir", "Salamence ex", "Stage 2", "Dragon", 330, {
+    ...M_SIR, evolvesFrom: "Shelgon", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 156",
+    attacks: [
+      { name: "Booming Call", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Put up to 3 Dragon Pokémon from your discard pile onto your Bench.", effects: [{ kind: "recoverDragonBench", n: 3 }] },
+      { name: "Dragon Pulse", cost: ["Fire", "Water"], damage: 240, text: "Discard the top 2 cards of your deck.", effects: [{ kind: "millSelfTop", n: 2 }] },
+    ],
+  }),
+  // Futuristic Rares: duplicate gameplay of the SIR printings.
+  P("mewtwo-ex-fur", "Mewtwo ex", "Basic", "Psychic", 230, {
+    ...M_FUR, weakness: "Darkness", resistance: "Fighting", retreat: 2, prize: 2, ruleBox: true, setLabel: "30th Celebration 157 · Futuristic",
+    attacks: [
+      { name: "Photon Bullets", cost: ["Psychic", "Psychic"], damage: 0, damageLabel: "50", text: "This attack does 50 damage to each of your opponent's Pokémon ex.", effects: [{ kind: "damageEachOpponentEx", n: 50 }] },
+      { name: "Psychic Powers", cost: ["Psychic", "Psychic", "Psychic"], damage: 230, text: "During your next turn, this Pokémon can't attack.", effects: [{ kind: "cannotAttackNextTurn" }] },
+    ],
+  }),
+  P("mew-ex-fur", "Mew ex", "Basic", "Psychic", 160, {
+    ...M_FUR, weakness: "Darkness", resistance: "Fighting", retreat: 0, prize: 2, ruleBox: true, setLabel: "30th Celebration 158 · Futuristic",
+    ability: A("Memory Helix", "passive",
+      "This Pokémon can use the attacks of your Benched Pokémon. (You still need the necessary Energy to use each attack.)",
+      { kind: "memoryHelix" }),
+    attacks: [{ name: "Teleportation Burst", cost: ["Psychic"], damage: 30, text: "You may switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }],
+  }),
+  // RGB Mew: duplicate gameplay, three color printings.
+  P("rgb-mew-r", "Mew", "Basic", "Psychic", 60, {
+    ...M_RGB, weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "30th Celebration · RGB Mew (Red)",
+    attacks: [{ name: "Psychic", cost: ["Psychic", "Psychic"], damage: 10, damageLabel: "10+", text: "This attack does 40 more damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 40 }] }],
+  }),
+  P("rgb-mew-g", "Mew", "Basic", "Psychic", 60, {
+    ...M_RGB, weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "30th Celebration · RGB Mew (Green)",
+    attacks: [{ name: "Psychic", cost: ["Psychic", "Psychic"], damage: 10, damageLabel: "10+", text: "This attack does 40 more damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 40 }] }],
+  }),
+  P("rgb-mew-b", "Mew", "Basic", "Psychic", 60, {
+    ...M_RGB, weakness: "Darkness", resistance: "Fighting", retreat: 1, setLabel: "30th Celebration · RGB Mew (Blue)",
+    attacks: [{ name: "Psychic", cost: ["Psychic", "Psychic"], damage: 10, damageLabel: "10+", text: "This attack does 40 more damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 40 }] }],
+  }),
+
+  // ---------- Mega Celebrations: Classic Collection (30 cards) ----------
+  // Original stats/text, modernized: Weakness ×2, Resistance −30,
+  // Fairy → Psychic, no Mega-Evolution turn-end. Dead-as-printed text
+  // is adapted to a playable version, noted in the card text.
+  P("classic-pikachu", "Pikachu", "Basic", "Lightning", 40, {
+    ...M_CLASSIC, weakness: "Fighting", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Base Set 58",
+    attacks: [
+      { name: "Gnaw", cost: ["Colorless"], damage: 10, text: "" },
+      { name: "Thunder Jolt", cost: ["Lightning", "Colorless"], damage: 30, text: "Flip a coin. If tails, this Pokémon also does 10 damage to itself.", effects: [{ kind: "coinRecoil", n: 10 }] },
+    ],
+  }),
+  P("classic-charizard", "Charizard", "Stage 2", "Fire", 120, {
+    ...M_CLASSIC, evolvesFrom: "Charmeleon", weakness: "Water", resistance: "Fighting", retreat: 3, ruleBox: false, setLabel: "Classic Collection · Base Set 4",
+    ability: A("Energy Burn", "activated",
+      "Once during your turn, you may make all Energy attached to this Pokémon provide Fire Energy instead of their usual type until the end of your turn. This Ability can't be used if this Pokémon is affected by a Special Condition.",
+      { kind: "energyBurn" }),
+    attacks: [{ name: "Fire Spin", cost: ["Fire", "Fire", "Fire", "Fire"], damage: 100, text: "Discard 2 Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 2 }] }],
+  }),
+  T("classic-misty", "Misty", "Supporter", "Classic Collection",
+    "Discard 2 other cards from your hand. During this turn, attacks used by your Water Pokémon do 20 more damage to your opponent's Active Pokémon. (Adapted for Mega Card Clubs: the original boosted Misty's Pokémon, which aren't in this game.)",
+    { kind: "mistyWaterBonus", discardCost: 2 }, { megaTier: "Classic", setLabel: "Classic Collection · Gym Heroes 18" }),
+  P("classic-erikas-jigglypuff", "Erika's Jigglypuff", "Basic", "Colorless", 50, {
+    ...M_CLASSIC, weakness: "Fighting", resistance: "Psychic", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Gym Challenge 69",
+    attacks: [
+      { name: "Group Therapy", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Each player heals 10 damage from each of their damaged Pokémon.", effects: [{ kind: "healAllBoth", n: 10 }] },
+      { name: "Pulled Punch", cost: ["Colorless", "Colorless"], damage: 10, damageLabel: "10+", text: "If your opponent's Active Pokémon has no damage counters on it, this attack does 30 more damage.", effects: [{ kind: "bonusIfDefendingUndamaged", n: 30 }] },
+    ],
+  }),
+  P("classic-sneasel", "Sneasel", "Basic", "Darkness", 60, {
+    ...M_CLASSIC, resistance: "Psychic", retreat: 0, ruleBox: false, setLabel: "Classic Collection · Neo Genesis 25",
+    attacks: [
+      { name: "Fury Swipes", cost: ["Colorless"], damage: 0, damageLabel: "10×", text: "Flip 3 coins. This attack does 10 damage for each heads.", effects: [{ kind: "coinBonus", flips: 3, perHeads: 10 }] },
+      { name: "Beat Up", cost: ["Darkness", "Darkness"], damage: 0, damageLabel: "20×", text: "Flip a coin for each of your Pokémon in play. This attack does 20 damage for each heads.", effects: [{ kind: "flipPerOwnPokemon", per: 20 }] },
+    ],
+  }),
+  P("classic-shining-celebi", "Shining Celebi", "Basic", "Grass", 50, {
+    ...M_CLASSIC, weakness: "Fire", retreat: 1, ruleBox: false, copyLimit: 1, setLabel: "Classic Collection · Neo Destiny 106",
+    attacks: [
+      { name: "Healing Water", cost: ["Water"], damage: 0, damageLabel: "—", text: "Heal damage from 1 of your Benched Pokémon equal to 10 times the amount of Water Energy attached to this Pokémon. You can't have more than 1 Shining Celebi in your deck.", effects: [{ kind: "healingWater" }] },
+      { name: "Miracle Leaf", cost: ["Grass", "Psychic"], damage: 10, text: "Flip a coin for each Energy attached to your opponent's Active Pokémon. If any of them are heads, that Pokémon is now Asleep, Confused, or Poisoned (your choice).", effects: [{ kind: "miracleLeaf" }] },
+    ],
+  }),
+  P("classic-lugia", "Lugia", "Basic", "Colorless", 80, {
+    ...M_CLASSIC, weakness: "Psychic", retreat: 3, ruleBox: false, setLabel: "Classic Collection · Aquapolis 149",
+    ability: A("Crystal Type", "passive",
+      "Whenever you attach a Basic Fire, Water, or Psychic Energy card from your hand to this Pokémon, this Pokémon's type becomes that Energy's type until the end of your turn.",
+      { kind: "crystalType" }),
+    attacks: [
+      { name: "Psychic", cost: ["Psychic", "Fire"], damage: 0, damageLabel: "10×", text: "This attack does 10 damage for each Energy attached to your opponent's Active Pokémon.", effects: [{ kind: "bonusPerDefendingEnergy", per: 10 }] },
+      { name: "Steam Blast", cost: ["Water", "Water", "Fire", "Colorless"], damage: 50, text: "Discard an Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 1 }] },
+    ],
+  }),
+  P("classic-delcatty", "Delcatty", "Stage 1", "Colorless", 70, {
+    ...M_CLASSIC, evolvesFrom: "Skitty", weakness: "Fighting", retreat: 1, ruleBox: false, setLabel: "Classic Collection · EX Ruby & Sapphire 5",
+    ability: A("Energy Draw", "activated",
+      "Once during your turn, you may discard an Energy card from your hand. If you do, draw up to 3 cards. This Ability can't be used if this Pokémon is affected by a Special Condition.",
+      { kind: "energyDraw" }),
+    attacks: [{ name: "Max Energy Source", cost: ["Colorless"], damage: 0, damageLabel: "10×", text: "This attack does 10 damage for each Energy attached to this Pokémon.", effects: [{ kind: "scalePerSelfEnergyAny", per: 10 }] }],
+  }),
+  P("classic-dark-tyranitar", "Dark Tyranitar", "Stage 2", "Darkness", 120, {
+    ...M_CLASSIC, evolvesFrom: "Dark Pupitar", weakness: "Fighting", resistance: "Psychic", retreat: 2, ruleBox: false, setLabel: "Classic Collection · EX Team Rocket Returns 19",
+    attacks: [
+      { name: "Grind", cost: ["Colorless"], damage: 10, damageLabel: "10+", text: "This attack does 10 damage plus 10 more damage for each Energy attached to this Pokémon.", effects: [{ kind: "scalePerSelfEnergyAny", per: 10 }] },
+      { name: "Spinning Tail", cost: ["Darkness", "Colorless", "Colorless"], damage: 0, damageLabel: "20", text: "This attack does 20 damage to each of your opponent's Pokémon.", effects: [{ kind: "damageEachOpponent", n: 20, applyWeakResist: true }] },
+      { name: "Bite Off", cost: ["Darkness", "Darkness", "Colorless", "Colorless", "Colorless"], damage: 70, damageLabel: "70+", text: "If your opponent's Active Pokémon is a Pokémon ex, this attack does 50 more damage.", effects: [{ kind: "bonusVsEx", n: 50 }] },
+    ],
+  }),
+  P("classic-scizor-ex", "Scizor ex", "Stage 1", "Metal", 120, {
+    ...M_CLASSIC, evolvesFrom: "Scyther", weakness: "Fire", resistance: "Grass", retreat: 1, prize: 2, ruleBox: true, setLabel: "Classic Collection · EX Unseen Forces 108",
+    ability: A("Danger Perception", "passive",
+      "If this Pokémon has 60 or less HP remaining, its attacks do 40 more damage to your opponent's Active Pokémon.",
+      { kind: "dangerPerception", hpAtMost: 60, bonus: 40 }),
+    attacks: [
+      { name: "Steel Wing", cost: ["Metal", "Colorless"], damage: 40, text: "During your opponent's next turn, this Pokémon takes 20 less damage from attacks.", effects: [{ kind: "shieldNextTurn", n: 20 }] },
+      { name: "Cross-Cut", cost: ["Colorless", "Colorless", "Colorless"], damage: 50, damageLabel: "50+", text: "If your opponent's Active Pokémon is an Evolved Pokémon, this attack does 30 more damage.", effects: [{ kind: "bonusVsEvolved", n: 30 }] },
+    ],
+  }),
+  P("classic-metagross", "Metagross", "Stage 2", "Lightning", 100, {
+    ...M_CLASSIC, types: ["Lightning", "Metal"], evolvesFrom: "Metang", weakness: "Fire", resistance: "Grass", retreat: 3, ruleBox: false, setLabel: "Classic Collection · EX Delta Species 11",
+    ability: A("Delta Control", "activated",
+      "Once during your turn, you may look at the top 4 cards of your deck, put 1 of them into your hand, and put the other cards on the bottom of your deck in any order.",
+      { kind: "deltaControl" }),
+    attacks: [{ name: "Crush and Burn", cost: ["Lightning", "Metal"], damage: 30, damageLabel: "30+", text: "You may discard any number of Energy from your Pokémon. This attack does 20 more damage for each Energy you discarded in this way.", effects: [{ kind: "discardAnyEnergyForDamage", per: 20 }] }],
+  }),
+  P("classic-palkia-lvx", "Palkia LV.X", "LV.X", "Water", 120, {
+    ...M_CLASSIC, evolvesFrom: "Palkia", weakness: "Lightning", retreat: 3, ruleBox: false, inheritsUnder: true, setLabel: "Classic Collection · Great Encounters 106",
+    ability: A("Restructure", "activated",
+      "Once during your turn, you may have your opponent switch your Active Pokémon with 1 of your Benched Pokémon. Then, switch your opponent's Active Pokémon with 1 of their Benched Pokémon. This Pokémon keeps the attacks and Abilities of the Palkia under it.",
+      { kind: "restructure" }),
+    attacks: [{ name: "Hydro Reflect", cost: ["Water", "Water", "Water"], damage: 60, text: "You may move all Energy attached to this Pokémon to 1 of your Benched Pokémon.", effects: [{ kind: "moveAllEnergySelfToBench" }] }],
+  }),
+  P("classic-uxie", "Uxie", "Basic", "Psychic", 70, {
+    ...M_CLASSIC, weakness: "Psychic", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Legends Awakened 43",
+    ability: A("Set Up", "triggered",
+      "Once during your turn, when you put this Pokémon from your hand onto your Bench, you may draw cards until you have 7 cards in your hand.",
+      { kind: "setUp" }),
+    attacks: [{ name: "Psychic Restore", cost: ["Colorless"], damage: 20, text: "You may put this Pokémon and all attached cards on the bottom of your deck.", effects: [{ kind: "returnSelfBottomDeck" }] }],
+  }),
+  P("classic-crobat-g", "Crobat G", "Basic", "Psychic", 80, {
+    ...M_CLASSIC, weakness: "Lightning", resistance: "Fighting", retreat: 0, ruleBox: false, setLabel: "Classic Collection · Platinum 47",
+    ability: A("Flash Bite", "triggered",
+      "Once during your turn, when you put this Pokémon from your hand onto your Bench, you may put 1 damage counter on 1 of your opponent's Pokémon.",
+      { kind: "flashBite" }),
+    attacks: [{ name: "Toxic Fang", cost: ["Psychic", "Colorless"], damage: 0, damageLabel: "—", text: "Your opponent's Active Pokémon is now Poisoned. Put 2 damage counters instead of 1 on that Pokémon between turns.", effects: [{ kind: "toxicPoison", counters: 2 }] }],
+  }),
+  P("classic-gengar-prime", "Gengar Prime", "Stage 2", "Psychic", 130, {
+    ...M_CLASSIC, evolvesFrom: "Haunter", weakness: "Darkness", resistance: "Colorless", retreat: 0, ruleBox: false, setLabel: "Classic Collection · Triumphant 94",
+    ability: A("Catastrophe", "passive",
+      "If your opponent's Pokémon is Knocked Out while this Pokémon is your Active Pokémon, put that Pokémon and all cards attached to it in the Lost Zone instead of the discard pile.",
+      { kind: "catastrophe" }),
+    attacks: [
+      { name: "Hurl into Darkness", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Look at your opponent's hand. For each Psychic Energy attached to this Pokémon, choose a Pokémon you find there and put it in the Lost Zone.", effects: [{ kind: "hurlIntoDarkness" }] },
+      { name: "Cursed Drop", cost: ["Psychic", "Colorless"], damage: 0, damageLabel: "—", text: "Put 4 damage counters on your opponent's Pokémon in any way you like.", effects: [{ kind: "countersDistribute", n: 4 }] },
+    ],
+  }),
+  // LEGEND: two cards, one Pokémon. Both halves must be in hand and
+  // are Benched together; KO discards both halves (to the Lost Zone)
+  // and the opponent takes 2 Prizes.
+  P("classic-legend-top", "Darkrai & Cresselia LEGEND", "LEGEND", "Darkness", 150, {
+    ...M_CLASSIC, types: ["Darkness", "Psychic"], weaknesses: ["Fighting", "Psychic"], retreat: 2,
+    prize: 2, ruleBox: true, copyLimit: 2, legendHalf: "top", legendPartner: "classic-legend-bottom",
+    setLabel: "Classic Collection · Triumphant 99",
+    attacks: [
+      { name: "Lost Crisis", cost: ["Darkness", "Darkness", "Colorless", "Colorless"], damage: 100, text: "Put 2 Energy attached to this Pokémon in the Lost Zone. When this Pokémon is Knocked Out, put it and all attached cards in the Lost Zone.", effects: [{ kind: "lostZoneSelfEnergy", n: 2 }] },
+      { name: "Moon's Invite", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Move any number of damage counters on your opponent's Pokémon to their other Pokémon in any way you like.", effects: [{ kind: "moveCountersOpponent" }] },
+    ],
+  }),
+  P("classic-legend-bottom", "Darkrai & Cresselia LEGEND", "LEGEND", "Darkness", 150, {
+    ...M_CLASSIC, types: ["Darkness", "Psychic"], weaknesses: ["Fighting", "Psychic"], retreat: 2,
+    prize: 2, ruleBox: true, copyLimit: 2, legendHalf: "bottom", legendPartner: "classic-legend-top",
+    setLabel: "Classic Collection · Triumphant 100",
+    attacks: [
+      { name: "Lost Crisis", cost: ["Darkness", "Darkness", "Colorless", "Colorless"], damage: 100, text: "Put 2 Energy attached to this Pokémon in the Lost Zone. When this Pokémon is Knocked Out, put it and all attached cards in the Lost Zone.", effects: [{ kind: "lostZoneSelfEnergy", n: 2 }] },
+      { name: "Moon's Invite", cost: ["Psychic"], damage: 0, damageLabel: "—", text: "Move any number of damage counters on your opponent's Pokémon to their other Pokémon in any way you like.", effects: [{ kind: "moveCountersOpponent" }] },
+    ],
+  }),
+  T("classic-n", "N", "Supporter", "Classic Collection",
+    "Each player shuffles their hand into their deck and draws a number of cards equal to their remaining Prize cards.",
+    { kind: "nShuffleDrawPrizes" }, { megaTier: "Classic", setLabel: "Classic Collection · Noble Victories 101" }),
+  P("classic-rayquaza-ex", "Rayquaza-EX", "Basic", "Dragon", 170, {
+    ...M_CLASSIC, weakness: "Dragon", retreat: 1, prize: 2, ruleBox: true, setLabel: "Classic Collection · Dragons Exalted 85",
+    attacks: [
+      { name: "Celestial Roar", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Discard the top 3 cards of your deck. Attach any Basic Energy cards you discarded in this way to this Pokémon.", effects: [{ kind: "millTopAttachEnergy", mill: 3 }] },
+      { name: "Dragon Burst", cost: ["Fire", "Lightning"], damage: 0, damageLabel: "60×", text: "Discard all Basic Fire Energy or all Basic Lightning Energy attached to this Pokémon. This attack does 60 damage for each Energy you discarded in this way.", effects: [{ kind: "dragonBurst", types: ["Fire", "Lightning"], per: 60 }] },
+    ],
+  }),
+  P("classic-genesect-ex", "Genesect-EX", "Basic", "Grass", 170, {
+    ...M_CLASSIC, weakness: "Fire", retreat: 1, prize: 2, ruleBox: true, setLabel: "Classic Collection · Plasma Blast 11",
+    ability: A("Red Signal", "activated",
+      "Once during your turn, you may attach a Basic Grass Energy card from your hand to this Pokémon. If you do, switch 1 of your opponent's Benched Pokémon with their Active Pokémon. (Adapted for Mega Card Clubs: the original used Plasma Energy, which isn't in this game.)",
+      { kind: "redSignal" }),
+    attacks: [{ name: "Megalo Cannon", cost: ["Grass", "Grass", "Colorless"], damage: 100, text: "This attack also does 20 damage to 1 of your opponent's Benched Pokémon.", effects: [{ kind: "benchDamage", n: 20 }] }],
+  }),
+  P("classic-m-gardevoir-ex", "M Gardevoir-EX", "Mega", "Psychic", 210, {
+    ...M_CLASSIC, evolvesFrom: "Gardevoir-EX", weakness: "Metal", resistance: "Darkness", retreat: 2, prize: 2, ruleBox: true, setLabel: "Classic Collection · Primal Clash 106",
+    attacks: [{ name: "Brilliant Arrow", cost: ["Psychic", "Colorless", "Colorless"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage for each Psychic Energy attached to all of your Pokémon. (Fairy is Psychic in Mega Card Clubs, and Mega Evolving doesn't end your turn.)", effects: [{ kind: "scaleEnergyInPlay", energy: "Psychic", per: 30 }] }],
+  }),
+  P("classic-greninja-break", "Greninja BREAK", "BREAK", "Water", 170, {
+    ...M_CLASSIC, evolvesFrom: "Greninja", retreat: 1, ruleBox: false, inheritsUnder: true, setLabel: "Classic Collection · BREAKpoint 41",
+    ability: A("Giant Water Shuriken", "activated",
+      "Once during your turn, if this Pokémon is your Active Pokémon, you may discard a Basic Water Energy card from your hand. If you do, put 6 damage counters on 1 of your opponent's Pokémon. This Pokémon keeps the attacks, Ability, Weakness, Resistance, and Retreat Cost of the Greninja under it.",
+      { kind: "mortalShuriken", counters: 6, activeOnly: true }),
+    attacks: [],
+  }),
+  P("classic-solgaleo-gx", "Solgaleo-GX", "Stage 2", "Metal", 250, {
+    ...M_CLASSIC, evolvesFrom: "Cosmoem", weakness: "Fire", resistance: "Psychic", retreat: 3, prize: 2, ruleBox: true, setLabel: "Classic Collection · Sun & Moon 89",
+    ability: A("Ultra Road", "activated",
+      "Once during your turn, you may switch your Active Pokémon with 1 of your Benched Pokémon.",
+      { kind: "ultraRoad" }),
+    attacks: [
+      { name: "Sunsteel Strike", cost: ["Metal", "Metal", "Colorless"], damage: 230, text: "Discard all Energy from this Pokémon.", effects: [{ kind: "discardEnergySelf", n: 99 }] },
+      { name: "Sol Burst-GX", cost: ["Metal"], damage: 0, damageLabel: "—", gx: true, text: "Search your deck for up to 5 Basic Energy cards and attach them to your Pokémon in any way you like. Then, shuffle your deck. (You can't use more than 1 GX attack in a game.)", effects: [{ kind: "searchAttachEnergyDeck", n: 5, target: "any" }] },
+    ],
+  }),
+  P("classic-buzzwole-gx", "Buzzwole-GX", "Basic", "Fighting", 190, {
+    ...M_CLASSIC, weakness: "Psychic", retreat: 2, prize: 2, ruleBox: true, setLabel: "Classic Collection · Crimson Invasion 57",
+    attacks: [
+      { name: "Jet Punch", cost: ["Fighting"], damage: 30, text: "This attack also does 30 damage to 1 of your opponent's Benched Pokémon.", effects: [{ kind: "benchDamage", n: 30 }] },
+      { name: "Knuckle Impact", cost: ["Fighting", "Fighting", "Fighting"], damage: 160, text: "During your next turn, this Pokémon can't attack.", effects: [{ kind: "cannotAttackNextTurn" }] },
+      { name: "Absorption-GX", cost: ["Fighting", "Fighting", "Fighting"], damage: 0, damageLabel: "40×", gx: true, text: "This attack does 40 damage for each of your remaining Prize cards. (You can't use more than 1 GX attack in a game.)", effects: [{ kind: "scalePerPrizesRemaining", per: 40 }] },
+    ],
+  }),
+  P("classic-pikachu-zekrom-gx", "Pikachu & Zekrom-GX", "Basic", "Lightning", 240, {
+    ...M_CLASSIC, weakness: "Fighting", resistance: "Metal", retreat: 3, prize: 3, ruleBox: true, setLabel: "Classic Collection · Team Up 33",
+    attacks: [
+      { name: "Full Blitz", cost: ["Lightning", "Lightning", "Lightning"], damage: 150, text: "Search your deck for up to 3 Basic Lightning Energy cards and attach them to 1 of your Pokémon. Then, shuffle your deck.", effects: [{ kind: "searchAttachEnergyDeck", n: 3, energy: "Lightning", target: "one" }] },
+      { name: "Tag Bolt-GX", cost: ["Lightning", "Lightning", "Lightning"], damage: 200, gx: true, text: "If this Pokémon has at least 3 extra Lightning Energy attached to it in addition to this attack's cost, this attack also does 170 damage to 1 of your opponent's Benched Pokémon. (You can't use more than 1 GX attack in a game.)", effects: [{ kind: "tagBoltBench", extraEnergy: "Lightning", extra: 3, n: 170 }] },
+    ],
+  }),
+  P("classic-zacian-v", "Zacian V", "Basic", "Metal", 220, {
+    ...M_CLASSIC, weakness: "Fire", resistance: "Grass", retreat: 2, prize: 2, ruleBox: true, setLabel: "Classic Collection · Sword & Shield 138",
+    ability: A("Intrepid Sword", "activated",
+      "Once during your turn, you may look at the top 3 cards of your deck and attach any Basic Metal Energy cards you find there to this Pokémon. Put the other cards into your hand. If you use this Ability, your turn ends.",
+      { kind: "intrepidSword" }),
+    attacks: [{ name: "Brave Blade", cost: ["Metal", "Metal", "Metal"], damage: 230, text: "During your next turn, this Pokémon can't attack.", effects: [{ kind: "cannotAttackNextTurn" }] }],
+  }),
+  P("classic-raikou", "Raikou", "Basic", "Lightning", 110, {
+    ...M_CLASSIC, weakness: "Fighting", retreat: 2, ruleBox: false, setLabel: "Classic Collection · Vivid Voltage 50",
+    attacks: [{ name: "Amazing Shot", cost: ["Grass", "Lightning", "Metal"], damage: 120, text: "This attack also does 120 damage to 1 of your opponent's Benched Pokémon.", effects: [{ kind: "benchDamage", n: 120 }] }],
+  }),
+  P("classic-mew-vmax", "Mew VMAX", "VMAX", "Psychic", 310, {
+    ...M_CLASSIC, evolvesFrom: "Mew V", weakness: "Darkness", resistance: "Fighting", retreat: 0, prize: 3, ruleBox: true, setLabel: "Classic Collection · Fusion Strike 114",
+    attacks: [
+      { name: "Cross Fusion Strike", cost: ["Colorless", "Colorless"], damage: 0, damageLabel: "—", text: "Choose 1 of your Benched Pokémon's attacks and use it as this attack. (Adapted for Mega Card Clubs: the original copied Fusion Strike Pokémon, which aren't in this game.)", effects: [{ kind: "copyBenchAttack" }] },
+      { name: "Max Miracle", cost: ["Psychic", "Psychic"], damage: 130, ignoreEffects: true, text: "This attack's damage isn't affected by any effects on your opponent's Active Pokémon." },
+    ],
+  }),
+  P("classic-arceus-vstar", "Arceus VSTAR", "VSTAR", "Colorless", 280, {
+    ...M_CLASSIC, evolvesFrom: "Arceus V", weakness: "Fighting", retreat: 2, prize: 2, ruleBox: true, setLabel: "Classic Collection · Brilliant Stars 123",
+    ability: A("Starbirth", "activated",
+      "During your turn, you may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck. (You can't use more than 1 VSTAR Power in a game.)",
+      { kind: "starbirth" }, { vstarPower: true }),
+    attacks: [{ name: "Trinity Nova", cost: ["Colorless", "Colorless", "Colorless"], damage: 200, text: "Search your deck for up to 3 Basic Energy cards and attach them to your Pokémon in any way you like. Then, shuffle your deck. (Adapted for Mega Card Clubs: the original attached only to Pokémon V.)", effects: [{ kind: "searchAttachEnergyDeck", n: 3, target: "any" }] }],
+  }),
+  P("classic-magikarp", "Magikarp", "Basic", "Water", 30, {
+    ...M_CLASSIC, weakness: "Lightning", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Paldea Evolved 203",
+    attacks: [{ name: "Expert Splasher", cost: ["Water"], damage: 10, damageLabel: "10+", text: "Flip 2 coins. If both of them are heads, this attack does 20 more damage.", effects: [{ kind: "coinBothHeadsBonus", n: 20 }] }],
+  }),
+
+  // ---------- Mega Celebrations: 30 Pikachu rares (all distinct) ----------
+  // Deck rule (Mega Card Clubs): the 4-copy limit applies per Pikachu
+  // printing here (and per Pikachu ex Day/Night printing), not across
+  // all 30 Pikachu — see validateDeckCounts.
+  P("pikachu-01", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 01/30",
+    attacks: [{ name: "Thunder Shock", cost: ["Lightning", "Colorless"], damage: 20, text: "Flip a coin. If heads, your opponent's Active Pokémon is now Paralyzed.", effects: [{ kind: "statusCoin", status: "Paralyzed" }] }] }),
+  P("pikachu-02", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 02/30",
+    attacks: [{ name: "Volt Tackle", cost: ["Lightning", "Colorless", "Colorless"], damage: 80, text: "This Pokémon also does 30 damage to itself.", effects: [{ kind: "recoil", n: 30 }] }] }),
+  P("pikachu-03", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 03/30",
+    attacks: [{ name: "Spark", cost: ["Lightning", "Colorless"], damage: 20, text: "This attack also does 20 damage to 1 of your opponent's Benched Pokémon.", effects: [{ kind: "benchDamage", n: 20 }] }] }),
+  P("pikachu-04", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 04/30",
+    attacks: [{ name: "Peer At", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Your opponent reveals their hand.", effects: [{ kind: "revealOpponentHand" }] }] }),
+  P("pikachu-05", "Pikachu", "Basic", "Lightning", 80, { ...M_PIKA, weakness: "Fighting", retreat: 3, setLabel: "30th Celebration Pikachu 05/30",
+    attacks: [{ name: "Nap", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Heal 30 damage from this Pokémon.", effects: [{ kind: "healSelf", n: 30 }] }] }),
+  P("pikachu-06", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 06/30",
+    ability: A("Lonely Gaze", "passive", "While this Pokémon is your Active Pokémon, attacks used by your opponent's Active Pokémon do 20 less damage.", { kind: "lonelyGaze", n: 20 }),
+    attacks: [{ name: "Pika Ball", cost: ["Lightning", "Colorless"], damage: 20, text: "" }] }),
+  P("pikachu-07", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 07/30",
+    attacks: [{ name: "Find a Friend", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchPokemonToHand", n: 1 }] }] }),
+  P("pikachu-08", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 08/30",
+    attacks: [{ name: "Mach Bolt", cost: ["Lightning"], damage: 30, text: "" }] }),
+  P("pikachu-09", "Pikachu", "Basic", "Lightning", 50, { ...M_PIKA, weakness: "Fighting", retreat: 0, setLabel: "30th Celebration Pikachu 09/30",
+    attacks: [{ name: "Gnaw", cost: ["Colorless"], damage: 10, text: "" }] }),
+  P("pikachu-10", "Pikachu", "Basic", "Lightning", 50, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 10/30",
+    attacks: [{ name: "Scurry About", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Switch this Pokémon with 1 of your Benched Pokémon.", effects: [{ kind: "switchSelf" }] }] }),
+  P("pikachu-11", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 11/30",
+    ability: A("Keep Hidden", "passive", "Prevent all damage from and effects of attacks done to this Pokémon while it's on your Bench.", { kind: "keepHidden" }),
+    attacks: [{ name: "Tiny Charge", cost: ["Lightning"], damage: 10, text: "" }] }),
+  P("pikachu-12", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 12/30",
+    attacks: [{ name: "Pika Chain", cost: ["Lightning", "Lightning", "Lightning"], damage: 0, damageLabel: "40×", text: "This attack does 40 damage for each Pikachu and Pikachu ex you have in play.", effects: [{ kind: "scalePerNamedInPlay", names: ["Pikachu", "Pikachu ex"], per: 40 }] }] }),
+  P("pikachu-13", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 13/30",
+    attacks: [{ name: "Rollout", cost: ["Colorless", "Colorless"], damage: 30, text: "" }] }),
+  P("pikachu-14", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 14/30",
+    attacks: [{ name: "Slight Intrusion", cost: ["Lightning", "Colorless"], damage: 40, text: "This Pokémon also does 10 damage to itself.", effects: [{ kind: "recoil", n: 10 }] }] }),
+  P("pikachu-15", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 15/30",
+    attacks: [
+      { name: "Energized Tail", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.", effects: [{ kind: "searchEnergyToHand", n: 1 }] },
+      { name: "Pika Punch", cost: ["Lightning", "Colorless"], damage: 30, text: "" },
+    ] }),
+  P("pikachu-16", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 16/30",
+    attacks: [{ name: "Targeted Spark", cost: ["Lightning"], damage: 0, damageLabel: "20", text: "This attack does 20 damage to 1 of your opponent's Pokémon.", effects: [{ kind: "damageAnyOpponent", n: 20 }] }] }),
+  P("pikachu-17", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 17/30",
+    attacks: [{ name: "Iron Tail", cost: ["Lightning", "Colorless"], damage: 0, damageLabel: "20×", text: "Flip a coin until you get tails. This attack does 20 damage for each heads.", effects: [{ kind: "flipUntilTails", per: 20 }] }] }),
+  P("pikachu-18", "Pikachu", "Basic", "Lightning", 80, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 18/30",
+    attacks: [{ name: "Overwriting Bolt", cost: ["Lightning", "Colorless"], damage: 10, text: "Until the end of your next turn, your opponent's Active Pokémon's Weakness is Lightning.", effects: [{ kind: "weaknessOverride", type: "Lightning" }] }] }),
+  P("pikachu-19", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 19/30",
+    attacks: [
+      { name: "Hang Down", cost: ["Colorless"], damage: 10, text: "" },
+      { name: "Zap Kick", cost: ["Lightning", "Colorless", "Colorless"], damage: 40, text: "" },
+    ] }),
+  P("pikachu-20", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 20/30",
+    attacks: [
+      { name: "Charge-Up Dash", cost: ["Colorless", "Colorless"], damage: 0, damageLabel: "—", text: "Flip a coin until you get tails. For each heads, search your deck for a Basic Lightning Energy card and attach it to this Pokémon. Then, shuffle your deck.", effects: [{ kind: "flipUntilTailsAttachEnergy", energy: "Lightning" }] },
+      { name: "Pika Bolt", cost: ["Lightning", "Lightning", "Colorless"], damage: 50, text: "" },
+    ] }),
+  P("pikachu-21", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 21/30",
+    attacks: [{ name: "Tropical Vibes", cost: ["Colorless", "Colorless"], damage: 0, damageLabel: "—", text: "This Pokémon is now Asleep. Draw cards until you have 6 cards in your hand.", effects: [{ kind: "statusSelf", status: "Asleep" }, { kind: "drawUntil", n: 6 }] }] }),
+  P("pikachu-22", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 22/30",
+    attacks: [{ name: "Agility", cost: ["Colorless"], damage: 10, text: "Flip a coin. If heads, prevent all damage from and effects of attacks done to this Pokémon during your opponent's next turn.", effects: [{ kind: "preventNextTurn" }] }] }),
+  P("pikachu-23", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 23/30",
+    attacks: [
+      { name: "Nighttime Stroll", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Draw a card.", effects: [{ kind: "draw", n: 1 }] },
+      { name: "Static Shock", cost: ["Lightning", "Colorless"], damage: 20, text: "" },
+    ] }),
+  P("pikachu-24", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 24/30",
+    attacks: [
+      { name: "Get Some Air", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "This Pokémon recovers from all Special Conditions.", effects: [{ kind: "cureSelf" }] },
+      { name: "Smash Kick", cost: ["Colorless", "Colorless"], damage: 20, text: "" },
+    ] }),
+  P("pikachu-25", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 25/30",
+    attacks: [{ name: "Play Rough", cost: ["Colorless"], damage: 10, damageLabel: "10+", text: "Flip a coin. If heads, this attack does 20 more damage.", effects: [{ kind: "coinBonus", flips: 1, perHeads: 20 }] }] }),
+  P("pikachu-26", "Pikachu", "Basic", "Lightning", 60, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 26/30",
+    attacks: [{ name: "Store Up", cost: ["Colorless"], damage: 0, damageLabel: "—", text: "Put up to 2 Basic Energy cards from your discard pile into your hand.", effects: [{ kind: "recoverEnergyDiscardToHand", n: 2 }] }] }),
+  P("pikachu-27", "Pikachu", "Basic", "Lightning", 80, { ...M_PIKA, weakness: "Fighting", retreat: 3, setLabel: "30th Celebration Pikachu 27/30",
+    attacks: [{ name: "Fighting Lightning", cost: ["Lightning", "Colorless", "Colorless"], damage: 20, damageLabel: "20+", text: "If your opponent's Active Pokémon is a Pokémon ex, this attack does 80 more damage.", effects: [{ kind: "bonusVsEx", n: 80 }] }] }),
+  P("pikachu-28", "Pikachu", "Basic", "Lightning", 80, { ...M_PIKA, weakness: "Fighting", retreat: 3, setLabel: "30th Celebration Pikachu 28/30",
+    attacks: [{ name: "Satisfied Spark", cost: ["Lightning", "Lightning", "Colorless", "Colorless"], damage: 100, text: "" }] }),
+  P("pikachu-29", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 2, setLabel: "30th Celebration Pikachu 29/30",
+    attacks: [{ name: "Lightning Crash", cost: ["Lightning", "Lightning", "Lightning"], damage: 0, damageLabel: "90", text: "Discard all Lightning Energy from this Pokémon. This attack does 90 damage to 1 of your opponent's Pokémon.", effects: [{ kind: "damageAnyOpponent", n: 90 }, { kind: "discardAllEnergyTypeSelf", energy: "Lightning" }] }] }),
+  P("pikachu-30", "Pikachu", "Basic", "Lightning", 70, { ...M_PIKA, weakness: "Fighting", retreat: 1, setLabel: "30th Celebration Pikachu 30/30",
+    attacks: [{ name: "Angry Bolt", cost: ["Lightning"], damage: 10, damageLabel: "10+", text: "This attack does 10 more damage for each damage counter on this Pokémon.", effects: [{ kind: "bonusPerSelfCounter", per: 10 }] }] }),
+
   // Special Energy
   {
     id: "jet-energy", name: "Jet Energy", category: "Energy", sub: "Special Energy",
@@ -1555,10 +2282,65 @@ for (const card of CARDS) {
 
 export const CARD_MAP: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
-// Rule Box: Pokémon ex (incl. Mega Evolution ex and Tera ex) have one;
-// regular Pokémon do not. Prize value encodes it pool-wide (1 = no Rule
-// Box, 2 = ex, 3 = Mega ex) — audited against every printing's name.
-export const hasRuleBox = (d: CardDef): boolean => d.category === "Pokemon" && d.prize >= 2;
+// Rule Box: ex/EX/GX/V/VMAX/VSTAR/Tag Team/LEGEND have one;
+// Prime/BREAK/LV.X/Shining/Crystal/SP/δ and regular Pokémon do not.
+// New printings set `ruleBox` explicitly; older ones encode it in
+// prize value (1 = no Rule Box, 2 = ex, 3 = Mega ex).
+export const hasRuleBox = (d: CardDef): boolean =>
+  d.category === "Pokemon" && (d.ruleBox ?? d.prize >= 2);
+
+// Pokémon ex specifically (not GX/V/LEGEND/Tag Team): name ends in
+// " ex" or "-EX" (Mewtwo ex, Rayquaza-EX, M Gardevoir-EX, …).
+export const isPokemonEx = (d: CardDef): boolean =>
+  d.category === "Pokemon" && /(?:\s|-)ex$/i.test(d.name);
+
+export const defTypes = (d: CardDef): EnergyType[] =>
+  d.types ?? (d.type ? [d.type] : []);
+export const defWeaknesses = (d: CardDef): EnergyType[] =>
+  d.weaknesses ?? (d.weakness ? [d.weakness] : []);
+export const defResistances = (d: CardDef): EnergyType[] =>
+  d.resistances ?? (d.resistance ? [d.resistance] : []);
+
+// Mega Celebrations evolution bases in the regular pool (no megaTier).
+export const MEGA_CELEBRATIONS_BASE_IDS: string[] = [
+  "exeggcute", "toxel", "litwick", "lampent", "rockruff", "gimmighoul",
+  "jangmo-o", "hakamo-o", "tandemaus", "bagon", "shelgon", "skitty",
+  "larvitar", "dark-pupitar", "scyther", "beldum", "metang", "palkia",
+  "gardevoir-ex-classic-base", "greninja", "cosmog", "cosmoem", "mew-v", "arceus-v",
+];
+
+// Deck copy limits. Default: 4 copies by card NAME (Basic Energy
+// exempt). Mega Card Clubs exceptions, documented on the cards:
+//  - the 30 Pikachu rares and Pikachu ex Day/Night: 4 per PRINTING
+//    (otherwise 30 distinct Pikachu would cap a deck at 4 Pikachu total);
+//  - Shining Celebi: 1 per deck; each LEGEND half: 2 per deck.
+export function validateDeckCounts(deck: string[]): string[] {
+  const errors: string[] = [];
+  const byName = new Map<string, number>();
+  const byId = new Map<string, number>();
+  for (const id of deck) {
+    const d = CARD_MAP[id];
+    if (!d) continue;
+    byId.set(id, (byId.get(id) ?? 0) + 1);
+    const perPrinting = d.megaTier === "Pikachu" || id === "pikachu-ex-day" || id === "pikachu-ex-night";
+    if (!perPrinting && d.sub !== "Basic Energy") {
+      byName.set(d.name, (byName.get(d.name) ?? 0) + 1);
+    }
+  }
+  for (const [name, n] of byName) {
+    if (n > 4) errors.push(`${name}: ${n} copies (max 4).`);
+  }
+  for (const [id, n] of byId) {
+    const d = CARD_MAP[id] as CardDef;
+    const perPrinting = d.megaTier === "Pikachu" || id === "pikachu-ex-day" || id === "pikachu-ex-night";
+    if (!perPrinting && d.copyLimit === undefined) continue;
+    const limit = d.copyLimit ?? 4;
+    if (d.sub !== "Basic Energy" && n > limit) {
+      errors.push(`${d.name} (${id}): ${n} copies (max ${limit} of this printing).`);
+    }
+  }
+  return errors;
+}
 
 export function cardDef(id: string): CardDef {
   const def = CARD_MAP[id];
@@ -1766,17 +2548,12 @@ export function parseDeckCode(text: string): { deck: string[]; errors: string[] 
     for (let i = 0; i < count; i++) deck.push(id);
   }
   if (deck.length !== 60) errors.push(`Deck has ${deck.length} cards — it needs exactly 60.`);
-  const nameCounts: Record<string, number> = {};
   let basics = 0;
   for (const id of deck) {
     const d = cardDef(id);
-    nameCounts[d.name] = (nameCounts[d.name] ?? 0) + 1;
     if (d.category === "Pokemon" && d.sub === "Basic") basics++;
   }
-  for (const [name, n] of Object.entries(nameCounts)) {
-    const def = CARDS.find((d) => d.name === name);
-    if (n > 4 && def?.sub !== "Basic Energy") errors.push(`${name}: ${n} copies (max 4).`);
-  }
+  errors.push(...validateDeckCounts(deck));
   if (deck.length > 0 && basics === 0) errors.push("Deck needs at least 1 Basic Pokémon.");
   return { deck, errors };
 }
@@ -2089,12 +2866,15 @@ export function rollEmberloftPack(rng: () => number = Math.random): string[] {
 }
 
 // Booster pack pool by rarity slot.
+// Regular pack pool. Mega Celebrations printings (megaTier set) are
+// excluded — they come only from the Mega Celebrations pack. The
+// evolution bases (no megaTier) DO enter here.
 export const PACK_POOL: Record<string, string[]> = {
-  Common: CARDS.filter((c) => c.rarity === "Common" && c.sub !== "Basic Energy").map((c) => c.id),
-  Uncommon: CARDS.filter((c) => c.rarity === "Uncommon").map((c) => c.id),
-  Rare: CARDS.filter((c) => c.rarity === "Rare").map((c) => c.id),
-  Ultra: CARDS.filter((c) => c.rarity === "Ultra Rare").map((c) => c.id),
-  Gold: CARDS.filter((c) => c.rarity === "Mega Hyper Rare").map((c) => c.id),
+  Common: CARDS.filter((c) => !c.megaTier && c.rarity === "Common" && c.sub !== "Basic Energy").map((c) => c.id),
+  Uncommon: CARDS.filter((c) => !c.megaTier && c.rarity === "Uncommon").map((c) => c.id),
+  Rare: CARDS.filter((c) => !c.megaTier && c.rarity === "Rare").map((c) => c.id),
+  Ultra: CARDS.filter((c) => !c.megaTier && c.rarity === "Ultra Rare").map((c) => c.id),
+  Gold: CARDS.filter((c) => !c.megaTier && c.rarity === "Mega Hyper Rare").map((c) => c.id),
   Energy: CARDS.filter((c) => c.sub === "Basic Energy").map((c) => c.id),
 };
 

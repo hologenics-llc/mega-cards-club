@@ -9,17 +9,20 @@ import {
   EMBER_AURELIA_DECK, EMBER_DARIO_DECK, EMBER_JUNO_DECK, EMBER_PIPPA_DECK, EMBER_ROOST_DECK,
   ISLAND_HOLLIS_DECK, ISLAND_KADE_DECK, ISLAND_OPAL_DECK, ISLAND_SABLE_DECK, ISLAND_SASHA_DECK, ISLAND_TESS_DECK,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
-  encodeDeckCode, hasRuleBox, parseDeckCode,
-  type CardDef, type EnergyType,
+  encodeDeckCode, hasRuleBox, parseDeckCode, validateDeckCounts,
+  type Ability, type CardDef, type EnergyType,
 } from "./game/cards";
 import {
-  abilityUsable, aiStep, benchDamageProtection, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
+  abilitiesOf, abilityUsable, aiStep, attacksOf, benchDamageProtection, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
   createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
   nameOf, playBasic, playTrainer, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
-  retreat, retreatCostOf, SEARCH_FAIL, stadiumUsable, trainerNeedsChoice, useAbility, useStadium,
+  retreat, retreatCostOf, SEARCH_FAIL, stadiumUsable, trainerNeedsChoice, usableAbilities, useAbility, useStadium,
   type Choice, type Game, type InPlay, type Inst,
 } from "./game/engine";
 import { CardFace, DialogueBox, EnergyPip, PokemonArt } from "./components";
+import {
+  MEGA_PACK_PRICE, MEGA_TIER_LABEL, MEGA_TIERS, megaTierOf, sellValueFor, type MegaTier,
+} from "./game/card-economy";
 import { CustomArtProvider, useCustomArt, CUSTOM_ART_QUERY_KEY } from "./custom-art";
 import {
   backupCustomArtToCloud, currentCloudSession, ensureCloudSession, fetchCloudArtRows, fetchCloudSave,
@@ -39,7 +42,7 @@ type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
 type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall" | "quests" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
 type OpponentKey = "member" | "master" | "milo" | IslandOpponentId | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito" | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 type DuelOpponentKey = Exclude<OpponentKey, "professor">;
-type PackType = "regular" | "stillfist" | "emberloft";
+type PackType = "regular" | "stillfist" | "emberloft" | "mega";
 
 interface PendingPack {
   cards: string[];
@@ -54,10 +57,22 @@ interface PendingPack {
 // nothing else. Only copies beyond 4 owned of a printing can be sold
 // (and never copies the active deck uses — Basic Energy decks run
 // more than 4). The server re-validates every sale/buy/open.
-const SELL_VALUE: Record<CardDef["rarity"], number> = {
-  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
-};
 const PACK_PRICE = 60;
+const packPrice = (t: PackType) => (t === "mega" ? MEGA_PACK_PRICE : PACK_PRICE);
+const packDisplayName = (t: PackType) =>
+  t === "mega" ? "Mega Celebrations Pack" : t === "stillfist" ? "Stillfist Pack"
+  : t === "emberloft" ? "Emberloft Pack" : "Booster pack";
+const totalUnopened = (save: Save): number =>
+  totalUnopened(save) + save.unopenedMegaPacks;
+// Tier label for a printing, or "" for regular-pool cards. megaTier is
+// read tolerantly so this compiles before/after the cards land.
+const tierLabelOf = (d: CardDef) => {
+  const t = megaTierOf(d);
+  return t ? MEGA_TIER_LABEL[t] : "";
+};
+const rarityLabelOf = (d: CardDef) => tierLabelOf(d) || d.rarity;
+const MEGA_SELL_LINE = "Mega Celebrations spares sell by tier: Pikachu Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
+const MEGA_ODDS_LINE = "Slot 1 is always a Pikachu Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
 // Gold chase odds: the chase slot is an Ultra Rare, except for this
 // extremely rare gold/rainbow Mega Hyper Rare printing.
 const GOLD_ODDS = "0.001%";
@@ -98,6 +113,11 @@ const REWARD_FLAG: Record<DuelOpponentKey, string> = {
 const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
 const isEmberOpponent = (o: string) => o.startsWith("ember") && o !== "emberRoost";
 const packLabel = (o: string) => isStillfistOpponent(o) ? "Stillfist Pack" : isEmberOpponent(o) ? "Emberloft Pack" : "booster pack";
+// All printed Ability names on a card (multi-Ability printings carry
+// extras in `abilities`).
+const abilityNamesOf = (d: CardDef): string[] =>
+  [...(d.ability ? [d.ability] : []), ...(d.abilities ?? [])].map((a) => a.name);
+
 function sellableCount(save: Save, cardId: string): number {
   const owned = save.collection[cardId] ?? 0;
   const inDeck = save.deck.filter((id) => id === cardId).length;
@@ -713,7 +733,7 @@ export function App() {
       setLastReward(res.reward);
       if (screenRef.current !== "battle" && args.won) {
         setNotice(res.reward.packGranted
-          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${res.save.unopenedPacks + res.save.unopenedStillfistPacks + res.save.unopenedEmberloftPacks} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
+          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${totalUnopened(res.save)} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
           : `Your earlier duel win was recorded. The pack + coins reward pays again ${formatWait(res.reward.nextRewardAt)}.`);
       }
     },
@@ -767,24 +787,26 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [save?.flags.fernRewardRepairV1]);
   const buyPack = useMutation({
-    mutationFn: (packType: PackType = "regular") => api.buyPack({ packType }),
+    mutationFn: (packType: PackType = "regular") =>
+      api.buyPack({ packType, requestId: `buy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }),
     onSuccess: (res, packType) => {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : old);
       invalidate();
-      setNotice(`${packType === "stillfist" ? "Stillfist Pack" : packType === "emberloft" ? "Emberloft Pack" : "Booster pack"} bought for ${PACK_PRICE} Club Coins — it's in your Packs below.`);
+      setNotice(`${packDisplayName(packType)} bought for ${packPrice(packType)} Club Coins — it's in your Packs below.`);
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
   const openPack = useMutation({
-    mutationFn: (packType: PackType = "regular") => api.openPack({ packType }),
+    mutationFn: (packType: PackType = "regular") =>
+      api.openPack({ packType, requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }),
     onSuccess: (res, packType) => {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : old);
       invalidate();
       setPendingPack({
         cards: res.cards,
-        source: packType === "stillfist" ? "Stillfist Pack" : packType === "emberloft" ? "Emberloft Pack" : "Booster pack",
+        source: packDisplayName(packType),
         ownedBefore: openOwnedBeforeRef.current,
       });
       setScreen("booster");
@@ -1244,7 +1266,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("mindMuscle"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("stillfist")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("stillfist")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); }} />
         )}
         {screen === "scrollHall" && save && (
@@ -1261,7 +1283,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("kilnShop"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("emberloft")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("emberloft")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }} />
         )}
         {screen === "roostHall" && save && (
@@ -1289,7 +1311,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.shop); startDuel("milo", "town"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("shop"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("regular")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("regular")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); }} />
         )}
         {screen === "packs" && save && (
@@ -1328,7 +1350,7 @@ export function App() {
                 });
               }
             }}
-            unopenedPacks={(save?.unopenedPacks ?? 0) + (save?.unopenedStillfistPacks ?? 0) + (save?.unopenedEmberloftPacks ?? 0)}
+            unopenedPacks={(save ? totalUnopened(save) : 0)}
             tutorial={battleKind === "tutorial"}
             onOpenPacks={() => {
               setBattle(null);
@@ -1975,7 +1997,7 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
           )}
         </span>
         <span className="block text-xs font-bold" style={{ color: "#4a4a63" }}>
-          {d.sub}{d.type ? ` · ${d.type}` : ""}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}
+          {d.sub}{d.type ? ` · ${d.type}` : ""}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.tera ? " · Tera" : ""}
         </span>
         <span className="mt-1 block"><HpBar ip={ip} /></span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -2430,7 +2452,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>vs Coralie: {recordVs(save, "harborMaster")}</span>
               <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : save.city === "emberloft" ? "Currently in Emberloft" : "Currently in Card Club Town (starting island)"}</span>
               <span>{save.currency} Club Coins</span>
-              <span>{save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft)</span>
+              <span>{totalUnopened(save)} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedMegaPacks} Mega Celebrations)</span>
             </div>
           </div>
         </div>
@@ -2463,9 +2485,9 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
   );
 }
 
-function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, onCollection, onPacks, onBuyPack, buyBusy, onBack }: {
+function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, onCollection, onPacks, onBuyPack, onBuyMegaPack, buyBusy, onBack }: {
   save: Save; stillfist?: boolean; emberloft?: boolean; onDuelMilo: () => void; onCollection: () => void; onPacks: () => void;
-  onBuyPack: () => void; buyBusy: boolean; onBack: () => void;
+  onBuyPack: () => void; onBuyMegaPack: () => void; buyBusy: boolean; onBack: () => void;
 }) {
   const unopened = emberloft ? save.unopenedEmberloftPacks : stillfist ? save.unopenedStillfistPacks : save.unopenedPacks;
   const packName = emberloft ? "Emberloft Pack" : stillfist ? "Stillfist Pack" : "Booster pack";
@@ -2479,11 +2501,11 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
         </h1>
         <div className="mt-3">
           {emberloft ? (
-            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Trainer"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Colorless-flying printings only in the Pokémon slots, plus the Emberloft Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Trainer"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Colorless-flying printings only in the Pokémon slots, plus the Emberloft Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : stillfist ? (
-            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Trainer"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Psychic and Fighting printings only in the Pokémon slots, plus the sanctuary Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Trainer"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Psychic and Fighting printings only in the Pokémon slots, plus the sanctuary Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : (
-            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Trainer"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
+            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Trainer"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
           )}
         </div>
         <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
@@ -2500,9 +2522,31 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
               Buy {emberloft || stillfist ? packName : "pack"} · {PACK_PRICE} coins
             </button>
             <button type="button" className="gbc-btn" onClick={onPacks}>
-              My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
+              My Packs ({totalUnopened(save)} unopened)
             </button>
           </div>
+        </div>
+        <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Mega Celebrations Pack</div>
+            <p className="mt-1 max-w-md text-sm font-bold">
+              10 full-art celebration cards, a guaranteed Pikachu Rare in slot 1, and an RGB Mew chase in slot 10.
+              These printings come only from this pack — never from duel rewards, quests, or other packs.
+              {" "}{MEGA_PACK_PRICE} coins · Unopened: {save.unopenedMegaPacks}
+              {save.currency < MEGA_PACK_PRICE ? ` · ${MEGA_PACK_PRICE - save.currency} more coins to buy one` : ""}
+            </p>
+          </div>
+          <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < MEGA_PACK_PRICE || buyBusy}
+            aria-label={`Buy a Mega Celebrations Pack for ${MEGA_PACK_PRICE} Club Coins`} onClick={onBuyMegaPack}>
+            Buy Mega Celebrations · {MEGA_PACK_PRICE} coins
+          </button>
+        </div>
+        <div className="gbc-box mt-3 p-4">
+          <h2 className="gbc-title text-sm">Mega Celebrations odds (10 cards)</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
+            <li>{MEGA_ODDS_LINE}</li>
+            <li>{MEGA_SELL_LINE}</li>
+          </ul>
         </div>
         <div className="gbc-box mt-3 p-4">
           <h2 className="gbc-title text-sm">{packName} odds (10 cards)</h2>
@@ -2521,7 +2565,7 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
               <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
             </>)}
             <li>35 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
-            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.</li>
+            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150. {MEGA_SELL_LINE}</li>
           </ul>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -2572,9 +2616,9 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           aria-label={`Open a ${title}`} onClick={() => onOpenPack(packType)}>
           {openBusy ? "Opening…" : n < 1 ? "No packs to open" : `Open a ${title} (${n} unopened)`}
         </button>
-        <button type="button" className="gbc-btn" disabled={save.currency < PACK_PRICE || buyBusy}
-          aria-label={`Buy a ${title} for ${PACK_PRICE} Club Coins`} onClick={() => onBuyPack(packType)}>
-          Buy a {title} · {PACK_PRICE} coins{save.currency < PACK_PRICE ? ` (need ${PACK_PRICE - save.currency} more)` : ""}
+        <button type="button" className="gbc-btn" disabled={save.currency < packPrice(packType) || buyBusy}
+          aria-label={`Buy a ${title} for ${packPrice(packType)} Club Coins`} onClick={() => onBuyPack(packType)}>
+          Buy a {title} · {packPrice(packType)} coins{save.currency < packPrice(packType) ? ` (need ${packPrice(packType) - save.currency} more)` : ""}
         </button>
       </div>
     </div>
@@ -2587,7 +2631,7 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Every pack you win, get gifted, or buy lands here unopened — open them whenever you're ready.
-          {" "}{save.packsOpened} opened so far · {save.currency} Club Coins · pack price {PACK_PRICE}.
+          {" "}{save.packsOpened} opened so far · {save.currency} Club Coins · booster packs {PACK_PRICE} coins, Mega Celebrations {MEGA_PACK_PRICE}.
         </p>
         <div className="mx-auto mt-4 grid max-w-2xl gap-3 sm:grid-cols-2">
           {card("regular", save.unopenedPacks, "booster pack",
@@ -2596,6 +2640,8 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
             `Psychic/Fighting printings only, plus sanctuary Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
           {card("emberloft", save.unopenedEmberloftPacks, "Emberloft Pack",
             `Fire and Colorless-flying printings only, plus Emberloft Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
+          {card("mega", save.unopenedMegaPacks, "Mega Celebrations Pack",
+            "10 full-art celebration cards: a guaranteed Pikachu Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Mew (0.5%). Only from this pack — never a duel reward.")}
         </div>
         <div className="mx-auto mt-3 grid max-w-2xl gap-2">
           <button type="button" className="gbc-btn" onClick={onCollection}>
@@ -2605,11 +2651,12 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         <div className="gbc-box mx-auto mt-3 max-w-2xl p-3 text-[13px] font-bold leading-relaxed">
           <span className="gbc-title block text-xs">How coins work</span>
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
-          Ultra Rare 30 · Gold Chase 150), and win duels for a pack + coins — Milo 5, Fern 15,
+          Ultra Rare 30 · Gold Chase 150; Mega Celebrations by tier — Pikachu 6, Illustration Rare 15,
+          Classic 20, SIR 40, Futuristic 80, RGB 300), and win duels for a pack + coins — Milo 5, Fern 15,
           Skyler 40, Marina 20, Reef 25, Coralie 60, Wren 25, Pell 30, Bram 25, Aya 30,
           Serene 70, Kaito 70, Pippa 35, Dario 40, Juno 45, Aurelia 90, once per opponent
           per 24 hours. Stillfist duels pay Stillfist Packs; Emberloft duels pay Emberloft Packs.
-          Coins only buy booster packs (Old Tam's Ember Pellets aside, once you've earned them).
+          Coins buy booster packs ({PACK_PRICE}) and Mega Celebrations packs ({MEGA_PACK_PRICE}) — Old Tam's Ember Pellets aside, once you've earned them.
         </div>
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
@@ -2644,7 +2691,7 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="pack" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">My Packs</div>
-            <p className="text-xs font-bold">{save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft) · {save.currency} Club Coins</p>
+            <p className="text-xs font-bold">{totalUnopened(save)} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedMegaPacks} Mega Celebrations) · {save.currency} Club Coins</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("packs")}>Open packs</button>
           </div>
           <div className="gbc-box p-3 text-center">
@@ -2758,7 +2805,7 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
             </span>
           )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
-            My Packs ({save.unopenedPacks} unopened)
+            My Packs ({totalUnopened(save)} unopened)
           </button>
         </div>
         <div className={`mt-4 grid gap-3 ${tidal ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -2924,7 +2971,7 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
             </span>
           )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
-            My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
+            My Packs ({totalUnopened(save)} unopened)
           </button>
         </div>
         {section("Serene's Path — the Psychic mind", ["stillfistWren", "stillfistPell", "stillfistSerene"])}
@@ -3001,7 +3048,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
             </span>
           )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
-            My Packs ({save.unopenedPacks + save.unopenedStillfistPacks + save.unopenedEmberloftPacks} unopened)
+            My Packs ({totalUnopened(save)} unopened)
           </button>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -3268,12 +3315,22 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
   const cards = pack.cards;
   const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
   const allFlipped = flipped.every(Boolean);
-  // Gold chase celebration: fires exactly once per pack-opening view,
-  // the first time a gold (Mega Hyper Rare) card is revealed — by tap
-  // or Flip all — and never re-triggers on later flips/re-renders.
+  // Chase celebration: fires exactly once per pack-opening view, the
+  // first time a chase card is revealed — a gold Mega Hyper Rare, or
+  // a Mega Celebrations Futuristic Rare / RGB — by tap or Flip all,
+  // and never re-triggers on later flips/re-renders.
+  const isChase = (id: string) => {
+    const d = cardDef(id);
+    const tier = megaTierOf(d);
+    return d.rarity === "Mega Hyper Rare" || tier === "RGB" || tier === "FUR";
+  };
+  const chaseLabel = (id: string) => {
+    const tier = megaTierOf(cardDef(id));
+    return tier === "RGB" ? "RGB CHASE!" : tier === "FUR" ? "FUTURISTIC CHASE!" : "GOLD CHASE!";
+  };
   const [goldFlare, setGoldFlare] = useState(false);
   const goldCelebratedRef = useRef(false);
-  const revealedGold = cards.filter((id, i) => flipped[i] && cardDef(id).rarity === "Mega Hyper Rare");
+  const revealedGold = cards.filter((id, i) => flipped[i] && isChase(id));
   useEffect(() => {
     if (revealedGold.length > 0 && !goldCelebratedRef.current) {
       goldCelebratedRef.current = true;
@@ -3290,10 +3347,8 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
     color: ["#ffd60a", "#ffb703", "#fff3b0", "#f4a261", "#ffe873"][i % 5] as string,
     round: i % 3 === 0,
   })), []);
-  const best = cards.map(cardDef).sort((a, b) => {
-    const rank = (r: CardDef["rarity"]) => ["Common", "Uncommon", "Rare", "Ultra Rare", "Mega Hyper Rare"].indexOf(r);
-    return rank(b.rarity) - rank(a.rarity);
-  })[0];
+  // Best pull by sell value (RGB 300 tops the gold chase's 150).
+  const best = cards.map(cardDef).sort((a, b) => sellValueFor(b) - sellValueFor(a))[0];
   const packCounts: Record<string, number> = {};
   for (const id of cards) packCounts[id] = (packCounts[id] ?? 0) + 1;
   const newCount = Object.keys(packCounts).filter((id) => !(pack.ownedBefore[id] ?? 0)).length;
@@ -3323,15 +3378,21 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         <h1 className="gbc-title mt-1 text-xl" style={{ color: "#1b2340" }}>{pack.source}!</h1>
         <p className="text-sm font-bold" style={{ color: "#26330a" }}>
           {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
-          The last slot can hide an Ultra Rare — or an extremely rare gold Mega Hyper Rare ({GOLD_ODDS_LONG})!
+          {pack.source === "Mega Celebrations Pack"
+            ? " Slot 1 was your guaranteed Pikachu Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Mew!"
+            : ` The last slot can hide an Ultra Rare — or an extremely rare gold Mega Hyper Rare (${GOLD_ODDS_LONG})!`}
         </p>
         <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
           ✓ Added to your collection{newCount > 0 ? ` · ${newCount} new printing${newCount === 1 ? "" : "s"}!` : " · all duplicates — deck-building fuel!"}
         </p>
         {goldFlare && (
           <p className="gold-chase-banner gbc-title mx-auto mt-3 max-w-md px-3 py-2 text-base" role="status" aria-live="polite" aria-atomic="true">
-            ★ GOLD CHASE! {revealedGold.map((id) => cardDef(id).name).join(" + ")} — Mega Hyper Rare!
-            <span className="block text-xs">A {GOLD_ODDS} pull — about 1 in 100,000 packs!</span>
+            ★ {revealedGold.map((id) => `${chaseLabel(id)} ${cardDef(id).name}`).join(" + ")} — {revealedGold.map((id) => rarityLabelOf(cardDef(id))).join(" + ")}!
+            <span className="block text-xs">{revealedGold.some((id) => megaTierOf(cardDef(id)) === "RGB")
+              ? "An RGB pull — about 1 in 200 Mega Celebrations packs!"
+              : revealedGold.some((id) => megaTierOf(cardDef(id)) === "FUR")
+                ? "A Futuristic Rare chase-slot pull!"
+                : `A ${GOLD_ODDS} pull — about 1 in 100,000 packs!`}</span>
           </p>
         )}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -3339,18 +3400,18 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
             const before = pack.ownedBefore[cardId] ?? 0;
             const after = before + (packCounts[cardId] ?? 0);
             const isNew = before === 0;
-            const isGold = cardDef(cardId).rarity === "Mega Hyper Rare";
+            const isGold = isChase(cardId);
             return (
               <button key={i} type="button"
                 className={flipped[i] && isGold ? "gold-card-emphasis" : undefined}
-                aria-label={flipped[i] ? `${cardDef(cardId).name}${isGold ? ", gold chase, Mega Hyper Rare" : ""}${isNew ? ", new" : ""}, owned ${after}` : `Reveal card ${i + 1}`}
+                aria-label={flipped[i] ? `${cardDef(cardId).name}, ${rarityLabelOf(cardDef(cardId))}${isGold ? ", chase pull" : ""}${isNew ? ", new" : ""}, owned ${after}` : `Reveal card ${i + 1}`}
                 onClick={() => setFlipped((f) => f.map((v, j) => (j === i ? true : v)))}
                 style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", minHeight: 150 }}>
                 {flipped[i] ? (
                   <div className="gbc-flip h-full">
                     <CardFace cardId={cardId} compact owned={after} />
                     <span className="mt-1 block text-[11px] font-black" style={{ color: isGold ? "#8a5a00" : isNew ? "#c1121f" : "#26330a" }}>
-                      {isGold ? "★ GOLD CHASE! " : ""}{isNew ? "★ NEW! " : ""}Owned ×{after}{before > 0 ? ` (was ×${before})` : ""}
+                      {isGold ? `★ ${chaseLabel(cardId)} ` : ""}{tierLabelOf(cardDef(cardId)) ? `${tierLabelOf(cardDef(cardId))} · ` : ""}{isNew ? "★ NEW! " : ""}Owned ×{after}{before > 0 ? ` (was ×${before})` : ""}
                     </span>
                   </div>
                 ) : (
@@ -3370,7 +3431,7 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         </div>
         {allFlipped && best && (
           <p className="mt-3 font-black" style={{ color: "#1a1c2c" }}>
-            Best pull: {best.name} ({best.rarity}){best.rarity === "Mega Hyper Rare" ? " — GOLD CHASE!" : ""}
+            Best pull: {best.name} ({rarityLabelOf(best)}){isChase(best.id) ? ` — ${chaseLabel(best.id)}` : ""}
           </p>
         )}
       </div>
@@ -3456,13 +3517,13 @@ function InPlayView({ ip, size, onClick, label, position, highlighted = false, a
             </span>
           )}
         </span>
-        {d.ability && (
+        {abilitiesOf(ip).length > 0 && (
           <span className="mt-0.5 block text-[10px] font-black" style={{
             color: abilityReady ? "#fff" : "#c1121f",
             background: abilityReady ? "#c1121f" : "rgba(193,18,31,.12)",
             border: "2px solid #c1121f", borderRadius: 5, padding: "0 3px", lineHeight: 1.25,
           }}>
-            ★ {d.ability.name}{abilityReady ? " — ready!" : ""}
+            ★ {abilitiesOf(ip).map((a) => a.name).join(" · ★ ")}{abilityReady ? " — ready!" : ""}
           </span>
         )}
         {d.tera && <span className="block text-[10px] font-black" style={{ color: "#4361ee" }}>Tera</span>}
@@ -3857,7 +3918,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
 
   const attackFlow = (attackIndex: number) => {
     if (!me.active) return;
-    const attack = defOf(me.active).attacks[attackIndex];
+    const attack = attacksOf(game, 0, me.active)[attackIndex];
     if (!attack) return;
     const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(doAttack(game, 0, attackIndex, ch)); };
     const effects = attack.effects ?? [];
@@ -4052,10 +4113,13 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     } else stepBonus({});
   };
 
-  const abilityFlow = (ip: InPlay) => {
-    const ab = defOf(ip).ability;
+  const abilityFlow = (ip: InPlay, chosen?: Ability) => {
+    // Multi-Ability Pokémon (incl. BREAK/LV.X inheritance): the caller
+    // picks which Ability; abilityName threads through so the engine
+    // resolves that one, not merely the first usable.
+    const ab = chosen ?? usableAbilities(game, 0, ip)[0] ?? defOf(ip).ability;
     if (!ab) return;
-    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(useAbility(game, 0, ip.uid, ch)); };
+    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(useAbility(game, 0, ip.uid, { ...ch, abilityName: ab.name })); };
     const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
     switch (ab.effect.kind) {
       case "quickSearch":
@@ -4220,6 +4284,89 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           }),
         });
         break;
+      case "energyDraw": {
+        const energies = me.hand.filter((c) => cardDef(c.cardId).category === "Energy");
+        ask({
+          title: `${ab.name}: discard an Energy card from your hand, then draw up to 3`,
+          options: energies.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+          onPick: ([k]) => ask({
+            title: `${ab.name}: draw how many cards?`,
+            options: [3, 2, 1, 0].map((n) => ({ key: String(n), label: `Draw ${n}` })),
+            onPick: ([n]) => finish({ discardUids: [k as string], count: Number(n) }),
+          }),
+        });
+        break;
+      }
+      case "deltaControl": {
+        const top = me.deck.slice(0, 4);
+        const seen = new Set<string>();
+        const options: ChoiceOption[] = [];
+        for (const c of top) {
+          if (seen.has(c.cardId)) continue;
+          seen.add(c.cardId);
+          options.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "Put into hand" });
+        }
+        confirmSearch({
+          title: `Use ${ab.name} and look at the top 4 cards of your deck?`,
+          commitLabel: `Use ${ab.name} — look at the top 4`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => ask({
+            title: `${ab.name}: top of deck — take which card?`,
+            hint: "You've looked at the top of your deck — this can't be cancelled now. Take 1; the rest go to the bottom.",
+            mandatory: true,
+            options: [...options, { key: SEARCH_FAIL, label: "Take none", sub: "All 4 go to the bottom" }],
+            onPick: ([k]) => finish({ cardId: k }),
+          }),
+        });
+        break;
+      }
+      case "restructure":
+        // Opponent picks your switch (engine auto-picks adversarially);
+        // you pick theirs.
+        if (opp.bench.length === 0) { finish({}); break; }
+        ask({
+          title: `${ab.name}: switch the opponent's Active with which of their Benched Pokémon?`,
+          hint: `${opp.name} chooses which of your Benched Pokémon becomes your Active.`,
+          options: inPlayOptions(opp.bench),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      case "redSignal":
+        ask({
+          title: `${ab.name}: attach a Basic Grass Energy, then drag which Benched Pokémon to the Active Spot?`,
+          options: inPlayOptions(opp.bench),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      case "ultraRoad":
+        if (me.active?.uid !== ip.uid) { finish({}); break; }
+        ask({
+          title: `${ab.name}: switch your Active with which of your Benched Pokémon?`,
+          options: inPlayOptions(me.bench),
+          onPick: ([k]) => finish({ targetUid: k }),
+        });
+        break;
+      case "starbirth":
+        confirmSearch({
+          title: `Use ${ab.name} (VSTAR Power, once per game) and search your deck for up to 2 cards?`,
+          commitLabel: `Use ${ab.name} — search my deck`,
+          cancelLabel: `Cancel — don't use ${ab.name}`,
+          onCommit: () => askPicks({
+            title: `${ab.name}: choose up to 2 cards to put into your hand`,
+            max: 2,
+            committed: true,
+            options: (picks) => searchOptions(() => true, picks),
+            onDone: (picks) => finish({ cardIds: picks }),
+          }),
+        });
+        break;
+      case "birdFlapping":
+      case "energyBurn":
+      case "intrepidSword":
+        // No choice: attach/convert/resolve automatically (Intrepid
+        // Sword also ends the turn, in the engine).
+        finish({});
+        break;
       case "skyHunt":
       case "jewelSeeker":
         // Sky Hunt flips a coin (no choice); Jewel Seeker triggers on
@@ -4376,7 +4523,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black" style={{ color: "#1a1c2c" }}>
-          <span>{opp.name} · Hand {opp.hand.length} · Deck {opp.deck.length} · Discard {opp.discard.length}</span>
+          <span>{opp.name} · Hand {opp.hand.length} · Deck {opp.deck.length} · Discard {opp.discard.length}{(opp.lostZone?.length ?? 0) > 0 ? ` · Lost Zone ${opp.lostZone?.length}` : ""}</span>
           <PrizeStack left={opp.prizes.length} label="Opponent Prizes" />
         </div>
         <div className="mt-2 flex flex-wrap justify-center gap-1.5">
@@ -4422,10 +4569,23 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           {me.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched Pokémon</span>}
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black" style={{ color: "#1a1c2c" }}>
-          <span>{playerName} · Deck {me.deck.length} · Discard {me.discard.length}</span>
+          <span>{playerName} · Deck {me.deck.length} · Discard {me.discard.length}{(me.lostZone?.length ?? 0) > 0 ? ` · Lost Zone ${me.lostZone?.length}` : ""}</span>
           <PrizeStack left={me.prizes.length} label="Your Prizes" />
         </div>
       </div>
+
+      {/* Lost Zone is public information: list both sides' cards. */}
+      {((me.lostZone?.length ?? 0) > 0 || (opp.lostZone?.length ?? 0) > 0) && (
+        <div className="gbc-box mt-2 px-3 py-2" role="status" aria-label="Lost Zone contents">
+          <div className="text-xs font-black">Lost Zone (never returns)</div>
+          {(me.lostZone?.length ?? 0) > 0 && (
+            <div className="text-xs font-bold">Yours ({me.lostZone?.length}): {me.lostZone?.map((c) => cardDef(c.cardId).name).join(", ")}</div>
+          )}
+          {(opp.lostZone?.length ?? 0) > 0 && (
+            <div className="text-xs font-bold">{opp.name}'s ({opp.lostZone?.length}): {opp.lostZone?.map((c) => cardDef(c.cardId).name).join(", ")}</div>
+          )}
+        </div>
+      )}
 
       {/* Prize reveal: YOUR taken Prizes flip face-up into your hand.
           The opponent's Prize cards are hidden information — count
@@ -4551,18 +4711,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         </span>
       </div>
 
-      {myTurn && ownInPlay.some((ip) => abilityUsable(game, 0, ip)) && (
+      {myTurn && ownInPlay.some((ip) => usableAbilities(game, 0, ip).length > 0) && (
         <div className="gbc-box mt-2 px-3 py-2" style={{ borderColor: "#c1121f" }}>
           <div className="text-xs font-black" style={{ color: "#c1121f" }}>★ Abilities ready — use them before you attack:</div>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {ownInPlay.filter((ip) => abilityUsable(game, 0, ip)).map((ip) => (
-              <button key={ip.uid} type="button" className="gbc-btn"
+            {ownInPlay.flatMap((ip) => usableAbilities(game, 0, ip).map((ab) => (
+              <button key={`${ip.uid}:${ab.name}`} type="button" className="gbc-btn"
                 style={{ padding: "5px 10px", minHeight: 40, background: "#c1121f", color: "#fff" }}
-                aria-label={`Use ${defOf(ip).ability?.name} Ability of ${nameOf(ip)}`}
-                onClick={() => abilityFlow(ip)}>
-                ★ {defOf(ip).ability?.name} · {nameOf(ip)}
+                aria-label={`Use ${ab.name} Ability of ${nameOf(ip)}`}
+                onClick={() => abilityFlow(ip, ab)}>
+                ★ {ab.name} · {nameOf(ip)}
               </button>
-            ))}
+            )))}
           </div>
         </div>
       )}
@@ -4827,23 +4987,35 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             </div>
           </div>
           <div className="mt-3 grid gap-2">
-            {defOf(sheetOwn).ability?.kind === "activated" && (
-              <button type="button" className="gbc-btn" disabled={!myTurn || !abilityUsable(game, 0, sheetOwn)}
-                style={{ background: "#c1121f", color: "#fff" }}
-                onClick={() => abilityFlow(sheetOwn)}>
-                ★ Ability: {defOf(sheetOwn).ability?.name}
-                {!defOf(sheetOwn).ability?.asOften && sheetOwn.abilityUsedTurn === game.turnCount ? " (used)" : ""}
-              </button>
+            {abilitiesOf(sheetOwn).filter((ab) => ab.kind === "activated").map((ab) => {
+              const used = !ab.asOften && sheetOwn.abilityUsedNamesTurn === game.turnCount &&
+                (sheetOwn.abilityUsedNames ?? []).includes(ab.name);
+              return (
+                <button key={ab.name} type="button" className="gbc-btn"
+                  disabled={!myTurn || !abilityUsable(game, 0, sheetOwn, ab.name)}
+                  style={{ background: "#c1121f", color: "#fff" }}
+                  aria-label={`Use ${ab.name} Ability of ${nameOf(sheetOwn)}`}
+                  onClick={() => abilityFlow(sheetOwn, ab)}>
+                  ★ Ability: {ab.name}{ab.vstarPower ? " (VSTAR Power)" : ""}{used ? " (used)" : ""}
+                </button>
+              );
+            })}
+            {abilitiesOf(sheetOwn).some((ab) => ab.kind !== "activated") && (
+              <div className="text-center text-xs font-bold">
+                {abilitiesOf(sheetOwn).filter((ab) => ab.kind !== "activated")
+                  .map((ab) => `★ ${ab.name} (${ab.kind})`).join(" · ")}
+              </div>
             )}
-            {me.active?.uid === sheetOwn.uid && defOf(sheetOwn).attacks.map((attack, i) => {
+            {me.active?.uid === sheetOwn.uid && attacksOf(game, 0, sheetOwn).map((attack, i) => {
               const usable = attackUsable(game, 0, attack);
               return (
-                <button key={attack.name} type="button" className="gbc-btn gbc-btn-primary"
+                <button key={`${attack.name}-${i}`} type="button" className="gbc-btn gbc-btn-primary"
                   disabled={!usable.ok} aria-label={`Attack with ${attack.name}`}
                   onClick={() => attackFlow(i)}>
                   <span className="flex items-center justify-center gap-1">
                     {attack.cost.map((c, j) => <EnergyPip key={j} type={c} size={16} />)}
-                    {attack.name} — ~{estimateAttackDamage(game, 0, attack)} dmg
+                    {attack.name}{attack.gx ? " (GX)" : ""} — ~{estimateAttackDamage(game, 0, attack)} dmg
+                    {i >= defOf(sheetOwn).attacks.length ? " · inherited" : ""}
                   </span>
                   {defOf(sheetOwn).type === "Water" &&
                     ownInPlay.some((ip) => defOf(ip).ability?.effect.kind === "gushingPump") &&
@@ -4958,17 +5130,22 @@ function useCardFilters(save: Save) {
   const [category, setCategory] = useState("All");
   const [type, setType] = useState("All");
   const [rarity, setRarity] = useState("All");
+  const [megaTier, setMegaTier] = useState("All");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [abilityOnly, setAbilityOnly] = useState(false);
   const filtered = useMemo(() => CARDS.filter((d) => {
     if (ownedOnly && !(save.collection[d.id] ?? 0)) return false;
-    if (abilityOnly && !d.ability) return false;
+    if (abilityOnly && abilityNamesOf(d).length === 0) return false;
     if (category !== "All" && d.category !== category) return false;
     if (type !== "All" && d.type !== type) return false;
     if (rarity !== "All" && d.rarity !== rarity) return false;
-    if (query && !`${d.name} ${d.ability?.name ?? ""} ${d.setLabel} ${d.type ?? ""}`.toLowerCase().includes(query.toLowerCase())) return false;
+    if (megaTier === "Mega Celebrations" && !megaTierOf(d)) return false;
+    if (megaTier === "Regular pool" && megaTierOf(d)) return false;
+    if (megaTier !== "All" && megaTier !== "Mega Celebrations" && megaTier !== "Regular pool" &&
+        megaTierOf(d) !== (megaTier as MegaTier)) return false;
+    if (query && !`${d.name} ${d.ability?.name ?? ""} ${d.setLabel} ${d.type ?? ""} ${tierLabelOf(d)}`.toLowerCase().includes(query.toLowerCase())) return false;
     return true;
-  }), [query, category, type, rarity, ownedOnly, abilityOnly, save.collection]);
+  }), [query, category, type, rarity, megaTier, ownedOnly, abilityOnly, save.collection]);
   const controls = (
     <div className="gbc-box art-toolbar grid gap-2 p-3 sm:grid-cols-2">
       <label className="text-xs font-black">
@@ -4994,7 +5171,17 @@ function useCardFilters(save: Save) {
         Rarity
         <select aria-label="Filter by rarity" value={rarity} onChange={(e) => setRarity(e.target.value)}
           className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
-          {["All", "Common", "Uncommon", "Rare", "Ultra Rare", "Mega Hyper Rare"].map((c) => <option key={c}>{c}</option>)}
+          {["All", ...Array.from(new Set(CARDS.map((d) => d.rarity)))].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="text-xs font-black">
+        Mega Celebrations tier
+        <select aria-label="Filter by Mega Celebrations tier" value={megaTier} onChange={(e) => setMegaTier(e.target.value)}
+          className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
+          <option value="All">All printings</option>
+          <option value="Mega Celebrations">Mega Celebrations only</option>
+          <option value="Regular pool">Regular pool only</option>
+          {MEGA_TIERS.map((t) => <option key={t} value={t}>{MEGA_TIER_LABEL[t]}</option>)}
         </select>
       </label>
       <label className="flex items-center gap-2 text-sm font-black">
@@ -5026,7 +5213,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
     .map((d) => ({ d, n: sellableCount(save, d.id) }))
     .filter((x) => x.n > 0);
   const extrasCards = extras.reduce((a, x) => a + x.n, 0);
-  const extrasValue = extras.reduce((a, x) => a + x.n * SELL_VALUE[x.d.rarity], 0);
+  const extrasValue = extras.reduce((a, x) => a + x.n * sellValueFor(x.d), 0);
   const detailDef = detail ? cardDef(detail) : null;
   const detailOwned = detail ? (save.collection[detail] ?? 0) : 0;
   const detailSellable = detail ? sellableCount(save, detail) : 0;
@@ -5043,8 +5230,8 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
           </div>
           <p className="mt-1 text-[13px] font-bold">
             Sell copies beyond 4 of a printing (your deck's copies are always kept):
-            Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150.
-            Coins only buy booster packs ({PACK_PRICE}).
+            Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150. {MEGA_SELL_LINE}
+            Coins buy booster packs ({PACK_PRICE}) and Mega Celebrations packs ({MEGA_PACK_PRICE}).
           </p>
           <p className="text-[13px] font-black" role="status">
             {extrasCards > 0
@@ -5059,7 +5246,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
             Sell all extras · {extrasValue} coins
           </button>
           <button type="button" className="gbc-btn" onClick={onPacks}>
-            My Packs ({save.unopenedPacks} unopened)
+            My Packs ({totalUnopened(save)} unopened)
           </button>
         </div>
       </div>
@@ -5073,13 +5260,13 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
           const sellable = sellableCount(save, d.id);
           return (
             <button key={d.id} type="button"
-              aria-label={`${d.name}, owned ${owned}${sellable ? `, ${sellable} sellable for ${sellable * SELL_VALUE[d.rarity]} coins` : ""}`}
+              aria-label={`${d.name}, ${rarityLabelOf(d)}, owned ${owned}${sellable ? `, ${sellable} sellable for ${sellable * sellValueFor(d)} coins` : ""}`}
               onClick={() => { setDetail(d.id); setSellCount(Math.max(1, sellable)); }}
               style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", opacity: owned ? 1 : 0.45, filter: owned ? "none" : "grayscale(.7)" }}>
               <CardFace cardId={d.id} compact owned={owned} />
               {sellable > 0 && (
                 <span className="mt-0.5 block text-[11px] font-black" style={{ color: "#ffe873" }}>
-                  {sellable} spare · sells for {sellable * SELL_VALUE[d.rarity]} coins
+                  {sellable} spare · sells for {sellable * sellValueFor(d)} coins
                 </span>
               )}
             </button>
@@ -5099,8 +5286,8 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
               <PixelIcon kind="coin" size={18} /> Sell spare copies
             </div>
             <p className="mt-1 text-[13px] font-bold">
-              Owned ×{detailOwned} · in your deck ×{detailInDeck} · {detailDef.rarity} sells for{" "}
-              {SELL_VALUE[detailDef.rarity]} coin{SELL_VALUE[detailDef.rarity] === 1 ? "" : "s"} each.
+              Owned ×{detailOwned} · in your deck ×{detailInDeck} · {rarityLabelOf(detailDef)} sells for{" "}
+              {sellValueFor(detailDef)} coin{sellValueFor(detailDef) === 1 ? "" : "s"} each.
               {detailSellable > 0
                 ? ` You can sell up to ${detailSellable} (keeping ${detailOwned - detailSellable}).`
                 : ` Nothing sellable — only copies beyond ${Math.max(4, detailInDeck)} can be sold.`}
@@ -5112,7 +5299,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
                     style={{ padding: "6px 14px" }} disabled={sellCount <= 1}
                     onClick={() => setSellCount((n) => Math.max(1, n - 1))}>−</button>
                   <span className="min-w-[120px] text-center font-black" role="status">
-                    Sell {Math.min(sellCount, detailSellable)} for {Math.min(sellCount, detailSellable) * SELL_VALUE[detailDef.rarity]} coins
+                    Sell {Math.min(sellCount, detailSellable)} for {Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} coins
                   </span>
                   <button type="button" className="gbc-btn" aria-label="Sell one more"
                     style={{ padding: "6px 14px" }} disabled={sellCount >= detailSellable}
@@ -5124,7 +5311,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
                     onSell([{ cardId: detail, count: Math.min(sellCount, detailSellable) }]);
                     setDetail(null);
                   }}>
-                  Sell {Math.min(sellCount, detailSellable)} × {detailDef.name} · +{Math.min(sellCount, detailSellable) * SELL_VALUE[detailDef.rarity]} coins
+                  Sell {Math.min(sellCount, detailSellable)} × {detailDef.name} · +{Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} coins
                 </button>
               </>
             )}
@@ -5140,7 +5327,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
           </p>
           <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-[13px] font-bold">
             {extras.map(({ d, n }) => (
-              <li key={d.id}>{n} × {d.name} ({d.rarity}) — {n * SELL_VALUE[d.rarity]} coins</li>
+              <li key={d.id}>{n} × {d.name} ({rarityLabelOf(d)}) — {n * sellValueFor(d)} coins</li>
             ))}
           </ul>
           <div className="mt-4 flex gap-2">
@@ -5184,18 +5371,13 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
     }
     return c;
   }, [deck]);
-  const nameCounts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const id of deck) { const n = cardDef(id).name; m[n] = (m[n] ?? 0) + 1; }
-    return m;
-  }, [deck]);
   const problems: string[] = [];
   if (deck.length !== 60) problems.push(`Deck has ${deck.length}/60 cards.`);
   if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic Pokémon.");
-  for (const [name, n] of Object.entries(nameCounts)) {
-    const def = CARDS.find((d) => d.name === name);
-    if (n > 4 && def?.sub !== "Basic Energy") problems.push(`${name}: ${n} copies (max 4).`);
-  }
+  // Copy limits incl. Mega Celebrations exceptions (Shining 1,
+  // LEGEND halves 2, Pikachu printings 4 each) — single source of
+  // truth in cards.ts, shared with deck-code import.
+  problems.push(...validateDeckCounts(deck));
   for (const [id, n] of Object.entries(counts)) {
     const owned = save.collection[id] ?? 0;
     if (n > owned) problems.push(`${cardDef(id).name}: deck uses ${n}, you own ${owned} — win more packs or trim it.`);
@@ -5206,10 +5388,12 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
     const owned = save.collection[id] ?? 0;
     if ((counts[id] ?? 0) >= owned) return;
     if (deck.length >= 60) return;
-    const def = cardDef(id);
-    if (def.sub !== "Basic Energy" && (nameCounts[def.name] ?? 0) >= 4) return;
+    if (validateDeckCounts([...deck, id]).length > validateDeckCounts(deck).length) return;
     setDeck([...deck, id]);
   };
+  const canAdd = (id: string) =>
+    (counts[id] ?? 0) < (save.collection[id] ?? 0) && deck.length < 60 &&
+    validateDeckCounts([...deck, id]).length <= validateDeckCounts(deck).length;
   const remove = (id: string) => {
     const idx = deck.lastIndexOf(id);
     if (idx < 0) return;
@@ -5317,7 +5501,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
                 <span style={{ width: 74, flex: "0 0 auto", display: "block" }}><CardFace cardId={d.id} compact /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-black leading-tight">{d.name} <span aria-hidden="true" style={{ opacity: 0.6 }}>ⓘ</span></span>
-                  <span className="block text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {d.rarity}{d.ability ? ` · ★ ${d.ability.name}` : ""}{d.tera ? " · Tera" : ""}</span>
+                  <span className="block text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {rarityLabelOf(d)}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.tera ? " · Tera" : ""}</span>
                   <span className="block text-xs font-bold">Owned ×{owned} · In deck {inDeck} · tap for details</span>
                 </span>
               </button>
@@ -5326,7 +5510,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
                   style={{ padding: "6px 12px" }} disabled={inDeck === 0} onClick={() => remove(d.id)}>−</button>
                 <button type="button" className="gbc-btn gbc-btn-primary" aria-label={`Add ${d.name} to deck`}
                   style={{ padding: "6px 12px" }}
-                  disabled={inDeck >= owned || deck.length >= 60 || (d.sub !== "Basic Energy" && (nameCounts[d.name] ?? 0) >= 4)}
+                  disabled={!canAdd(d.id)}
                   onClick={() => add(d.id)}>+</button>
               </div>
             </div>
@@ -5349,7 +5533,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
               <button type="button" className="gbc-btn flex-1" aria-label={`Remove ${d.name} from deck`}
                 disabled={inDeck === 0} onClick={() => remove(detail)}>− Remove</button>
               <button type="button" className="gbc-btn gbc-btn-primary flex-1" aria-label={`Add ${d.name} to deck`}
-                disabled={inDeck >= owned || deck.length >= 60 || (d.sub !== "Basic Energy" && (nameCounts[d.name] ?? 0) >= 4)}
+                disabled={!canAdd(d.id)}
                 onClick={() => add(detail)}>+ Add</button>
               <button type="button" className="gbc-btn flex-1" onClick={() => setDetail(null)}>Done</button>
             </div>
@@ -5381,12 +5565,18 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every trainer and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club trainers/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 255 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, and 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases).",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every trainer and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club trainers/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases), and 117 Mega Celebrations printings.",
       "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
-      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy).",
-      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; copies your deck uses are always kept). Coins buy one thing only — booster packs at 60 coins, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
+      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy; Mega Celebrations exceptions: Shining Celebi 1 per deck, each LEGEND half 2, and the Pikachu printings 4 per printing).",
+      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; Mega Celebrations by tier — Pikachu Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Mega Celebrations packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
       "Flowing Fists preview: Blastoise (the Water starter) and Mega Lucario Z ex (Metal, expected Feb 2027) arrive ahead of the set; Lucario Z is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
+    ]],
+    ["Mega Celebrations pack", [
+      "A 100-coin, 10-card pack of full-art celebration printings, sold in every card shop and in My Packs. It is never a duel, quest, or gift reward, and its printings never appear in regular, Stillfist, or Emberloft packs, starter decks, or shop singles — this pack is the only source. Evolution bases for celebration cards live in the regular pool like any other card.",
+      `Odds: ${MEGA_ODDS_LINE}`,
+      "Tiers: Pikachu Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Mew chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Mega Celebrations tier to browse them.",
+      "Adaptations note: celebration cards span 30 years of printings, so some are adapted to modern rules — old mechanics with no modern equivalent are reworded, and a few cards are simplified. The card text shown in your Collection and Deck Lab is the ruling for this game; where it differs from the original printing, the in-game text wins.",
     ]],
     ["Duel basics (modern rules)", [
       "60-card decks, 7-card opening hands. No Basic Pokémon? Mulligan — your opponent draws an extra card.",

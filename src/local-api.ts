@@ -12,7 +12,11 @@
 // a determined player can edit their own save. Acceptable for a
 // single-player fan game; multiplayer will need a referee.
 
-import { CARD_RARITY, PACK_PRICE, SELL_VALUE, rollEmberloftPackServer, rollPackServer, rollStillfistPackServer } from "./game/card-economy";
+import {
+  CARD_RARITY, EMBERLOFT_PACK_POOL, MEGA_PACK_PRICE, PACK_PRICE, SELL_VALUE, STILLFIST_PACK_POOL,
+  buildMegaPool, isMegaCelebrationsCard, rollCityPackFromCards,
+  rollMegaCelebrationsPack, rollRegularPackFromCards, sellValueFor,
+} from "./game/card-economy";
 import { CARDS } from "./game/cards";
 import { currentCloudSession } from "./supabase";
 
@@ -58,6 +62,12 @@ export interface Save {
   emberPosY: number;
   emberFacing: string;
   unopenedEmberloftPacks: number;
+  // Mega Celebrations packs (100 coins, shop/My Packs only — never a
+  // duel/quest/gift reward). Legacy saves normalize to 0.
+  unopenedMegaPacks: number;
+  // Last pack-open request, for idempotent open retries: a resubmitted
+  // requestId replays these cards instead of opening a second pack.
+  lastPackOpen: { hash: number; cards: string[] } | null;
   city: string;
   harborPosX: number;
   harborPosY: number;
@@ -195,13 +205,21 @@ export function normalizeSave(raw: unknown): Save | null {
     stillfistPosX: num(s.stillfistPosX, 14),
     stillfistPosY: num(s.stillfistPosY, 17),
     stillfistFacing: ["up", "down", "left", "right"].includes(str(s.stillfistFacing)) ? str(s.stillfistFacing) : "up",
-    unopenedStillfistPacks: num(s.unopenedStillfistPacks),
+    unopenedStillfistPacks: Math.max(0, num(s.unopenedStillfistPacks)),
     emberWins: countRecord(s.emberWins),
     emberMedal: bool(s.emberMedal),
     emberPosX: num(s.emberPosX, 14),
     emberPosY: num(s.emberPosY, 17),
     emberFacing: ["up", "down", "left", "right"].includes(str(s.emberFacing)) ? str(s.emberFacing) : "up",
-    unopenedEmberloftPacks: num(s.unopenedEmberloftPacks),
+    unopenedEmberloftPacks: Math.max(0, num(s.unopenedEmberloftPacks)),
+    unopenedMegaPacks: Math.max(0, num(s.unopenedMegaPacks)),
+    lastPackOpen: (() => {
+      const v = s.lastPackOpen as { hash?: unknown; cards?: unknown } | null;
+      if (!v || typeof v !== "object" || typeof v.hash !== "number" || !Number.isFinite(v.hash) || v.hash === 0) return null;
+      if (!Array.isArray(v.cards) || v.cards.length < 1 || v.cards.length > 10) return null;
+      if (!v.cards.every((c) => typeof c === "string" && c.length > 0)) return null;
+      return { hash: Math.trunc(v.hash), cards: [...(v.cards as string[])] };
+    })(),
     city: str(s.city) === "harbor" ? "harbor" : str(s.city) === "stillfist" ? "stillfist" : str(s.city) === "emberloft" ? "emberloft" : "town",
     harborPosX: num(s.harborPosX, 14),
     harborPosY: num(s.harborPosY, 12),
@@ -210,7 +228,7 @@ export function normalizeSave(raw: unknown): Save | null {
     medal: bool(s.medal),
     packsOpened: num(s.packsOpened),
     currency: num(s.currency),
-    unopenedPacks: num(s.unopenedPacks),
+    unopenedPacks: Math.max(0, num(s.unopenedPacks)),
     greninjaUnlocked: bool(s.greninjaUnlocked),
     lucarioZUnlocked: bool(s.lucarioZUnlocked),
     presets,
@@ -337,6 +355,23 @@ function hashResultId(resultId: string): number {
   return (h >>> 0) || 1;
 }
 
+// ---- Mega Celebrations exclusion audit ----
+// megaTier printings come ONLY from opening a Mega Celebrations pack.
+// Every other grant path below (starter decks, unlock decks, quest
+// rewards, gifts, shop singles, secrets, duel rewards) either grants
+// fixed non-mega ids or passes through this guard, and every pack
+// roll filters megaTier out (card-economy buildRegularPackPool /
+// rollCityPackFromCards). Bases without megaTier are unaffected.
+const CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
+function assertNotMegaGrant(cardIds: Iterable<string>, source: string) {
+  for (const id of cardIds) {
+    const def = CARD_BY_ID.get(id);
+    if (def && isMegaCelebrationsCard(def)) {
+      throw new Error(`Mega Celebrations cards only come from Mega Celebrations packs — ${def.name} can't be granted by ${source}. Nothing was changed.`);
+    }
+  }
+}
+
 function storyStartSave(
   character: string,
   playerName: string,
@@ -362,6 +397,7 @@ function storyStartSave(
     islandWins: {},
     stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0,
     emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0,
+    unopenedMegaPacks: 0, lastPackOpen: null,
     city: "town",
     harborPosX: 14,
     harborPosY: 12,
@@ -552,12 +588,13 @@ export const localApi = {
     playerName?: string;
   }): Promise<{ save: Save }> {
     checkDeck(args.deck);
+    assertNotMegaGrant([...Object.keys(args.collection), ...args.deck], "a starter deck");
     const save: Save = {
       epoch: SAVE_EPOCH,
       starter: args.starter,
       collection: { ...args.collection },
       deck: [...args.deck],
-      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, miloWins: 0, opponentLosses: {}, totalLosses: 0, forfeitLockouts: {}, harborMedal: false, islandWins: {}, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
+      memberWins: 0, masterWins: 0, harborMemberWins: 0, harbor1Wins: 0, harbor2Wins: 0, harborMasterWins: 0, miloWins: 0, opponentLosses: {}, totalLosses: 0, forfeitLockouts: {}, harborMedal: false, islandWins: {}, stillfistWins: {}, stillfistMedal: false, stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up", unopenedStillfistPacks: 0, emberWins: {}, emberMedal: false, emberPosX: 14, emberPosY: 17, emberFacing: "up", unopenedEmberloftPacks: 0, unopenedMegaPacks: 0, lastPackOpen: null, city: "town", harborPosX: 14, harborPosY: 12, harborFacing: "down", totalWins: 0, medal: false,
       packsOpened: 0, currency: 0, unopenedPacks: 0,
       greninjaUnlocked: true, lucarioZUnlocked: true,
       presets: args.starter === "greninja" ? { "Mega Greninja": [...args.deck] } : {},
@@ -593,6 +630,7 @@ export const localApi = {
     deck: string[];
   }): Promise<{ save: Save }> {
     checkDeck(args.deck);
+    assertNotMegaGrant([...Object.keys(args.collection), ...args.deck], "a starter deck");
     const current = requireSave();
     if (current.starter !== "none") return { save: current };
     const collection = { ...current.collection };
@@ -687,6 +725,7 @@ export const localApi = {
     const collection = { ...current.collection };
     if (args.won && args.opponent === "emberRoost" && !flags.ashRoostDone) {
       flags.ashRoostDone = 1;
+      assertNotMegaGrant(["moltres"], "a duel reward");
       collection.moltres = (collection.moltres ?? 0) + 1;
     }
     const save = storeSave({
@@ -729,6 +768,7 @@ export const localApi = {
 
   async unlockGreninja(args: { deck: string[] }): Promise<{ save: Save }> {
     checkDeck(args.deck);
+    assertNotMegaGrant(args.deck, "an unlock deck");
     const current = requireSave();
     if (current.greninjaUnlocked) return { save: current };
     const collection = { ...current.collection };
@@ -743,6 +783,7 @@ export const localApi = {
 
   async unlockLucarioZ(args: { deck: string[] }): Promise<{ save: Save }> {
     checkDeck(args.deck);
+    assertNotMegaGrant(args.deck, "an unlock deck");
     const current = requireSave();
     if (current.lucarioZUnlocked) return { save: current };
     const collection = { ...current.collection };
@@ -875,7 +916,10 @@ export const localApi = {
     const key = QUEST_FLAG[args.quest] as string;
     if ((current.flags[key] ?? 0) !== 1) return { save: current, claimed: false, rewardText: "" };
     const collection = { ...current.collection };
-    const grant = (cardId: string, n: number) => { collection[cardId] = (collection[cardId] ?? 0) + n; };
+    const grant = (cardId: string, n: number) => {
+      assertNotMegaGrant([cardId], "a quest reward");
+      collection[cardId] = (collection[cardId] ?? 0) + n;
+    };
     let currency = current.currency;
     let unopenedEmberloftPacks = current.unopenedEmberloftPacks;
     let rewardText = "";
@@ -966,6 +1010,7 @@ export const localApi = {
     const next = args.stone === progress + 1 ? progress + 1 : args.stone === 1 ? 1 : 0;
     if (next >= 4) {
       const collection = { ...current.collection };
+      assertNotMegaGrant(["meditite"], "a secret");
       collection.meditite = (collection.meditite ?? 0) + 1;
       return {
         save: storeSave({
@@ -1054,6 +1099,7 @@ export const localApi = {
     const current = requireSave();
     if (current.flags.fennGift) return { save: current, claimed: false };
     const collection = { ...current.collection };
+    assertNotMegaGrant(["feather-charm"], "a gift");
     collection["feather-charm"] = (collection["feather-charm"] ?? 0) + 1;
     return {
       save: storeSave({ ...current, collection, flags: { ...current.flags, fennGift: 1 } }),
@@ -1071,6 +1117,7 @@ export const localApi = {
       throw new Error(`An Ember Pellet costs 10 Club Coins — you have ${current.currency}.`);
     }
     const collection = { ...current.collection };
+    assertNotMegaGrant(["ember-pellet"], "a shop single");
     collection["ember-pellet"] = (collection["ember-pellet"] ?? 0) + 1;
     return {
       save: storeSave({ ...current, collection, currency: current.currency - 10 }),
@@ -1090,42 +1137,79 @@ export const localApi = {
     };
   },
 
-  async buyPack(args: { packType?: "regular" | "stillfist" | "emberloft" } = {}): Promise<{ save: Save }> {
+  // Pack types: regular/stillfist/emberloft cost PACK_PRICE (60);
+  // "mega" is the Mega Celebrations pack at MEGA_PACK_PRICE (100),
+  // sold in the shops and My Packs only — duel/quest/gift rewards
+  // never grant one. requestId makes a retried buy/open idempotent:
+  // the same id never charges or opens twice.
+  async buyPack(args: { packType?: "regular" | "stillfist" | "emberloft" | "mega"; requestId?: string } = {}): Promise<{ save: Save }> {
     const current = requireSave();
-    if (current.currency < PACK_PRICE) {
-      throw new Error(`A booster pack costs ${PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
+    const requestHash = args.requestId ? hashResultId(args.requestId) : 0;
+    if (requestHash !== 0 && current.flags.lastBuyPackHash === requestHash) {
+      return { save: current };
+    }
+    const mega = args.packType === "mega";
+    const price = mega ? MEGA_PACK_PRICE : PACK_PRICE;
+    if (current.currency < price) {
+      throw new Error(mega
+        ? `A Mega Celebrations pack costs ${MEGA_PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`
+        : `A booster pack costs ${PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
     }
     const stillfist = args.packType === "stillfist";
     const emberloft = args.packType === "emberloft";
     return {
       save: storeSave({
         ...current,
-        currency: current.currency - PACK_PRICE,
-        unopenedPacks: current.unopenedPacks + (stillfist || emberloft ? 0 : 1),
+        currency: current.currency - price,
+        unopenedPacks: current.unopenedPacks + (stillfist || emberloft || mega ? 0 : 1),
         unopenedStillfistPacks: current.unopenedStillfistPacks + (stillfist ? 1 : 0),
         unopenedEmberloftPacks: current.unopenedEmberloftPacks + (emberloft ? 1 : 0),
+        unopenedMegaPacks: current.unopenedMegaPacks + (mega ? 1 : 0),
+        flags: requestHash !== 0 ? { ...current.flags, lastBuyPackHash: requestHash } : current.flags,
       }),
     };
   },
 
-  async openPack(args: { packType?: "regular" | "stillfist" | "emberloft" } = {}): Promise<{ save: Save; cards: string[] }> {
+  async openPack(args: { packType?: "regular" | "stillfist" | "emberloft" | "mega"; requestId?: string } = {}): Promise<{ save: Save; cards: string[] }> {
     const current = requireSave();
+    const requestHash = args.requestId ? hashResultId(args.requestId) : 0;
+    // Idempotent retry: replay the same opening, grant nothing twice.
+    if (requestHash !== 0 && current.lastPackOpen?.hash === requestHash) {
+      return { save: current, cards: [...current.lastPackOpen.cards] };
+    }
     const stillfist = args.packType === "stillfist";
     const emberloft = args.packType === "emberloft";
-    if ((emberloft ? current.unopenedEmberloftPacks : stillfist ? current.unopenedStillfistPacks : current.unopenedPacks) < 1) {
-      throw new Error("No unopened booster packs — win a duel or buy one for 60 Club Coins.");
+    const mega = args.packType === "mega";
+    const unopened = mega ? current.unopenedMegaPacks
+      : emberloft ? current.unopenedEmberloftPacks
+      : stillfist ? current.unopenedStillfistPacks : current.unopenedPacks;
+    if (unopened < 1) {
+      throw new Error(mega
+        ? `No unopened Mega Celebrations packs — buy one for ${MEGA_PACK_PRICE} Club Coins in a shop or My Packs.`
+        : "No unopened booster packs — win a duel or buy one for 60 Club Coins.");
     }
-    const cards = emberloft ? rollEmberloftPackServer() : stillfist ? rollStillfistPackServer() : rollPackServer();
+    // Rolls filter megaTier explicitly: regular pool is built from the
+    // live card list minus megaTier (new bases included), city pools
+    // are stripped of megaTier ids, and only the mega roll can return
+    // celebration printings. A roll that throws (mega pool not ready)
+    // leaves the save — and the unopened pack — untouched.
+    const cards = mega ? rollMegaCelebrationsPack(buildMegaPool(CARDS))
+      : emberloft ? rollCityPackFromCards(EMBERLOFT_PACK_POOL, CARDS)
+      : stillfist ? rollCityPackFromCards(STILLFIST_PACK_POOL, CARDS)
+      : rollRegularPackFromCards(CARDS);
+    if (!mega) assertNotMegaGrant(cards, "a regular or city pack");
     const collection = { ...current.collection };
     for (const cardId of cards) collection[cardId] = (collection[cardId] ?? 0) + 1;
     return {
       save: storeSave({
         ...current,
         collection,
-        unopenedPacks: current.unopenedPacks - (stillfist || emberloft ? 0 : 1),
+        unopenedPacks: current.unopenedPacks - (stillfist || emberloft || mega ? 0 : 1),
         unopenedStillfistPacks: current.unopenedStillfistPacks - (stillfist ? 1 : 0),
         unopenedEmberloftPacks: current.unopenedEmberloftPacks - (emberloft ? 1 : 0),
+        unopenedMegaPacks: current.unopenedMegaPacks - (mega ? 1 : 0),
         packsOpened: current.packsOpened + 1,
+        lastPackOpen: requestHash !== 0 ? { hash: requestHash, cards: [...cards] } : current.lastPackOpen,
       }),
       cards,
     };
@@ -1143,8 +1227,11 @@ export const localApi = {
     let coinsGained = 0;
     let cardsSold = 0;
     for (const [cardId, count] of Object.entries(wanted)) {
-      const rarity = CARD_RARITY[cardId];
+      const def = CARD_BY_ID.get(cardId);
+      const rarity = def?.rarity ?? CARD_RARITY[cardId];
       if (!rarity) throw new Error(`Unknown card: ${cardId}. Nothing was sold.`);
+      // Mega Celebrations printings sell by tier, not rarity.
+      const unitValue = def ? sellValueFor(def) : (SELL_VALUE[rarity] ?? 0);
       const owned = collection[cardId] ?? 0;
       const keep = Math.max(4, deckCounts[cardId] ?? 0);
       const sellable = Math.max(0, owned - keep);
@@ -1152,7 +1239,7 @@ export const localApi = {
         throw new Error(`You can only sell copies beyond ${keep} of a printing (you own ${owned}, so ${sellable} sellable). Nothing was sold.`);
       }
       collection[cardId] = owned - count;
-      coinsGained += count * (SELL_VALUE[rarity] ?? 0);
+      coinsGained += count * unitValue;
       cardsSold += count;
     }
     return {

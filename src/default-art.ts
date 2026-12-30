@@ -1,4 +1,4 @@
-// Built-in default artwork, standalone edition: the 255 original
+// Built-in default artwork, standalone edition: the 372
 // illustrations live in the public Supabase `card-art` bucket
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the
@@ -67,6 +67,27 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "feather-charm", "stoke-the-flames", "ember-pellet",
   "mega-pyroar-ex-gold", "mega-camerupt-ex-gold", "mega-emboar-ex-gold",
   "ethans-ho-oh-ex-gold", "salazzle-ex-gold",
+  // Mega Celebrations — art under v6/ paths (see ART_V6_IDS).
+  "exeggcute", "toxel", "litwick", "lampent", "rockruff", "gimmighoul",
+  "jangmo-o", "hakamo-o", "tandemaus", "bagon", "shelgon", "skitty",
+  "larvitar", "dark-pupitar", "scyther", "beldum", "metang", "palkia",
+  "gardevoir-ex-classic-base", "greninja", "cosmog", "cosmoem", "mew-v", "arceus-v",
+  "alolan-exeggutor-ir", "moltres-ir", "lapras-ir", "articuno-ir", "zapdos-ir", "toxtricity-ir",
+  "morpeko-ir", "drifloon-ir", "chandelure-ir", "lycanroc-ir", "alolan-meowth-ir", "scraggy-ir",
+  "galarian-meowth-ir", "gholdengo-ir", "kommo-o-ir", "meowth-ir", "hisuian-zorua-ir", "maushold-ir",
+  "fuecoco-ex-sir", "greninja-ex-sir", "pikachu-ex-day", "pikachu-ex-night", "mewtwo-ex-sir", "mew-ex-sir",
+  "sylveon-ex-sir", "gengar-ex-sir", "jirachi-ex-sir", "salamence-ex-sir", "mewtwo-ex-fur", "mew-ex-fur",
+  "rgb-mew-r", "rgb-mew-g", "rgb-mew-b", "classic-pikachu", "classic-charizard", "classic-misty",
+  "classic-erikas-jigglypuff", "classic-sneasel", "classic-shining-celebi", "classic-lugia", "classic-delcatty", "classic-dark-tyranitar",
+  "classic-scizor-ex", "classic-metagross", "classic-palkia-lvx", "classic-uxie", "classic-crobat-g", "classic-gengar-prime",
+  "classic-legend-top", "classic-legend-bottom", "classic-n", "classic-rayquaza-ex", "classic-genesect-ex", "classic-m-gardevoir-ex",
+  "classic-greninja-break", "classic-solgaleo-gx", "classic-buzzwole-gx", "classic-pikachu-zekrom-gx", "classic-zacian-v", "classic-raikou",
+  "classic-mew-vmax", "classic-arceus-vstar", "classic-magikarp", "pikachu-01", "pikachu-02", "pikachu-03",
+  "pikachu-04", "pikachu-05", "pikachu-06", "pikachu-07", "pikachu-08", "pikachu-09",
+  "pikachu-10", "pikachu-11", "pikachu-12", "pikachu-13", "pikachu-14", "pikachu-15",
+  "pikachu-16", "pikachu-17", "pikachu-18", "pikachu-19", "pikachu-20", "pikachu-21",
+  "pikachu-22", "pikachu-23", "pikachu-24", "pikachu-25", "pikachu-26", "pikachu-27",
+  "pikachu-28", "pikachu-29", "pikachu-30",
 ]);
 
 export function hasDefaultArt(cardId: string): boolean {

@@ -21,7 +21,7 @@ writeFileSync(join(tmp, "node_modules", "react", "index.js"), "exports.useSyncEx
 const require = createRequire(import.meta.url);
 const { CARDS } = require(join(tmp, "game/cards.js"));
 const { BUILT_IN_ART_IDS, hasDefaultArt, defaultArtFor } = require(join(tmp, "default-art.js"));
-const { ART_V2_IDS, ART_V3_IDS, ART_V4_IDS, ART_V5_IDS, cloudArtUrl } = require(join(tmp, "supabase.js"));
+const { ART_V2_IDS, ART_V3_IDS, ART_V4_IDS, ART_V5_IDS, ART_V6_IDS, cloudArtUrl } = require(join(tmp, "supabase.js"));
 
 let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
@@ -60,8 +60,14 @@ check("Zygarde pair in ART_V5_IDS, not ART_V4_IDS",
 const v5BadUrl = [...ART_V5_IDS].filter((id) => !(cloudArtUrl(id, "thumb") ?? "").includes("/v5/thumb/"));
 check("ART_V5_IDS resolve to v5/ paths", v5BadUrl.length === 0, v5BadUrl.join(", "));
 check("ART_V5 disjoint from V2/V3/V4", [...ART_V5_IDS].every((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !ART_V4_IDS.has(id)));
-const v1BadUrl = poolIds.filter((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !ART_V4_IDS.has(id) && !ART_V5_IDS.has(id) && !(cloudArtUrl(id, "thumb") ?? "").includes("/v1/thumb/"));
-check("non-v2/v3/v4/v5 printings resolve to v1/ paths", v1BadUrl.length === 0, v1BadUrl.join(", "));
+const v6Orphans = [...ART_V6_IDS].filter((id) => !poolIds.includes(id) || !BUILT_IN_ART_IDS.has(id));
+check("ART_V6_IDS all real printings with built-in art", v6Orphans.length === 0, v6Orphans.join(", "));
+check("ART_V6_IDS count 117 (93 megaTier + 24 bases)", ART_V6_IDS.size === 117, `${ART_V6_IDS.size}`);
+const v6BadUrl = [...ART_V6_IDS].filter((id) => !(cloudArtUrl(id, "thumb") ?? "").includes("/v6/thumb/"));
+check("ART_V6_IDS resolve to v6/ paths", v6BadUrl.length === 0, v6BadUrl.join(", "));
+check("ART_V6 disjoint from V2/V3/V4/V5", [...ART_V6_IDS].every((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !ART_V4_IDS.has(id) && !ART_V5_IDS.has(id)));
+const v1BadUrl = poolIds.filter((id) => !ART_V2_IDS.has(id) && !ART_V3_IDS.has(id) && !ART_V4_IDS.has(id) && !ART_V5_IDS.has(id) && !ART_V6_IDS.has(id) && !(cloudArtUrl(id, "thumb") ?? "").includes("/v1/thumb/"));
+check("non-v2/v3/v4/v5/v6 printings resolve to v1/ paths", v1BadUrl.length === 0, v1BadUrl.join(", "));
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nAll art coverage checks passed");
 process.exit(failures ? 1 : 0);

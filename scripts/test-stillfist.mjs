@@ -36,7 +36,7 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 // ---- Pool / decks ----
-check("255 printings unique", cards.CARDS.length === 255 && new Set(cards.CARDS.map((c) => c.id)).size === 255);
+check("372 printings unique", cards.CARDS.length === 372 && new Set(cards.CARDS.map((c) => c.id)).size === 372);
 check("35 gold printings", cards.PACK_POOL.Gold.length === 35 && economy.PACK_POOL.Gold.length === 35);
 check("44 Stillfist printings (35 Pokemon + 4 Trainers + 5 gold; Mega Zygarde ex pulled to regular pool)",
   cards.STILLFIST_NEW_IDS.length === 39 && cards.STILLFIST_GOLD_IDS.length === 5 &&
@@ -101,7 +101,7 @@ for (const [name, deck] of Object.entries(DECKS)) {
   }
   check("economy Stillfist pools match client",
     JSON.stringify(economy.STILLFIST_PACK_POOL) === JSON.stringify(cards.STILLFIST_PACK_POOL));
-  check("economy rarities cover 255", Object.keys(economy.CARD_RARITY).length === 255);
+  check("economy rarities cover 372", Object.keys(economy.CARD_RARITY).length === 372);
 }
 
 // ---- Save flow: ferry, rewards, medal, quests, secret ----
@@ -376,6 +376,7 @@ const setActive = (g, pi, cardId, over) => { g.players[pi].active = mk(cardId, o
 {
   const g = duel(filler(["spoink", "spoink", "spoink", "spoink"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"], "fighting-energy"));
   const spoink = setActive(g, 0, "spoink");
+  g.players[0].bench = []; // Energized Steps spreads Active→Bench; isolate the Active
   g.players[0].hand = [{ uid: "evo3", cardId: "grumpig" }];
   g.players[0].deck = [{ uid: "d1", cardId: "psychic-energy" }, { uid: "d2", cardId: "abra" },
     { uid: "d3", cardId: "fighting-energy" }, { uid: "d4", cardId: "espurr" }, ...g.players[0].deck];

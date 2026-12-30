@@ -1,6 +1,7 @@
 // Bench-damage / Rule Box regression matrix (Rusty 2026-12-28: "all
 // Bench damage blocked, game doesn't understand Rule Box").
-// Rule Box = ex/Mega ex. Flower Curtain protects Benched NON-Rule-Box;
+// Rule Box = ex/Mega ex/GX/V/VMAX/VSTAR/Tag Team/LEGEND (not
+// Prime/BREAK/LV.X/Shining/regular). Flower Curtain protects Benched NON-Rule-Box;
 // Tera ex are Bench-immune by the Tera rule; plain ex/Mega ex take
 // Bench damage normally. Counters bypass prevention. No Weakness/
 // Resistance on the Bench. Run: node scripts/test-bench-damage.mjs
@@ -45,10 +46,18 @@ const jet = (g, targetUid) => { give(g.players[0].active, "water-energy"); retur
   let bad = 0;
   for (const c of cards.CARDS) {
     if (c.category !== "Pokemon") continue;
-    const isEx = / ex$/.test(c.name);
-    if (cards.hasRuleBox(c) !== isEx) { bad++; console.log("  rulebox mismatch", c.id, c.name, c.prize); }
+    // Explicit ruleBox wins; legacy printings encode it in prize.
+    const expected = c.ruleBox ?? c.prize >= 2;
+    if (cards.hasRuleBox(c) !== expected) { bad++; console.log("  rulebox mismatch", c.id, c.name, c.prize); }
+    // No-Rule-Box classes must never report one, whatever the prize.
+    if (["Prime", "BREAK", "LV.X"].includes(c.sub) && cards.hasRuleBox(c)) { bad++; console.log("  rulebox false-positive", c.id, c.sub); }
   }
-  check("hasRuleBox matches ex name pool-wide", bad === 0, `bad=${bad}`);
+  check("hasRuleBox matches ruleBox/prize pool-wide (372 pool)", bad === 0, `bad=${bad}`);
+  for (const id of ["classic-buzzwole-gx", "classic-pikachu-zekrom-gx", "mew-v",
+    "classic-mew-vmax", "classic-arceus-vstar", "classic-legend-top", "classic-legend-bottom"])
+    check(`${id} IS Rule Box (GX/Tag Team/V/VMAX/VSTAR/LEGEND)`, cards.hasRuleBox(cards.cardDef(id)));
+  for (const id of ["classic-gengar-prime", "classic-greninja-break", "classic-palkia-lvx", "classic-shining-celebi"])
+    check(`${id} is NOT Rule Box (Prime/BREAK/LV.X/Shining)`, !cards.hasRuleBox(cards.cardDef(id)));
   check("Ogerpon ex IS Rule Box", cards.hasRuleBox(cards.cardDef("ogerpon-ex")));
   check("Shaymin is NOT Rule Box", !cards.hasRuleBox(cards.cardDef("shaymin")));
   check("Mega Venusaur ex IS Rule Box", cards.hasRuleBox(cards.cardDef("mega-venusaur-ex")));

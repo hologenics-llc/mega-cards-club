@@ -1,4 +1,4 @@
-import { cardDef, TYPE_COLORS, type CardDef, type EnergyType } from "./game/cards";
+import { cardDef, defResistances, defWeaknesses, TYPE_COLORS, type CardDef, type EnergyType } from "./game/cards";
 import { InkPortrait, hasInkArt } from "./art";
 import { SpritePortrait, hasSpriteArt, PixelIcon, NpcSprite, type NpcKind } from "./sprites";
 import { ArtImage, CustomArtImage, useCardArt } from "./custom-art";
@@ -212,12 +212,12 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
             ? <PixelIcon kind={d.sub === "Supporter" ? "star" : d.sub === "Tool" ? "gear" : d.sub === "Stadium" ? "leaf" : "ball"} size={compact ? 40 : 56} />
             : <PokemonArt cardId={cardId} size={compact ? 72 : 116} />}
       </div>
-      {compact && d.ability && (
+      {compact && (d.ability || (d.abilities?.length ?? 0) > 0) && (
         <div style={{
           background: "#c1121f", color: "#fff", border: "2px solid #1a1c2c", borderRadius: 5,
           fontSize: 8, fontWeight: 900, padding: "1px 4px", lineHeight: 1.2, overflowWrap: "normal",
         }}>
-          ★ Ability · {d.ability.name}
+          ★ Ability · {[...(d.ability ? [d.ability] : []), ...(d.abilities ?? [])].map((a) => a.name).join(" · ★ ")}
         </div>
       )}
       {compact && d.tera && (
@@ -239,21 +239,21 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
               As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks.
             </div>
           )}
-          {d.ability && (
-            <div style={{
+          {[...(d.ability ? [d.ability] : []), ...(d.abilities ?? [])].map((ab) => (
+            <div key={ab.name} style={{
               background: "rgba(193,18,31,.12)", border: "2px solid #c1121f", borderRadius: 6,
               padding: "3px 5px", marginBottom: 3,
             }}>
               <span style={{ background: "#c1121f", color: "#fff", fontWeight: 900, borderRadius: 4, padding: "0 4px" }}>
                 ★ Ability
               </span>{" "}
-              <b>{d.ability.name}</b>
+              <b>{ab.name}</b>
               <span style={{ opacity: 0.75, fontWeight: 700 }}>
-                {" "}({d.ability.kind === "activated" ? (d.ability.asOften ? "as often as you like" : "once per turn") : d.ability.kind})
+                {" "}({ab.kind === "activated" ? (ab.asOften ? "as often as you like" : "once per turn") : ab.kind}{ab.vstarPower ? " · VSTAR Power" : ""})
               </span>
-              <div>{d.ability.text}</div>
+              <div>{ab.text}</div>
             </div>
-          )}
+          ))}
           {d.attacks.map((a) => (
             <div key={a.name} style={{ display: "flex", gap: 4, alignItems: "flex-start", marginTop: 2 }}>
               <span style={{ display: "inline-flex", gap: 1 }}>{a.cost.map((c, i) => <EnergyPip key={i} type={c} size={13} />)}</span>
@@ -264,7 +264,7 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
           {d.energyText && <div>{d.energyText}</div>}
           {d.category === "Pokemon" && (
             <div style={{ marginTop: 3, opacity: 0.85 }}>
-              {d.weakness ? `Weak ${d.weakness} ×2 · ` : ""}{d.resistance ? `Resist ${d.resistance} −30 · ` : ""}Retreat {d.retreat ?? 1}
+              {defWeaknesses(d).length ? `Weak ${defWeaknesses(d).join("/")} ×2 · ` : ""}{defResistances(d).length ? `Resist ${defResistances(d).join("/")} −30 · ` : ""}Retreat {d.retreat ?? 1}
               {d.evolvesFrom ? ` · Evolves from ${d.evolvesFrom}` : ""}
             </div>
           )}

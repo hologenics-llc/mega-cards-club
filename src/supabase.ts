@@ -55,8 +55,34 @@ export const ART_V5_IDS = new Set<string>([
 "moltres", "reshiram", "charcadet", "ceruledge", "vulpix", "ninetales", "fennekin", "braixen", "delphox", "litleo", "mega-pyroar-ex", "numel", "mega-camerupt-ex", "tepig", "pignite", "mega-emboar-ex", "entei", "ethans-slugma", "ethans-magcargo", "ethans-ho-oh-ex", "salandit", "salazzle-ex", "fletchinder", "talonflame", "fletchling", "spearow", "fearow", "delibird", "larrys-starly", "larrys-staravia", "larrys-staraptor", "fan-rotom", "larrys-rufflet", "larrys-braviary", "hops-cramorant", "hoothoot", "noctowl", "drampa", "thermal-updraft", "feather-charm", "stoke-the-flames", "ember-pellet", "mega-pyroar-ex-gold", "mega-camerupt-ex-gold", "mega-emboar-ex-gold", "ethans-ho-oh-ex-gold", "salazzle-ex-gold", "mega-zygarde-ex", "mega-zygarde-ex-gold"
 ]);
 
+// Mega Celebrations art ships under v6/ paths (117 printings:
+// 93 megaTier + 24 evolution bases; uploaded art-v6/ + manifest rows).
+// Same rule: every id here must also be in BUILT_IN_ART_IDS.
+export const ART_V6_IDS = new Set<string>([
+  "exeggcute", "toxel", "litwick", "lampent", "rockruff", "gimmighoul",
+  "jangmo-o", "hakamo-o", "tandemaus", "bagon", "shelgon", "skitty",
+  "larvitar", "dark-pupitar", "scyther", "beldum", "metang", "palkia",
+  "gardevoir-ex-classic-base", "greninja", "cosmog", "cosmoem", "mew-v", "arceus-v",
+  "alolan-exeggutor-ir", "moltres-ir", "lapras-ir", "articuno-ir", "zapdos-ir", "toxtricity-ir",
+  "morpeko-ir", "drifloon-ir", "chandelure-ir", "lycanroc-ir", "alolan-meowth-ir", "scraggy-ir",
+  "galarian-meowth-ir", "gholdengo-ir", "kommo-o-ir", "meowth-ir", "hisuian-zorua-ir", "maushold-ir",
+  "fuecoco-ex-sir", "greninja-ex-sir", "pikachu-ex-day", "pikachu-ex-night", "mewtwo-ex-sir", "mew-ex-sir",
+  "sylveon-ex-sir", "gengar-ex-sir", "jirachi-ex-sir", "salamence-ex-sir", "mewtwo-ex-fur", "mew-ex-fur",
+  "rgb-mew-r", "rgb-mew-g", "rgb-mew-b", "classic-pikachu", "classic-charizard", "classic-misty",
+  "classic-erikas-jigglypuff", "classic-sneasel", "classic-shining-celebi", "classic-lugia", "classic-delcatty", "classic-dark-tyranitar",
+  "classic-scizor-ex", "classic-metagross", "classic-palkia-lvx", "classic-uxie", "classic-crobat-g", "classic-gengar-prime",
+  "classic-legend-top", "classic-legend-bottom", "classic-n", "classic-rayquaza-ex", "classic-genesect-ex", "classic-m-gardevoir-ex",
+  "classic-greninja-break", "classic-solgaleo-gx", "classic-buzzwole-gx", "classic-pikachu-zekrom-gx", "classic-zacian-v", "classic-raikou",
+  "classic-mew-vmax", "classic-arceus-vstar", "classic-magikarp", "pikachu-01", "pikachu-02", "pikachu-03",
+  "pikachu-04", "pikachu-05", "pikachu-06", "pikachu-07", "pikachu-08", "pikachu-09",
+  "pikachu-10", "pikachu-11", "pikachu-12", "pikachu-13", "pikachu-14", "pikachu-15",
+  "pikachu-16", "pikachu-17", "pikachu-18", "pikachu-19", "pikachu-20", "pikachu-21",
+  "pikachu-22", "pikachu-23", "pikachu-24", "pikachu-25", "pikachu-26", "pikachu-27",
+  "pikachu-28", "pikachu-29", "pikachu-30",
+]);
+
 // Game card IDs are stable for saves; a few predate card renames, and
-// the bucket uses slugified card names. Every one of the 255 printings
+// the bucket uses slugified card names. Every one of the 372 printings
 // maps through this table (identity otherwise).
 const SLUG_ALIASES: Record<string, string> = {
   "terrakion": "stonjourner",
@@ -115,7 +141,7 @@ export function markCloudArtFailed() {
 export function cloudArtUrl(cardId: string, kind: "full" | "thumb"): string | undefined {
   if (cloudArtDisabled) return undefined;
   const slug = artSlugFor(cardId);
-  const version = ART_V5_IDS.has(cardId) ? "v5" : ART_V4_IDS.has(cardId) ? "v4" : ART_V3_IDS.has(cardId) ? "v3" : ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
+  const version = ART_V6_IDS.has(cardId) ? "v6" : ART_V5_IDS.has(cardId) ? "v5" : ART_V4_IDS.has(cardId) ? "v4" : ART_V3_IDS.has(cardId) ? "v3" : ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
   const path = manifest?.get(slug)?.[kind] ?? `${version}/${kind}/${slug}.webp`;
   return `${SUPABASE_URL}/storage/v1/object/public/card-art/${path}`;
 }
