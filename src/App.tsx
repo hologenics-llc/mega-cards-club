@@ -63,7 +63,8 @@ const packDisplayName = (t: PackType) =>
   t === "mega" ? "Mega Celebrations Pack" : t === "stillfist" ? "Stillfist Pack"
   : t === "emberloft" ? "Emberloft Pack" : "Booster pack";
 const totalUnopened = (save: Save): number =>
-  totalUnopened(save) + save.unopenedMegaPacks;
+  save.unopenedPacks + save.unopenedStillfistPacks +
+  save.unopenedEmberloftPacks + save.unopenedMegaPacks;
 // Tier label for a printing, or "" for regular-pool cards. megaTier is
 // read tolerantly so this compiles before/after the cards land.
 const tierLabelOf = (d: CardDef) => {
@@ -5675,3 +5676,12 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
     </div>
   );
 }
+
+// Building-interior screens, exported for the render smoke test
+// (scripts/test-building-render.mjs) so a render crash in any
+// building fails CI instead of white-screening players.
+export {
+  LabScreen, HouseScreen, ShopScreen, ClubScreen, StillfistClubScreen,
+  EmberloftClubScreen, CenterScreen, LighthouseScreen, CottageScreen,
+  PacksScreen, QuestLogScreen, totalUnopened,
+};
