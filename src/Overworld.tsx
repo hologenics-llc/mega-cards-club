@@ -44,7 +44,9 @@ import {
   type IsoFreeState, type Vec,
 } from "./iso-free";
 import {
-  isoBuildingHeight, paintIsoTown, type IsoPose, type IsoScene,
+  DEFAULT_TOWN_SEASON, TOWN_PROP_TILES, TOWN_SOLID_PROPS,
+  isoBuildingHeight, paintIsoTown,
+  type IsoPose, type IsoScene, type TownSolidProp,
 } from "./iso-town";
 
 export type TownView = "classic" | "isometric";
@@ -113,6 +115,11 @@ function buildTerrain() {
   const flowers = new Set<string>();
   const sand = new Set<string>();
   const dock = new Set<string>();
+  // Solid props share one registry with the iso renderer, so
+  // classic stepping, iso free movement, and tap BFS all block
+  // exactly the tiles the fountain/statues/lamps/benches/crates
+  // occupy. Ground decor (flowers/grass) stays walkable.
+  const props = new Set<string>(TOWN_PROP_TILES);
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
@@ -162,7 +169,7 @@ function buildTerrain() {
     }
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
-  return { path, water, trees, fences, flowers, sand, dock };
+  return { path, water, trees, fences, flowers, sand, dock, props };
 }
 
 const TERRAIN = buildTerrain();
@@ -275,6 +282,7 @@ function buildHarborTerrain() {
   const flowers = new Set<string>(); // shells + beach grass tufts
   const sand = new Set<string>();
   const dock = new Set<string>();
+  const props = new Set<string>();
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
@@ -322,7 +330,7 @@ function buildHarborTerrain() {
   for (const k of path) { trees.delete(k); fences.delete(k); }
   trees.delete(key(0, 7)); trees.delete(key(0, 8)); // boardwalk runs off-map west
   for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
-  return { path, water, trees, fences, flowers, sand, dock };
+  return { path, water, trees, fences, flowers, sand, dock, props };
 }
 const HARBOR_TERRAIN = buildHarborTerrain();
 
@@ -403,6 +411,7 @@ function buildStillfistTerrain() {
   const flowers = new Set<string>(); // meditation garden plantings
   const sand = new Set<string>(); // raked gravel
   const dock = new Set<string>(); // ferry dock
+  const props = new Set<string>();
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
@@ -462,7 +471,7 @@ function buildStillfistTerrain() {
   for (const k of path) { trees.delete(k); if (!STANCE_STONES[k]) fences.delete(k); }
   for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
   for (const k of Object.keys(STANCE_STONES)) { path.delete(k); sand.add(k); }
-  return { path, water, trees, fences, flowers, sand, dock };
+  return { path, water, trees, fences, flowers, sand, dock, props };
 }
 const STILLFIST_TERRAIN = buildStillfistTerrain();
 
@@ -541,6 +550,7 @@ function buildEmberloftTerrain() {
   const flowers = new Set<string>(); // ember plantings
   const sand = new Set<string>(); // stone terraces
   const dock = new Set<string>(); // updraft lift platform
+  const props = new Set<string>();
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
@@ -599,7 +609,7 @@ function buildEmberloftTerrain() {
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
   for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
-  return { path, water, trees, fences, flowers, sand, dock };
+  return { path, water, trees, fences, flowers, sand, dock, props };
 }
 const EMBERLOFT_TERRAIN = buildEmberloftTerrain();
 
@@ -721,7 +731,7 @@ export function townTileWalkable(x: number, y: number): boolean {
   if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
   const k = key(x, y);
   const T = CITIES.town.terrain;
-  if (T.trees.has(k) || T.water.has(k) || T.fences.has(k)) return false;
+  if (T.trees.has(k) || T.water.has(k) || T.fences.has(k) || T.props.has(k)) return false;
   if (CITIES.town.signs[k]) return false;
   const b = CITIES.town.buildings.find(
     (bb) => x >= bb.x && x < bb.x + bb.w && y >= bb.y && y < bb.y + bb.h,
@@ -732,6 +742,7 @@ export function townTileWalkable(x: number, y: number): boolean {
 export const TOWN_ISO_DATA = {
   mapW: MAP_W, mapH: MAP_H,
   buildings: BUILDINGS, signs: SIGNS, exits: CITIES.town.exits, terrain: TERRAIN,
+  props: TOWN_SOLID_PROPS,
   npcs: NPCS.map((n) => ({ id: n.id, start: n.start, patrol: n.patrol ?? [] })),
 };
 
@@ -942,7 +953,7 @@ export function Overworld(props: OverworldProps) {
     if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
     const k = key(x, y);
     const T = curTerrain();
-    if (T.trees.has(k) || T.water.has(k) || T.fences.has(k)) return false;
+    if (T.trees.has(k) || T.water.has(k) || T.fences.has(k) || T.props.has(k)) return false;
     if (curSigns()[k]) return false;
     const b = buildingAt(x, y);
     if (b && !(b.doorX === x && b.doorY === y)) return false;
@@ -2138,6 +2149,7 @@ export function Overworld(props: OverworldProps) {
       const scene: IsoScene = {
         mapW: MAP_W, mapH: MAP_H, terrain: TERRAIN, buildings: BUILDINGS,
         signs: SIGNS, exits: CITIES.town.exits, medal: propsRef.current.medal,
+        season: DEFAULT_TOWN_SEASON,
         player: {
           px: w.px, py: w.py, facing: w.facing, frame: w.frame,
           pose: isoFreePose(w.free, t0, "player"),
@@ -3005,6 +3017,7 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
   for (const b of city.buildings) {
     drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : b.dest === "stillfistClub" ? stillfistMedal : b.dest === "emberloftClub" ? emberMedal : medal);
   }
+  if (city.id === "town") drawClassicTownProps(ctx);
   staticCache.set(cacheKey, c);
   return c;
 }
@@ -3323,6 +3336,102 @@ function pondPatch(frame: number): HTMLCanvasElement {
   return c;
 }
 
+
+
+// Classic view of the shared solid-prop registry: every blocked
+// prop tile is visibly occupied in both views (same physical
+// town), drawn in the flat GBC style. Ground decor (flowers,
+// grass) is not in the registry and stays walkable.
+function drawClassicTownProps(ctx: CanvasRenderingContext2D) {
+  const ink = "#1b2340";
+  const box = (x: number, y: number, w: number, h: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = ink; ctx.lineWidth = 1.8;
+    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+  };
+  const ellipse = (x: number, y: number, rx: number, ry: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = ink; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  };
+  const card = (x: number, y: number, fill: string) => {
+    box(x - 6, y - 9, 12, 18, fill);
+    ctx.fillStyle = "#ffd60a";
+    ctx.beginPath(); ctx.arc(x, y - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+  };
+  for (const prop of TOWN_SOLID_PROPS as readonly TownSolidProp[]) {
+    const px = prop.x * TILE, py = prop.y * TILE;
+    const cx = px + TILE / 2, cy = py + TILE / 2;
+    switch (prop.kind) {
+      case "fountain":
+        ellipse(cx, cy + 7, 15, 8, "#c9b896");
+        ellipse(cx, cy + 5, 12, 6, "#27a8d8");
+        box(cx - 3, cy - 8, 6, 13, "#b8ab90");
+        card(cx, cy - 13, "#4361ee");
+        break;
+      case "statue":
+        box(px + 6, py + 22, 20, 7, "#b8ab90");
+        box(px + 10, py + 15, 12, 8, "#c9b896");
+        card(cx, py + 8, "#2d6a4f");
+        break;
+      case "lamp":
+        box(cx - 2, py + 10, 4, 20, "#33415c");
+        box(cx - 6, py - 2, 12, 13, "#ffd98a");
+        ctx.fillStyle = "#33415c";
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, py - 2); ctx.lineTo(cx + 8, py - 2); ctx.lineTo(cx, py - 9);
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+        break;
+      case "bench":
+        box(px + 3, py + 8, 26, 5, "#c98d54");
+        box(px + 3, py + 17, 26, 6, "#b57e46");
+        box(px + 5, py + 23, 4, 7, "#7a4a21");
+        box(px + 23, py + 23, 4, 7, "#7a4a21");
+        break;
+      case "crate":
+        box(px + 5, py + 8, 22, 21, "#c98d54");
+        ctx.strokeStyle = "rgba(93,55,23,.8)"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px + 5, py + 8); ctx.lineTo(px + 27, py + 29);
+        ctx.moveTo(px + 27, py + 8); ctx.lineTo(px + 5, py + 29);
+        ctx.stroke();
+        break;
+      case "barrel":
+        ellipse(cx, cy + 2, 10, 13, "#a9743f");
+        ellipse(cx, py + 8, 10, 4, "#c98d54");
+        ctx.strokeStyle = "#5d3717"; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(px + 7, py + 17); ctx.lineTo(px + 25, py + 17); ctx.stroke();
+        break;
+      case "pot":
+        box(px + 8, py + 18, 16, 11, "#c96f4a");
+        ellipse(cx, py + 13, 11, 8, "#359e55");
+        ctx.fillStyle = "#f28ba0";
+        ctx.beginPath(); ctx.arc(cx - 5, py + 10, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 6, py + 14, 2.6, 0, Math.PI * 2); ctx.fill();
+        break;
+      case "hedge":
+        ellipse(cx - 7, cy + 4, 10, 9, "#2e8b4a");
+        ellipse(cx + 7, cy + 4, 10, 9, "#359e55");
+        ellipse(cx, cy - 3, 11, 9, "#47ad58");
+        break;
+      case "packStand":
+        box(px + 4, py + 7, 24, 23, "#8a5a33");
+        for (let i = 0; i < 3; i++) {
+          card(px + 10 + i * 7, py + 15, ["#d93a3a", "#4361ee", "#ffd60a"][i] as string);
+        }
+        break;
+      case "mailbox":
+        box(cx - 2, py + 15, 4, 15, "#7a4a21");
+        box(px + 6, py + 5, 20, 12, "#4361ee");
+        ctx.fillStyle = "#ffd60a";
+        ctx.fillRect(px + 21, py + 1, 7, 5);
+        break;
+      case "hangingSign":
+        box(cx - 2, py + 4, 4, 26, "#7a4a21");
+        card(cx, py + 13, "#fdf6df");
+        break;
+    }
+  }
+}
 
 // Boats moored at the pier + buoys, drawn on the static layer.
 function drawHarborProps(ctx: CanvasRenderingContext2D) {

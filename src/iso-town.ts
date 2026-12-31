@@ -43,7 +43,111 @@ export interface IsoTerrain {
   path: Set<string>; water: Set<string>; trees: Set<string>;
   fences: Set<string>; flowers: Set<string>;
   sand: Set<string>; dock: Set<string>;
+  // Solid town props (fountain, statues, lamps, benches, crates…)
+  // share the classic tile grid: a prop tile blocks classic
+  // stepping, iso free movement, and tap pathfinding alike.
+  props?: Set<string>;
 }
+
+// Seasonal dressing is opt-in. The everyday town is a Pokémon
+// card city — type emblems, card banners, flower boxes, neutral
+// lanterns — with no holiday wreath/festoon lights. A future
+// seasonal toggle only has to pass a different season into the
+// scene; no renderer or collision changes are needed.
+export type TownSeason = "none" | "winter";
+export const DEFAULT_TOWN_SEASON: TownSeason = "none";
+
+export interface TownDecor {
+  wreath: boolean;
+  festoonLights: boolean;
+  cardBanners: boolean;
+  statueRibbons: [string, string];
+}
+
+export function isoTownDecorForSeason(season: TownSeason = DEFAULT_TOWN_SEASON): TownDecor {
+  return season === "winter"
+    ? {
+        wreath: true,
+        festoonLights: true,
+        cardBanners: false,
+        statueRibbons: ["#2d6a4f", "#d93a3a"],
+      }
+    : {
+        wreath: false,
+        festoonLights: false,
+        cardBanners: true,
+        statueRibbons: ["#4361ee", "#ffd60a"],
+      };
+}
+
+export type TownPropKind =
+  | "fountain" | "statue" | "lamp" | "bench" | "crate" | "barrel"
+  | "pot" | "hedge" | "packStand" | "mailbox" | "hangingSign";
+
+export interface TownSolidProp {
+  kind: TownPropKind;
+  // Collision tile (shared by classic + iso) and the visual
+  // ground-contact point in tile coordinates.
+  x: number; y: number;
+  fx: number; fy: number;
+  flip?: number;
+}
+
+// Every visually solid Card Club Town prop, in one registry.
+// Street furniture gets dedicated tiles (never NPC patrols, door
+// aprons, spawns, exits, or sign tiles); building-base crates,
+// barrels, benches, pots, hedges, the pack stand, mailbox, and
+// hanging-sign post are listed at the tile their base occupies.
+// Ground decor (flower beds, grass tufts, reeds, lily pads, mats)
+// is deliberately absent and stays walkable.
+export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
+  // Garden / plaza / street furniture.
+  { kind: "fountain", x: 19, y: 17, fx: 19.5, fy: 17.5 },
+  { kind: "statue", x: 10, y: 12, fx: 10.5, fy: 12.5 },
+  { kind: "statue", x: 19, y: 12, fx: 19.5, fy: 12.5 },
+  { kind: "lamp", x: 9, y: 6, fx: 9.5, fy: 6.5 },
+  { kind: "lamp", x: 20, y: 6, fx: 20.5, fy: 6.5 },
+  { kind: "lamp", x: 21, y: 6, fx: 21.5, fy: 6.5 },
+  { kind: "lamp", x: 10, y: 9, fx: 10.5, fy: 9.5 },
+  { kind: "lamp", x: 13, y: 11, fx: 13.5, fy: 11.5 },
+  { kind: "lamp", x: 9, y: 13, fx: 9.5, fy: 13.5 },
+  { kind: "lamp", x: 20, y: 13, fx: 20.5, fy: 13.5 },
+  { kind: "lamp", x: 8, y: 15, fx: 8.5, fy: 15.5 },
+  { kind: "lamp", x: 17, y: 18, fx: 17.5, fy: 18.5 },
+  { kind: "bench", x: 11, y: 6, fx: 11.5, fy: 6.5, flip: 1 },
+  { kind: "bench", x: 16, y: 14, fx: 16.5, fy: 14.5, flip: -1 },
+  { kind: "bench", x: 21, y: 17, fx: 21.5, fy: 17.5, flip: -1 },
+  // Professor's Lab base props.
+  { kind: "crate", x: 2, y: 5, fx: 2.55, fy: 5.44 },
+  { kind: "barrel", x: 6, y: 5, fx: 6.45, fy: 5.44 },
+  { kind: "bench", x: 7, y: 4, fx: 7.44, fy: 4.45, flip: -1 },
+  { kind: "pot", x: 7, y: 1, fx: 7.44, fy: 1.6 },
+  // Verdant Club base props.
+  { kind: "hedge", x: 12, y: 6, fx: 12.55, fy: 6.44 },
+  { kind: "bench", x: 13, y: 6, fx: 13.55, fy: 6.44, flip: 1 },
+  { kind: "bench", x: 17, y: 6, fx: 17.45, fy: 6.44, flip: 1 },
+  { kind: "pot", x: 19, y: 5, fx: 19.44, fy: 5.45 },
+  { kind: "hedge", x: 19, y: 1, fx: 19.44, fy: 1.6 },
+  // Card Center base props.
+  { kind: "bench", x: 23, y: 5, fx: 23.78, fy: 5.44, flip: 1 },
+  { kind: "crate", x: 28, y: 4, fx: 28.44, fy: 4.45 },
+  { kind: "barrel", x: 28, y: 1, fx: 28.44, fy: 1.6 },
+  // Your House base props.
+  { kind: "bench", x: 2, y: 15, fx: 2.78, fy: 15.44, flip: 1 },
+  { kind: "mailbox", x: 7, y: 14, fx: 7.44, fy: 14.45 },
+  { kind: "crate", x: 7, y: 11, fx: 7.44, fy: 11.6 },
+  // Card Shop base props. The pack stand sits east of the shop
+  // (not on the shop sign tile, door apron, or Milo's patrol).
+  { kind: "packStand", x: 28, y: 13, fx: 28.5, fy: 13.5 },
+  { kind: "crate", x: 27, y: 15, fx: 27.45, fy: 15.44 },
+  { kind: "barrel", x: 28, y: 14, fx: 28.44, fy: 14.45 },
+  { kind: "barrel", x: 28, y: 11, fx: 28.44, fy: 11.6 },
+  { kind: "hangingSign", x: 28, y: 15, fx: 28.32, fy: 15.1 },
+];
+
+export const TOWN_PROP_TILES: ReadonlySet<string> = new Set(
+  TOWN_SOLID_PROPS.map((p) => `${p.x},${p.y}`),
+);
 
 // 8-direction facing + animation pose for iso characters. Walk
 // frames are 0..7 (8-frame cycle tied to distance travelled);
@@ -72,6 +176,7 @@ export interface IsoScene {
   signs: Record<string, { title: string; text: string }>;
   exits: { x: number; y: number }[];
   medal: boolean;
+  season?: TownSeason;
   player: {
     px: number; py: number; facing: Facing; frame: number;
     pose?: IsoPose;
@@ -1147,7 +1252,7 @@ export function drawIsoGround(
 // the wall slope, see isoDoorBayGeometry) with windows in symmetric
 // pairs flanking it; the SE face is secondary (smaller, muted,
 // sparser windows, no porch/sign/props competing). Nothing —
-// props, banners, festoon, ivy, dormer, hanging sign — is drawn
+// props, card banners, ivy, dormer, hanging sign — is drawn
 // over the door bay; base props hug the wall ends and are
 // guard-checked against the door column so a moved building
 // (parallel layout work) cannot reintroduce the occlusion.
@@ -1178,7 +1283,7 @@ interface BuildingStyle {
   material: "plaster" | "stone" | "siding";
 }
 
-function buildingStyle(dest: string): BuildingStyle {
+function buildingStyle(dest: string, season: TownSeason = DEFAULT_TOWN_SEASON): BuildingStyle {
   const base: BuildingStyle = {
     emblem: "star", chimney: false,
     smoke: false, dormer: false, flag: false, cupola: false,
@@ -1207,7 +1312,7 @@ function buildingStyle(dest: string): BuildingStyle {
     case "house":
       return {
         ...base, emblem: "heart", chimney: true, smoke: true,
-        dormer: true, shutters: true, wreath: true,
+        dormer: true, shutters: true, wreath: isoTownDecorForSeason(season).wreath,
         door: "#b03030", canopyHalf: 34,
         wall: "#f7dcb0", roof: "#9a5a2e", accent: "#d93a3a", material: "siding",
       };
@@ -1363,7 +1468,9 @@ function drawIsoBuilding(
   camX: number, camY: number, detail: number,
 ) {
   const lite = detail >= 2;
-  const style = buildingStyle(b.dest);
+  const season = scene.season ?? DEFAULT_TOWN_SEASON;
+  const decor = isoTownDecorForSeason(season);
+  const style = buildingStyle(b.dest, season);
   const { wallH, total: H, doorTop } = isoBuildingProportions(b);
   const P = (tx: number, ty: number, up = 0): Pt => {
     const p = isoProject(tx, ty);
@@ -1730,6 +1837,8 @@ function drawIsoBuilding(
     ctx.stroke();
   }
   if (style.wreath) {
+    // Winter-only dressing (see TownSeason); the everyday house
+    // gets a card-city emblem medallion instead.
     const wc = SW(doorC, apex - 17);
     ctx.beginPath();
     ctx.ellipse(wc[0], wc[1], 7.6, 6.8, Math.atan2(11, 22), 0, Math.PI * 2);
@@ -1741,6 +1850,20 @@ function drawIsoBuilding(
       const rp = SW(doorC + Math.cos(a) * 0.31, apex - 17 + Math.sin(a) * 6.8);
       circ(ctx, rp[0], rp[1], 1.9, "#d93a3a");
     }
+  } else if (b.dest === "house") {
+    const mc = SW(doorC, apex - 17);
+    ctx.beginPath();
+    ctx.ellipse(mc[0], mc[1], 7.4, 6.6, Math.atan2(11, 22), 0, Math.PI * 2);
+    ctx.fillStyle = "#fdf6df";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(mc[0], mc[1]);
+    ctx.transform(22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+    emblem(ctx, "heart", 0, 0, 4.8, "#4361ee");
+    ctx.restore();
   }
   // Striped porch canopy: a sloped plane from the wall back-edge
   // to the south-offset front edge, stripes running down-slope,
@@ -1771,13 +1894,29 @@ function drawIsoBuilding(
   ctx.lineWidth = 1.5;
   ctx.stroke();
   emblem(ctx, style.emblem, emblemC[0], emblemC[1], 4.6, shade(style.roof, 0.92));
-  // Bulbs under the valance front edge (full tier).
-  if (!lite) {
+  if (!lite && decor.festoonLights) {
+    // Winter-only string lights under the valance front edge.
     for (let i = 0; i < 5; i++) {
       const u = doorC - canHalfTiles + 0.27 + i * ((canHalfTiles * 2 - 0.54) / 4);
       const bulb = wallPt(u, apex - 4.4, 0.58);
       glow(ctx, bulb[0], bulb[1], 6, 0.8);
       circ(ctx, bulb[0], bulb[1], 2, i % 2 ? "#ffd98a" : "#fff3c4");
+    }
+  } else if (!lite && decor.cardBanners) {
+    // Everyday card-city dressing: two small vertical type/card
+    // banners hanging from the canopy ends (blue/gold, not a
+    // holiday red/green string).
+    for (const sgn of [-1, 1]) {
+      const u = doorC + sgn * (canHalfTiles - 0.18);
+      const top = wallPt(u, apex - 2.4, 0.58);
+      const banner: Pt[] = [
+        [top[0] - 4.6, top[1] - 2.3], [top[0] + 4.6, top[1] + 2.3],
+        [top[0] + 4.6, top[1] + 15.3], [top[0], top[1] + 11.5],
+        [top[0] - 4.6, top[1] + 10.7],
+      ];
+      poly(ctx, banner, sgn < 0 ? "#4361ee" : "#ffd60a");
+      emblem(ctx, style.emblem, top[0], top[1] + 5.5, 3.4,
+        sgn < 0 ? "#fdf6df" : "#4361ee");
     }
   }
   // Wall lanterns flanking the door, chains up to the canopy.
@@ -2043,6 +2182,8 @@ function drawIsoBuilding(
     // least 1.78 tiles from the door axis) and SE-corner props
     // are skipped when the door sits at that end, so no prop can
     // ever be drawn over the door column after a layout move.
+    // Their ground tiles are registered in TOWN_SOLID_PROPS, so
+    // classic/iso collision matches what is drawn here.
     const swBase = (u: number): Pt => P(u, b.y + b.h + 0.44, 0);
     const seBase = (v: number): Pt => P(b.x + b.w + 0.44, v, 0);
     const clearSW = (u: number) => Math.abs(u - doorC) >= 1.78;
@@ -2066,7 +2207,7 @@ function drawIsoBuilding(
       }
       case "club": {
         if (westOk) drawHedgeBlob(ctx, west[0], west[1], 1.05, "#f7a8c4");
-        if (eastOk) drawHedgeBlob(ctx, east[0], east[1], 1.05, "#ffd60a");
+        // No east hedge: that tile is the Verdant Club sign.
         for (const bu of [b.x + 1.55, b.x + b.w - 1.55]) {
           if (!clearSW(bu)) continue;
           const bp = swBase(bu);
@@ -2081,7 +2222,7 @@ function drawIsoBuilding(
           const bp = swBase(b.x + 0.78);
           drawBenchProp(ctx, bp[0], bp[1], 1);
         }
-        if (eastOk) drawPotPlant(ctx, east[0], east[1], 1, "#f28ba0");
+        // No east pot: that tile is the Card Center sign.
         if (clearSENear) drawCrate(ctx, seNear[0], seNear[1], 0.95);
         drawBarrel(ctx, seFar[0], seFar[1], 0.95);
         break;
@@ -2091,7 +2232,7 @@ function drawIsoBuilding(
           const bp = swBase(b.x + 0.78);
           drawBenchProp(ctx, bp[0], bp[1], 1);
         }
-        if (eastOk) drawHedgeBlob(ctx, east[0], east[1], 0.95, "#f28ba0");
+        // No east hedge: that tile is the Your House sign.
         // Mailbox by the SE corner (skipped if the door is there).
         const mp = seNear;
         if (clearSENear) {
@@ -2118,14 +2259,10 @@ function drawIsoBuilding(
           drawCrate(ctx, east[0], east[1], 1);
           drawCrate(ctx, east[0] + 2, east[1] - 13, 0.82);
         }
-        // Pack stand at the far end from the door bay, whichever
-        // side has room; never beside the lanterns.
-        const standU = doorC - 1.95 >= b.x + 0.55 ? doorC - 1.95
-          : doorC + 1.95 <= b.x + b.w - 0.55 ? doorC + 1.95 : null;
-        if (standU !== null) {
-          const stand = swBase(standU);
-          drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
-        }
+        // Pack stand east of the shop on its own solid tile —
+        // not on the shop sign tile, door apron, or lanterns.
+        const stand = P(b.x + b.w + 0.5, b.y + 2.5, 0);
+        drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
         if (clearSENear) drawBarrel(ctx, seNear[0], seNear[1], 1);
         drawBarrel(ctx, seFar[0], seFar[1], 0.9);
         break;
@@ -2222,14 +2359,15 @@ const buildingBitmapCache = new Map<string, BuildingBitmap | null>();
 
 function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): BuildingBitmap | null {
   const detail = tier >= 2 ? 2 : 0;
-  const cacheKey = [b.dest, scene.medal ? 1 : 0, b.wall, b.roof, b.accent, b.sign,
+  const season = scene.season ?? DEFAULT_TOWN_SEASON;
+  const cacheKey = [b.dest, scene.medal ? 1 : 0, season, b.wall, b.roof, b.accent, b.sign,
     b.x, b.y, b.w, b.h, b.doorX, b.doorY, detail].join("|");
   const hit = buildingBitmapCache.get(cacheKey);
   if (hit !== undefined) return hit;
   let bitmap: BuildingBitmap | null = null;
   try {
     const { wallH, total: H } = isoBuildingProportions(b);
-    const style = buildingStyle(b.dest);
+    const style = buildingStyle(b.dest, season);
     // Sign is centered on the door axis; bounds must cover it
     // plus the porch/step overhang at every tier (Lite included).
     const signW = isoSignWidth(b);
@@ -2530,7 +2668,7 @@ function drawLampSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
   }
 }
 
-function drawStatueSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
+function drawStatueSprite(ctx: CanvasRenderingContext2D, lite: boolean, season: TownSeason = DEFAULT_TOWN_SEASON) {
   // Card statue for the club plaza corners. Sprite 48x76,
   // anchor (24, 70).
   const cx = 24, base = 70;
@@ -2544,9 +2682,11 @@ function drawStatueSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
     drawPotPlant(ctx, cx - 14, base + 1, 0.7, "#f28ba0");
     drawPotPlant(ctx, cx + 14, base + 1, 0.7, "#ffd60a");
   }
-  // The card itself, gold-starred, ribbon tails.
-  poly(ctx, [[cx - 6, base - 24], [cx - 1, base - 24], [cx - 5, base - 12]], "#2d6a4f");
-  poly(ctx, [[cx + 1, base - 24], [cx + 6, base - 24], [cx + 5, base - 12]], "#d93a3a");
+  // The card itself, gold-starred, ribbon tails. Everyday
+  // ribbons are card blue/gold; red/green is winter-only.
+  const ribbons = isoTownDecorForSeason(season).statueRibbons;
+  poly(ctx, [[cx - 6, base - 24], [cx - 1, base - 24], [cx - 5, base - 12]], ribbons[0]);
+  poly(ctx, [[cx + 1, base - 24], [cx + 6, base - 24], [cx + 5, base - 12]], ribbons[1]);
   emblem(ctx, "card", cx, base - 45, 17, "#2d6a4f");
 }
 
@@ -2682,29 +2822,13 @@ function drawIsoCharacter(
   ctx.drawImage(tag, Math.round(sx - tw / 2), Math.round(sy - 40 * scale), tw, 11);
 }
 
-// Street furniture placement (visual only — collision is the
-// classic grid and never changes). Lamps/statues sit at path-tile
-// corners so they don't imply a blocked tile; the fountain sits
-// on a flower-bed tile in the garden; benches hug plaza/garden
-// edges. Every spot is validated against the live terrain sets,
-// so a different scene simply skips spots that don't fit.
-const LAMP_SPOTS: [number, number][] = [
-  [9.08, 7.08], [19.08, 7.08], // main street, north edge
-  [11.08, 8.92], [21.08, 8.92], // main street, south edge
-  [14.08, 11.08], [14.92, 17.08], // central avenue
-  [10.08, 13.08], [18.08, 13.08], // south street / garden gate
-  [7.92, 15.08], // pond path
-];
-const STATUE_SPOTS: [number, number][] = [
-  [11.08, 7.92], [17.92, 7.92], // plaza corners, out from the facade/windows
-];
-const BENCH_SPOTS: [number, number, number][] = [
-  // fx, fy, flip
-  [11.3, 6.55, 1], // west edge of the club plaza
-  [21.55, 17.45, -1], // garden flower-bed edge
-  [15.8, 14.25, -1], // pond east bank, by the garden fence
-];
-const FOUNTAIN_SPOT: [number, number] = [19.5, 16.5];
+// Street furniture placement comes from TOWN_SOLID_PROPS: the
+// same registry drives collision in both views, so a lamp,
+// statue, bench, or fountain can never be visual-only again.
+// Building-base props are baked into building bitmaps and are
+// registered there; only street kinds are painted here.
+const streetProps = (kind: TownPropKind) =>
+  TOWN_SOLID_PROPS.filter((prop) => prop.kind === kind);
 
 // Foreground layer: every tall thing depth-sorted. Culling is by
 // screen bounds so offscreen objects cost nothing. `tier` gates
@@ -2726,13 +2850,8 @@ export function drawIsoForeground(
     return [c.x - camX, c.y - camY];
   };
   const T = scene.terrain;
-  const inBuilding = (x: number, y: number) =>
-    scene.buildings.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-  const blockedTile = (x: number, y: number) => {
-    const k = key(x, y);
-    return T.trees.has(k) || T.fences.has(k) || T.water.has(k)
-      || Boolean(scene.signs[k]) || inBuilding(x, y);
-  };
+  const propTile = (prop: TownSolidProp) =>
+    Boolean(T.props?.has(key(prop.x, prop.y)));
   // Door sightline: a prop at fractional tile (tx, ty) is in a
   // door's screen column when it sits south of the facade within
   // the iso diagonal band through the door (screen-x offset
@@ -2837,10 +2956,10 @@ export function drawIsoForeground(
         sx + (shifted ? 27 : 0), sy + 3, shifted ? 0.78 : 1, drawSignSprite),
     });
   }
-  // Lamp posts at path corners.
-  for (const [fx, fy] of LAMP_SPOTS) {
-    const tx = Math.floor(fx), ty = Math.floor(fy);
-    if (!T.path.has(key(tx, ty)) || blockedTile(tx, ty)) continue;
+  // Lamp posts on dedicated solid tiles.
+  for (const prop of streetProps("lamp")) {
+    const { fx, fy } = prop;
+    if (!propTile(prop)) continue;
     if (inDoorSightline(fx, fy)) continue;
     if (!onScreen(fx, fy, 60)) continue;
     const [sx, sy] = screenPt(fx, fy);
@@ -2860,10 +2979,10 @@ export function drawIsoForeground(
       });
     }
   }
-  // Card statues flanking the club plaza.
-  for (const [fx, fy] of STATUE_SPOTS) {
-    const tx = Math.floor(fx), ty = Math.floor(fy);
-    if (!T.path.has(key(tx, ty)) || blockedTile(tx, ty)) continue;
+  // Card statues flanking the plaza flower beds.
+  for (const prop of streetProps("statue")) {
+    const { fx, fy } = prop;
+    if (!propTile(prop)) continue;
     if (inDoorSightline(fx, fy)) continue;
     if (!onScreen(fx, fy, 60)) continue;
     const [sx, sy] = screenPt(fx, fy);
@@ -2873,11 +2992,11 @@ export function drawIsoForeground(
         sx, sy, 0.8, (c3) => drawStatueSprite(c3, lite)),
     });
   }
-  // Garden fountain on its flower-bed tile.
-  {
-    const [fx, fy] = FOUNTAIN_SPOT;
-    const tx = Math.floor(fx), ty = Math.floor(fy);
-    if (T.flowers.has(key(tx, ty)) && !inDoorSightline(fx, fy) && onScreen(fx, fy, 76)) {
+  // Garden fountain, centered in the garden so the north gate
+  // opens onto walkable flowers and the basin itself blocks.
+  for (const prop of streetProps("fountain")) {
+    const { fx, fy } = prop;
+    if (propTile(prop) && !inDoorSightline(fx, fy) && onScreen(fx, fy, 76)) {
       const [sx, sy] = screenPt(fx, fy);
       const depth = fx + fy + 0.25;
       objects.push({
@@ -2899,11 +3018,17 @@ export function drawIsoForeground(
       }
     }
   }
-  // Outdoor benches at plaza/garden/pond edges.
+  // Outdoor street benches (building-base benches are baked
+  // into building bitmaps; these three are foreground objects).
   if (!lite) {
-    for (const [fx, fy, flip] of BENCH_SPOTS) {
-      const tx = Math.floor(fx), ty = Math.floor(fy);
-      if (blockedTile(tx, ty) || T.path.has(key(tx, ty))) continue;
+    const streetBenches = streetProps("bench").filter((prop) =>
+      (prop.x === 11 && prop.y === 6) ||
+      (prop.x === 16 && prop.y === 14) ||
+      (prop.x === 21 && prop.y === 17));
+    for (const prop of streetBenches) {
+      const { fx, fy } = prop;
+      const flip = prop.flip ?? 1;
+      if (!propTile(prop)) continue;
       if (inDoorSightline(fx, fy)) continue;
       if (!onScreen(fx, fy, 56)) continue;
       const [sx, sy] = screenPt(fx, fy);
@@ -2918,7 +3043,7 @@ export function drawIsoForeground(
     // Bushes/hedges puffing out of flower beds at their edges.
     for (const k of T.flowers) {
       const [x, y] = k.split(",").map(Number) as [number, number];
-      if (x === Math.floor(FOUNTAIN_SPOT[0]) && y === Math.floor(FOUNTAIN_SPOT[1])) continue;
+      if (T.props?.has(k)) continue; // solid prop owns this tile
       const h = hash(x * 9, y * 4);
       if (h < (tier === 0 ? 0.42 : 0.68)) continue;
       if (!onScreen(x + 0.5, y + 0.5, 48)) continue;

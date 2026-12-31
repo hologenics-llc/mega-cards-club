@@ -47,7 +47,10 @@ import {
   isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoDoorBayGeometry,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
-import { drawIsoGround, drawIsoForeground, isoBuildingHeight, isoBuildingProportions } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
+import {
+  DEFAULT_TOWN_SEASON, drawIsoGround, drawIsoForeground,
+  isoBuildingHeight, isoBuildingProportions, isoTownDecorForSeason,
+} from ${JSON.stringify(join(root, "src/iso-town.ts"))};
 import {
   isoCircleCollides, isoFreePose, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
   isoGridVelToScreen, isoNearestTile, isoScreenInput, isoSegmentClear,
@@ -80,7 +83,7 @@ const store = {};
 (globalThis as any).fetch = async () => { throw new Error("offline in harness"); };
 
 const out = {};
-const { mapW, mapH, buildings, signs, exits, npcs } = TOWN_ISO_DATA;
+const { mapW, mapH, buildings, signs, exits, npcs, props } = TOWN_ISO_DATA;
 
 // Projection round-trip + tap picking under camera at spawn.
 let roundTrip = true, pickOk = true;
@@ -188,6 +191,78 @@ out.noTreeNearDoorsNpcs = [...T.trees].every((k) => {
   return !nearDoor && !nearNpc;
 });
 out.borderFenceNotTrees = T.fences.has("0,10") && T.fences.has("15,0") && !T.trees.has("0,10") && T.trees.size <= 10;
+// Solid-prop audit: every registered fountain/statue/lamp/bench/
+// crate/barrel/pot/hedge/pack-stand/mailbox/sign-post tile blocks
+// the shared classic/iso grid, without sealing doors, NPC routes,
+// exits, or sign tiles. Ground decor stays walkable.
+{
+  const propKeys = props.map((prop) => prop.x + "," + prop.y);
+  const npcTiles = new Set(npcs.flatMap((n) => [n.start, ...n.patrol].map(([x, y]) => x + "," + y)));
+  out.propAudit = {
+    count: props.length,
+    kinds: [...new Set(props.map((prop) => prop.kind))].sort(),
+    uniqueTiles: new Set(propKeys).size === propKeys.length,
+    allBlocked: props.every((prop) => !townTileWalkable(prop.x, prop.y)),
+    terrainMatches: propKeys.every((k) => T.props.has(k)) && T.props.size === propKeys.length,
+    clearOfDoors: props.every((prop) => buildings.every((b) =>
+      !(prop.x === b.doorX && prop.y === b.doorY) &&
+      !(prop.y === b.y + b.h && Math.abs(prop.x - b.doorX) <= 1))),
+    clearOfNpcsExitsSigns: props.every((prop) => {
+      const k = prop.x + "," + prop.y;
+      return !npcTiles.has(k) && !signs[k] &&
+        !exits.some((e) => e.x === prop.x && e.y === prop.y);
+    }),
+    clearOfBuildings: props.every((prop) => buildings.every((b) =>
+      !(prop.x >= b.x && prop.x < b.x + b.w && prop.y >= b.y && prop.y < b.y + b.h))),
+    overlaps: props.filter((prop) => {
+      const k = prop.x + "," + prop.y;
+      return npcTiles.has(k) || signs[k] ||
+        exits.some((e) => e.x === prop.x && e.y === prop.y) ||
+        buildings.some((b) => prop.x >= b.x && prop.x < b.x + b.w &&
+          prop.y >= b.y && prop.y < b.y + b.h);
+    }).map((prop) => prop.kind + "@" + prop.x + "," + prop.y),
+    groundDecorWalkable: townTileWalkable(18, 16) && townTileWalkable(20, 18) &&
+      townTileWalkable(11, 12) && townTileWalkable(14, 7),
+  };
+  const fountain = props.find((prop) => prop.kind === "fountain");
+  out.fountainTile = fountain && { x: fountain.x, y: fountain.y };
+  // Tap-path BFS over the same walkability the Overworld uses:
+  // the fountain goal is unreachable, its garden neighbors and a
+  // route around it are reachable, and no path crosses a prop.
+  const bfsPath = (start, goal) => {
+    const startK = start[0] + "," + start[1], goalK = goal[0] + "," + goal[1];
+    if (!townTileWalkable(goal[0], goal[1])) return null;
+    const prev = new Map([[startK, null]]);
+    const queue = [start];
+    while (queue.length) {
+      const [cx, cy] = queue.shift();
+      if (cx + "," + cy === goalK) break;
+      for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+        const nx = cx + dx, ny = cy + dy, nk = nx + "," + ny;
+        if (prev.has(nk) || !townTileWalkable(nx, ny)) continue;
+        prev.set(nk, cx + "," + cy);
+        queue.push([nx, ny]);
+      }
+    }
+    if (!prev.has(goalK)) return null;
+    const path = [];
+    for (let k = goalK; k; k = prev.get(k)) path.unshift(k);
+    return path;
+  };
+  const around = bfsPath([19, 15], [20, 18]);
+  out.fountainPath = {
+    goalBlocked: bfsPath([19, 15], [fountain.x, fountain.y]) === null,
+    northReachable: Boolean(bfsPath([14, 10], [19, 16])),
+    aroundReachable: Boolean(around),
+    aroundAvoidsProps: Boolean(around) && around.every((k) => !T.props.has(k)),
+  };
+}
+// Seasonal decor: everyday town is card-city, winter is opt-in.
+out.seasonDecor = {
+  defaultSeason: DEFAULT_TOWN_SEASON,
+  everyday: isoTownDecorForSeason(),
+  winter: isoTownDecorForSeason("winter"),
+};
 
 // Save settings normalization.
 out.legacyClassic = normalizeSave({ epoch: 2, flags: { story: 6 } })?.settings.townView === "classic";
@@ -210,10 +285,10 @@ const scene = {
   mapW, mapH,
   terrain: {
     path: new Set(["14,7"]), water: new Set(["10,16"]), trees: new Set(["8,2", "0,0"]),
-    fences: new Set(["16,13"]), flowers: new Set(["18,14"]),
-    sand: new Set(), dock: new Set(),
+    fences: new Set(["16,13"]), flowers: new Set(["18,14", "19,17", "10,12", "19,12"]),
+    sand: new Set(), dock: new Set(), props: T.props,
   },
-  buildings, signs, exits, medal: true,
+  buildings, signs, exits, medal: true, season: DEFAULT_TOWN_SEASON,
   player: { px: 14, py: 6, facing: "down", frame: 0, name: "Rusty",
     character: "ace", appearance: characterById("ace").appearance },
   npcs: [{ id: "milo", name: "Milo", appearance: characterById("ace").appearance,
@@ -353,6 +428,32 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
     if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
   }
   out.freePond = { cx: st.cx, cy: st.cy, inWater, clipped };
+}
+// Fountain: steering at the basin from every cardinal and
+// diagonal approach stops outside its tile, never clipping in.
+{
+  const f = out.fountainTile;
+  const approaches = [
+    [f.x, f.y - 1], [f.x, f.y + 1], [f.x - 1, f.y], [f.x + 1, f.y],
+    [f.x - 1, f.y - 1], [f.x + 1, f.y - 1], [f.x - 1, f.y + 1], [f.x + 1, f.y + 1],
+  ];
+  out.freeFountain = approaches.map(([ax, ay]) => {
+    const st = { ...isoFreeSpawn(ax, ay, "down"), cx: ax + 0.5, cy: ay + 0.5 };
+    let clipped = false, entered = false;
+    const dt = 1 / 60;
+    for (let t = 0; t < 1.2; t += dt) {
+      isoFreeStep(st, { x: 0, y: 0 }, dt, townBlocked, [],
+        { targetScreenVel: isoSteerVelocity({ x: st.cx, y: st.cy },
+          { x: f.x + 0.5, y: f.y + 0.5 }) });
+      if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
+      const tile = isoNearestTile(st.cx, st.cy);
+      if (tile.x === f.x && tile.y === f.y) entered = true;
+    }
+    return {
+      from: [ax, ay], cx: st.cx, cy: st.cy, clipped, entered,
+      dist: Math.hypot(st.cx - (f.x + 0.5), st.cy - (f.y + 0.5)),
+    };
+  });
 }
 // Border: pushing east at the map edge stops at the tree border
 // (exit rows aside, y=10 east edge is blocked).
@@ -788,6 +889,26 @@ check("fence border, sparse trees", out.borderFenceNotTrees);
 check("sign tiles blocked", out.signsBlocked);
 check("NPC starts + patrols walkable", out.npcTilesWalkable);
 check("map border blocked", out.borderBlocked);
+check("solid props: fountain/statues/lamps/benches/crates all block shared grid",
+  out.propAudit.count >= 30 && out.propAudit.uniqueTiles &&
+  out.propAudit.allBlocked && out.propAudit.terrainMatches &&
+  ["fountain", "statue", "lamp", "bench", "crate"].every((k) => out.propAudit.kinds.includes(k)),
+  JSON.stringify(out.propAudit));
+check("solid props: clear of doors/NPC routes/exits/signs/buildings; ground decor walkable",
+  out.propAudit.clearOfDoors && out.propAudit.clearOfNpcsExitsSigns &&
+  out.propAudit.clearOfBuildings && out.propAudit.groundDecorWalkable,
+  JSON.stringify(out.propAudit));
+check("fountain: tap path cannot target basin, routes around garden",
+  out.fountainPath.goalBlocked && out.fountainPath.northReachable &&
+  out.fountainPath.aroundReachable && out.fountainPath.aroundAvoidsProps,
+  JSON.stringify(out.fountainPath));
+check("season decor: default none/card banners, winter wreath/festoon opt-in",
+  out.seasonDecor.defaultSeason === "none" &&
+  !out.seasonDecor.everyday.wreath && !out.seasonDecor.everyday.festoonLights &&
+  out.seasonDecor.everyday.cardBanners &&
+  out.seasonDecor.winter.wreath && out.seasonDecor.winter.festoonLights &&
+  JSON.stringify(out.seasonDecor.everyday.statueRibbons) === JSON.stringify(["#4361ee", "#ffd60a"]),
+  JSON.stringify(out.seasonDecor));
 check("legacy save settings normalize to classic", out.legacyClassic);
 check("isometric setting persists through normalize", out.isoPersists);
 check("junk townView falls back to classic", out.junkClassic);
@@ -818,11 +939,16 @@ check("free: smooth accel (first frame well under max speed)",
 check("free: release decelerates to full stop, idle frame",
   out.freeStopped && out.freeStopGlideTiles < 1.2,
   `glide ${out.freeStopGlideTiles.toFixed(2)} tiles`);
-check("free: wall sliding along club south face, no clipping",
-  !out.freeSlide.clipped && out.freeSlide.cy >= 6.29 && out.freeSlide.cx < 13,
+check("free: wall sliding along club south face stops at solid bench, no clipping",
+  !out.freeSlide.clipped && out.freeSlide.cy >= 6.29 &&
+  out.freeSlide.cx > 14.2 && out.freeSlide.cx < 14.4,
   JSON.stringify(out.freeSlide));
 check("free: pond bank blocks, never enters water",
   !out.freePond.inWater && !out.freePond.clipped, JSON.stringify(out.freePond));
+check("free: fountain blocks all 8 approaches, no clipping/entry",
+  out.freeFountain.length === 8 && out.freeFountain.every((a) =>
+    !a.clipped && !a.entered && a.dist >= 0.75),
+  JSON.stringify(out.freeFountain));
 check("free: map border blocks east edge (moved, then stopped)",
   out.freeBorder.cx > 28.55 && out.freeBorder.cx < 28.75,
   JSON.stringify(out.freeBorder));
