@@ -2,9 +2,13 @@
 //
 // - Projection/unprojection round-trip for every town tile, and
 //   tap picking (tile center -> same tile) under a real camera.
-// - Controls mapping: screen-relative — holding a D-pad direction
-//   alternates its two grid components and travels straight along
-//   the screen axis (▲ = north/west zigzag = screen-up).
+// - Controls: free continuous movement (iso-free.ts) — 8-way
+//   screen-relative input, diagonal speed normalized in screen
+//   space, smooth accel/stop, circle collision + wall sliding,
+//   soft NPC push-out, door/exit tile entry, tap-path smoothing
+//   + steering arrival, nearest-tile save round-trip. The old
+//   alternating-step helpers are still checked as projection
+//   documentation.
 // - Depth: buildings render as per-tile depth slices; EVERY
 //   perimeter tile of every building audited — south row + east
 //   column (incl. SW/NE/SE corners and the tile left of each door)
@@ -44,6 +48,11 @@ import {
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import { drawIsoGround, drawIsoForeground, isoBuildingHeight } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
+import {
+  isoCircleCollides, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
+  isoGridVelToScreen, isoNearestTile, isoScreenInput, isoSegmentClear,
+  isoSmoothPath, isoSteerVelocity, ISO_FREE_MAX_SCREEN_SPEED,
+} from ${JSON.stringify(join(root, "src/iso-free.ts"))};
 import { Overworld, townTileWalkable, TOWN_ISO_DATA } from ${JSON.stringify(join(root, "src/Overworld.tsx"))};
 import { normalizeSave } from ${JSON.stringify(join(root, "src/local-api.ts"))};
 import { characterById } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
@@ -208,6 +217,167 @@ const club = buildings.find((b) => b.dest === "club");
 const bb = isoBuildingScreenBounds(club, cam.camX, cam.camY, isoBuildingHeight(club));
 out.buildingBoundsOk = bb.x1 > bb.x0 && bb.y1 > bb.y0 && bb.y0 < 320;
 
+// ---- Free movement (iso-free.ts) ----
+const townBlocked = (x, y) => !townTileWalkable(x, y);
+const noBlock = () => false;
+const runFree = (state, input, seconds, blocked, npcs = [], targetFn = null) => {
+  const dt = 1 / 60;
+  let moving = true;
+  for (let t = 0; t < seconds; t += dt) {
+    const opts = targetFn ? { targetScreenVel: targetFn(state) } : {};
+    moving = isoFreeStep(state, input, dt, blocked, npcs, opts);
+    if (!moving && !targetFn) break;
+  }
+  return moving;
+};
+// Diagonal speed normalized in screen space: steady-state screen
+// speed equal for cardinal and diagonal, displacement too.
+const speedFor = (held) => {
+  const st = isoFreeSpawn(15, 10, "down");
+  runFree(st, isoScreenInput(held), 0.6, noBlock);
+  const v = isoGridVelToScreen(st.vx, st.vy);
+  return Math.hypot(v.x, v.y);
+};
+out.freeSpeedUp = speedFor(["up"]);
+out.freeSpeedDiag = speedFor(["up", "right"]);
+out.freeSpeedRight = speedFor(["right"]);
+out.freeMaxSpeed = ISO_FREE_MAX_SCREEN_SPEED;
+const dispFor = (held) => {
+  const st = isoFreeSpawn(15, 10, "down");
+  const x0 = st.cx, y0 = st.cy;
+  runFree(st, isoScreenInput(held), 1.5, noBlock);
+  const g = { x: st.cx - x0, y: st.cy - y0 };
+  const sv = isoGridVelToScreen(g.x, g.y);
+  return Math.hypot(sv.x, sv.y);
+};
+out.freeDispUp = dispFor(["up"]);
+out.freeDispDiag = dispFor(["down", "right"]);
+// Opposing inputs cancel; combo input is a true diagonal.
+out.freeInputCancel = isoScreenInput(["up", "down"]);
+out.freeInputDiag = isoScreenInput(["up", "right"]);
+// Smooth accel + stop: speed ramps (not instant), release stops
+// within a short glide and frame returns to idle.
+{
+  const st = isoFreeSpawn(15, 10, "down");
+  isoFreeStep(st, isoScreenInput(["right"]), 1 / 60, noBlock);
+  out.freeAccelFirstFrame = isoFreeSpeedScreen(st);
+  runFree(st, isoScreenInput(["right"]), 0.6, noBlock);
+  const xAtRelease = st.cx;
+  const still = runFree(st, { x: 0, y: 0 }, 1, noBlock);
+  out.freeStopGlideTiles = Math.abs(st.cx - xAtRelease);
+  out.freeStopped = !still && isoFreeSpeedScreen(st) === 0 && st.frame === 0;
+}
+// Wall sliding along the Verdant Club south face: moving
+// screen-up-left into the wall keeps sliding west, never clips in.
+{
+  const st = { ...isoFreeSpawn(14, 6, "up"), cx: 14.5, cy: 6.5 };
+  let clipped = false;
+  const dt = 1 / 60;
+  for (let t = 0; t < 0.55; t += dt) {
+    isoFreeStep(st, isoScreenInput(["up", "left"]), dt, townBlocked);
+    if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
+  }
+  out.freeSlide = { cx: st.cx, cy: st.cy, clipped };
+}
+// Pond: pushing screen-down at the pond bank never enters water.
+{
+  const st = { ...isoFreeSpawn(10, 14, "down"), cx: 10.5, cy: 14.5 };
+  let inWater = false, clipped = false;
+  const dt = 1 / 60;
+  for (let t = 0; t < 1.5; t += dt) {
+    isoFreeStep(st, isoScreenInput(["down"]), dt, townBlocked);
+    const tile = isoNearestTile(st.cx, st.cy);
+    if (tile.x >= 9 && tile.x <= 12 && tile.y >= 15 && tile.y <= 18) inWater = true;
+    if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
+  }
+  out.freePond = { cx: st.cx, cy: st.cy, inWater, clipped };
+}
+// Border: pushing east at the map edge stops at the tree border
+// (exit rows aside, y=10 east edge is blocked).
+{
+  const st = { ...isoFreeSpawn(28, 9, "right"), cx: 28.5, cy: 9.5 };
+  runFree(st, isoScreenInput(["right"]), 1.5, townBlocked);
+  out.freeBorder = { cx: st.cx, cy: st.cy };
+}
+// Soft NPC collision: steering straight at an NPC stops at contact
+// distance; steering past them slides around and gets through.
+{
+  const npc = [{ cx: 10.5, cy: 10.5 }];
+  const st = { ...isoFreeSpawn(8, 10, "right"), cx: 8.5, cy: 10.5 };
+  runFree(st, { x: 0, y: 0 }, 2, noBlock, npc,
+    (s2) => isoSteerVelocity({ x: s2.cx, y: s2.cy }, { x: 10.5, y: 10.5 }));
+  out.freeNpcContact = Math.hypot(st.cx - 10.5, st.cy - 10.5);
+  const st2 = { ...isoFreeSpawn(8, 10, "right"), cx: 8.5, cy: 10.5 };
+  runFree(st2, { x: 0, y: 0 }, 4, noBlock, npc,
+    (s2) => isoSteerVelocity({ x: s2.cx, y: s2.cy }, { x: 13.5, y: 10.5 }));
+  out.freeNpcPass = { cx: st2.cx, cy: st2.cy };
+}
+// Door/exit entry: steering from door-front to door center crosses
+// into the door tile (the Overworld trigger condition); same for
+// the east exit tile.
+{
+  const club = buildings.find((b) => b.dest === "club");
+  const st = { ...isoFreeSpawn(14, 6, "up"), cx: 14.5, cy: 6.5 };
+  let enteredDoor = false;
+  const dt = 1 / 60;
+  for (let t = 0; t < 2 && !enteredDoor; t += dt) {
+    isoFreeStep(st, { x: 0, y: 0 }, dt, townBlocked, [],
+      { targetScreenVel: isoSteerVelocity({ x: st.cx, y: st.cy },
+        { x: club.doorX + 0.5, y: club.doorY + 0.5 }) });
+    const tile = isoNearestTile(st.cx, st.cy);
+    if (tile.x === club.doorX && tile.y === club.doorY) enteredDoor = true;
+  }
+  out.freeDoorEntry = enteredDoor;
+  const ex = exits[0];
+  const st2 = { ...isoFreeSpawn(26, ex.y, "right"), cx: 26.5, cy: ex.y + 0.5 };
+  let enteredExit = false;
+  for (let t = 0; t < 2 && !enteredExit; t += dt) {
+    isoFreeStep(st2, { x: 0, y: 0 }, dt, townBlocked, [],
+      { targetScreenVel: isoSteerVelocity({ x: st2.cx, y: st2.cy },
+        { x: ex.x + 0.5, y: ex.y + 0.5 }) });
+    const tile = isoNearestTile(st2.cx, st2.cy);
+    if (tile.x === ex.x && tile.y === ex.y) enteredExit = true;
+  }
+  out.freeExitEntry = enteredExit;
+}
+// Tap path: staircase BFS waypoints smooth into fewer diagonal
+// legs, every leg collision-clear, steering follows to arrival.
+{
+  const stairs = [];
+  for (let x = 5; x <= 13; x++) stairs.push({ x: x + 0.5, y: 7.5 });
+  stairs.push({ x: 14.5, y: 7.5 }, { x: 14.5, y: 6.5 });
+  const from = { x: 4.5, y: 7.5 };
+  const smoothed = isoSmoothPath(from, stairs, townBlocked, []);
+  out.freeSmoothCount = smoothed.length;
+  out.freeSmoothClear = smoothed.every((wp, i) =>
+    isoSegmentClear(i === 0 ? from : smoothed[i - 1], wp, townBlocked, []));
+  const st = { ...isoFreeSpawn(4, 7, "right"), cx: 4.5, cy: 7.5 };
+  const queue = [...smoothed];
+  let clipped = false;
+  const dt = 1 / 60;
+  for (let t = 0; t < 8 && queue.length; t += dt) {
+    const wp = queue[0];
+    if (Math.hypot(wp.x - st.cx, wp.y - st.cy) < 0.09) { queue.shift(); continue; }
+    isoFreeStep(st, { x: 0, y: 0 }, dt, townBlocked, [],
+      { targetScreenVel: isoSteerVelocity({ x: st.cx, y: st.cy }, wp) });
+    if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
+  }
+  out.freeTapArrival = { cx: st.cx, cy: st.cy, clipped, left: queue.length };
+}
+// Save round-trip: fractional position -> nearest tile -> respawn
+// center is that tile, facing preserved.
+{
+  const st = isoFreeSpawn(4, 13, "down");
+  runFree(st, isoScreenInput(["right"]), 0.35, townBlocked);
+  const tile = isoNearestTile(st.cx, st.cy);
+  const back = isoFreeSpawn(tile.x, tile.y, st.facing);
+  out.freeSaveRoundTrip = {
+    tile, facing: back.facing,
+    centerOk: back.cx === tile.x + 0.5 && back.cy === tile.y + 0.5,
+    walkable: townTileWalkable(tile.x, tile.y),
+  };
+}
+
 // SSR render smoke: classic town, iso town, iso-setting harbor.
 const noop = () => {};
 const baseProps = {
@@ -297,6 +467,50 @@ for (const name of ["classicTown", "isoTown", "isoHarbor"]) {
   check(`SSR renders ${name}`, typeof out[name] === "number" && out[name] > 500,
     String(out[name]));
 }
+
+check("free: diagonal speed normalized (screen space)",
+  Math.abs(out.freeSpeedDiag - out.freeMaxSpeed) < 1 &&
+  Math.abs(out.freeSpeedUp - out.freeMaxSpeed) < 1 &&
+  Math.abs(out.freeSpeedRight - out.freeMaxSpeed) < 1,
+  `up ${out.freeSpeedUp.toFixed(1)} diag ${out.freeSpeedDiag.toFixed(1)} right ${out.freeSpeedRight.toFixed(1)}`);
+check("free: diagonal displacement equals cardinal over same time",
+  Math.abs(out.freeDispDiag - out.freeDispUp) < 2,
+  `up ${out.freeDispUp.toFixed(1)}px diag ${out.freeDispDiag.toFixed(1)}px`);
+check("free: opposing inputs cancel, combo is true diagonal",
+  out.freeInputCancel.x === 0 && out.freeInputCancel.y === 0 &&
+  Math.abs(out.freeInputDiag.x - Math.SQRT1_2) < 1e-9 &&
+  Math.abs(out.freeInputDiag.y + Math.SQRT1_2) < 1e-9);
+check("free: smooth accel (first frame well under max speed)",
+  out.freeAccelFirstFrame > 0 && out.freeAccelFirstFrame < out.freeMaxSpeed * 0.3,
+  `${out.freeAccelFirstFrame.toFixed(1)} px/s`);
+check("free: release decelerates to full stop, idle frame",
+  out.freeStopped && out.freeStopGlideTiles < 1.2,
+  `glide ${out.freeStopGlideTiles.toFixed(2)} tiles`);
+check("free: wall sliding along club south face, no clipping",
+  !out.freeSlide.clipped && out.freeSlide.cy >= 6.29 && out.freeSlide.cx < 13,
+  JSON.stringify(out.freeSlide));
+check("free: pond bank blocks, never enters water",
+  !out.freePond.inWater && !out.freePond.clipped, JSON.stringify(out.freePond));
+check("free: map border blocks east edge (moved, then stopped)",
+  out.freeBorder.cx > 28.55 && out.freeBorder.cx < 28.75,
+  JSON.stringify(out.freeBorder));
+check("free: NPC soft collision holds contact distance",
+  out.freeNpcContact >= 0.58 && out.freeNpcContact < 0.85,
+  out.freeNpcContact.toFixed(2));
+check("free: steering past an NPC slides around and through",
+  out.freeNpcPass.cx > 12.5, JSON.stringify(out.freeNpcPass));
+check("free: steering into door tile triggers entry condition", out.freeDoorEntry);
+check("free: steering into exit tile triggers travel condition", out.freeExitEntry);
+check("free: tap path smoothing shortcuts staircase, legs clear",
+  out.freeSmoothCount <= 3 && out.freeSmoothClear, `${out.freeSmoothCount} legs`);
+check("free: tap steering arrives at goal without clipping",
+  out.freeTapArrival.left === 0 && !out.freeTapArrival.clipped &&
+  Math.hypot(out.freeTapArrival.cx - 14.5, out.freeTapArrival.cy - 6.5) < 0.15,
+  JSON.stringify(out.freeTapArrival));
+check("free: nearest-tile save round-trip",
+  out.freeSaveRoundTrip.centerOk && out.freeSaveRoundTrip.walkable &&
+  out.freeSaveRoundTrip.facing === "right",
+  JSON.stringify(out.freeSaveRoundTrip));
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

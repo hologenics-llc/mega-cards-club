@@ -31,8 +31,14 @@ import {
 } from "./perf";
 import {
   ISO_VIEW_H, ISO_VIEW_W, isoBuildingScreenBounds, isoCamera,
-  isoScreenDirPair, isoTileAtScreen,
+  isoTileAtScreen, isoUnproject,
 } from "./iso";
+import {
+  isoCircleCollides, isoFacingFromScreen, isoFreeSpawn, isoFreeSpeedScreen,
+  isoFreeStep, isoGridVelToScreen, isoNearestTile, isoScreenInput,
+  isoSmoothPath, isoSteerVelocity,
+  type IsoFreeState, type Vec,
+} from "./iso-free";
 import { isoBuildingHeight, paintIsoTown, type IsoScene } from "./iso-town";
 
 export type TownView = "classic" | "isometric";
@@ -874,11 +880,13 @@ export function Overworld(props: OverworldProps) {
     px: number; py: number; tx: number; ty: number; facing: Facing;
     moving: boolean; frame: number; step: Step | null;
     held: Facing[]; queuedDir: Facing | null; pathQueue: [number, number][];
-    // Isometric screen-relative controls: held/queuedDir store the
-    // SCREEN direction in iso view; steps alternate its two grid
-    // components (isoParity) to travel straight along the screen
-    // axis. Classic view stores grid directions directly.
-    isoParity: number; isoScreenDir: Facing | null;
+    // Isometric free movement (iso town only): float center
+    // position/velocity, tap-to-move waypoints (tile centers),
+    // and the smoothed camera. px/py/tx/ty mirror it for render,
+    // depth, prompts, and the persisted nearest tile. Classic
+    // view never touches these.
+    free: IsoFreeState; waypoints: Vec[];
+    cam: { camX: number; camY: number } | null;
     pendingInteract: [number, number] | null;
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
   } | null>(null);
@@ -898,7 +906,7 @@ export function Overworld(props: OverworldProps) {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
       held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
-      isoParity: 0, isoScreenDir: null,
+      free: isoFreeSpawn(spawn.x, spawn.y, spawn.facing), waypoints: [], cam: null,
       npcs: CITIES[props.city].npcs.map((def) => ({
         def, tx: def.start[0], ty: def.start[1], px: def.start[0], py: def.start[1],
         facing: def.facing, patrolIdx: 0, waitUntil: performance.now() + 600 + Math.random() * 900,
@@ -919,6 +927,33 @@ export function Overworld(props: OverworldProps) {
     if (npcs.some((n) => n.tx === x && n.ty === y)) return false;
     return true;
   }
+
+  // ---- isometric free movement helpers (town + iso view only) ----
+  const townBlocked = (x: number, y: number) => !townTileWalkable(x, y);
+  const npcCircles = () => {
+    const w = world.current;
+    return w ? w.npcs.map((n) => ({ cx: n.px + 0.5, cy: n.py + 0.5 })) : [];
+  };
+  // Mirror float free state into the tile/render fields everything
+  // else reads (px/py float for depth, tx/ty = nearest tile).
+  const syncFree = () => {
+    const w = world.current;
+    if (!w) return;
+    w.px = w.free.cx - 0.5;
+    w.py = w.free.cy - 0.5;
+    const t = isoNearestTile(w.free.cx, w.free.cy);
+    w.tx = t.x; w.ty = t.y;
+    w.facing = w.free.facing;
+    w.frame = w.free.frame;
+    w.moving = isoFreeSpeedScreen(w.free) > 2 || w.waypoints.length > 0;
+  };
+  const stopFree = (clearPath = true) => {
+    const w = world.current;
+    if (!w) return;
+    w.free.vx = 0; w.free.vy = 0; w.free.frame = 0;
+    if (clearPath) { w.waypoints = []; w.pendingInteract = null; }
+    syncFree();
+  };
 
   // ---- dialogue helpers ----
   const openDialogue = (d: Dialogue) => { dialogueSyncRef.current = true; setDialogue(d); setLineIdx(0); setTypedDone(false); typedCountRef.current = 0; };
@@ -1514,6 +1549,20 @@ export function Overworld(props: OverworldProps) {
   const savePos = (force = false) => {
     const w = world.current;
     if (!w) return;
+    if (isoActiveRef.current) syncFree(); // persist nearest tile
+    // Never persist a door/exit tile as spawn (free movement can
+    // stop with its center just inside one): save the tile in
+    // front of the door / just inside the exit instead.
+    if (isoActiveRef.current) {
+      const door = doorAt(w.tx, w.ty);
+      const exit = exitAt(w.tx, w.ty);
+      if (door) {
+        const front = doorFront(propsRef.current.city, door.dest);
+        w.tx = front.x; w.ty = front.y;
+      } else if (exit) {
+        w.tx = 27; w.ty = exit.y;
+      }
+    }
     const sig = `${w.tx},${w.ty},${w.facing}`;
     const now = performance.now();
     if (!force && (sig === w.lastSaved || now - w.saveAt < 900)) return;
@@ -1569,9 +1618,95 @@ export function Overworld(props: OverworldProps) {
     return [w.tx + dx, w.ty + dy];
   };
 
+  // Iso interaction is proximity-based: nearest NPC/sign/door/exit
+  // within reach, preferring whatever the player faces on screen.
+  type IsoCandidate =
+    | { kind: "npc"; npc: NpcState; label: string }
+    | { kind: "sign"; sign: { title: string; text: string }; label: string }
+    | { kind: "door"; building: Building; label: string }
+    | { kind: "exit"; exit: DistrictExit; label: string }
+    | { kind: "building"; building: Building; label: string };
+  const isoCandidate = (): IsoCandidate | null => {
+    const w = world.current;
+    if (!w) return null;
+    const { cx, cy } = w.free;
+    const faceVec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[w.free.facing];
+    const scored: { c: IsoCandidate; score: number }[] = [];
+    const consider = (c: IsoCandidate, tx: number, ty: number, reach: number, bias: number) => {
+      const dx = tx - cx, dy = ty - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > reach) return;
+      const sv = isoGridVelToScreen(dx, dy);
+      const sl = Math.hypot(sv.x, sv.y) || 1;
+      const dot = (sv.x / sl) * (faceVec[0] as number) + (sv.y / sl) * (faceVec[1] as number);
+      if (dot < -0.35 && dist > 0.8) return; // behind the player
+      scored.push({ c, score: dist - (dot > 0.3 ? 0.25 : 0) + bias });
+    };
+    for (const npc of w.npcs) {
+      consider({ kind: "npc", npc, label: `A: Talk to ${npc.def.name}` },
+        npc.px + 0.5, npc.py + 0.5, 1.15, 0);
+    }
+    for (const [k, sign] of Object.entries(SIGNS)) {
+      const [x, y] = k.split(",").map(Number) as [number, number];
+      consider({ kind: "sign", sign, label: `A: Read the ${sign.title} sign` },
+        x + 0.5, y + 0.5, 1.2, 0.05);
+    }
+    for (const b of BUILDINGS) {
+      consider({ kind: "door", building: b, label: `${b.name} — walk in, or press A` },
+        b.doorX + 0.5, b.doorY + 0.5, 1.15, 0.1);
+      const rdx = Math.max(b.x - cx, 0, cx - (b.x + b.w));
+      const rdy = Math.max(b.y - cy, 0, cy - (b.y + b.h));
+      const rectDist = Math.hypot(rdx, rdy);
+      if (rectDist <= 0.62) {
+        const doorSide = cx < b.doorX + 0.5 ? "east" : "west";
+        consider({ kind: "building", building: b,
+          label: `${b.name} — the door is ${doorSide}` },
+          Math.max(b.x, Math.min(cx, b.x + b.w)), Math.max(b.y, Math.min(cy, b.y + b.h)),
+          0.62, 0.3);
+      }
+    }
+    for (const exit of CITIES.town.exits) {
+      consider({ kind: "exit", exit, label: `${exit.label} — walk on, or press A` },
+        exit.x + 0.5, exit.y + 0.5, 1.15, 0.1);
+    }
+    scored.sort((a, b) => a.score - b.score);
+    return scored[0]?.c ?? null;
+  };
+
+  const actIsoCandidate = (c: IsoCandidate) => {
+    const w = world.current;
+    if (!w) return;
+    if (c.kind === "npc") {
+      const dx = w.free.cx - (c.npc.px + 0.5), dy = w.free.cy - (c.npc.py + 0.5);
+      const sv = isoGridVelToScreen(dx, dy);
+      c.npc.facing = isoFacingFromScreen(sv) ?? c.npc.facing;
+      c.npc.waitUntil = performance.now() + 4000;
+      openDialogue(npcDialogue(c.npc));
+    } else if (c.kind === "sign") {
+      openDialogue({ speaker: c.sign.title, lines: [c.sign.text] });
+    } else if (c.kind === "door") {
+      enterBuilding(c.building.dest);
+    } else if (c.kind === "exit") {
+      travelOnFoot(c.exit);
+    } else {
+      const b = c.building;
+      openDialogue({
+        speaker: b.name,
+        lines: [`${b.sign} — ${b.hint} The door is ${w.free.cx < b.doorX + 0.5 ? "to the east" : "to the west"}; walk into it to enter.`],
+      });
+    }
+  };
+
   const interact = () => {
     const w = world.current;
-    if (!w || w.moving) return;
+    if (!w) return;
+    if (isoActiveRef.current) {
+      stopFree();
+      const c = isoCandidate();
+      if (c) actIsoCandidate(c);
+      return;
+    }
+    if (w.moving) return;
     const [fx, fy] = facingTile();
     const npc = w.npcs.find((n) => n.tx === fx && n.ty === fy);
     if (npc) {
@@ -1700,15 +1835,14 @@ export function Overworld(props: OverworldProps) {
       const dir = dirFor(k);
       if (dir) {
         w.pathQueue = [];
+        w.waypoints = [];
         w.pendingInteract = null;
-        // A quick tap still turns and steps one tile; holding walks
-        // on. The step starts (and paints its first sub-frame) right
-        // here in the handler — no waiting for the next frame. In
-        // iso view `dir` is the screen direction; tryStartPlayer
-        // resolves it to alternating grid steps and sets facing.
+        // Classic: a quick tap turns and steps one tile; holding
+        // walks on, step starts in the handler. Iso: `dir` is a
+        // screen direction; held combos (▲+▶) move diagonally and
+        // the free-movement loop accelerates from rest.
         if (!e.repeat) {
-          if (!isoActiveRef.current) w.facing = dir;
-          w.queuedDir = dir;
+          if (!isoActiveRef.current) { w.facing = dir; w.queuedDir = dir; }
         }
         if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
@@ -1721,7 +1855,11 @@ export function Overworld(props: OverworldProps) {
       const w = world.current;
       if (!w) return;
       const dir = dirFor(e.key);
-      if (dir) w.held = w.held.filter((d) => d !== dir);
+      if (dir) {
+        w.held = w.held.filter((d) => d !== dir);
+        // Iso: keep the loop alive to decelerate to a stop.
+        if (isoActiveRef.current) engineRef.current?.tryStartPlayer(performance.now());
+      }
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -1734,9 +1872,10 @@ export function Overworld(props: OverworldProps) {
   interactRef.current = interact;
 
   // ---- tap-to-move (BFS) ----
-  const tapTile = (gx: number, gy: number) => {
+  const tapTile = (gx: number, gy: number, exact?: Vec) => {
     const w = world.current;
     if (!w || dialogueRef.current || menuRef.current) return;
+    if (isoActiveRef.current) syncFree();
     const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
     const door = doorAt(gx, gy);
     const sign = curSigns()[key(gx, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(gx, gy)] ? { title: "Stance Stone", text: "" } : undefined)
@@ -1748,7 +1887,7 @@ export function Overworld(props: OverworldProps) {
     else if (npc || sign || building) interactTarget = [gx, gy];
     else if (isWalkable(gx, gy, w.npcs)) goal = [gx, gy];
     else return;
-    if (gx === w.tx && gy === w.ty) return;
+    if (gx === w.tx && gy === w.ty && !isoActiveRef.current) return;
 
     const bfs = (goals: Set<string>): [number, number][] | null => {
       const start = key(w.tx, w.ty);
@@ -1780,6 +1919,7 @@ export function Overworld(props: OverworldProps) {
       return null;
     };
 
+    let path: [number, number][] | null = null;
     if (interactTarget) {
       const [ix, iy] = interactTarget;
       const adjacent = new Set(
@@ -1788,18 +1928,45 @@ export function Overworld(props: OverworldProps) {
           .filter(([x, y]) => isWalkable(x, y, w.npcs) || (x === w.tx && y === w.ty))
           .map(([x, y]) => key(x, y)),
       );
-      const path = bfs(adjacent);
+      path = bfs(adjacent);
       if (!path) return;
-      w.pathQueue = path;
       w.pendingInteract = interactTarget;
     } else if (goal) {
-      const path = bfs(new Set([key(goal[0], goal[1])]));
+      path = bfs(new Set([key(goal[0], goal[1])]));
       if (!path) return;
-      w.pathQueue = path;
       w.pendingInteract = null;
     }
-    // Start stepping along the path right away (same cadence as
-    // held-key walking); if already adjacent, this interacts.
+    if (isoActiveRef.current) {
+      // Free steering: BFS tile path -> tile-center waypoints,
+      // line-of-sight smoothed into diagonals. A tapped exact
+      // point (validated collision-free) is the final waypoint.
+      const waypoints: Vec[] = (path ?? []).map(([x, y]) => ({ x: x + 0.5, y: y + 0.5 }));
+      if (goal && exact && !isoCircleCollides(exact.x, exact.y, 0.3, townBlocked)) {
+        if (waypoints.length) waypoints[waypoints.length - 1] = exact;
+        else if (Math.hypot(exact.x - w.free.cx, exact.y - w.free.cy) > 0.08) {
+          waypoints.push(exact);
+        }
+      }
+      w.waypoints = isoSmoothPath(
+        { x: w.free.cx, y: w.free.cy }, waypoints, townBlocked, npcCircles(),
+      );
+      w.pathQueue = [];
+      if (w.waypoints.length === 0 && w.pendingInteract) {
+        const [ix, iy] = w.pendingInteract;
+        w.pendingInteract = null;
+        const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
+        const f = isoFacingFromScreen(sv);
+        if (f) w.free.facing = f;
+        stopFree(false);
+        paint();
+        interactRef.current();
+        return;
+      }
+    } else {
+      w.pathQueue = path ?? [];
+    }
+    // Start moving along the path right away; if already
+    // adjacent, tryStartPlayer interacts instead.
     engineRef.current?.tryStartPlayer(performance.now());
   };
 
@@ -1811,7 +1978,7 @@ export function Overworld(props: OverworldProps) {
     if (isoActiveRef.current) {
       const sx = ((e.clientX - rect.left) / rect.width) * ISO_VIEW_W;
       const sy = ((e.clientY - rect.top) / rect.height) * ISO_VIEW_H;
-      const { camX, camY } = isoCamera(w.px, w.py, MAP_W, MAP_H);
+      const { camX, camY } = w.cam ?? isoCamera(w.px, w.py, MAP_W, MAP_H);
       // Tapping a building (roof included) walks to its door;
       // tapping an NPC walks to them. Otherwise unproject the tap
       // to its diamond tile. Same tapTile/BFS/interact as classic.
@@ -1823,7 +1990,8 @@ export function Overworld(props: OverworldProps) {
         }
       }
       const tile = isoTileAtScreen(sx, sy, camX, camY);
-      tapTile(tile.x, tile.y);
+      const pt = isoUnproject(sx + camX, sy + camY);
+      tapTile(tile.x, tile.y, { x: pt.tx, y: pt.ty });
       return;
     }
     const camX = clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W);
@@ -1865,6 +2033,11 @@ export function Overworld(props: OverworldProps) {
   const updatePrompt = () => {
     const w = world.current;
     if (!w) return;
+    if (isoActiveRef.current) {
+      const text = isoCandidate()?.label ?? "";
+      if (promptRef.current !== text) { promptRef.current = text; setPrompt(text); }
+      return;
+    }
     const [dx, dy] = DIRS[w.facing];
     const fx = w.tx + dx, fy = w.ty + dy;
     const npc = w.npcs.find((n) => n.tx === fx && n.ty === fy);
@@ -1896,6 +2069,8 @@ export function Overworld(props: OverworldProps) {
     if (!w || !bg || !fg) return 0;
     const t0 = performance.now();
     if (isoActiveRef.current) {
+      syncFree();
+      if (!w.cam) w.cam = isoCamera(w.px, w.py, MAP_W, MAP_H);
       const scene: IsoScene = {
         mapW: MAP_W, mapH: MAP_H, terrain: TERRAIN, buildings: BUILDINGS,
         signs: SIGNS, exits: CITIES.town.exits, medal: propsRef.current.medal,
@@ -1919,6 +2094,7 @@ export function Overworld(props: OverworldProps) {
         bgScale: BG_SCALES[tierRef.current] as number,
         fgScale: fitOverlayCanvas(fg, ISO_VIEW_W, ISO_VIEW_H),
         tier: tierRef.current, animated: smooth, now: t0,
+        camX: w.cam.camX, camY: w.cam.camY,
       });
     } else {
       drawBackground(bg, w, t0, BG_SCALES[tierRef.current] as number, smooth);
@@ -1978,44 +2154,30 @@ export function Overworld(props: OverworldProps) {
 
   const tryStartPlayer = (now: number) => {
     const w = world.current;
-    if (!w || w.moving || isFrozen()) return;
+    if (!w || isFrozen()) return;
+    if (isoActiveRef.current) {
+      // Free movement: the tick loop integrates velocity while
+      // input/path/velocity/camera-settling is active, then stops
+      // (idle = zero frames, same contract as classic).
+      void now;
+      if (w.held.length || w.waypoints.length ||
+          isoFreeSpeedScreen(w.free) > 2) {
+        window.clearTimeout(sched.current.saveTimer);
+        window.clearTimeout(sched.current.idleTimer);
+        ensureLoop();
+      }
+      return;
+    }
+    if (w.moving) return;
     let nextTile: [number, number] | null = null;
     const heldDir = w.queuedDir ?? w.held[w.held.length - 1];
     w.queuedDir = null;
     const facingBefore = w.facing;
     if (heldDir) {
-      if (isoActiveRef.current) {
-        // Screen-relative: alternate the screen direction's two
-        // grid components so holding ▲ travels screen-up (north,
-        // west, north, west...) instead of drifting diagonal. A
-        // direction change restarts the alternation; if the next
-        // component is blocked, take the other one (and continue
-        // alternating from there) so corners don't stick.
-        if (w.isoScreenDir !== heldDir) {
-          w.isoScreenDir = heldDir;
-          w.isoParity = 0;
-        }
-        const pair = isoScreenDirPair(heldDir);
-        const order = [pair[w.isoParity % 2], pair[(w.isoParity + 1) % 2]] as Facing[];
-        let stepped = false;
-        for (const gridDir of order) {
-          const [dx, dy] = DIRS[gridDir];
-          const nx = w.tx + dx, ny = w.ty + dy;
-          if (isWalkable(nx, ny, w.npcs)) {
-            w.facing = gridDir;
-            w.isoParity = pair.indexOf(gridDir) + 1;
-            nextTile = [nx, ny];
-            stepped = true;
-            break;
-          }
-        }
-        if (!stepped) w.facing = order[0] as Facing;
-      } else {
-        w.facing = heldDir;
-        const [dx, dy] = DIRS[heldDir];
-        const nx = w.tx + dx, ny = w.ty + dy;
-        if (isWalkable(nx, ny, w.npcs)) nextTile = [nx, ny];
-      }
+      w.facing = heldDir;
+      const [dx, dy] = DIRS[heldDir];
+      const nx = w.tx + dx, ny = w.ty + dy;
+      if (isWalkable(nx, ny, w.npcs)) nextTile = [nx, ny];
     } else if (w.pathQueue.length) {
       const [nx, ny] = w.pathQueue[0] as [number, number];
       if (isWalkable(nx, ny, w.npcs)) {
@@ -2071,7 +2233,9 @@ export function Overworld(props: OverworldProps) {
       if (!npc.def.patrol || npc.moving || now < npc.waitUntil) continue;
       const patrol = npc.def.patrol;
       const nxt = patrol[(npc.patrolIdx + 1) % patrol.length] as [number, number];
-      const occupied = (nxt[0] === w.tx && nxt[1] === w.ty) ||
+      const occupied = (isoActiveRef.current
+          ? Math.hypot(nxt[0] + 0.5 - w.free.cx, nxt[1] + 0.5 - w.free.cy) < 0.85
+          : nxt[0] === w.tx && nxt[1] === w.ty) ||
         w.npcs.some((n) => n !== npc && n.tx === nxt[0] && n.ty === nxt[1]);
       if (occupied || !isWalkable(nxt[0], nxt[1], w.npcs.filter((n) => n !== npc))) {
         npc.waitUntil = now + 500;
@@ -2099,6 +2263,7 @@ export function Overworld(props: OverworldProps) {
     const s = sched.current;
     const w = world.current;
     if (!w || isFrozen()) return;
+    if (isoActiveRef.current) syncFree();
     window.clearTimeout(s.idleTimer);
     window.clearTimeout(s.saveTimer);
     s.idleTimer = window.setTimeout(() => {
@@ -2138,6 +2303,77 @@ export function Overworld(props: OverworldProps) {
         npc.waitUntil = now + (npc.def.pauseMs ?? 1000) * (0.7 + Math.random() * 0.7);
         dirty = dirty || npcVisible(npc);
       }
+    }
+    if (isoActiveRef.current) {
+      // Free movement tick: integrate velocity (input or tap-path
+      // steering), trigger doors/exits on center entry, lerp the
+      // camera, paint. Loop lives only while something moves.
+      const dt = Math.min(frameDt / 1000, 0.05);
+      const input = isoScreenInput(w.held);
+      let targetVel: Vec | undefined;
+      if (input.x === 0 && input.y === 0 && w.waypoints.length) {
+        while (w.waypoints.length) {
+          const wp = w.waypoints[0] as Vec;
+          const d = Math.hypot(wp.x - w.free.cx, wp.y - w.free.cy);
+          if (d < 0.09) { w.waypoints.shift(); continue; }
+          targetVel = isoSteerVelocity({ x: w.free.cx, y: w.free.cy }, wp);
+          break;
+        }
+      }
+      const stillMoving = isoFreeStep(
+        w.free, input, dt, townBlocked, npcCircles(),
+        { targetScreenVel: targetVel, facingHint: w.held[w.held.length - 1] ?? null },
+      );
+      // Arrive exactly on the final waypoint instead of orbiting.
+      if (input.x === 0 && input.y === 0 && w.waypoints.length === 1) {
+        const wp = w.waypoints[0] as Vec;
+        if (Math.hypot(wp.x - w.free.cx, wp.y - w.free.cy) < 0.05) {
+          w.free.cx = wp.x; w.free.cy = wp.y;
+          w.waypoints = [];
+          stopFree(false);
+        }
+      }
+      syncFree();
+      // Smooth camera follow (settles, then loop stops).
+      const camTarget = isoCamera(w.px, w.py, MAP_W, MAP_H);
+      if (!w.cam) w.cam = camTarget;
+      const alpha = 1 - Math.exp(-dt * 7);
+      w.cam = {
+        camX: w.cam.camX + (camTarget.camX - w.cam.camX) * alpha,
+        camY: w.cam.camY + (camTarget.camY - w.cam.camY) * alpha,
+      };
+      const camSettled = Math.abs(camTarget.camX - w.cam.camX) < 0.4 &&
+        Math.abs(camTarget.camY - w.cam.camY) < 0.4;
+      if (camSettled) w.cam = camTarget;
+      // Door/exit triggers: center entering the tile.
+      const tile = isoNearestTile(w.free.cx, w.free.cy);
+      const exit = exitAt(tile.x, tile.y);
+      if (exit) { paint(); travelOnFoot(exit); return; }
+      const door = doorAt(tile.x, tile.y);
+      if (door) { paint(); enterBuilding(door.dest); return; }
+      // Tap-to-interact arrival.
+      if (w.waypoints.length === 0 && w.pendingInteract &&
+          input.x === 0 && input.y === 0 && !stillMoving) {
+        const [ix, iy] = w.pendingInteract;
+        w.pendingInteract = null;
+        const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
+        const f = isoFacingFromScreen(sv);
+        if (f) { w.free.facing = f; syncFree(); }
+        paint();
+        interactRef.current();
+        return;
+      }
+      const paintedMs = paint();
+      const quality = qualityRef.current as AutoQuality;
+      if (paintedMs > 0 && quality.observe(paintedMs, frameDt, now)) {
+        setTier(quality.tier);
+      }
+      const active = stillMoving || w.held.length > 0 ||
+        w.waypoints.length > 0 || !camSettled ||
+        w.npcs.some((n) => n.moving);
+      if (active) ensureLoop();
+      else { scheduleNpc(); startIdleTimers(); }
+      return;
     }
     let playerFinished = false;
     if (w.step) {
@@ -2211,7 +2447,7 @@ export function Overworld(props: OverworldProps) {
         tierRef.current, (qualityRef.current as AutoQuality).pref,
       );
       const w = world.current;
-      if (w && !w.entered) propsRef.current.onSavePosition(w.tx, w.ty, w.facing);
+      if (w && !w.entered) savePos(true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -2225,6 +2461,7 @@ export function Overworld(props: OverworldProps) {
     const w = world.current;
     if (!w) return;
     if (frozenNow) {
+      if (isoActiveRef.current) { w.held = []; stopFree(); }
       if (s.raf) cancelAnimationFrame(s.raf);
       s.raf = 0;
       window.clearTimeout(s.npcTimer);
@@ -2253,7 +2490,20 @@ export function Overworld(props: OverworldProps) {
   useEffect(() => {
     if (isoPaintSkip.current) { isoPaintSkip.current = false; return; }
     const w = world.current;
-    if (w) { w.held = []; w.queuedDir = null; w.isoScreenDir = null; w.isoParity = 0; }
+    if (w) {
+      w.held = []; w.queuedDir = null; w.pathQueue = [];
+      if (isoActive) {
+        // Enter iso at the current tile center, camera snapped.
+        w.free = isoFreeSpawn(w.tx, w.ty, w.facing);
+        w.waypoints = []; w.cam = null;
+        syncFree();
+      } else {
+        // Back to classic: settle on the nearest tile.
+        syncFree();
+        w.px = w.tx; w.py = w.ty; w.frame = 0; w.moving = false; w.step = null;
+        stopFree();
+      }
+    }
     engineRef.current?.paint();
   }, [isoActive]);
 
@@ -2275,17 +2525,16 @@ export function Overworld(props: OverworldProps) {
         e.preventDefault();
         const w = world.current;
         if (!w || dialogueRef.current || menuRef.current) return;
-        w.pathQueue = []; w.pendingInteract = null;
-        // Iso: `dir` is the screen direction; tryStartPlayer
-        // resolves alternating grid steps and sets facing.
-        if (!isoActiveRef.current) w.facing = dir;
-        w.queuedDir = dir;
+        w.pathQueue = []; w.waypoints = []; w.pendingInteract = null;
+        // Iso: `dir` is a screen direction; holding two D-pad
+        // buttons (multi-touch) moves diagonally.
+        if (!isoActiveRef.current) { w.facing = dir; w.queuedDir = dir; }
         if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
       }}
-      onPointerUp={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
-      onPointerLeave={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
-      onPointerCancel={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
+      onPointerUp={() => { const w = world.current; if (w) { w.held = w.held.filter((d) => d !== dir); if (isoActiveRef.current) engineRef.current?.tryStartPlayer(performance.now()); } }}
+      onPointerLeave={() => { const w = world.current; if (w) { w.held = w.held.filter((d) => d !== dir); if (isoActiveRef.current) engineRef.current?.tryStartPlayer(performance.now()); } }}
+      onPointerCancel={() => { const w = world.current; if (w) { w.held = w.held.filter((d) => d !== dir); if (isoActiveRef.current) engineRef.current?.tryStartPlayer(performance.now()); } }}
       onContextMenu={(e) => e.preventDefault()}
     >{glyph}</button>
   );
@@ -2451,7 +2700,7 @@ export function Overworld(props: OverworldProps) {
         <div className="mt-2 flex min-h-[34px] items-center justify-between gap-2">
           <span className="gbc-box px-2.5 py-1 text-[13px] font-black" role="status">
             {prompt || (isoActive
-              ? "Isometric prototype: D-pad moves in screen direction (▲ = screen-up). Tap where to go."
+              ? "Isometric: free movement — D-pad/WASD in screen direction, hold two for diagonals. Tap where to go."
               : "Walk with the D-pad, arrows/WASD, or tap where to go.")}
           </span>
           <span className="hidden text-[11px] font-black sm:block" style={{ color: "#26330a" }}>

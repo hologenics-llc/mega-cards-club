@@ -9,14 +9,12 @@
 // on screen, grid +y (south) goes down-left, north (-y) up-right,
 // west (-x) up-left.
 //
-// Controls mapping (screen-relative): pressing ▲ moves the
-// character screen-up. No single grid step goes screen-up (every
-// grid step is a screen diagonal), so a held/tapped screen
-// direction alternates its two component grid steps — ▲
-// alternates north (up-right) and west (up-left), zigzagging in a
-// straight screen-up line. Likewise ▶ = east+north, ▼ =
-// south+east, ◀ = west+south. Facing/interaction remain grid
-// logic (facing = the grid step just taken).
+// Controls: free continuous movement (see iso-free.ts) — the
+// D-pad/keyboard input vector is screen-relative and 8-way
+// (▲+▶ = screen diagonal), velocity is normalized in screen
+// space, and collision is a circle against the same blocked
+// tiles the classic grid uses. The alternating-step helpers
+// below remain for tests/documentation of the projection.
 
 import type { Facing } from "./sprites";
 
@@ -62,9 +60,11 @@ export function isoCamera(
   const maxY = isoProject(mapW, mapH).y + 24;
   const clamp = (v: number, lo: number, hi: number) =>
     Math.max(lo, Math.min(hi, v));
+  // Float camera: free movement + smooth follow would jitter on a
+  // rounded camera. Callers may lerp toward this target.
   return {
-    camX: Math.round(clamp(c.x - ISO_VIEW_W / 2, minX, Math.max(minX, maxX - ISO_VIEW_W))),
-    camY: Math.round(clamp(c.y - ISO_VIEW_H / 2, minY, Math.max(minY, maxY - ISO_VIEW_H))),
+    camX: clamp(c.x - ISO_VIEW_W / 2, minX, Math.max(minX, maxX - ISO_VIEW_W)),
+    camY: clamp(c.y - ISO_VIEW_H / 2, minY, Math.max(minY, maxY - ISO_VIEW_H)),
   };
 }
 

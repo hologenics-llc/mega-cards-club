@@ -9,8 +9,8 @@
 //
 // Two canvases, same contract as classic: background = ground
 // diamonds (tier-scaled, Lite drops decor), foreground = depth-
-// sorted objects at display resolution. Paints only happen when
-// the step engine paints — idle town still paints zero frames.
+// sorted objects at display resolution. Paints only happen while
+// something moves (free-movement rAF) — idle town paints zero.
 
 import {
   ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoEntityDepth,
@@ -514,9 +514,12 @@ export function drawIsoForeground(
 // caller passes the logical->device scale.
 export function paintIsoTown(
   bg: HTMLCanvasElement, fg: HTMLCanvasElement, scene: IsoScene,
-  opts: { bgScale: number; fgScale: number; tier: number; animated: boolean; now: number },
+  opts: { bgScale: number; fgScale: number; tier: number; animated: boolean; now: number;
+    camX?: number; camY?: number },
 ): { camX: number; camY: number } {
-  const { camX, camY } = isoCamera(scene.player.px, scene.player.py, scene.mapW, scene.mapH);
+  const target = isoCamera(scene.player.px, scene.player.py, scene.mapW, scene.mapH);
+  const camX = opts.camX ?? target.camX;
+  const camY = opts.camY ?? target.camY;
   const bgCtx = bg.getContext("2d");
   if (bgCtx) {
     bgCtx.setTransform(opts.bgScale, 0, 0, opts.bgScale, 0, 0);
