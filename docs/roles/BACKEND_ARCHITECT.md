@@ -58,3 +58,10 @@ original assets, honor-system today with a server-referee path tomorrow.
 - `src/supabase.ts`, `src/local-api.ts`, `src/api.ts`, `supabase/`
 - Connector doc: `~/workspace/custom-connectors/custom.supabase/CONNECTOR.md`
 - Setup/schema: `~/workspace/mega-card-clubs-supabase/SETUP.md`
+
+## Rendering architecture note (Silas, Dec 31)
+Iso depth is slice-based; entity depth must account for sprite
+WIDTH across slice strips, not just center depth. Door-front
+zone + proximity door-open are pure functions in `src/iso.ts`
+(`isoCharacterDepth`, `isoDoorOpenAmount`, `layoutIsoNameTags`)
+so Quinn tests the exact math the painter uses — no drift.

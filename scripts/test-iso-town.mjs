@@ -44,7 +44,8 @@ import { renderToString } from "react-dom/server";
 import {
   isoProject, isoUnproject, isoTileAtScreen, isoCamera,
   isoScreenDirPair, isoScreenStep, isoScreenVector, isoEntityDepth,
-  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoDoorBayGeometry, fenceSegments,
+  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoCharacterDepth, isoDoorBayGeometry,
+  isoDoorOpenAmount, isoInDoorFrontZone, layoutIsoNameTags, fenceSegments,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import {
@@ -160,6 +161,65 @@ out.leftOfDoor = buildings.map((b) => {
   const slice = isoBuildingSliceAt(b, isoProject(px + 0.5, py + 0.5).x);
   return isoEntityDepth(px, py) > slice.depth;
 });
+
+
+// Door-front depth zone (Silas): fractional free-movement
+// positions all around every apron/perimeter front — sprite
+// (30px wide) must sort in front of EVERY slice it overlaps,
+// not just the center slice (the west-approach clipping bug).
+// North/west behind positions get no boost and stay occluded.
+out.doorFrontDepth = { frontBad: [], behindBad: [], sampled: 0 };
+for (const b of buildings) {
+  const slices = isoBuildingSlices(b);
+  const frontSamples = [];
+  for (let py = b.y + b.h - 0.45; py <= b.y + b.h + 2.01; py += 0.25)
+    for (let px = b.x - 1; px <= b.x + b.w + 0.01; px += 0.25)
+      frontSamples.push([px, py]);
+  for (let px = b.x + b.w - 0.45; px <= b.x + b.w + 2.01; px += 0.25)
+    for (let py = b.y - 1; py <= b.y + b.h + 0.01; py += 0.25)
+      frontSamples.push([px, py]);
+  for (const [px, py] of frontSamples) {
+    out.doorFrontDepth.sampled++;
+    const depth = isoCharacterDepth(px, py, buildings);
+    const cx = isoProject(px + 0.5, py + 0.5).x;
+    for (const sl of slices) {
+      if (cx + 16 >= sl.x0 && cx - 16 < sl.x1 && depth <= sl.depth) {
+        out.doorFrontDepth.frontBad.push({ dest: b.dest, px, py, slice: sl.face + sl.index, depth, sd: sl.depth });
+      }
+    }
+  }
+  const behindSamples = [];
+  for (let px = b.x; px < b.x + b.w - 0.5; px += 0.5) behindSamples.push([px, b.y - 1]); // NE corner is front
+  for (let py = b.y; py < b.y + b.h - 0.5; py += 0.5) behindSamples.push([b.x - 1, py]); // SW corner is front
+  for (const [px, py] of behindSamples) {
+    if (isoInDoorFrontZone(px, py, b)
+      || isoCharacterDepth(px, py, [b]) !== isoEntityDepth(px, py)) {
+      out.doorFrontDepth.behindBad.push({ dest: b.dest, px, py });
+    }
+  }
+}
+// Doors open on approach: full at front, partial ~2 tiles, shut far.
+out.doorOpen = buildings.map((b) => {
+  const fx = b.doorX + 0.5, fy = b.y + b.h + 0.5;
+  return {
+    atFront: isoDoorOpenAmount(fx, fy, b),
+    twoSouth: isoDoorOpenAmount(fx, fy + 2, b),
+    far: isoDoorOpenAmount(fx, fy + 4, b),
+    monotonic: [0, 0.5, 1, 1.5, 2, 2.5].every((d, i, arr) =>
+      i === 0 || isoDoorOpenAmount(fx, fy + d, b) <= isoDoorOpenAmount(fx, fy + arr[i - 1], b)),
+  };
+});
+// Name-tag de-overlap: Pip/Cora diagonal stack + triple stack.
+{
+  const pip = { x: 180, y: 220, w: 34, h: 11 };
+  const cora = { x: 160, y: 231, w: 40, h: 11 };
+  const offs = layoutIsoNameTags([pip, cora]);
+  const boxes = [pip, cora].map((t, i) => ({ ...t, y: t.y + offs[i] }));
+  const overlap = boxes[0].x < boxes[1].x + boxes[1].w && boxes[0].x + boxes[0].w > boxes[1].x
+    && boxes[0].y < boxes[1].y + boxes[1].h && boxes[0].y + boxes[0].h > boxes[1].y;
+  const triple = layoutIsoNameTags([pip, { ...pip }, { ...pip }]);
+  out.tagLayout = { offs, overlap, triple, playerFirst: offs[0] === 0 };
+}
 
 // Tree/prop depth audit: all 8 neighbors of a tree tile.
 out.treeAudit = {};
@@ -1105,6 +1165,20 @@ check("door bay lies in SW wall plane on all 5 buildings (door/frame/sign/canopy
     d.frame && d.leaf && d.sign && d.canopy && d.posts &&
     d.lanternsOnFront && d.step && d.mat && d.leafWide),
   JSON.stringify(out.doorBay));
+check("door-front zone: sprite in front of every overlapped slice at all approach angles (Silas)",
+  out.doorFrontDepth.frontBad.length === 0 && out.doorFrontDepth.sampled > 1000,
+  JSON.stringify(out.doorFrontDepth.frontBad.slice(0, 4)) + " sampled=" + out.doorFrontDepth.sampled);
+check("door-front zone: north/west behind positions unboosted, still occluded",
+  out.doorFrontDepth.behindBad.length === 0,
+  JSON.stringify(out.doorFrontDepth.behindBad.slice(0, 4)));
+check("doors open on approach: full at front, partial 2 tiles, shut far, monotonic",
+  out.doorOpen.every((d) => d.atFront === 1 && d.twoSouth > 0 && d.twoSouth < 1
+    && d.far === 0 && d.monotonic),
+  JSON.stringify(out.doorOpen));
+check("name tags de-overlap: Pip/Cora stack separated, player tag unmoved",
+  !out.tagLayout.overlap && out.tagLayout.playerFirst
+  && new Set(out.tagLayout.triple).size === 3,
+  JSON.stringify(out.tagLayout));
 check("depth: tile left of every door is in front of the wall (clipping regression)",
   out.leftOfDoor.every(Boolean), JSON.stringify(out.leftOfDoor));
 check("buildings slice per wall tile (w+h slices)",

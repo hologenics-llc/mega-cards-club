@@ -26,8 +26,9 @@
 // storybook treatment.
 
 import {
-  ISO_VIEW_H, ISO_VIEW_W, fenceSegments, isoBuildingSlices, isoCamera, isoDoorBayGeometry,
-  isoEntityDepth, isoProject, isoPropDepth, sortIsoObjects,
+  ISO_VIEW_H, ISO_VIEW_W, fenceSegments, isoBuildingSlices, isoCamera, isoCharacterDepth,
+  isoDoorBayGeometry, isoDoorOpenAmount, isoProject, isoPropDepth, layoutIsoNameTags,
+  sortIsoObjects,
   type IsoBuildingSlice, type IsoObject, type IsoPoint,
 } from "./iso";
 import type { Appearance, Facing } from "./sprites";
@@ -2818,7 +2819,7 @@ function drawIsoCharacter(
   id: string, name: string, appearance: Appearance,
   px: number, py: number, facing: Facing, frame: number,
   isPlayer: boolean, scale: number, camX: number, camY: number,
-  pose?: IsoPose,
+  pose?: IsoPose, tagDy = 0,
 ) {
   const c = isoProject(px + 0.5, py + 0.5);
   const sx = c.x - camX, sy = c.y - camY;
@@ -2842,7 +2843,73 @@ function drawIsoCharacter(
   let tag = nameTagCache.get(tagKey);
   if (!tag) { tag = scene.nameTag(name, isPlayer); nameTagCache.set(tagKey, tag); }
   const tw = tag.width / scene.spriteScale;
-  ctx.drawImage(tag, Math.round(sx - tw / 2), Math.round(sy - 40 * scale), tw, 11);
+  ctx.drawImage(tag, Math.round(sx - tw / 2), Math.round(sy - 40 * scale + tagDy), tw, 11);
+}
+
+
+// Open-door overlay (Silas): doors swing open as the player
+// approaches (isoDoorOpenAmount) so entry never reads as walking
+// through a closed door. Drawn over the baked closed leaf, under
+// any character in the door-front depth zone. All geometry lies
+// in / swings out of the SW wall plane like the closed bay.
+function drawIsoDoorOpen(
+  ctx: CanvasRenderingContext2D, scene: IsoScene, b: IsoBuilding,
+  open: number, camX: number, camY: number,
+) {
+  const style = buildingStyle(b.dest, scene.season ?? DEFAULT_TOWN_SEASON);
+  const { doorTop: apex } = isoBuildingProportions(b);
+  const doorC = b.doorX + 0.5;
+  const wallPt = (u: number, up: number, out = 0): Pt => {
+    const pt = isoProject(u, b.y + b.h + out);
+    return [pt.x - camX, pt.y - camY - up];
+  };
+  const arch = (ru: number, upBase: number, upSpring: number, rv: number): Pt[] => {
+    const pts: Pt[] = [wallPt(doorC - ru, upBase), wallPt(doorC - ru, upSpring)];
+    for (let i = 1; i < 7; i++) {
+      const a = Math.PI - (i / 7) * Math.PI;
+      pts.push(wallPt(doorC + Math.cos(a) * ru, upSpring + Math.sin(a) * rv));
+    }
+    pts.push(wallPt(doorC + ru, upSpring), wallPt(doorC + ru, upBase));
+    return pts;
+  };
+  // Dark interior + warm light from inside.
+  poly(ctx, arch(0.55, 0, apex - 11, 10.4), "#241812", false);
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.55 * open;
+  poly(ctx, arch(0.42, 1, apex - 15, 8.5), "#ffb347", false);
+  ctx.restore();
+  // Light spill across step/mat.
+  ctx.save();
+  ctx.globalAlpha = 0.35 * open;
+  poly(ctx, [
+    wallPt(doorC - 0.5, 0, 0.04), wallPt(doorC + 0.5, 0, 0.04),
+    wallPt(doorC + 0.72, 0, 0.85), wallPt(doorC - 0.72, 0, 0.85),
+  ], "#ffd98a", false);
+  ctx.restore();
+  // Leaves swing outward toward the apron: jamb edge fixed, free
+  // edge travels toward the jamb and south out of the wall plane.
+  for (const sgn of [-1, 1]) {
+    const jambU = doorC + sgn * 0.55;
+    const freeU = doorC + sgn * (0.55 - 0.47 * open);
+    const out = 0.5 * open;
+    const leaf: Pt[] = [
+      wallPt(jambU, 0), wallPt(freeU, 0, out),
+      wallPt(freeU, apex - 13, out), wallPt(jambU, apex - 11),
+    ];
+    poly(ctx, leaf, shade(style.door, sgn < 0 ? 0.88 : 1.0));
+    // Glowing pane inset, interpolated across the swung leaf.
+    const lerp = (a: Pt, c: Pt, t: number): Pt =>
+      [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+    const pane: Pt[] = [
+      lerp(lerp(leaf[0] as Pt, leaf[1] as Pt, 0.18), lerp(leaf[3] as Pt, leaf[2] as Pt, 0.18), 0.52),
+      lerp(lerp(leaf[0] as Pt, leaf[1] as Pt, 0.82), lerp(leaf[3] as Pt, leaf[2] as Pt, 0.82), 0.52),
+      lerp(lerp(leaf[0] as Pt, leaf[1] as Pt, 0.82), lerp(leaf[3] as Pt, leaf[2] as Pt, 0.82), 0.86),
+      lerp(lerp(leaf[0] as Pt, leaf[1] as Pt, 0.18), lerp(leaf[3] as Pt, leaf[2] as Pt, 0.18), 0.86),
+    ];
+    poly(ctx, pane, "#ffe9a8", false);
+    const knob = lerp(leaf[1] as Pt, leaf[2] as Pt, 0.44);
+    circ(ctx, knob[0], knob[1], 2.6, "#ffd60a", true);
+  }
 }
 
 // Street furniture placement comes from TOWN_SOLID_PROPS: the
@@ -2895,6 +2962,18 @@ export function drawIsoForeground(
       objects.push({
         depth: slice.depth,
         draw: (c2) => drawIsoBuildingSlice(c2, scene, b, slice, camX, camY, tier),
+      });
+    }
+    // Door opens on approach (Silas): overlay above the baked
+    // closed leaf, below any character in the door-front zone.
+    const doorOpen = isoDoorOpenAmount(
+      scene.player.px + 0.5, scene.player.py + 0.5, b);
+    if (doorOpen > 0.02) {
+      const doorSlice = isoBuildingSlices(b).find((sl) =>
+        sl.face === "sw" && sl.index === Math.min(b.w - 1, Math.max(0, b.doorX - b.x)));
+      objects.push({
+        depth: (doorSlice?.depth ?? 0) + 0.015,
+        draw: (c2) => drawIsoDoorOpen(c2, scene, b, doorOpen, camX, camY),
       });
     }
     // Animated lantern flicker over the baked-in glow, at the
@@ -3155,22 +3234,42 @@ export function drawIsoForeground(
       }
     }
   }
-  for (const npc of scene.npcs) {
-    if (!onScreen(npc.px + 0.5, npc.py + 0.5, 50)) continue;
+  // Characters: door-front depth zone (Silas) so facade/canopy/
+  // sign slices never paint over a sprite in a door apron, plus
+  // name-tag de-overlap (Pip/Cora stacked tags on the club street).
+  const p = scene.player;
+  const visibleNpcs = scene.npcs.filter(
+    (npc) => onScreen(npc.px + 0.5, npc.py + 0.5, 50));
+  const tagBox = (name: string, isPlayer: boolean, px: number, py: number, scale: number) => {
+    const tagKey = `${isPlayer ? "p" : "n"}:${name}`;
+    let tag = nameTagCache.get(tagKey);
+    if (!tag) { tag = scene.nameTag(name, isPlayer); nameTagCache.set(tagKey, tag); }
+    const tw = tag.width / scene.spriteScale;
+    const c = isoProject(px + 0.5, py + 0.5);
+    return { x: c.x - camX - tw / 2, y: c.y - camY - 40 * scale, w: tw, h: 11 };
+  };
+  const tagOffsets = layoutIsoNameTags([
+    tagBox(p.name, true, p.px, p.py, 1),
+    ...visibleNpcs.map((npc) => tagBox(npc.name, false, npc.px, npc.py, npc.scale ?? 1)),
+  ]);
+  visibleNpcs.forEach((npc, i) => {
     objects.push({
-      depth: isoEntityDepth(npc.px, npc.py),
+      depth: isoCharacterDepth(npc.px, npc.py, scene.buildings, 16 * (npc.scale ?? 1)),
       draw: (c2) => drawIsoCharacter(
         c2, scene, npc.id, npc.name, npc.appearance, npc.px, npc.py,
         npc.facing, npc.moving ? npc.frame : 0, false, npc.scale ?? 1, camX, camY, npc.pose,
+        tagOffsets[i + 1] ?? 0,
       ),
     });
-  }
-  const p = scene.player;
+  });
   objects.push({
-    depth: p.depthOverride ?? isoEntityDepth(p.px, p.py),
+    depth: Math.max(
+      p.depthOverride ?? -Infinity,
+      isoCharacterDepth(p.px, p.py, scene.buildings)),
     draw: (c2) => drawIsoCharacter(
       c2, scene, `player:${p.character}`, p.name, p.appearance,
       p.px, p.py, p.facing, p.frame, true, 1, camX, camY, p.pose,
+      tagOffsets[0] ?? 0,
     ),
   });
   for (const o of sortIsoObjects(objects)) o.draw(ctx);

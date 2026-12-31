@@ -95,3 +95,13 @@ teach progression through space, and never hide doors, NPCs, or exits.
   get gate posts. No hedge blobs tucked along a fence run, and
   no second fence column hugging the border — side yards seal
   with hedges, not parallel fence rows.
+- **Door-front depth zone (Silas, Dec 31):** perimeter audits that
+  only check the slice under the sprite CENTER miss clipping —
+  a 30px sprite spans ~1.4 slice strips, so west/northwest door
+  approaches crossed into the deeper slice east and facade/
+  canopy painted over the character. Characters in a building's
+  front zone (south apron/approach, east column, threshold)
+  sort in front of EVERY slice their sprite overlaps
+  (`isoCharacterDepth`); north/west occlusion unchanged.
+  Doors open on approach (`isoDoorOpenAmount`, full ~1 tile,
+  shut beyond ~2.3) so entry never walks through a closed door.

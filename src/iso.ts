@@ -346,3 +346,98 @@ export function isoDoorBayGeometry(
     mat: groundQuad(0.62, 0.1, 0.52),
   };
 }
+
+// ---- Door-front depth zone + proximity door opening (Silas) ----
+//
+// Root cause of the remaining door clipping: the perimeter audit
+// only compared entity depth against the ONE slice containing the
+// sprite CENTER. A 30px character sprite spans ~1.4 slice strips
+// (22px each), so approaching a door from the west/northwest the
+// sprite's right half crossed into the next slice east — whose
+// depth is 1.0 deeper — and that strip of facade/canopy/sign
+// painted over the character even though the center sorted in
+// front. Free movement made it worse: fractional positions put
+// the center near a strip boundary for whole approach angles.
+//
+// Fix: a character standing in a building's front zone (south
+// apron/approach or east column, incl. the door threshold) sorts
+// in front of EVERY building slice their sprite overlaps, not
+// just the center slice. Behind the building (north row / west
+// column) nothing changes — occlusion there is correct.
+export interface IsoBuildingLike {
+  x: number; y: number; w: number; h: number; doorX: number; doorY: number;
+}
+
+export function isoInDoorFrontZone(
+  px: number, py: number, b: IsoBuildingLike,
+): boolean {
+  const cx = px + 0.5, cy = py + 0.5;
+  const south = cy - (b.y + b.h);
+  const east = cx - (b.x + b.w);
+  const southApron = south >= -0.45 && south <= 2.6
+    && cx >= b.x - 1.25 && cx <= b.x + b.w + 1.25;
+  const eastApron = east >= -0.45 && east <= 2.6
+    && cy >= b.y - 1.25 && cy <= b.y + b.h + 1.25;
+  return southApron || eastApron;
+}
+
+export function isoCharacterDepth(
+  px: number, py: number,
+  buildings: readonly IsoBuildingLike[],
+  spriteHalfWidthPx = 16,
+): number {
+  let depth = isoEntityDepth(px, py);
+  const centerX = isoProject(px + 0.5, py + 0.5).x;
+  for (const b of buildings) {
+    if (!isoInDoorFrontZone(px, py, b)) continue;
+    for (const slice of isoBuildingSlices(b)) {
+      if (centerX + spriteHalfWidthPx >= slice.x0
+        && centerX - spriteHalfWidthPx < slice.x1) {
+        depth = Math.max(depth, slice.depth + 0.03);
+      }
+    }
+  }
+  return depth;
+}
+
+// Doors open on approach: fully open within ~1 tile of the door
+// front, closed beyond ~2.3 tiles, smooth between. Pure function
+// of player position, so it animates as the player walks in/out
+// with no extra state, and the entry fade never shows a closed
+// door being walked through.
+export function isoDoorOpenAmount(
+  playerCx: number, playerCy: number, b: IsoBuildingLike,
+): number {
+  const frontX = b.doorX + 0.5, frontY = b.y + b.h + 0.5;
+  const d = Math.hypot(playerCx - frontX, playerCy - frontY);
+  const t = Math.max(0, Math.min(1, (2.3 - d) / 1.3));
+  return t * t * (3 - 2 * t);
+}
+
+// Name-tag de-overlap: tags are drawn above heads at fixed
+// offsets, so two characters a tile apart diagonally (Pip/Cora
+// on the club street) stack their tags into one unreadable pile.
+// Given tag boxes in screen space (priority order: player first),
+// return a vertical offset per tag (<= 0, lifted up) so no two
+// boxes overlap. Deterministic, bounded lifts.
+export interface IsoTagBox {
+  x: number; y: number; w: number; h: number;
+}
+export function layoutIsoNameTags(tags: readonly IsoTagBox[]): number[] {
+  const offsets = tags.map(() => 0);
+  const placed: IsoTagBox[] = [];
+  tags.forEach((tag, i) => {
+    let dy = 0;
+    for (let guard = 0; guard < 8; guard++) {
+      const box = { ...tag, y: tag.y + dy };
+      const hit = placed.find((p) =>
+        box.x < p.x + p.w + 2 && box.x + box.w + 2 > p.x
+        && box.y < p.y + p.h + 1 && box.y + box.h + 1 > p.y);
+      if (!hit) break;
+      dy = hit.y - (tag.h + 2) - tag.y;
+    }
+    offsets[i] = dy;
+    placed.push({ ...tag, y: tag.y + dy });
+  });
+  return offsets;
+}

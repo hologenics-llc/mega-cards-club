@@ -79,3 +79,9 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   gate ends flagged at openings, fence tiles still block, and
   the full walkthrough (reachable tiles, disjoint door routes)
   re-runs after any fence/layout change.
+- **Door approach audit:** sample fractional free-movement
+  positions (0.25 steps) around every apron/perimeter front and
+  assert sprite depth beats every overlapped building slice;
+  north/west samples (excluding front corners) stay unboosted.
+  Door-open amount monotonic/full/shut; name-tag layout
+  de-overlaps stacked tags (Pip/Cora) with player tag unmoved.
