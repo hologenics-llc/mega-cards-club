@@ -5655,9 +5655,12 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
             buildings with roofs, walk behind trees and houses). Same town, same
             save, same doors and people — only the view changes, and only in Card
             Club Town; Tidehaven, Stillfist, Emberloft, interiors, and battles stay
-            classic for now. In isometric view the D-pad is rotated with the town:
-            ▲ walks up-right, ▶ down-right, ▼ down-left, ◀ up-left. Tap-to-move
-            works as usual. Switch back any time — nothing about your progress moves.
+            classic for now. In isometric view the D-pad moves in screen
+            direction: ▲ travels screen-up, ▶ screen-right, ▼ screen-down, and
+            ◀ screen-left — your character zigzags between two diagonal steps
+            to travel straight, since the town grid itself is rotated.
+            Tap-to-move works as usual. Switch back any time — nothing about
+            your progress moves.
           </p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Town view">
             {([["classic", "Classic"], ["isometric", "Isometric (prototype)"]] as [TownView, string][]).map(([v, label]) => (

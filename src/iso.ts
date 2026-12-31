@@ -9,14 +9,14 @@
 // on screen, grid +y (south) goes down-left, north (-y) up-right,
 // west (-x) up-left.
 //
-// Controls mapping (screen-relative half-planes): the D-pad /
-// arrow keys keep their compass meaning — Up = north, Right = east,
-// Down = south, Left = west — so in iso view Up walks up-right,
-// Right walks down-right, Down walks down-left, Left walks up-left.
-// Every press moves the character into the screen half-plane of the
-// pressed direction (positive dot product), which is the mapping
-// iso games with cardinal grid movement conventionally use. Facing,
-// interaction, and pathfinding are untouched grid logic.
+// Controls mapping (screen-relative): pressing ▲ moves the
+// character screen-up. No single grid step goes screen-up (every
+// grid step is a screen diagonal), so a held/tapped screen
+// direction alternates its two component grid steps — ▲
+// alternates north (up-right) and west (up-left), zigzagging in a
+// straight screen-up line. Likewise ▶ = east+north, ▼ =
+// south+east, ◀ = west+south. Facing/interaction remain grid
+// logic (facing = the grid step just taken).
 
 import type { Facing } from "./sprites";
 
@@ -68,17 +68,29 @@ export function isoCamera(
   };
 }
 
-// Screen direction pressed -> grid direction walked. Identity by
-// compass (see header): Up=north (screen up-right), Right=east
-// (screen down-right), Down=south (screen down-left), Left=west
-// (screen up-left).
-export function isoScreenDirToGrid(dir: Facing): Facing {
-  return dir;
+// Screen direction pressed -> its two component grid steps, in
+// alternation order. The pair sums to a straight screen-axis move:
+// up: north+west = screen up, right: east+north = screen right,
+// down: south+east = screen down, left: west+south = screen left.
+export function isoScreenDirPair(dir: Facing): [Facing, Facing] {
+  switch (dir) {
+    case "up": return ["up", "left"];
+    case "right": return ["right", "up"];
+    case "down": return ["down", "right"];
+    case "left": return ["left", "down"];
+  }
+}
+
+// The grid step for the `stepIndex`-th step (0-based) of a held or
+// repeatedly tapped screen direction: components alternate, so the
+// path zigzags along the screen axis instead of drifting diagonal.
+export function isoScreenStep(dir: Facing, stepIndex: number): Facing {
+  const pair = isoScreenDirPair(dir);
+  return pair[((stepIndex % 2) + 2) % 2] as Facing;
 }
 
 // Screen-space movement vector for a grid direction (for tests /
-// documentation): each D-pad direction lands in its own screen
-// half-plane.
+// documentation).
 export function isoScreenVector(dir: Facing): { x: number; y: number } {
   switch (dir) {
     case "up": return { x: ISO_TILE_W / 2, y: -ISO_TILE_H / 2 };
@@ -88,16 +100,79 @@ export function isoScreenVector(dir: Facing): { x: number; y: number } {
   }
 }
 
-// Depth keys: larger = drawn later = in front. Entities/props use
-// their tile center; buildings use their south-edge midpoint so a
-// player standing at the door (south of the footprint) draws in
-// front of the building, while a player behind it (north) is
-// occluded by it.
+// Depth keys: larger = drawn later = in front. Entities use their
+// tile center (px+py+1 in tile coords). Props (trees/fences/signs)
+// sit a hair in front of their tile center so a character on a
+// diagonal tile at the same depth plane (NE/SW of a tree) passes
+// behind the canopy instead of popping over it; south/east
+// neighbors are still in front, north/west behind.
 export function isoEntityDepth(px: number, py: number): number {
   return px + py + 1;
 }
-export function isoBuildingDepth(b: { x: number; y: number; w: number; h: number }): number {
-  return b.x + b.w / 2 + b.y + b.h;
+export function isoPropDepth(x: number, y: number): number {
+  return x + y + 1.25;
+}
+
+// Buildings are NOT one depth object. A single key (the old
+// south-edge midpoint) put every south-row tile west of the door
+// behind the wall — the sprite clipped into the building. Instead
+// a building renders as vertical screen slices, one per tile along
+// its two visible faces, each slice depth-keyed to that wall
+// segment's midpoint. A character on any south-row tile is then in
+// front of the wall segment behind them, east-column characters
+// are in front of the southeast face, and north/west characters
+// stay occluded by roof and walls. The two corner slices (west end
+// of the southwest face, north end of the southeast face) are
+// biased 1 shallower so the corner-adjacent front tiles (SW and NE
+// corners) also win, while the behind tiles next to them (west
+// column, north row) still lose by half a step.
+export interface IsoBuildingSlice {
+  face: "sw" | "se";
+  index: number; // tile index along the face
+  depth: number;
+  // Vertical strip in iso world screen-x coords (may be infinite
+  // at the outer ends so the sign plaque overhang is included).
+  x0: number;
+  x1: number;
+}
+
+export function isoBuildingSlices(
+  b: { x: number; y: number; w: number; h: number },
+): IsoBuildingSlice[] {
+  const slices: IsoBuildingSlice[] = [];
+  // Southwest face: south edge from W corner (b.x, b.y+b.h) to S
+  // corner (b.x+b.w, b.y+b.h), screen-x increasing.
+  for (let i = 0; i < b.w; i++) {
+    slices.push({
+      face: "sw",
+      index: i,
+      depth: b.x + i + 0.5 + b.y + b.h - (i === 0 ? 1 : 0),
+      x0: i === 0 ? -Infinity : isoProject(b.x + i, b.y + b.h).x,
+      x1: isoProject(b.x + i + 1, b.y + b.h).x,
+    });
+  }
+  // Southeast face: east edge from S corner (b.x+b.w, b.y+b.h) to
+  // E corner (b.x+b.w, b.y), screen-x increasing as y decreases.
+  for (let j = b.h - 1; j >= 0; j--) {
+    slices.push({
+      face: "se",
+      index: j,
+      depth: b.x + b.w + b.y + j + 0.5 - (j === 0 ? 1 : 0),
+      x0: isoProject(b.x + b.w, b.y + j + 1).x,
+      x1: j === 0 ? Infinity : isoProject(b.x + b.w, b.y + j).x,
+    });
+  }
+  return slices;
+}
+
+// The building slice whose strip contains a world screen-x (the
+// slice that paints over / under a character centered there).
+export function isoBuildingSliceAt(
+  b: { x: number; y: number; w: number; h: number }, worldX: number,
+): IsoBuildingSlice {
+  const slices = isoBuildingSlices(b);
+  return (slices.find((s) => worldX >= s.x0 && worldX < s.x1)
+    ?? slices[slices.length - 1]) as IsoBuildingSlice;
 }
 
 export interface IsoObject {

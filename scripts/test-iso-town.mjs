@@ -2,11 +2,14 @@
 //
 // - Projection/unprojection round-trip for every town tile, and
 //   tap picking (tile center -> same tile) under a real camera.
-// - Controls mapping: each D-pad direction moves into its screen
-//   half-plane (Up=up-right, Right=down-right, Down=down-left,
-//   Left=up-left).
-// - Depth: player at a door front draws in front of the building,
-//   player behind it is occluded; sort order honored by renderer.
+// - Controls mapping: screen-relative — holding a D-pad direction
+//   alternates its two grid components and travels straight along
+//   the screen axis (▲ = north/west zigzag = screen-up).
+// - Depth: buildings render as per-tile depth slices; EVERY
+//   perimeter tile of every building audited — south row + east
+//   column (incl. SW/NE/SE corners and the tile left of each door)
+//   in front of the wall slice at the character's center, north
+//   row + west column behind. Trees audited on all 8 neighbors.
 // - Walkability parity: iso view walks the classic grid — doors,
 //   exits, NPC starts/patrols, spawn walkable; building interiors,
 //   water, trees, fences, signs blocked.
@@ -36,7 +39,8 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import {
   isoProject, isoUnproject, isoTileAtScreen, isoCamera,
-  isoScreenDirToGrid, isoScreenVector, isoEntityDepth, isoBuildingDepth,
+  isoScreenDirPair, isoScreenStep, isoScreenVector, isoEntityDepth,
+  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import { drawIsoGround, drawIsoForeground, isoBuildingHeight } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
@@ -75,20 +79,71 @@ for (let y = 0; y < mapH; y++) for (let x = 0; x < mapW; x++) {
 }
 out.roundTrip = roundTrip; out.pickOk = pickOk;
 
-// Controls mapping half-planes.
-out.mapping = ["up", "right", "down", "left"].map((d) => {
-  const v = isoScreenVector(isoScreenDirToGrid(d));
-  const want = { up: [1, -1], right: [1, 1], down: [-1, 1], left: [-1, -1] }[d];
-  return Math.sign(v.x) === want[0] && Math.sign(v.y) === want[1];
+// Controls: screen-relative alternation. 8 held steps in each
+// screen direction must net a straight screen-axis move (zero
+// drift on the other axis), alternating the two grid components.
+const GRID_STEP = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+out.sequences = {};
+out.netScreen = {};
+for (const d of ["up", "right", "down", "left"]) {
+  const seq = Array.from({ length: 8 }, (_, i) => isoScreenStep(d, i));
+  out.sequences[d] = seq;
+  let gx = 0, gy = 0, sx = 0, sy = 0;
+  for (const g of seq) {
+    gx += GRID_STEP[g][0]; gy += GRID_STEP[g][1];
+    const v = isoScreenVector(g); sx += v.x; sy += v.y;
+  }
+  out.netScreen[d] = { gx, gy, sx, sy };
+}
+out.pairs = Object.fromEntries(
+  ["up", "right", "down", "left"].map((d) => [d, isoScreenDirPair(d)]),
+);
+
+// Depth audit: every perimeter tile of every building. The slice
+// containing the character's screen-center x is the wall segment
+// that would paint over/under them. South row + east column
+// (corners included) must be IN FRONT of that slice; north row +
+// west column must be BEHIND. This is the regression test for the
+// sprite clipping into the wall left of each door.
+out.perimeter = [];
+for (const b of buildings) {
+  const tiles = [];
+  for (let px = b.x - 1; px <= b.x + b.w; px++) {
+    tiles.push({ px, py: b.y + b.h, want: "front", side: "south" });
+    if (px < b.x + b.w) tiles.push({ px, py: b.y - 1, want: "behind", side: "north" });
+  }
+  for (let py = b.y; py < b.y + b.h; py++) {
+    tiles.push({ px: b.x + b.w, py, want: "front", side: "east" });
+    tiles.push({ px: b.x - 1, py, want: "behind", side: "west" });
+  }
+  // NE corner (east column, north row) is front of the east face.
+  tiles.push({ px: b.x + b.w, py: b.y - 1, want: "front", side: "ne-corner" });
+  for (const t of tiles) {
+    const centerX = isoProject(t.px + 0.5, t.py + 0.5).x;
+    const slice = isoBuildingSliceAt(b, centerX);
+    const ed = isoEntityDepth(t.px, t.py);
+    const got = ed > slice.depth ? "front" : "behind";
+    out.perimeter.push({
+      building: b.dest, ...t, got, ok: got === t.want,
+      slice: slice.face + slice.index, ed, sd: slice.depth,
+    });
+  }
+}
+out.sliceCounts = buildings.map((b) => isoBuildingSlices(b).length);
+out.sliceExpected = buildings.map((b) => b.w + b.h);
+out.leftOfDoor = buildings.map((b) => {
+  const px = b.doorX - 1, py = b.y + b.h;
+  const slice = isoBuildingSliceAt(b, isoProject(px + 0.5, py + 0.5).x);
+  return isoEntityDepth(px, py) > slice.depth;
 });
 
-// Depth: door-front in front, behind-building occluded, for all.
-out.depthOk = buildings.every((b) => {
-  const bd = isoBuildingDepth(b);
-  const doorFront = isoEntityDepth(b.doorX, b.y + b.h);
-  const behind = isoEntityDepth(b.doorX, b.y - 1);
-  return doorFront > bd && behind < bd;
-});
+// Tree/prop depth audit: all 8 neighbors of a tree tile.
+out.treeAudit = {};
+for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+  if (!dx && !dy) continue;
+  const ed = isoEntityDepth(10 + dx, 10 + dy);
+  out.treeAudit[dx + "," + dy] = ed > isoPropDepth(10, 10) ? "front" : "behind";
+}
 
 // Walkability parity samples.
 out.doorsWalkable = buildings.every((b) => townTileWalkable(b.doorX, b.doorY));
@@ -192,9 +247,37 @@ const out = JSON.parse(
 
 check("projection round-trips every town tile", out.roundTrip);
 check("tap picking returns the tapped tile under camera", out.pickOk);
-check("D-pad mapping lands in pressed screen half-plane (Up=up-right etc)",
-  out.mapping.every(Boolean), JSON.stringify(out.mapping));
-check("depth: door-front in front of building, behind occluded", out.depthOk);
+for (const d of ["up", "right", "down", "left"]) {
+  const seq = out.sequences[d];
+  const pair = out.pairs[d];
+  check(`held ${d}: steps alternate ${pair.join("/")}`,
+    seq.every((g, i) => g === pair[i % 2]), seq.join(","));
+  const net = out.netScreen[d];
+  const axis = d === "up" || d === "down" ? "sy" : "sx";
+  const drift = d === "up" || d === "down" ? "sx" : "sy";
+  const sign = d === "up" || d === "left" ? -1 : 1;
+  check(`held ${d}: 8 steps travel straight screen-${d} (no drift)`,
+    Math.sign(net[axis]) === sign && net[drift] === 0,
+    JSON.stringify(net));
+}
+check("single tap = one diagonal step toward screen direction",
+  out.sequences.up[0] === "up" && out.sequences.right[0] === "right" &&
+  out.sequences.down[0] === "down" && out.sequences.left[0] === "left");
+const perimBad = out.perimeter.filter((t) => !t.ok);
+check(`depth: all ${out.perimeter.length} building perimeter tiles sort correctly`,
+  perimBad.length === 0, JSON.stringify(perimBad.slice(0, 4)));
+check("depth: tile left of every door is in front of the wall (clipping regression)",
+  out.leftOfDoor.every(Boolean), JSON.stringify(out.leftOfDoor));
+check("buildings slice per wall tile (w+h slices)",
+  out.sliceCounts.every((n, i) => n === out.sliceExpected[i]),
+  JSON.stringify(out.sliceCounts));
+check("tree depth: south/east/SE neighbors in front of canopy",
+  out.treeAudit["0,1"] === "front" && out.treeAudit["1,0"] === "front" &&
+  out.treeAudit["1,1"] === "front", JSON.stringify(out.treeAudit));
+check("tree depth: north/west/NW/NE/SW neighbors behind canopy",
+  out.treeAudit["0,-1"] === "behind" && out.treeAudit["-1,0"] === "behind" &&
+  out.treeAudit["-1,-1"] === "behind" && out.treeAudit["1,-1"] === "behind" &&
+  out.treeAudit["-1,1"] === "behind", JSON.stringify(out.treeAudit));
 check("all building doors walkable (iso = classic grid)", out.doorsWalkable);
 check("building footprints blocked", out.buildingBlocked);
 check("district exits walkable", out.exitsWalkable);

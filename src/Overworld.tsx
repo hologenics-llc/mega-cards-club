@@ -31,7 +31,7 @@ import {
 } from "./perf";
 import {
   ISO_VIEW_H, ISO_VIEW_W, isoBuildingScreenBounds, isoCamera,
-  isoScreenDirToGrid, isoTileAtScreen,
+  isoScreenDirPair, isoTileAtScreen,
 } from "./iso";
 import { isoBuildingHeight, paintIsoTown, type IsoScene } from "./iso-town";
 
@@ -874,6 +874,11 @@ export function Overworld(props: OverworldProps) {
     px: number; py: number; tx: number; ty: number; facing: Facing;
     moving: boolean; frame: number; step: Step | null;
     held: Facing[]; queuedDir: Facing | null; pathQueue: [number, number][];
+    // Isometric screen-relative controls: held/queuedDir store the
+    // SCREEN direction in iso view; steps alternate its two grid
+    // components (isoParity) to travel straight along the screen
+    // axis. Classic view stores grid directions directly.
+    isoParity: number; isoScreenDir: Facing | null;
     pendingInteract: [number, number] | null;
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
   } | null>(null);
@@ -893,6 +898,7 @@ export function Overworld(props: OverworldProps) {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
       held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
+      isoParity: 0, isoScreenDir: null,
       npcs: CITIES[props.city].npcs.map((def) => ({
         def, tx: def.start[0], ty: def.start[1], px: def.start[0], py: def.start[1],
         facing: def.facing, patrolIdx: 0, waitUntil: performance.now() + 600 + Math.random() * 900,
@@ -1691,15 +1697,19 @@ export function Overworld(props: OverworldProps) {
         else if (k === "Escape" || k.toLowerCase() === "x") closeDialogue();
         return;
       }
-      const rawDir = dirFor(k);
-      const dir = rawDir && isoActiveRef.current ? isoScreenDirToGrid(rawDir) : rawDir;
+      const dir = dirFor(k);
       if (dir) {
         w.pathQueue = [];
         w.pendingInteract = null;
         // A quick tap still turns and steps one tile; holding walks
         // on. The step starts (and paints its first sub-frame) right
-        // here in the handler — no waiting for the next frame.
-        if (!e.repeat) { w.facing = dir; w.queuedDir = dir; }
+        // here in the handler — no waiting for the next frame. In
+        // iso view `dir` is the screen direction; tryStartPlayer
+        // resolves it to alternating grid steps and sets facing.
+        if (!e.repeat) {
+          if (!isoActiveRef.current) w.facing = dir;
+          w.queuedDir = dir;
+        }
         if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
         return;
@@ -1710,8 +1720,7 @@ export function Overworld(props: OverworldProps) {
     const up = (e: KeyboardEvent) => {
       const w = world.current;
       if (!w) return;
-      const rawDir = dirFor(e.key);
-      const dir = rawDir && isoActiveRef.current ? isoScreenDirToGrid(rawDir) : rawDir;
+      const dir = dirFor(e.key);
       if (dir) w.held = w.held.filter((d) => d !== dir);
     };
     window.addEventListener("keydown", down);
@@ -1975,10 +1984,38 @@ export function Overworld(props: OverworldProps) {
     w.queuedDir = null;
     const facingBefore = w.facing;
     if (heldDir) {
-      w.facing = heldDir;
-      const [dx, dy] = DIRS[heldDir];
-      const nx = w.tx + dx, ny = w.ty + dy;
-      if (isWalkable(nx, ny, w.npcs)) nextTile = [nx, ny];
+      if (isoActiveRef.current) {
+        // Screen-relative: alternate the screen direction's two
+        // grid components so holding ▲ travels screen-up (north,
+        // west, north, west...) instead of drifting diagonal. A
+        // direction change restarts the alternation; if the next
+        // component is blocked, take the other one (and continue
+        // alternating from there) so corners don't stick.
+        if (w.isoScreenDir !== heldDir) {
+          w.isoScreenDir = heldDir;
+          w.isoParity = 0;
+        }
+        const pair = isoScreenDirPair(heldDir);
+        const order = [pair[w.isoParity % 2], pair[(w.isoParity + 1) % 2]] as Facing[];
+        let stepped = false;
+        for (const gridDir of order) {
+          const [dx, dy] = DIRS[gridDir];
+          const nx = w.tx + dx, ny = w.ty + dy;
+          if (isWalkable(nx, ny, w.npcs)) {
+            w.facing = gridDir;
+            w.isoParity = pair.indexOf(gridDir) + 1;
+            nextTile = [nx, ny];
+            stepped = true;
+            break;
+          }
+        }
+        if (!stepped) w.facing = order[0] as Facing;
+      } else {
+        w.facing = heldDir;
+        const [dx, dy] = DIRS[heldDir];
+        const nx = w.tx + dx, ny = w.ty + dy;
+        if (isWalkable(nx, ny, w.npcs)) nextTile = [nx, ny];
+      }
     } else if (w.pathQueue.length) {
       const [nx, ny] = w.pathQueue[0] as [number, number];
       if (isWalkable(nx, ny, w.npcs)) {
@@ -2215,6 +2252,8 @@ export function Overworld(props: OverworldProps) {
   const isoPaintSkip = useRef(true);
   useEffect(() => {
     if (isoPaintSkip.current) { isoPaintSkip.current = false; return; }
+    const w = world.current;
+    if (w) { w.held = []; w.queuedDir = null; w.isoScreenDir = null; w.isoParity = 0; }
     engineRef.current?.paint();
   }, [isoActive]);
 
@@ -2237,14 +2276,16 @@ export function Overworld(props: OverworldProps) {
         const w = world.current;
         if (!w || dialogueRef.current || menuRef.current) return;
         w.pathQueue = []; w.pendingInteract = null;
-        const gridDir = isoActiveRef.current ? isoScreenDirToGrid(dir) : dir;
-        w.facing = gridDir; w.queuedDir = gridDir;
-        if (!w.held.includes(gridDir)) w.held.push(gridDir);
+        // Iso: `dir` is the screen direction; tryStartPlayer
+        // resolves alternating grid steps and sets facing.
+        if (!isoActiveRef.current) w.facing = dir;
+        w.queuedDir = dir;
+        if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
       }}
-      onPointerUp={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
-      onPointerLeave={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
-      onPointerCancel={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
+      onPointerUp={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
+      onPointerLeave={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
+      onPointerCancel={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
       onContextMenu={(e) => e.preventDefault()}
     >{glyph}</button>
   );
@@ -2410,7 +2451,7 @@ export function Overworld(props: OverworldProps) {
         <div className="mt-2 flex min-h-[34px] items-center justify-between gap-2">
           <span className="gbc-box px-2.5 py-1 text-[13px] font-black" role="status">
             {prompt || (isoActive
-              ? "Isometric prototype: ▲ walks up-right, ▶ down-right, ▼ down-left, ◀ up-left. Tap where to go."
+              ? "Isometric prototype: D-pad moves in screen direction (▲ = screen-up). Tap where to go."
               : "Walk with the D-pad, arrows/WASD, or tap where to go.")}
           </span>
           <span className="hidden text-[11px] font-black sm:block" style={{ color: "#26330a" }}>

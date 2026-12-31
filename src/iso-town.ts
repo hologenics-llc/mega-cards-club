@@ -13,8 +13,9 @@
 // the step engine paints — idle town still paints zero frames.
 
 import {
-  ISO_VIEW_H, ISO_VIEW_W, isoBuildingDepth, isoCamera, isoEntityDepth,
-  isoProject, sortIsoObjects, type IsoObject,
+  ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoEntityDepth,
+  isoProject, isoPropDepth, sortIsoObjects,
+  type IsoBuildingSlice, type IsoObject,
 } from "./iso";
 import type { Appearance, Facing } from "./sprites";
 
@@ -259,6 +260,90 @@ function drawIsoBuilding(
   }
 }
 
+// Buildings paint as depth slices (see isoBuildingSlices): each
+// vertical strip is keyed to its wall segment so characters in
+// front of any part of the south/east faces draw over the wall,
+// while characters behind the building stay occluded. The vector
+// building is pre-rendered once into a cached bitmap (3x for
+// crispness under the foreground scale) and slices are drawImage
+// strips — no per-paint vector redraws. Falls back to clipped
+// vector draws where offscreen canvases are unavailable (tests).
+const BUILDING_CACHE_SCALE = 3;
+interface BuildingBitmap {
+  canvas: HTMLCanvasElement;
+  x0: number; y0: number; w: number; h: number;
+}
+const buildingBitmapCache = new Map<string, BuildingBitmap | null>();
+
+function buildingBitmap(scene: IsoScene, b: IsoBuilding): BuildingBitmap | null {
+  const cacheKey = [b.dest, scene.medal ? 1 : 0, b.wall, b.roof, b.sign,
+    b.x, b.y, b.w, b.h, b.doorX].join("|");
+  const hit = buildingBitmapCache.get(cacheKey);
+  if (hit !== undefined) return hit;
+  let bitmap: BuildingBitmap | null = null;
+  try {
+    const H = isoBuildingHeight(b);
+    const wallH = H - 26;
+    const signW = Math.min(150, b.w * 30);
+    const signMidX = isoProject(b.x + b.w / 2, b.y + b.h).x;
+    const x0 = Math.floor(Math.min(
+      isoProject(b.x, b.y + b.h).x, signMidX - signW / 2,
+    )) - 2;
+    const x1 = Math.ceil(Math.max(
+      isoProject(b.x + b.w, b.y).x, signMidX + signW / 2,
+    )) + 2;
+    const y0 = Math.floor(Math.min(
+      isoProject(b.x + 0.7, b.y + b.h / 2).y - H,
+      isoProject(b.x, b.y).y - wallH,
+      isoProject(b.x + b.w / 2, b.y + b.h).y - wallH - 21,
+    )) - 2;
+    const y1 = Math.ceil(isoProject(b.x + b.w, b.y + b.h).y) + 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = (x1 - x0) * BUILDING_CACHE_SCALE;
+    canvas.height = (y1 - y0) * BUILDING_CACHE_SCALE;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(BUILDING_CACHE_SCALE, 0, 0, BUILDING_CACHE_SCALE, 0, 0);
+      drawIsoBuilding(ctx, scene, b, x0, y0);
+      bitmap = { canvas, x0, y0, w: x1 - x0, h: y1 - y0 };
+    }
+  } catch {
+    bitmap = null;
+  }
+  buildingBitmapCache.set(cacheKey, bitmap);
+  return bitmap;
+}
+
+function drawIsoBuildingSlice(
+  ctx: CanvasRenderingContext2D, scene: IsoScene, b: IsoBuilding,
+  slice: IsoBuildingSlice, camX: number, camY: number,
+) {
+  const bitmap = buildingBitmap(scene, b);
+  if (bitmap) {
+    const stripX0 = Math.max(slice.x0, bitmap.x0);
+    const stripX1 = Math.min(slice.x1, bitmap.x0 + bitmap.w);
+    if (stripX1 <= stripX0) return;
+    ctx.drawImage(
+      bitmap.canvas,
+      (stripX0 - bitmap.x0) * BUILDING_CACHE_SCALE, 0,
+      (stripX1 - stripX0) * BUILDING_CACHE_SCALE,
+      bitmap.h * BUILDING_CACHE_SCALE,
+      stripX0 - camX, bitmap.y0 - camY,
+      stripX1 - stripX0, bitmap.h,
+    );
+    return;
+  }
+  const stripX0 = Math.max(slice.x0, camX - 220);
+  const stripX1 = Math.min(slice.x1, camX + ISO_VIEW_W + 220);
+  if (stripX1 <= stripX0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(stripX0 - camX, -80, stripX1 - stripX0, ISO_VIEW_H + 160);
+  ctx.clip();
+  drawIsoBuilding(ctx, scene, b, camX, camY);
+  ctx.restore();
+}
+
 function drawIsoTree(
   ctx: CanvasRenderingContext2D, x: number, y: number,
   camX: number, camY: number,
@@ -370,17 +455,19 @@ export function drawIsoForeground(
   };
   for (const b of scene.buildings) {
     if (!onScreen(b.x + b.w / 2, b.y + b.h / 2, 190)) continue;
-    objects.push({
-      depth: isoBuildingDepth(b),
-      draw: (c2) => drawIsoBuilding(c2, scene, b, camX, camY),
-    });
+    for (const slice of isoBuildingSlices(b)) {
+      objects.push({
+        depth: slice.depth,
+        draw: (c2) => drawIsoBuildingSlice(c2, scene, b, slice, camX, camY),
+      });
+    }
   }
   const T = scene.terrain;
   for (const k of T.trees) {
     const [x, y] = k.split(",").map(Number) as [number, number];
     if (!onScreen(x + 0.5, y + 0.5, 50)) continue;
     objects.push({
-      depth: isoEntityDepth(x, y),
+      depth: isoPropDepth(x, y),
       draw: (c2) => drawIsoTree(c2, x, y, camX, camY),
     });
   }
@@ -388,7 +475,7 @@ export function drawIsoForeground(
     const [x, y] = k.split(",").map(Number) as [number, number];
     if (!onScreen(x + 0.5, y + 0.5, 50)) continue;
     objects.push({
-      depth: isoEntityDepth(x, y),
+      depth: isoPropDepth(x, y),
       draw: (c2) => drawIsoFence(c2, x, y, camX, camY),
     });
   }
@@ -396,7 +483,7 @@ export function drawIsoForeground(
     const [x, y] = k.split(",").map(Number) as [number, number];
     if (!onScreen(x + 0.5, y + 0.5, 50)) continue;
     objects.push({
-      depth: isoEntityDepth(x, y),
+      depth: isoPropDepth(x, y),
       draw: (c2) => drawIsoSign(c2, x, y, camX, camY),
     });
   }
