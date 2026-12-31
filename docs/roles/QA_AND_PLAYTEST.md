@@ -85,3 +85,7 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   north/west samples (excluding front corners) stay unboosted.
   Door-open amount monotonic/full/shut; name-tag layout
   de-overlaps stacked tags (Pip/Cora) with player tag unmoved.
+- Blender sprite audit: anchor on footprint south corner,
+  per-tile diamond scale, Ace dir8->sheet-row mapping
+  (Blender compass vs screen dirs) in `test-iso-town.mjs`.
+  Rusty's visual check still decides door feel/occlusion.

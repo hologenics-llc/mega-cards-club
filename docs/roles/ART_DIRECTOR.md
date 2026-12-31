@@ -60,3 +60,17 @@ shareable without copyrighted assets.
 - `src/art.tsx`, `src/default-art.ts`, `src/iso-town.ts`, `src/sprites.tsx`,
   `src/iso-anim.ts`; `scripts/test-art-coverage.mjs`
 - Pool 372 printings, art coverage 372/372 (Dec 29).
+
+## Blender sprites integrated (Dec 31)
+- Five town buildings + Ace walk sheet live in iso town
+  (`src/blender-sprites.ts`; sprites on Supabase CDN
+  `card-art/town-v1/` — binaries can't go through repo push;
+  bump prefix, never overwrite).
+  Sprites blit as the same depth slices as canvas buildings;
+  anchor = footprint south corner, calibrated from camera math
+  (door axis lands on door tile). Lite tier + winter season +
+  not-yet-loaded keep canvas buildings. Ace is player-only
+  until other characters render; idle holds walk frame 0
+  (no breathing/blink yet). Building-base collision props
+  paint as foreground objects over Blender sprites so no
+  blocker is invisible.

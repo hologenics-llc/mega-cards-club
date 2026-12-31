@@ -128,7 +128,7 @@ console.log(JSON.stringify({ results, total: totalUnopened(save) }));
 const bundle = join(tmp, "bundle.cjs");
 execSync(
   `npx esbuild ${JSON.stringify(entry)} --bundle --platform=node --format=cjs --jsx=automatic ` +
-  `--loader:.css=empty --outfile=${JSON.stringify(bundle)} --log-level=error`,
+  `--loader:.css=empty --loader:.webp=file --outfile=${JSON.stringify(bundle)} --log-level=error`,
   { cwd: root, stdio: "pipe", env: { ...process.env, NODE_PATH: join(root, "node_modules") } },
 );
 const out = execSync(`node ${JSON.stringify(bundle)}`, { cwd: root, encoding: "utf8" });

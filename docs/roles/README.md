@@ -16,6 +16,21 @@ Aria + Iris + Penny + Quinn).
 | **Quinn** | QA & Playtest | [QA_AND_PLAYTEST.md](QA_AND_PLAYTEST.md) | Regression tests, render smoke, iOS, verify-as-player |
 | **Silas** | Multiplayer / Backend Architect | [BACKEND_ARCHITECT.md](BACKEND_ARCHITECT.md) | Supabase, saves, GitHub deploy, future server referee |
 
+### Aria's art team (same core skillset, one asset each)
+
+Five builders under Aria, added Dec 31 for parallel Blender asset work.
+Each carries Aria's principles/checklists/anti-patterns plus the Blender
+pipeline spec; specialization is a default assignment, not a silo.
+Aria reviews consistency, Quinn walkthroughs after integration.
+
+| Name | Default specialization | File | When to call |
+|---|---|---|---|
+| **Lila** | Buildings | [ART_LILA.md](ART_LILA.md) | A whole building shell: walls, roof, door, sign, awning |
+| **Mina** | Props, trees & terrain dressing | [ART_MINA.md](ART_MINA.md) | Fences, lamps, fountain, trees, pond/garden dressing |
+| **Nina** | Characters & animation | [ART_NINA.md](ART_NINA.md) | Player/NPC models, hair/outfits, 8×8 walk + idle sprites |
+| **Rosa** | Interiors | [ART_ROSA.md](ART_ROSA.md) | Club/shop/house/lab inside scenes, furniture, displays |
+| **Tessa** | Seasonal variants & card-adjacent art | [ART_TESSA.md](ART_TESSA.md) | Season-flag variants, pack art, emblems/banners |
+
 ## Shared ground rules (every role)
 
 - Fan-made, no money planned. **Original art only** in the shareable game:

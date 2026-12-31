@@ -52,6 +52,7 @@ import {
   DOOR_ENTER_MS, DOOR_EXIT_MS, DOOR_FADE_MS, doorFrontPoint,
   doorThreshold, doorTransitionAt, type DoorTransitionSpec,
 } from "./door-transition";
+import { preloadBlenderSprites } from "./blender-sprites";
 
 export type TownView = "classic" | "isometric";
 
@@ -2645,6 +2646,9 @@ export function Overworld(props: OverworldProps) {
   // saves position (leaving town for any screen).
   useEffect(() => {
     const s = sched.current;
+    // Blender town sprites: canvas paints until each WebP
+    // loads, then repaint swaps it in (idle town included).
+    preloadBlenderSprites(() => engineRef.current?.paint());
     engineRef.current?.paint();
     if (world.current?.transition) engineRef.current?.ensureLoop();
     engineRef.current?.scheduleNpc();

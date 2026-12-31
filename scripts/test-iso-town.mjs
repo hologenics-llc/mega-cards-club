@@ -72,6 +72,9 @@ import {
   doorTransitionAt,
 } from ${JSON.stringify(join(root, "src/door-transition.ts"))};
 import { CHARACTERS, characterById, drawTrainer, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
+import {
+  ACE_ROW_BY_DIR8, BLENDER_BUILDINGS, aceCell, blenderBuildingRect,
+} from ${JSON.stringify(join(root, "src/blender-sprites.ts"))};
 
 const store = {};
 (globalThis as any).window = {
@@ -1097,6 +1100,36 @@ out.animWalk = {
   };
 }
 
+// Blender sprites (Aria team): every town building has a
+// sprite whose anchor sits on the footprint south corner, the
+// footprint diamond inside the sprite matches per-tile scale
+// ((w+h)*22px), and the sprite door axis lands on the game
+// door tile. Ace rows cover all 8 screen dirs exactly once.
+out.blender = buildings.map((b) => {
+  const meta = BLENDER_BUILDINGS[b.dest];
+  const rect = blenderBuildingRect(b);
+  if (!meta || !rect) return { dest: b.dest, ok: false };
+  const south = isoProject(b.x + b.w, b.y + b.h);
+  const anchorErr = Math.hypot(
+    rect.x0 + meta.anchorFx * rect.w - south.x,
+    rect.y0 + meta.anchorFy * rect.h - south.y);
+  // Footprint diamond width in game px at sprite scale:
+  // (w+h)/sqrt(2) Blender units * 22*sqrt(2) px/unit.
+  const diamondPx = (b.w + b.h) * 22;
+  const spriteDiamondPx = ((b.w + b.h) / Math.SQRT2)
+    * (1024 / (b.h >= 5 ? 11.6 : 8.6)) * meta.scale;
+  return {
+    dest: b.dest, ok: true, src: meta.src, anchorErr,
+    diamondErr: Math.abs(diamondPx - spriteDiamondPx),
+    w: Math.round(rect.w), h: Math.round(rect.h),
+  };
+});
+out.aceRows = {
+  rows: Object.values(ACE_ROW_BY_DIR8).sort((a, b) => a - b),
+  down: aceCell("down", 3), idle: aceCell("up-left", -1),
+  wrap: aceCell("right", 9),
+};
+
 // SSR render smoke: classic town, iso town, iso-setting harbor.
 const noop = () => {};
 const baseProps = {
@@ -1126,7 +1159,7 @@ console.log(JSON.stringify(out));
 const bundle = join(tmp, "bundle.cjs");
 execSync(
   `npx esbuild ${JSON.stringify(entry)} --bundle --platform=node --format=cjs --jsx=automatic ` +
-  `--loader:.css=empty --outfile=${JSON.stringify(bundle)} --log-level=error`,
+  `--loader:.css=empty --loader:.webp=file --outfile=${JSON.stringify(bundle)} --log-level=error`,
   { cwd: root, stdio: "pipe", env: { ...process.env, NODE_PATH: join(root, "node_modules") } },
 );
 const out = JSON.parse(
@@ -1388,6 +1421,20 @@ check("anim: character detail pass — rich pose/classic sprites in the 32x36 bo
   out.animDetail.poseColors >= 16 && out.animDetail.poseCalls >= 70 &&
   out.animDetail.classicColors >= 14 && out.animDetail.classicCalls >= 50,
   JSON.stringify(out.animDetail));
+
+check("blender: all 5 town buildings anchored on footprint south corner, per-tile scale",
+  out.blender.length === 5 && out.blender.every((d) =>
+    d.ok && d.anchorErr < 0.01 && d.diamondErr < 0.01),
+  JSON.stringify(out.blender));
+check("blender: sprite sources are versioned CDN URLs, no bundled binaries",
+  out.blender.every((d) =>
+    /^https:\/\/xnphtnhtudwygzyuzjwq\.supabase\.co\/storage\/v1\/object\/public\/card-art\/town-v1\/[a-z-]+\.webp$/.test(d.src)),
+  JSON.stringify(out.blender.map((d) => d.src)));
+check("blender Ace: 8 screen dirs map to 8 sheet rows, idle/wrap frames sane",
+  JSON.stringify(out.aceRows.rows) === JSON.stringify([0,1,2,3,4,5,6,7])
+  && out.aceRows.down.row === 1 && out.aceRows.down.col === 3
+  && out.aceRows.idle.col === 0 && out.aceRows.wrap.col === 1,
+  JSON.stringify(out.aceRows));
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

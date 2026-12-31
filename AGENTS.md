@@ -9,6 +9,11 @@ When Rusty invokes one by human name, read that file first and work to it:
 **Lena** (Level Designer), **Aria** (Art Director), **Ezra** (Battle
 Engine), **Penny** (Economy & Packs), **Iris** (Narrative & NPCs),
 **Quinn** (QA & Playtest), **Silas** (Backend Architect).
+Aria's art team (same core skillset, one Blender asset each, Aria
+reviews consistency, Quinn walkthroughs after integration):
+**Lila** (buildings), **Mina** (props/trees/terrain), **Nina**
+(characters/animation), **Rosa** (interiors), **Tessa** (seasonal
+variants/card-adjacent art) — `docs/roles/ART_<NAME>.md`.
 
 ## Ground rules
 - Original art only, paraphrased card text, fan disclaimer. Art Studio

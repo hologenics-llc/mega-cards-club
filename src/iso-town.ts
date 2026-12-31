@@ -32,6 +32,10 @@ import {
   type IsoBuildingSlice, type IsoObject, type IsoPoint,
 } from "./iso";
 import type { Appearance, Facing } from "./sprites";
+import {
+  ACE_DRAWN_CELL, ACE_FEET_FY, ACE_SHEET_CELL, aceCell, aceSheetImage,
+  blenderBuildingImage, blenderBuildingRect,
+} from "./blender-sprites";
 
 export interface IsoBuilding {
   dest: string; name: string; sign: string;
@@ -2436,10 +2440,42 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
   return bitmap;
 }
 
+// Blender sprite active for this building? Full/Auto tiers and
+// the everyday (non-seasonal) town use Aria's team renders;
+// Lite keeps the simplified canvas building (perf + the door
+// bay guarantee), winter keeps canvas seasonal dressing, and
+// until the WebP loads the canvas building paints — no holes.
+export function blenderBuildingActive(
+  scene: IsoScene, b: IsoBuilding, tier: number,
+): boolean {
+  return tier < 2
+    && (scene.season ?? DEFAULT_TOWN_SEASON) === "none"
+    && blenderBuildingImage(b.dest) !== null
+    && blenderBuildingRect(b) !== null;
+}
+
 function drawIsoBuildingSlice(
   ctx: CanvasRenderingContext2D, scene: IsoScene, b: IsoBuilding,
   slice: IsoBuildingSlice, camX: number, camY: number, tier: number,
 ) {
+  // Blender sprite, blitted as the same vertical depth slices
+  // as the canvas bitmap — door-front zone sorting unchanged.
+  if (blenderBuildingActive(scene, b, tier)) {
+    const img = blenderBuildingImage(b.dest) as HTMLImageElement;
+    const rect = blenderBuildingRect(b) as { x0: number; y0: number; w: number; h: number };
+    const stripX0 = Math.max(slice.x0, rect.x0);
+    const stripX1 = Math.min(slice.x1, rect.x0 + rect.w);
+    if (stripX1 <= stripX0) return;
+    const srcScale = img.naturalWidth / rect.w;
+    ctx.drawImage(
+      img,
+      (stripX0 - rect.x0) * srcScale, 0,
+      (stripX1 - stripX0) * srcScale, img.naturalHeight,
+      stripX0 - camX, rect.y0 - camY,
+      stripX1 - stripX0, rect.h,
+    );
+    return;
+  }
   const bitmap = buildingBitmap(scene, b, tier);
   if (bitmap) {
     const stripX0 = Math.max(slice.x0, bitmap.x0);
@@ -2823,22 +2859,40 @@ function drawIsoCharacter(
 ) {
   const c = isoProject(px + 0.5, py + 0.5);
   const sx = c.x - camX, sy = c.y - camY;
-  // Shadow breathes with the walk bob: narrower/lighter at the
-  // top of the stride, planted at contact frames.
-  const air = pose && pose.frame >= 0
-    ? Math.abs(Math.sin((pose.frame / 8) * Math.PI * 2))
-    : 0;
-  ctx.save();
-  ctx.globalAlpha = 1 - air * 0.25;
-  const shW = 22 * (1 - air * 0.12);
-  ctx.drawImage(scene.shadow(), sx - shW / 2, sy - 1, shW, 8);
-  ctx.restore();
-  const wpx = 30 * scale;
-  ctx.drawImage(
-    scene.characterSprite(id, appearance, facing, frame, pose),
-    Math.round(sx - wpx / 2), Math.round(sy + 6 - wpx * 36 / 32),
-    wpx, wpx * 36 / 32,
-  );
+  // Blender Ace (player only, until other characters render):
+  // 8-dir x 8-frame sheet driven by the same pose (velocity
+  // dir8 + distance-tied frame). Feet anchor at sy+6 like the
+  // canvas sprite; baked contact shadow replaces the ellipse.
+  const aceImg = isPlayer && id === "player:ace" && pose ? aceSheetImage() : null;
+  if (aceImg && pose) {
+    const { row, col } = aceCell(pose.dir8, pose.frame);
+    const cell = ACE_DRAWN_CELL * scale;
+    ctx.drawImage(
+      aceImg,
+      col * ACE_SHEET_CELL, row * ACE_SHEET_CELL,
+      ACE_SHEET_CELL, ACE_SHEET_CELL,
+      Math.round(sx - cell / 2),
+      Math.round(sy + 6 - ACE_FEET_FY * cell),
+      cell, cell,
+    );
+  } else {
+    // Shadow breathes with the walk bob: narrower/lighter at the
+    // top of the stride, planted at contact frames.
+    const air = pose && pose.frame >= 0
+      ? Math.abs(Math.sin((pose.frame / 8) * Math.PI * 2))
+      : 0;
+    ctx.save();
+    ctx.globalAlpha = 1 - air * 0.25;
+    const shW = 22 * (1 - air * 0.12);
+    ctx.drawImage(scene.shadow(), sx - shW / 2, sy - 1, shW, 8);
+    ctx.restore();
+    const wpx = 30 * scale;
+    ctx.drawImage(
+      scene.characterSprite(id, appearance, facing, frame, pose),
+      Math.round(sx - wpx / 2), Math.round(sy + 6 - wpx * 36 / 32),
+      wpx, wpx * 36 / 32,
+    );
+  }
   const tagKey = `${isPlayer ? "p" : "n"}:${name}`;
   let tag = nameTagCache.get(tagKey);
   if (!tag) { tag = scene.nameTag(name, isPlayer); nameTagCache.set(tagKey, tag); }
@@ -2854,10 +2908,15 @@ function drawIsoCharacter(
 // in / swings out of the SW wall plane like the closed bay.
 function drawIsoDoorOpen(
   ctx: CanvasRenderingContext2D, scene: IsoScene, b: IsoBuilding,
-  open: number, camX: number, camY: number,
+  open: number, camX: number, camY: number, blender = false,
 ) {
   const style = buildingStyle(b.dest, scene.season ?? DEFAULT_TOWN_SEASON);
-  const { doorTop: apex } = isoBuildingProportions(b);
+  // Blender doors are wider/taller than the canvas bay
+  // (1.3-1.5 tiles, ~54-57px): size the overlay to cover the
+  // rendered leaf, or its edges peek around the dark interior.
+  const apex = blender ? (b.h >= 5 ? 57 : 54)
+    : isoBuildingProportions(b).doorTop;
+  const halfW = blender ? (b.h >= 5 ? 0.75 : 0.65) : 0.55;
   const doorC = b.doorX + 0.5;
   const wallPt = (u: number, up: number, out = 0): Pt => {
     const pt = isoProject(u, b.y + b.h + out);
@@ -2873,10 +2932,10 @@ function drawIsoDoorOpen(
     return pts;
   };
   // Dark interior + warm light from inside.
-  poly(ctx, arch(0.55, 0, apex - 11, 10.4), "#241812", false);
+  poly(ctx, arch(halfW, 0, apex - 11, 10.4), "#241812", false);
   ctx.save();
   ctx.globalAlpha = 0.25 + 0.55 * open;
-  poly(ctx, arch(0.42, 1, apex - 15, 8.5), "#ffb347", false);
+  poly(ctx, arch(halfW * 0.76, 1, apex - 15, 8.5), "#ffb347", false);
   ctx.restore();
   // Light spill across step/mat.
   ctx.save();
@@ -2889,8 +2948,8 @@ function drawIsoDoorOpen(
   // Leaves swing outward toward the apron: jamb edge fixed, free
   // edge travels toward the jamb and south out of the wall plane.
   for (const sgn of [-1, 1]) {
-    const jambU = doorC + sgn * 0.55;
-    const freeU = doorC + sgn * (0.55 - 0.47 * open);
+    const jambU = doorC + sgn * halfW;
+    const freeU = doorC + sgn * (halfW - (halfW - 0.08) * open);
     const out = 0.5 * open;
     const leaf: Pt[] = [
       wallPt(jambU, 0), wallPt(freeU, 0, out),
@@ -2942,6 +3001,15 @@ export function drawIsoForeground(
   const T = scene.terrain;
   const propTile = (prop: TownSolidProp) =>
     Boolean(T.props?.has(key(prop.x, prop.y)));
+  // Building-base props are baked into canvas bitmaps; with a
+  // Blender sprite they would vanish while their collision
+  // tiles remain (invisible blockers — Quinn's rule). Paint
+  // them as foreground objects when their building is Blender.
+  const blenderPropVisible = (prop: TownSolidProp) =>
+    scene.buildings.some((b) =>
+      prop.x >= b.x - 2 && prop.x <= b.x + b.w + 1
+      && prop.y >= b.y - 2 && prop.y <= b.y + b.h + 1
+      && blenderBuildingActive(scene, b, tier));
   // Door sightline: a prop at fractional tile (tx, ty) is in a
   // door's screen column when it sits south of the facade within
   // the iso diagonal band through the door (screen-x offset
@@ -2973,13 +3041,15 @@ export function drawIsoForeground(
         sl.face === "sw" && sl.index === Math.min(b.w - 1, Math.max(0, b.doorX - b.x)));
       objects.push({
         depth: (doorSlice?.depth ?? 0) + 0.015,
-        draw: (c2) => drawIsoDoorOpen(c2, scene, b, doorOpen, camX, camY),
+        draw: (c2) => drawIsoDoorOpen(c2, scene, b, doorOpen, camX, camY,
+          blenderBuildingActive(scene, b, tier)),
       });
     }
     // Animated lantern flicker over the baked-in glow, at the
     // porch lanterns flanking the door (screen offsets +-19.5).
     if (animated && !lite) {
-      const { doorTop } = isoBuildingProportions(b);
+      const doorTop = blenderBuildingActive(scene, b, tier)
+        ? (b.h >= 5 ? 57 : 54) : isoBuildingProportions(b).doorTop;
       const depth = b.doorX + 0.5 + b.y + b.h + 0.02;
       const base = isoProject(b.doorX + 0.5, b.y + b.h);
       for (const sgn of [-1, 1]) {
@@ -3116,7 +3186,8 @@ export function drawIsoForeground(
   // Outdoor street benches (building-base benches are baked
   // into building bitmaps; these three are foreground objects).
   if (!lite) {
-    const streetBenches = streetProps("bench").filter((prop) => prop.street);
+    const streetBenches = streetProps("bench").filter((prop) =>
+      prop.street || blenderPropVisible(prop));
     for (const prop of streetBenches) {
       const { fx, fy } = prop;
       const flip = prop.flip ?? 1;
@@ -3135,7 +3206,8 @@ export function drawIsoForeground(
   // foreground objects at their verge tiles.
   if (!lite) {
     for (const prop of TOWN_SOLID_PROPS) {
-      if (!prop.street || prop.kind === "bench") continue;
+      if (prop.kind === "bench") continue;
+      if (!prop.street && !blenderPropVisible(prop)) continue;
       if (!propTile(prop) || inDoorSightline(prop.fx, prop.fy)) continue;
       if (!onScreen(prop.fx, prop.fy, 56)) continue;
       const [sx, sy] = screenPt(prop.fx, prop.fy);
@@ -3148,6 +3220,14 @@ export function drawIsoForeground(
               (c3) => drawBushSprite(c3, variant));
           }
           else if (prop.kind === "crate") drawCrate(c2, sx, sy, 0.95);
+          else if (prop.kind === "pot") drawPotPlant(c2, sx, sy, 0.95, "#f28ba0");
+          else if (prop.kind === "packStand") drawPackStand(c2, sx, sy + 2, "#ffd60a");
+          else if (prop.kind === "hangingSign") {
+            line(c2, [sx, sy], [sx, sy - 46], TIMBER_D, 3.6);
+            line(c2, [sx, sy - 44], [sx - 17, sy - 35.5], TIMBER_D, 3);
+            circ(c2, sx, sy - 47.5, 3, "#ffd60a", true);
+            emblem(c2, "card", sx - 8.5, sy - 25.5, 8.4, "#d93a3a");
+          }
           else if (prop.kind === "barrel") drawBarrel(c2, sx, sy, 0.95);
           else if (prop.kind === "mailbox") {
             line(c2, [sx, sy], [sx, sy - 17], TIMBER_D, 3.2);
