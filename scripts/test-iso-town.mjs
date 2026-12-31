@@ -49,7 +49,9 @@ import {
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import {
   DEFAULT_TOWN_SEASON, drawIsoGround, drawIsoForeground,
-  isoBuildingHeight, isoBuildingProportions, isoTownDecorForSeason,
+  ISO_PARALLAX, isoBackdropOffset, isoBuildingHeight,
+  isoBuildingProportions, isoSkirtDetail, isoTownDecorForSeason,
+  paintIsoTown,
 } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
 import {
   isoCircleCollides, isoFreePose, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
@@ -64,6 +66,10 @@ import {
 } from ${JSON.stringify(join(root, "src/iso-anim.ts"))};
 import { Overworld, townTileWalkable, TOWN_ISO_DATA } from ${JSON.stringify(join(root, "src/Overworld.tsx"))};
 import { normalizeSave } from ${JSON.stringify(join(root, "src/local-api.ts"))};
+import {
+  DOOR_ENTER_MS, DOOR_EXIT_MS, doorFrontPoint, doorThreshold,
+  doorTransitionAt,
+} from ${JSON.stringify(join(root, "src/door-transition.ts"))};
 import { CHARACTERS, characterById, drawTrainer, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
 
 const store = {};
@@ -255,6 +261,189 @@ out.borderFenceNotTrees = T.fences.has("0,10") && T.fences.has("15,0") && !T.tre
     northReachable: Boolean(bfsPath([14, 10], [19, 16])),
     aroundReachable: Boolean(around),
     aroundAvoidsProps: Boolean(around) && around.every((k) => !T.props.has(k)),
+  };
+}
+// ---- Quinn full-map walkthrough (Dec 31) ----
+// Every walkable tile reachable from the plaza; every building
+// door reachable by TWO vertex-disjoint routes (max-flow) from
+// the plaza and reachable from east exit / south path / house;
+// NPCs, signs, pond bank, garden, fountain, exits all have a
+// reachable adjacent tile; no prop or sign sits on a path tile;
+// primary streets/lanes run continuous. This is the test that
+// would have caught the lamp/mailbox/crate sealing Your House.
+{
+  const W = (x, y) => townTileWalkable(x, y);
+  const bfsSet = (start) => {
+    const seen = new Set([start[0] + "," + start[1]]);
+    const q = [start];
+    while (q.length) {
+      const [cx, cy] = q.shift();
+      for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+        const nx = cx + dx, ny = cy + dy, k = nx + "," + ny;
+        if (!seen.has(k) && W(nx, ny)) { seen.add(k); q.push([nx, ny]); }
+      }
+    }
+    return seen;
+  };
+  const plaza = [14, 10];
+  const reach = bfsSet(plaza);
+  const unreachable = [];
+  for (let y = 0; y < mapH; y++) for (let x = 0; x < mapW; x++)
+    if (W(x, y) && !reach.has(x + "," + y)) unreachable.push(x + "," + y);
+  // Vertex-disjoint path count (capped at 2) via node-split
+  // max-flow: each tile capacity 1 except start/goal.
+  const disjointPaths = (start, goal) => {
+    const id = (x, y) => y * mapW + x;
+    const N = mapW * mapH * 2;
+    const adj = Array.from({ length: N }, () => []);
+    const addEdge = (u, v, cap) => {
+      adj[u].push({ to: v, cap, rev: adj[v].length });
+      adj[v].push({ to: u, cap: 0, rev: adj[u].length - 1 });
+    };
+    for (let y = 0; y < mapH; y++) for (let x = 0; x < mapW; x++) {
+      if (!W(x, y)) continue;
+      const cap = (x === start[0] && y === start[1]) ||
+        (x === goal[0] && y === goal[1]) ? 99 : 1;
+      addEdge(id(x, y) * 2, id(x, y) * 2 + 1, cap);
+      for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+        const nx = x + dx, ny = y + dy;
+        if (W(nx, ny)) addEdge(id(x, y) * 2 + 1, id(nx, ny) * 2, 99);
+      }
+    }
+    const src = id(start[0], start[1]) * 2 + 1;
+    const dst = id(goal[0], goal[1]) * 2;
+    let flow = 0;
+    while (flow < 2) {
+      const prev = new Array(N).fill(null);
+      const q = [src]; prev[src] = { from: -1, edge: -1 };
+      while (q.length && !prev[dst]) {
+        const u = q.shift();
+        adj[u].forEach((e, i) => {
+          if (e.cap > 0 && !prev[e.to]) { prev[e.to] = { from: u, edge: i }; q.push(e.to); }
+        });
+      }
+      if (!prev[dst]) break;
+      let v = dst;
+      while (v !== src) {
+        const { from, edge } = prev[v];
+        adj[from][edge].cap -= 1;
+        adj[v][adj[from][edge].rev].cap += 1;
+        v = from;
+      }
+      flow++;
+    }
+    return flow;
+  };
+  const sources = { plaza, exit: [27, 7], south: [14, 19], house: [4, 15] };
+  const sourceReach = Object.fromEntries(
+    Object.entries(sources).map(([k, v]) => [k, bfsSet(v)]));
+  const adjacentReachable = (x, y) =>
+    [[0,-1],[0,1],[-1,0],[1,0]].some(([dx, dy]) =>
+      reach.has((x + dx) + "," + (y + dy)));
+  out.walkthrough = {
+    unreachable,
+    doors: buildings.map((b) => {
+      const front = [b.doorX, b.y + b.h];
+      return {
+        dest: b.dest,
+        disjointFromPlaza: disjointPaths(plaza, front),
+        fromAllSources: Object.values(sourceReach)
+          .every((r) => r.has(front[0] + "," + front[1]) &&
+            r.has(b.doorX + "," + b.doorY)),
+      };
+    }),
+    npcsReachable: npcs.every((n) => adjacentReachable(n.start[0], n.start[1])),
+    signsReachable: Object.keys(signs).every((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return adjacentReachable(x, y);
+    }),
+    exitsReachable: exits.every((e) => reach.has(e.x + "," + e.y)),
+    pondBank: adjacentReachable(10, 16) && reach.has("10,15"),
+    garden: reach.has("18,16") && reach.has("20,18") &&
+      adjacentReachable(19, 17),
+    propsOffPaths: props.every((prop) => !T.path.has(prop.x + "," + prop.y)),
+    signsOffPaths: Object.keys(signs).every((k) => !T.path.has(k)),
+    noBuildingSigns: Object.values(signs).every((sg) =>
+      !buildings.some((b) => sg.title === b.name)),
+    streetsContinuous:
+      [7, 8].every((y) => { for (let x = 1; x <= 28; x++) if (!W(x, y)) return false; return true; }) &&
+      (() => { for (let x = 2; x <= 27; x++) if (!W(x, 15)) return false; return true; })() &&
+      (() => { for (let y = 8; y <= 19; y++) if (!W(7, y) || !W(22, y)) return false; return true; })(),
+  };
+}
+// Door transition contract: enter aligns at front, walks north
+// to threshold, fade black only at the end; exit fades in and
+// walks south out; fadeOnly never moves.
+{
+  const b = buildings.find((bb) => bb.dest === "center");
+  const front = doorFrontPoint(b.doorX, b.y + b.h);
+  const enter = {
+    kind: "enter", dest: "center", startAt: 1000, durMs: DOOR_ENTER_MS,
+    from: { x: front.x - 1.2, y: front.y + 0.4 }, via: front,
+    to: doorThreshold(b.doorX, b.doorY), fadeOnly: false,
+  };
+  const e0 = doorTransitionAt(enter, 1000);
+  const eMid = doorTransitionAt(enter, 1000 + DOOR_ENTER_MS * 0.45);
+  const eEnd = doorTransitionAt(enter, 1000 + DOOR_ENTER_MS);
+  const exit = {
+    kind: "exit", dest: "center", startAt: 0, durMs: DOOR_EXIT_MS,
+    from: doorThreshold(b.doorX, b.doorY), via: front,
+    to: { x: front.x, y: front.y + 0.35 }, fadeOnly: false,
+  };
+  const x0 = doorTransitionAt(exit, 0);
+  const xEnd = doorTransitionAt(exit, DOOR_EXIT_MS);
+  const fadeOnly = doorTransitionAt(
+    { ...enter, fadeOnly: true, via: null }, 1000 + DOOR_ENTER_MS);
+  out.doorTransition = {
+    enterStartsClear: e0.fade === 0 && e0.walking,
+    enterAlignsFront: Math.hypot(eMid.pos.x - front.x, eMid.pos.y - front.y) < 0.05 &&
+      eMid.fade < 0.1,
+    enterEndsBlackAtThreshold: eEnd.done && eEnd.fade === 1 &&
+      Math.abs(eEnd.pos.y - (b.doorY + 0.72)) < 1e-9,
+    exitStartsBlack: x0.fade === 1,
+    exitEndsClearSouth: xEnd.done && xEnd.fade === 0 &&
+      xEnd.pos.y > front.y,
+    fadeOnlyStill: fadeOnly.fade === 1 &&
+      fadeOnly.pos.x === enter.from.x && !fadeOnly.walking,
+  };
+}
+// Camera/edge steadiness (Quinn Dec 31: land/edge shifted while
+// walking). Skirt marks world-anchored, parallax subtle+snapped,
+// paint camera integer at every position along a walk.
+{
+  const sw1 = isoSkirtDetail("sw"), sw2 = isoSkirtDetail("sw");
+  const se = isoSkirtDetail("se");
+  const near0 = isoBackdropOffset(true, 0, 0, ISO_PARALLAX.near.x, ISO_PARALLAX.near.y, -160, -46);
+  const near1 = isoBackdropOffset(true, 400, 200, ISO_PARALLAX.near.x, ISO_PARALLAX.near.y, -160, -46);
+  const far1 = isoBackdropOffset(false, 400, 200, ISO_PARALLAX.far.x, ISO_PARALLAX.far.y, -110, -30);
+  const far0 = isoBackdropOffset(false, 0, 0, ISO_PARALLAX.far.x, ISO_PARALLAX.far.y, -110, -30);
+  // Sweep camera along a diagonal walk: painted cam always
+  // integer, backdrop offsets integer and monotonic, skirt
+  // fractions constant.
+  const fakeCanvas = { getContext: () => null };
+  const sceneStub = {
+    mapW, mapH, terrain: T, buildings, signs, exits, medal: false,
+    player: { px: 14, py: 10, facing: "down", frame: 0, name: "Q",
+      character: "ace", appearance: CHARACTERS[0].appearance },
+    npcs: [], characterSprite: () => fakeCanvas,
+    nameTag: () => fakeCanvas, buildingSign: () => fakeCanvas,
+    shadow: () => fakeCanvas, spriteScale: 4,
+  };
+  let camInteger = true, offsetInteger = true;
+  for (let i = 0; i <= 40; i++) {
+    const cx = -200 + i * 17.37, cy = -40 + i * 6.91;
+    const painted = paintIsoTown(fakeCanvas, fakeCanvas, sceneStub,
+      { bgScale: 1.25, fgScale: 2, tier: 1, animated: false, now: 0, camX: cx, camY: cy });
+    if (!Number.isInteger(painted.camX) || !Number.isInteger(painted.camY)) camInteger = false;
+    const off = isoBackdropOffset(true, cx, cy, ISO_PARALLAX.near.x, ISO_PARALLAX.near.y, -160, -46);
+    if (!Number.isInteger(off.dx) || !Number.isInteger(off.dy)) offsetInteger = false;
+  }
+  out.edgeSteady = {
+    skirtStable: JSON.stringify(sw1) === JSON.stringify(sw2) &&
+      JSON.stringify(sw1) !== JSON.stringify(se),
+    nearParallaxPx: Math.abs(near1.dx - near0.dx),
+    farParallaxPx: Math.abs(far1.dx - far0.dx),
+    camInteger, offsetInteger,
   };
 }
 // Seasonal decor: everyday town is card-city, winter is opt-in.
@@ -902,6 +1091,28 @@ check("fountain: tap path cannot target basin, routes around garden",
   out.fountainPath.goalBlocked && out.fountainPath.northReachable &&
   out.fountainPath.aroundReachable && out.fountainPath.aroundAvoidsProps,
   JSON.stringify(out.fountainPath));
+check("Quinn walkthrough: every walkable tile reachable from plaza",
+  out.walkthrough.unreachable.length === 0,
+  JSON.stringify(out.walkthrough.unreachable));
+check("Quinn walkthrough: 2 disjoint routes plaza->every door, reachable from exit/south/house",
+  out.walkthrough.doors.every((d) => d.disjointFromPlaza >= 2 && d.fromAllSources),
+  JSON.stringify(out.walkthrough.doors));
+check("Quinn walkthrough: NPCs/signs/exits/pond/garden/fountain all reachable",
+  out.walkthrough.npcsReachable && out.walkthrough.signsReachable &&
+  out.walkthrough.exitsReachable && out.walkthrough.pondBank &&
+  out.walkthrough.garden, JSON.stringify(out.walkthrough));
+check("Lena placement: no solid prop or sign on a path tile; streets/lanes continuous",
+  out.walkthrough.propsOffPaths && out.walkthrough.signsOffPaths &&
+  out.walkthrough.streetsContinuous, JSON.stringify(out.walkthrough));
+check("no duplicate building signs (facade plaque only)",
+  out.walkthrough.noBuildingSigns, JSON.stringify(out.walkthrough));
+check("door transition: align front, walk threshold, fade black at swap; exit reverse",
+  Object.values(out.doorTransition).every(Boolean),
+  JSON.stringify(out.doorTransition));
+check("edge steady: skirt marks world-anchored, parallax subtle, camera integer-snapped",
+  out.edgeSteady.skirtStable && out.edgeSteady.nearParallaxPx <= 30 &&
+  out.edgeSteady.farParallaxPx <= 18 && out.edgeSteady.camInteger &&
+  out.edgeSteady.offsetInteger, JSON.stringify(out.edgeSteady));
 check("season decor: default none/card banners, winter wreath/festoon opt-in",
   out.seasonDecor.defaultSeason === "none" &&
   !out.seasonDecor.everyday.wreath && !out.seasonDecor.everyday.festoonLights &&
@@ -939,9 +1150,9 @@ check("free: smooth accel (first frame well under max speed)",
 check("free: release decelerates to full stop, idle frame",
   out.freeStopped && out.freeStopGlideTiles < 1.2,
   `glide ${out.freeStopGlideTiles.toFixed(2)} tiles`);
-check("free: wall sliding along club south face stops at solid bench, no clipping",
+check("free: wall sliding along club south face, apron clear of benches, no clipping",
   !out.freeSlide.clipped && out.freeSlide.cy >= 6.29 &&
-  out.freeSlide.cx > 14.2 && out.freeSlide.cx < 14.4,
+  out.freeSlide.cx > 13.1 && out.freeSlide.cx < 13.5,
   JSON.stringify(out.freeSlide));
 check("free: pond bank blocks, never enters water",
   !out.freePond.inWater && !out.freePond.clipped, JSON.stringify(out.freePond));

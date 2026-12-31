@@ -53,3 +53,24 @@ deciding check; QA's job is he never finds the same class twice.
 ## Current state pointers
 - `scripts/test-*.mjs` (13 suites wired into `npm test`)
 - Known open retests: town perf, Rare Candy, email sign-in, iso feel/fps
+
+## Quinn walkthrough protocol (Dec 31)
+Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
+- Every walkable tile reachable from plaza (BFS) — no sealed
+  pockets, no prop-sealed areas.
+- Every building door: **2 vertex-disjoint routes** from plaza
+  (node-split max-flow), reachable from east exit, south path,
+  and house front.
+- NPCs/signs/pond bank/garden/fountain/exits: reachable adjacent
+  tile. No solid prop or sign on a path tile; primary streets
+  and lanes continuous tile-by-tile.
+- Door transition contract tested as pure math
+  (`src/door-transition.ts`): align front -> threshold -> fade
+  black at swap; exit reverse; fade-only teleports don't move.
+- Blockers are listed, Lena resolves each, Quinn re-walks until
+  clean — the re-walk caught a bench inside the club footprint
+  that the first pass missed. Rusty's screenshot is still the
+  deciding visual check (door feel, sign readability).
+- Camera-jitter audit: sweep camera positions, painted cam +
+  backdrop offsets integer, skirt detail fractions constant,
+  parallax bounded px across town.

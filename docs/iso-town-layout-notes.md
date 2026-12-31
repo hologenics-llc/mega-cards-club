@@ -12,3 +12,16 @@ Research takeaways (iso town design guides + Rusty playtest):
 New Card Club Town: north row Lab/Club/Center, mid-west House, mid-east Shop,
 central plaza, main street east to Tidehaven, south street, pond SW-center,
 fenced garden SE-center, fence border.
+
+## Quinn walkthrough Dec 31 (blockers -> Lena fixes -> re-walk clean)
+Quinn blockers: lamp on south street + mailbox/crate in west lane +
+house sign sealed route home; 9 solid props + 3 signs on path tiles;
+pond/garden north fences chopped south street; duplicate building
+signs stacked; unreachable grass pockets; door entry teleported and
+door painted over character at threshold.
+Lena fixes: all props/signs off path tiles (verges; wall-base visuals
+moved to street-prop painter so visual=collision), south street
+continuous, building signs removed (facade plaque only), side yards
+fenced, door walk-in/out transition with fade + depth override.
+Quinn re-walk: automated in scripts/test-iso-town.mjs — all walkable
+reachable, 2 disjoint routes to every door, streets continuous.

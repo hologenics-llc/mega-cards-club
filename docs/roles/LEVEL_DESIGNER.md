@@ -58,3 +58,31 @@ teach progression through space, and never hide doors, NPCs, or exits.
 - `scripts/test-iso-town.mjs` — projection, depth, walkability, layout guards
 - Towns live: Card Club Town + Tidehaven (tutorial island), Stillfist
   (City 2), Emberloft (City 3). Target 9–10 clubs; Rusty prompts cities.
+
+## Quinn walkthrough lessons (Dec 31, house route sealed)
+- **Solid props never on path/street/plaza/apron tiles.** Lamps,
+  benches, mailbox, crates live on grass verges beside paths.
+  Wall-base props baked into building bitmaps count too: if the
+  visual hugs the wall but its tile is the street/lane, move the
+  visual (street-prop painter) — registry tile and drawn base
+  must always match.
+- **Streets run continuous.** Pond/garden north fences sat on the
+  south street and chopped it into dead segments; fences belong
+  on garden sides, not across promenades. Lanes (west/east) stay
+  clear their full length.
+- **One sign per building:** the facade plaque above the door.
+  Standalone building-name signs duplicate it (stacked signs at
+  Card Center) and their blocked tiles chop streets. Standalone
+  signs are for places without a facade (town, harbor path, pond).
+- **No unreachable walkable pockets.** Side yards behind buildings
+  get fenced, or opened — never stranded grass.
+- **Door entry is choreography, not a teleport:** align at front,
+  walk through threshold under fade, swap screens at black;
+  exit walks out south under fade-in. Player depth-sorts in
+  front of the door slice for the whole walk (`depthOverride`),
+  so the door never paints over the character.
+- **Ground/edge rock-steady:** skirt/terrain detail seeded from
+  world coordinates, never screen coords (screen-seeded strata
+  re-randomized as camera moved — cliff crawled). Camera
+  integer-snapped in paint; parallax only distant hills/sky,
+  subtle (far 0.04 / near 0.07), offsets integer-snapped.

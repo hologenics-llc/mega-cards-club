@@ -91,11 +91,19 @@ export interface TownSolidProp {
   x: number; y: number;
   fx: number; fy: number;
   flip?: number;
+  // Painted as a foreground street object (not baked into a
+  // building bitmap) — relocated off paths by Lena, Dec 31.
+  street?: boolean;
 }
 
 // Every visually solid Card Club Town prop, in one registry.
-// Street furniture gets dedicated tiles (never NPC patrols, door
-// aprons, spawns, exits, or sign tiles); building-base crates,
+// Lena's placement rule (Quinn walkthrough, Dec 31): solid props
+// NEVER sit on path/street/plaza/apron tiles or in a lane — a
+// lamp on the south street + mailbox/crate in the west lane
+// sealed the route to Your House. Props live on grass verges
+// beside paths. Street furniture gets dedicated verge tiles
+// (never NPC patrols, door aprons, spawns, exits, or sign
+// tiles); building-base crates,
 // barrels, benches, pots, hedges, the pack stand, mailbox, and
 // hanging-sign post are listed at the tile their base occupies.
 // Ground decor (flower beds, grass tufts, reeds, lily pads, mats)
@@ -108,15 +116,15 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "lamp", x: 9, y: 6, fx: 9.5, fy: 6.5 },
   { kind: "lamp", x: 20, y: 6, fx: 20.5, fy: 6.5 },
   { kind: "lamp", x: 21, y: 6, fx: 21.5, fy: 6.5 },
-  { kind: "lamp", x: 10, y: 9, fx: 10.5, fy: 9.5 },
-  { kind: "lamp", x: 13, y: 11, fx: 13.5, fy: 11.5 },
+  { kind: "lamp", x: 9, y: 12, fx: 9.5, fy: 12.5 },
+  { kind: "lamp", x: 13, y: 12, fx: 13.5, fy: 12.5 },
   { kind: "lamp", x: 9, y: 13, fx: 9.5, fy: 13.5 },
   { kind: "lamp", x: 20, y: 13, fx: 20.5, fy: 13.5 },
-  { kind: "lamp", x: 8, y: 15, fx: 8.5, fy: 15.5 },
+  { kind: "lamp", x: 8, y: 14, fx: 8.5, fy: 14.5 },
   { kind: "lamp", x: 17, y: 18, fx: 17.5, fy: 18.5 },
-  { kind: "bench", x: 11, y: 6, fx: 11.5, fy: 6.5, flip: 1 },
-  { kind: "bench", x: 16, y: 14, fx: 16.5, fy: 14.5, flip: -1 },
-  { kind: "bench", x: 21, y: 17, fx: 21.5, fy: 17.5, flip: -1 },
+  { kind: "bench", x: 11, y: 6, fx: 11.5, fy: 6.5, flip: 1, street: true },
+  { kind: "bench", x: 16, y: 14, fx: 16.5, fy: 14.5, flip: -1, street: true },
+  { kind: "bench", x: 21, y: 17, fx: 21.5, fy: 17.5, flip: -1, street: true },
   // Professor's Lab base props.
   { kind: "crate", x: 2, y: 5, fx: 2.55, fy: 5.44 },
   { kind: "barrel", x: 6, y: 5, fx: 6.45, fy: 5.44 },
@@ -124,8 +132,8 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "pot", x: 7, y: 1, fx: 7.44, fy: 1.6 },
   // Verdant Club base props.
   { kind: "hedge", x: 12, y: 6, fx: 12.55, fy: 6.44 },
-  { kind: "bench", x: 13, y: 6, fx: 13.55, fy: 6.44, flip: 1 },
-  { kind: "bench", x: 17, y: 6, fx: 17.45, fy: 6.44, flip: 1 },
+  { kind: "bench", x: 20, y: 5, fx: 20.5, fy: 5.44, flip: 1, street: true },
+  { kind: "bench", x: 21, y: 5, fx: 21.5, fy: 5.44, flip: 1, street: true },
   { kind: "pot", x: 19, y: 5, fx: 19.44, fy: 5.45 },
   { kind: "hedge", x: 19, y: 1, fx: 19.44, fy: 1.6 },
   // Card Center base props.
@@ -133,15 +141,15 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "crate", x: 28, y: 4, fx: 28.44, fy: 4.45 },
   { kind: "barrel", x: 28, y: 1, fx: 28.44, fy: 1.6 },
   // Your House base props.
-  { kind: "bench", x: 2, y: 15, fx: 2.78, fy: 15.44, flip: 1 },
-  { kind: "mailbox", x: 7, y: 14, fx: 7.44, fy: 14.45 },
-  { kind: "crate", x: 7, y: 11, fx: 7.44, fy: 11.6 },
+  { kind: "bench", x: 1, y: 15, fx: 1.5, fy: 15.44, flip: 1, street: true },
+  { kind: "mailbox", x: 8, y: 13, fx: 8.5, fy: 13.45, street: true },
+  { kind: "crate", x: 8, y: 11, fx: 8.5, fy: 11.5, street: true },
   // Card Shop base props. The pack stand sits east of the shop
   // (not on the shop sign tile, door apron, or Milo's patrol).
   { kind: "packStand", x: 28, y: 13, fx: 28.5, fy: 13.5 },
-  { kind: "crate", x: 27, y: 15, fx: 27.45, fy: 15.44 },
+  { kind: "crate", x: 28, y: 16, fx: 28.44, fy: 16.5, street: true },
   { kind: "barrel", x: 28, y: 14, fx: 28.44, fy: 14.45 },
-  { kind: "barrel", x: 28, y: 11, fx: 28.44, fy: 11.6 },
+  { kind: "barrel", x: 27, y: 10, fx: 27.5, fy: 10.5, street: true },
   { kind: "hangingSign", x: 28, y: 15, fx: 28.32, fy: 15.1 },
 ];
 
@@ -181,6 +189,10 @@ export interface IsoScene {
     px: number; py: number; facing: Facing; frame: number;
     pose?: IsoPose;
     name: string; character: string; appearance: Appearance;
+    // Door transition: keep the player in front of the door
+    // slice until the fade covers the threshold crossing, so
+    // the door never paints over the character mid-entry.
+    depthOverride?: number;
   };
   npcs: IsoNpc[];
   // Sprite providers (classic pre-rendered canvases, crisp). When
@@ -650,6 +662,35 @@ function backdropLayer(tier: number, near: boolean): HTMLCanvasElement | null {
   return canvas;
 }
 
+/** Backdrop layer offset for a camera position. Integer-snapped
+ *  so layers never shimmer subpixel; parallax factors are small
+ *  enough that hills read as distant, not sliding land. */
+export function isoBackdropOffset(
+  _near: boolean, camX: number, camY: number,
+  parX: number, parY: number, baseDx: number, baseDy: number,
+): { dx: number; dy: number } {
+  return {
+    dx: Math.round(baseDx - (camX + 486) * parX),
+    dy: Math.round(baseDy - (camY + 96) * parY),
+  };
+}
+export const ISO_PARALLAX = {
+  far: { x: 0.04, y: 0.03 }, near: { x: 0.07, y: 0.04 },
+} as const;
+
+/** Skirt strata marks as fractions along an edge — seeded per
+ *  face, NEVER from screen coordinates. The old seed
+ *  (round(a[0]+b[0]) in screen space) re-randomized every mark
+ *  as the camera moved, so the cliff edge crawled while walking
+ *  (Quinn, Dec 31). Fractions anchor marks to the world edge. */
+export function isoSkirtDetail(face: "sw" | "se"): { t: number; jy: number; len: number }[] {
+  const rand = rng(face === "sw" ? 101 : 202);
+  const depth = 34;
+  return Array.from({ length: 30 }, () => ({
+    t: rand(), jy: 5 + rand() * (depth - 12), len: 6 + rand() * 6,
+  }));
+}
+
 function drawBackdrop(
   ctx: CanvasRenderingContext2D, camX: number, camY: number, tier: number,
 ) {
@@ -663,12 +704,15 @@ function drawBackdrop(
   ctx.fillRect(0, 0, ISO_VIEW_W, ISO_VIEW_H);
   const layers: [boolean, number, number, number, number][] = [
     // near?, parallaxX, parallaxY, baseDx, baseDy
-    [false, 0.10, 0.12, -110, -30],
-    [true, 0.20, 0.20, -160, -46],
+    // Subtle only (Quinn Dec 31: at 0.20 the near hill/landmark
+    // layer visibly slid against the map edge — "the land
+    // moves"). Ground, skirt, and tiles never parallax; distant
+    // hills drift a few px across the whole town.
+    [false, 0.04, 0.03, -110, -30],
+    [true, 0.07, 0.04, -160, -46],
   ];
   for (const [near, parX, parY, baseDx, baseDy] of layers) {
-    const dx = baseDx - (camX + 486) * parX;
-    const dy = baseDy - (camY + 96) * parY;
+    const { dx, dy } = isoBackdropOffset(near, camX, camY, parX, parY, baseDx, baseDy);
     const canvas = backdropLayer(tier, near);
     if (canvas) {
       ctx.drawImage(canvas, dx, dy, BACK_W, BACK_H);
@@ -700,25 +744,26 @@ function drawMapSkirt(
     [s[0] + 14, s[1] + 40], [w[0] + 14, w[1] + 40],
   ], "rgba(24,64,40,.28)", false);
   const depth = 34;
-  const skirt = (a: Pt, b: Pt, fill: string, strata: string) => {
+  const skirt = (a: Pt, b: Pt, fill: string, strata: string, face: "sw" | "se") => {
     poly(ctx, [a, b, [b[0], b[1] + depth], [a[0], a[1] + depth]], fill, false);
     if (tier < 2) {
       for (const t of [0.4, 0.72]) {
         line(ctx, [a[0], a[1] + depth * t], [b[0], b[1] + depth * t], strata, 1.6);
       }
-      const rand = rng(Math.round(a[0] + b[0]));
-      for (let i = 0; i < 30; i++) {
-        const p = lerpPt(a, b, rand());
-        const jy = 5 + rand() * (depth - 12);
-        line(ctx, [p[0], p[1] + jy], [p[0] + 2, p[1] + jy + 6 + rand() * 6], strata, 1.6);
-        ell(ctx, p[0] + 5, p[1] + 6 + rand() * (depth - 10), 2.6 + rand() * 4, 1.8 + rand() * 2, strata);
+      // World-anchored marks (isoSkirtDetail): same fractions at
+      // every camera position, so the cliff is rock-steady
+      // relative to the tiles above it.
+      for (const mark of isoSkirtDetail(face)) {
+        const p = lerpPt(a, b, mark.t);
+        line(ctx, [p[0], p[1] + mark.jy], [p[0] + 2, p[1] + mark.jy + mark.len], strata, 1.6);
+        ell(ctx, p[0] + 5, p[1] + mark.jy + 4, 3.4, 2.2, strata);
       }
     }
     line(ctx, a, b, "#3d9e4d", 5); // grass lip
     line(ctx, [a[0], a[1] + depth], [b[0], b[1] + depth], "rgba(36,48,77,.55)", 2);
   };
-  skirt(w, s, tier >= 2 ? "#8a6a45" : "#9a774e", "rgba(90,64,38,.38)");
-  skirt(s, e, tier >= 2 ? "#75572f" : "#85643e", "rgba(70,48,28,.38)");
+  skirt(w, s, tier >= 2 ? "#8a6a45" : "#9a774e", "rgba(90,64,38,.38)", "sw");
+  skirt(s, e, tier >= 2 ? "#75572f" : "#85643e", "rgba(70,48,28,.38)", "se");
 }
 
 // ---- Ground tiles (cached variants) ----
@@ -2207,12 +2252,9 @@ function drawIsoBuilding(
       }
       case "club": {
         if (westOk) drawHedgeBlob(ctx, west[0], west[1], 1.05, "#f7a8c4");
-        // No east hedge: that tile is the Verdant Club sign.
-        for (const bu of [b.x + 1.55, b.x + b.w - 1.55]) {
-          if (!clearSW(bu)) continue;
-          const bp = swBase(bu);
-          drawBenchProp(ctx, bp[0], bp[1], 1);
-        }
+        // No SW benches: they sat on the door apron path tiles
+        // (Quinn walkthrough) — club benches now stand on the
+        // grass east of the club as street props (20,5 / 21,5).
         if (clearSENear) drawPotPlant(ctx, seNear[0], seNear[1], 1.05, "#f28ba0");
         drawHedgeBlob(ctx, seFar[0], seFar[1], 0.95, "#ffffff");
         break;
@@ -2228,43 +2270,22 @@ function drawIsoBuilding(
         break;
       }
       case "house": {
-        if (clearSW(b.x + 0.78)) {
-          const bp = swBase(b.x + 0.78);
-          drawBenchProp(ctx, bp[0], bp[1], 1);
-        }
-        // No east hedge: that tile is the Your House sign.
-        // Mailbox by the SE corner (skipped if the door is there).
-        const mp = seNear;
-        if (clearSENear) {
-        line(ctx, [mp[0], mp[1]], [mp[0], mp[1] - 17], TIMBER_D, 3.2);
-        ctx.save();
-        ctx.translate(mp[0], mp[1] - 21.5);
-        ctx.transform(-22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
-        ctx.beginPath();
-        ctx.roundRect(-8, -5.5, 16, 11, 5);
-        ctx.fillStyle = shade(style.accent, 0.95);
-        ctx.fill();
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-        line(ctx, [mp[0] + 8, mp[1] - 24], [mp[0] + 8, mp[1] - 33], TIMBER_D, 2);
-        poly(ctx, [[mp[0] + 8, mp[1] - 33], [mp[0] + 15, mp[1] - 31], [mp[0] + 8, mp[1] - 28.5]], "#ffd60a");
-        }
-        drawCrate(ctx, seFar[0], seFar[1], 0.9);
+        // Bench/mailbox/crate used to hug the walls here, but
+        // their tiles were the south street + west lane — the
+        // route home was sealed (Quinn walkthrough). They now
+        // stand on grass verges as street props: bench (1,15),
+        // mailbox (8,13), crate (8,11).
         break;
       }
       case "shop": {
-        if (eastOk) {
-          drawCrate(ctx, east[0], east[1], 1);
-          drawCrate(ctx, east[0] + 2, east[1] - 13, 0.82);
-        }
+        // East crate moved off the south street to (28,16) and
+        // the SE barrel off the east column to (27,10) — street
+        // props now, so the street and column stay open.
         // Pack stand east of the shop on its own solid tile —
         // not on the shop sign tile, door apron, or lanterns.
         const stand = P(b.x + b.w + 0.5, b.y + 2.5, 0);
         drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
         if (clearSENear) drawBarrel(ctx, seNear[0], seNear[1], 1);
-        drawBarrel(ctx, seFar[0], seFar[1], 0.9);
         break;
       }
       default: {
@@ -3021,10 +3042,7 @@ export function drawIsoForeground(
   // Outdoor street benches (building-base benches are baked
   // into building bitmaps; these three are foreground objects).
   if (!lite) {
-    const streetBenches = streetProps("bench").filter((prop) =>
-      (prop.x === 11 && prop.y === 6) ||
-      (prop.x === 16 && prop.y === 14) ||
-      (prop.x === 21 && prop.y === 17));
+    const streetBenches = streetProps("bench").filter((prop) => prop.street);
     for (const prop of streetBenches) {
       const { fx, fy } = prop;
       const flip = prop.flip ?? 1;
@@ -3036,6 +3054,39 @@ export function drawIsoForeground(
         depth: fx + fy + 0.25,
         draw: (c2) => blit(c2, `bench:${flip}`, 64, 48, 32, 40, sx, sy, 1,
           (c3) => drawBenchProp(c3, 32, 40, flip)),
+      });
+    }
+  }
+  // Relocated wall-base props (crate/barrel/mailbox) paint as
+  // foreground objects at their verge tiles.
+  if (!lite) {
+    for (const prop of TOWN_SOLID_PROPS) {
+      if (!prop.street || prop.kind === "bench") continue;
+      if (!propTile(prop) || inDoorSightline(prop.fx, prop.fy)) continue;
+      if (!onScreen(prop.fx, prop.fy, 56)) continue;
+      const [sx, sy] = screenPt(prop.fx, prop.fy);
+      objects.push({
+        depth: prop.fx + prop.fy + 0.25,
+        draw: (c2) => {
+          if (prop.kind === "crate") drawCrate(c2, sx, sy, 0.95);
+          else if (prop.kind === "barrel") drawBarrel(c2, sx, sy, 0.95);
+          else if (prop.kind === "mailbox") {
+            line(c2, [sx, sy], [sx, sy - 17], TIMBER_D, 3.2);
+            c2.save();
+            c2.translate(sx, sy - 21.5);
+            c2.transform(-22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+            c2.beginPath();
+            c2.roundRect(-8, -5.5, 16, 11, 5);
+            c2.fillStyle = "#d93a3a";
+            c2.fill();
+            c2.strokeStyle = INK;
+            c2.lineWidth = 1.5;
+            c2.stroke();
+            c2.restore();
+            line(c2, [sx + 8, sy - 24], [sx + 8, sy - 33], TIMBER_D, 2);
+            poly(c2, [[sx + 8, sy - 33], [sx + 15, sy - 31], [sx + 8, sy - 28.5]], "#ffd60a");
+          }
+        },
       });
     }
   }
@@ -3116,7 +3167,7 @@ export function drawIsoForeground(
   }
   const p = scene.player;
   objects.push({
-    depth: isoEntityDepth(p.px, p.py),
+    depth: p.depthOverride ?? isoEntityDepth(p.px, p.py),
     draw: (c2) => drawIsoCharacter(
       c2, scene, `player:${p.character}`, p.name, p.appearance,
       p.px, p.py, p.facing, p.frame, true, 1, camX, camY, p.pose,
@@ -3135,8 +3186,13 @@ export function paintIsoTown(
     camX?: number; camY?: number },
 ): { camX: number; camY: number } {
   const target = isoCamera(scene.player.px, scene.player.py, scene.mapW, scene.mapH);
-  const camX = opts.camX ?? target.camX;
-  const camY = opts.camY ?? target.camY;
+  // Integer-snapped camera (both canvases): a float camera over
+  // tier-scaled background resamples ground/skirt edges subpixel
+  // every frame — visible crawl at the map edge while walking.
+  // Snapped, ground moves in whole logical px, rock-steady
+  // relative to tiles (classic view already snaps this way).
+  const camX = Math.round(opts.camX ?? target.camX);
+  const camY = Math.round(opts.camY ?? target.camY);
   const bgCtx = bg.getContext("2d");
   if (bgCtx) {
     bgCtx.setTransform(opts.bgScale, 0, 0, opts.bgScale, 0, 0);

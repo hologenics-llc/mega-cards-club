@@ -48,6 +48,10 @@ import {
   isoBuildingHeight, paintIsoTown,
   type IsoPose, type IsoScene, type TownSolidProp,
 } from "./iso-town";
+import {
+  DOOR_ENTER_MS, DOOR_EXIT_MS, DOOR_FADE_MS, doorFrontPoint,
+  doorThreshold, doorTransitionAt, type DoorTransitionSpec,
+} from "./door-transition";
 
 export type TownView = "classic" | "isometric";
 
@@ -148,11 +152,16 @@ function buildTerrain() {
   addRect(flowers, 23, 5, 23, 6); addRect(flowers, 27, 6, 27, 6);
   addRect(flowers, 2, 16, 5, 17);
   addRect(flowers, 24, 16, 27, 17);
-  // Garden low fence with gate on east lane side; pond north fence.
-  for (let x = 16; x <= 22; x++) fences.add(key(x, 15));
-  fences.delete(key(19, 15)); fences.delete(key(22, 15));
+  // Garden west fence only. The pond/garden NORTH fences used
+  // to sit on the south street (y15), chopping the promenade
+  // into dead segments (Quinn walkthrough) — the street now
+  // runs continuous x2-27, pond bank and garden open onto it.
   for (let y = 16; y <= 18; y++) fences.add(key(16, y));
-  for (let x = 8; x <= 13; x++) if (x !== 10) fences.add(key(x, 15));
+  // Fenced side yards: walkable pockets sealed behind the Lab /
+  // Card Center are fenced off instead of stranding the player
+  // in unreachable grass (Quinn: every walkable tile reachable).
+  for (let y = 1; y <= 4; y++) fences.add(key(1, y));
+  fences.add(key(28, 2)); fences.add(key(28, 3));
   // Short fence border (not trees) so sightlines stay open.
   for (let x = 0; x < MAP_W; x++) { fences.add(key(x, 0)); fences.add(key(x, MAP_H - 1)); }
   for (let y = 0; y < MAP_H; y++) { fences.add(key(0, y)); fences.add(key(MAP_W - 1, y)); }
@@ -184,15 +193,15 @@ for (const k of TERRAIN.trees) {
   (TREE_ROWS[ty] as { x: number; apples: boolean }[]).push({ x: tx, apples: hash(tx, ty) > 0.55 });
 }
 
+// Standalone signs only for places WITHOUT a facade sign.
+// Building-name signs duplicated the plaque above each door
+// (two signs stacked at the Card Center, Dec 31) and their
+// blocked tiles chopped the streets — removed; the facade
+// plaque + building hint dialogue carry that info now.
 const SIGNS: Record<string, { title: string; text: string }> = {
-  "6,6": { title: "Professor's Lab", text: "PROFESSOR'S LAB — dueling rules, town help, and character changes inside. The Professor is usually out front." },
-  "18,6": { title: "Verdant Club", text: "VERDANT CLUB — Member Fern and Master Skyler duel here. Win a duel, earn a booster pack. Beat the Master, take the Verdant Medal — one of this island's two club medals." },
-  "27,5": { title: "Card Center", text: "CARD CENTER — Collection binder, Deck Lab, and Art Studio. Everything your cards need, one door." },
-  "6,15": { title: "Your House", text: "YOUR HOUSE — profile, save status, and a comfy chair. Your progress saves itself as you play." },
-  "23,15": { title: "Card Shop", text: "CARD SHOP — booster packs 60 Club Coins. Earn coins by winning duels and selling spare copies beyond 4. Odds posted inside!" },
   "10,6": { title: "Town Sign", text: "CARD CLUB TOWN — North: Lab, Verdant Club, Card Center. Plaza center. West: your house. East: Card Shop and main street to Tidehaven. South: pond and garden." },
   "27,6": { title: "Harbor Path", text: "EAST TO TIDEHAVEN — follow the main street off the edge of town to the harbor district and its Tidal Club. No ferry, no ticket: it's the same island, just walk. Earn BOTH the Verdant and Tidal Medals, then Captain June's ferry at the Tidehaven pier sails you off the island." },
-  "13,15": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
+  "13,14": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
 };
 
 interface NpcDef {
@@ -716,6 +725,11 @@ const CITIES: Record<CityId, CityDef> = {
 // saved per-district position. Consumed (and cleared) on mount;
 // expires quickly so a failed travel can't hijack a later spawn.
 let pendingArrival: { city: CityId; x: number; y: number; facing: Facing; at: number } | null = null;
+// Set when the player walks through a door; consumed on the next
+// overworld mount at that door's front so leaving a building
+// plays the walk-out + fade-in instead of popping into existence
+// on the doorstep. Page reload clears it (plain spawn, no fade).
+let pendingDoorExit: { city: CityId; dest: BuildingDest } | null = null;
 // Set from props each render; module-level render helpers read it.
 let activeCity: CityDef = CITIES.town;
 const curBuildings = () => activeCity.buildings;
@@ -871,6 +885,7 @@ export function Overworld(props: OverworldProps) {
   const [prompt, setPrompt] = useState("");
   const promptRef = useRef("");
   const fpsRef = useRef<HTMLSpanElement>(null);
+  const fadeRef = useRef<HTMLDivElement>(null);
   // Render quality (see perf.ts): discrete tile stepping in
   // Auto/Lite, smooth in Full; background resolution follows tier,
   // characters/name tags/signs always render crisp on the overlay.
@@ -920,6 +935,7 @@ export function Overworld(props: OverworldProps) {
     cam: { camX: number; camY: number } | null;
     pendingInteract: [number, number] | null;
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
+    transition: (DoorTransitionSpec & { building: Building }) | null;
   } | null>(null);
   if (!world.current) {
     const arrival = pendingArrival;
@@ -933,11 +949,36 @@ export function Overworld(props: OverworldProps) {
           : props.city === "stillfist" || props.city === "emberloft"
             ? { x: 14, y: 17, facing: "up" as Facing }
             : { x: 14, y: 10, facing: "down" as Facing }; // plaza fallback if saved tile blocked by new layout
+    // Returning through a door we entered earlier: start at the
+    // threshold under black, walk south out to the front.
+    let exitTransition: (DoorTransitionSpec & { building: Building }) | null = null;
+    if (pendingDoorExit && pendingDoorExit.city === props.city) {
+      const b = CITIES[props.city].buildings.find((bb) => bb.dest === pendingDoorExit?.dest);
+      const front = b ? doorFront(props.city, b.dest) : null;
+      if (b && front && spawn.x === front.x && spawn.y === front.y) {
+        exitTransition = {
+          kind: "exit", dest: b.dest, building: b,
+          startAt: performance.now(), durMs: DOOR_EXIT_MS,
+          from: doorThreshold(b.doorX, b.doorY),
+          via: doorFrontPoint(front.x, front.y),
+          to: { x: front.x + 0.5, y: front.y + 0.85 },
+          fadeOnly: false,
+        };
+      }
+      pendingDoorExit = null;
+    }
     world.current = {
-      px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
+      px: exitTransition ? exitTransition.from.x - 0.5 : spawn.x,
+      py: exitTransition ? exitTransition.from.y - 0.5 : spawn.y,
+      tx: spawn.x, ty: spawn.y,
+      facing: exitTransition ? "down" : spawn.facing,
       moving: false, frame: 0, step: null,
       held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
-      free: isoFreeSpawn(spawn.x, spawn.y, spawn.facing), waypoints: [], cam: null,
+      free: exitTransition
+        ? { ...isoFreeSpawn(spawn.x, spawn.y, "down"),
+            cx: exitTransition.from.x, cy: exitTransition.from.y }
+        : isoFreeSpawn(spawn.x, spawn.y, spawn.facing),
+      waypoints: [], cam: null,
       npcs: CITIES[props.city].npcs.map((def) => ({
         def, tx: def.start[0], ty: def.start[1], px: def.start[0], py: def.start[1],
         facing: def.facing, patrolIdx: 0, waitUntil: performance.now() + 600 + Math.random() * 900,
@@ -945,7 +986,8 @@ export function Overworld(props: OverworldProps) {
         dir8: dir8FromGridStep(DIRS[def.facing][0], DIRS[def.facing][1], "down"),
         walkDist: 0, lastPx: def.start[0], lastPy: def.start[1],
       })),
-      lastSaved: `${spawn.x},${spawn.y},${spawn.facing}`, saveAt: 0, entered: false,
+      lastSaved: `${spawn.x},${spawn.y},${spawn.facing}`, saveAt: 0,
+      entered: Boolean(exitTransition), transition: exitTransition,
     };
   }
 
@@ -1606,13 +1648,44 @@ export function Overworld(props: OverworldProps) {
     propsRef.current.onSavePosition(w.tx, w.ty, w.facing);
   };
 
+  // Door entry choreography (door-transition.ts): align to the
+  // door front, walk through the threshold under a fade, then
+  // swap screens. Dialogue teleports from across town fade in
+  // place. Input freezes for the ~0.7s sequence; the interior
+  // swap happens only once the fade is fully black.
   const enterBuilding = (dest: BuildingDest) => {
     const w = world.current;
-    if (!w || w.entered) return;
-    w.entered = true;
-    const front = doorFront(propsRef.current.city, dest);
+    if (!w || w.entered || w.transition) return;
+    const city = propsRef.current.city;
+    const front = doorFront(city, dest);
     propsRef.current.onSavePosition(front.x, front.y, front.facing);
-    propsRef.current.onEnter(dest);
+    pendingDoorExit = { city, dest };
+    const b = curBuildings().find((bb) => bb.dest === dest);
+    if (!b) { w.entered = true; propsRef.current.onEnter(dest); return; }
+    if (isoActiveRef.current) syncFree();
+    const from = isoActiveRef.current
+      ? { x: w.free.cx, y: w.free.cy }
+      : { x: w.px + 0.5, y: w.py + 0.5 };
+    const frontPt = doorFrontPoint(front.x, front.y);
+    const near = Math.hypot(from.x - frontPt.x, from.y - frontPt.y) <= 2.2;
+    w.entered = true;
+    w.held = []; w.queuedDir = null; w.pathQueue = [];
+    w.waypoints = []; w.pendingInteract = null;
+    w.moving = false; w.step = null;
+    if (isoActiveRef.current) stopFree();
+    w.transition = {
+      kind: "enter", dest, building: b,
+      startAt: performance.now(),
+      durMs: near ? DOOR_ENTER_MS : DOOR_FADE_MS,
+      from,
+      // Already north of the front (stepped onto the door tile):
+      // walk straight to the threshold, never back south first.
+      via: near && from.y > frontPt.y - 0.1 ? frontPt : null,
+      to: doorThreshold(b.doorX, b.doorY),
+      fadeOnly: !near,
+    };
+    engineRef.current?.paint();
+    engineRef.current?.ensureLoop();
   };
 
   // Walk between districts: stepping on an exit tile (or pressing A
@@ -1735,7 +1808,7 @@ export function Overworld(props: OverworldProps) {
 
   const interact = () => {
     const w = world.current;
-    if (!w) return;
+    if (!w || w.transition) return;
     if (isoActiveRef.current) {
       stopFree();
       const c = isoCandidate();
@@ -1868,6 +1941,7 @@ export function Overworld(props: OverworldProps) {
         else if (k === "Escape" || k.toLowerCase() === "x") closeDialogue();
         return;
       }
+      if (w.transition) return; // door walk in progress
       const dir = dirFor(k);
       if (dir) {
         w.pathQueue = [];
@@ -1910,7 +1984,7 @@ export function Overworld(props: OverworldProps) {
   // ---- tap-to-move (BFS) ----
   const tapTile = (gx: number, gy: number, exact?: Vec) => {
     const w = world.current;
-    if (!w || dialogueRef.current || menuRef.current) return;
+    if (!w || w.transition || dialogueRef.current || menuRef.current) return;
     if (isoActiveRef.current) syncFree();
     const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
     const door = doorAt(gx, gy);
@@ -2048,7 +2122,8 @@ export function Overworld(props: OverworldProps) {
   // painted every display frame while stepping. Holding a direction
   // chains steps by schedule at step-finish, never waiting on paint.
   const isFrozen = () =>
-    dialogueSyncRef.current || menuRef.current || (world.current?.entered ?? false);
+    dialogueSyncRef.current || menuRef.current ||
+    ((world.current?.entered ?? false) && !world.current?.transition);
 
   // Iso idle animation repaint: breathing/blinking characters need
   // occasional paints while nothing moves. A slow ~7fps tick runs
@@ -2155,6 +2230,10 @@ export function Overworld(props: OverworldProps) {
           pose: isoFreePose(w.free, t0, "player"),
           name: propsRef.current.playerName, character: propsRef.current.character,
           appearance: characterById(propsRef.current.character).appearance,
+          depthOverride: w.transition
+            ? w.transition.building.doorX + 0.5 +
+              w.transition.building.y + w.transition.building.h + 0.6
+            : undefined,
         },
         npcs: w.npcs.map((n) => ({
           id: n.def.id, name: n.def.name, appearance: n.def.appearance,
@@ -2181,6 +2260,11 @@ export function Overworld(props: OverworldProps) {
     } else {
       drawBackground(bg, w, t0, BG_SCALES[tierRef.current] as number, smooth);
       drawForeground(fg, w);
+    }
+    if (fadeRef.current) {
+      const fade = w.transition
+        ? doorTransitionAt(w.transition, t0).fade : 0;
+      fadeRef.current.style.opacity = String(fade);
     }
     const ms = performance.now() - t0;
     const meter = meterRef.current as PaintMeter;
@@ -2382,6 +2466,53 @@ export function Overworld(props: OverworldProps) {
     const now = performance.now();
     const frameDt = now - s.lastTickAt;
     s.lastTickAt = now;
+    if (w.transition) {
+      const tr = w.transition;
+      const frame = doorTransitionAt(tr, now);
+      const north = tr.kind === "enter";
+      if (isoActiveRef.current) {
+        w.free.cx = frame.pos.x; w.free.cy = frame.pos.y;
+        w.free.vx = 0; w.free.vy = 0;
+        w.free.facing = north ? "up" : "down";
+        w.free.dir8 = dir8FromGridStep(0, north ? -1 : 1, w.free.dir8);
+        w.free.walkDist += frameDt * 0.09;
+        w.free.frame = frame.walking
+          ? Math.floor(w.free.walkDist / 6.15) % 8 : -1;
+        syncFree();
+        const camTarget = isoCamera(w.px, w.py, MAP_W, MAP_H);
+        if (!w.cam) w.cam = camTarget;
+        const alpha = 1 - Math.exp(-(frameDt / 1000) * 7);
+        w.cam = {
+          camX: w.cam.camX + (camTarget.camX - w.cam.camX) * alpha,
+          camY: w.cam.camY + (camTarget.camY - w.cam.camY) * alpha,
+        };
+      } else {
+        w.px = frame.pos.x - 0.5; w.py = frame.pos.y - 0.5;
+        w.facing = north ? "up" : "down";
+        w.frame = frame.walking
+          ? (Math.floor((now - tr.startAt) / 140) % 2) + 1 : 0;
+        w.moving = frame.walking;
+      }
+      paint();
+      if (frame.done) {
+        w.transition = null;
+        w.held = [];
+        if (fadeRef.current) fadeRef.current.style.opacity = "0";
+        if (tr.kind === "enter") {
+          // Fully black: swap to the interior now.
+          propsRef.current.onEnter(tr.dest as BuildingDest);
+          return;
+        }
+        w.entered = false;
+        w.moving = false; w.frame = 0;
+        if (isoActiveRef.current) stopFree();
+        paint();
+        scheduleNpc(); startIdleTimers();
+        return;
+      }
+      ensureLoop();
+      return;
+    }
     let dirty = smooth; // smooth paints every frame while stepping
     for (const npc of w.npcs) {
       if (!npc.step) continue;
@@ -2515,6 +2646,7 @@ export function Overworld(props: OverworldProps) {
   useEffect(() => {
     const s = sched.current;
     engineRef.current?.paint();
+    if (world.current?.transition) engineRef.current?.ensureLoop();
     engineRef.current?.scheduleNpc();
     engineRef.current?.startIdleTimers();
     syncIdleAnimTimer();
@@ -2628,7 +2760,7 @@ export function Overworld(props: OverworldProps) {
       onPointerDown={(e) => {
         e.preventDefault();
         const w = world.current;
-        if (!w || dialogueRef.current || menuRef.current) return;
+        if (!w || w.transition || dialogueRef.current || menuRef.current) return;
         w.pathQueue = []; w.waypoints = []; w.pendingInteract = null;
         // Iso: `dir` is a screen direction; holding two D-pad
         // buttons (multi-touch) moves diagonally.
@@ -2732,6 +2864,12 @@ export function Overworld(props: OverworldProps) {
               touchAction: "manipulation", cursor: "pointer",
             }}
           />
+          <div ref={fadeRef} aria-hidden="true" style={{
+            position: "absolute", top: 4, left: 4,
+            width: "calc(100% - 8px)", height: "calc(100% - 8px)",
+            background: "#000", borderRadius: 6, pointerEvents: "none",
+            opacity: world.current?.transition?.kind === "exit" ? 1 : 0,
+          }} />
           {dialogue && (
             <div className="absolute inset-x-2 bottom-2">
               <div className="gbc-box" style={{ padding: "10px 14px", position: "relative", background: "linear-gradient(180deg,#fffdf2,#fdf6df)", color: "#1b2340" }}
