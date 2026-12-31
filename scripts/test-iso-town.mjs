@@ -47,7 +47,7 @@ import {
   isoPropDepth, isoBuildingSlices, isoBuildingSliceAt,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
-import { drawIsoGround, drawIsoForeground, isoBuildingHeight } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
+import { drawIsoGround, drawIsoForeground, isoBuildingHeight, isoBuildingProportions } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
 import {
   isoCircleCollides, isoFreePose, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
   isoGridVelToScreen, isoNearestTile, isoScreenInput, isoSegmentClear,
@@ -222,6 +222,8 @@ out.fgDrawImages = calls.filter((c) => c === "drawImage").length;
 const club = buildings.find((b) => b.dest === "club");
 const bb = isoBuildingScreenBounds(club, cam.camX, cam.camY, isoBuildingHeight(club));
 out.buildingBoundsOk = bb.x1 > bb.x0 && bb.y1 > bb.y0 && bb.y0 < 320;
+// Building redesign proportions: walls dominate, roof is a cap.
+out.buildingProps = buildings.map((b) => ({ dest: b.dest, ...isoBuildingProportions(b) }));
 
 // ---- Free movement (iso-free.ts) ----
 const townBlocked = (x, y) => !townTileWalkable(x, y);
@@ -605,6 +607,11 @@ check("single tap = one diagonal step toward screen direction",
 const perimBad = out.perimeter.filter((t) => !t.ok);
 check(`depth: all ${out.perimeter.length} building perimeter tiles sort correctly`,
   perimBad.length === 0, JSON.stringify(perimBad.slice(0, 4)));
+check("buildings: wall dominates roof rise on all 5 (no tent proportions)",
+  out.buildingProps.length === 5 && out.buildingProps.every((b) =>
+    b.wallH >= 60 && b.roofRise <= 18 && b.wallH >= b.roofRise * 3 &&
+    b.total === b.wallH + b.roofRise && b.doorTop >= 36),
+  JSON.stringify(out.buildingProps));
 check("depth: tile left of every door is in front of the wall (clipping regression)",
   out.leftOfDoor.every(Boolean), JSON.stringify(out.leftOfDoor));
 check("buildings slice per wall tile (w+h slices)",

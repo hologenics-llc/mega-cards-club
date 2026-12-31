@@ -114,8 +114,24 @@ export function shade(hex: string, f: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
+// Building proportions (2026-12-31 redesign): walls carry the
+// building, roofs cap it. The old 32px wall / 26px roof-rise split
+// (club 52/26) made the projected hip roof dominate and read as a
+// tent; now small buildings are 60px wall / 15px rise and the club
+// 74/18, with gabled roofs whose ridge sits south of center
+// (saltbox profile) so the projected south slope stays a cap
+// instead of a second facade. Footprints,
+// doors, and depth slices are unchanged — bitmaps only grow upward.
+export function isoBuildingProportions(b: IsoBuilding): {
+  wallH: number; roofRise: number; total: number; doorTop: number;
+} {
+  const wallH = b.h >= 5 ? 74 : 60;
+  const roofRise = b.h >= 5 ? 18 : 15;
+  return { wallH, roofRise, total: wallH + roofRise, doorTop: Math.min(46, wallH - 20) };
+}
+
 export function isoBuildingHeight(b: IsoBuilding): number {
-  return b.h >= 5 ? 78 : 58;
+  return isoBuildingProportions(b).total;
 }
 
 const INK = "#24304d";
@@ -613,7 +629,7 @@ function diamondPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, inse
 
 function drawGrassTile(ctx: CanvasRenderingContext2D, variant: number) {
   const rand = rng(1000 + variant * 37);
-  const base = variant % 2 ? "#63c274" : "#58b368";
+  const base = variant % 2 ? "#5fb96e" : "#54a862";
   diamondPath(ctx, TILE_AX, TILE_AY);
   ctx.fillStyle = base;
   ctx.fill();
@@ -656,7 +672,7 @@ function drawGrassTile(ctx: CanvasRenderingContext2D, variant: number) {
 function drawCobbleTile(ctx: CanvasRenderingContext2D, variant: number, plaza: boolean) {
   const rand = rng(2000 + variant * 53 + (plaza ? 7 : 0));
   diamondPath(ctx, TILE_AX, TILE_AY);
-  ctx.fillStyle = plaza ? "#e8d3a0" : "#e0c48c";
+  ctx.fillStyle = plaza ? "#e6cf9e" : "#dec294";
   ctx.fill();
   ctx.save();
   diamondPath(ctx, TILE_AX, TILE_AY);
@@ -1105,6 +1121,15 @@ interface BuildingStyle {
   festoon: boolean;
   hangingSign: boolean;
   wreath: boolean;
+  // Iso-only storybook palette/material (classic renderer keeps
+  // its own flat colors from the town data). Warm plaster walls
+  // for every building so roofs read as caps, not tents; the shop
+  // roof goes mockup red instead of classic purple.
+  wall: string;
+  roof: string;
+  accent: string;
+  timber: string;
+  material: "plaster" | "stone" | "siding";
 }
 
 function buildingStyle(dest: string): BuildingStyle {
@@ -1113,26 +1138,34 @@ function buildingStyle(dest: string): BuildingStyle {
     smoke: false, dormer: false, flag: false, cupola: false,
     ivy: false, shutters: false, festoon: false, hangingSign: false,
     wreath: false,
+    wall: "#fbeed2", roof: "#c93b32", accent: "#2e9e8b",
+    timber: "#6f4525", material: "plaster",
   };
   switch (dest) {
     case "lab":
-      return { ...base, emblem: "flask", chimney: true, dormer: true };
+      return { ...base, emblem: "flask", chimney: true, dormer: true,
+        wall: "#fff1cf", roof: "#c93b32", accent: "#2e9e8b", material: "siding" };
     case "club":
       return {
         ...base, emblem: "leaf", bannerCols: [0, 6], flag: true,
         ivy: true, shutters: true, festoon: true, chimney: true,
+        wall: "#f3e5bd", roof: "#2f7a52", accent: "#ffd60a",
+        timber: "#5d4020", material: "stone",
       };
     case "center":
-      return { ...base, emblem: "card", bannerCols: [0], awning: "se", cupola: true };
+      return { ...base, emblem: "card", bannerCols: [0], awning: "se", cupola: true,
+        wall: "#fdf0d0", roof: "#2f62c4", accent: "#d93a3a" };
     case "house":
       return {
         ...base, emblem: "heart", chimney: true, smoke: true,
         dormer: true, shutters: true, wreath: true,
+        wall: "#f7dcb0", roof: "#9a5a2e", accent: "#d93a3a", material: "siding",
       };
     case "shop":
       return {
         ...base, emblem: "card", bannerCols: [0], awning: "sw",
         hangingSign: true, festoon: true,
+        wall: "#fbe3bb", roof: "#c93b32", accent: "#d93a3a",
       };
     default:
       return { ...base, bannerCols: [0], chimney: true };
@@ -1274,8 +1307,7 @@ function drawIsoBuilding(
 ) {
   const lite = detail >= 2;
   const style = buildingStyle(b.dest);
-  const H = isoBuildingHeight(b);
-  const wallH = H - 26; // roof rise takes the rest
+  const { wallH, total: H, doorTop } = isoBuildingProportions(b);
   const P = (tx: number, ty: number, up = 0): Pt => {
     const p = isoProject(tx, ty);
     return [p.x - camX, p.y - camY - up];
@@ -1326,8 +1358,8 @@ function drawIsoBuilding(
   }
 
   // Walls: southwest face (W-S, sunlit) + southeast face (S-E).
-  poly(ctx, [w, s, sT, wT], shade(b.wall, 1.0));
-  poly(ctx, [s, e, eT, sT], shade(b.wall, 0.78));
+  poly(ctx, [w, s, sT, wT], shade(style.wall, 1.0));
+  poly(ctx, [s, e, eT, sT], shade(style.wall, 0.82));
 
   if (!lite) {
     // Stucco / siding texture, clipped per face.
@@ -1343,12 +1375,30 @@ function drawIsoBuilding(
       quad.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       ctx.closePath();
       ctx.clip();
-      for (let up = 12; up < wallH; up += 7) {
-        faceLine(face, u0, up, u1, up, "rgba(120,90,50,.13)", 1.4);
+      if (style.material === "siding") {
+        for (let up = 13; up < wallH - 4; up += 6) {
+          faceLine(face, u0, up, u1, up, "rgba(120,90,50,.20)", 1.5);
+          faceLine(face, u0, up + 1.6, u1, up + 1.6, "rgba(255,252,238,.35)", 1.1);
+        }
+      } else if (style.material === "stone") {
+        for (let up = 17; up < wallH - 4; up += 9) {
+          faceLine(face, u0, up, u1, up, "rgba(110,92,64,.22)", 1.6);
+          for (let u = u0 + 0.5; u < u1; u += 1) {
+            faceLine(face, u, up - 8, u, up - 1, "rgba(110,92,64,.18)", 1.3);
+          }
+        }
+      } else {
+        // Warm plaster mottling: soft sun patches, no hard lines.
+        const prand = rng(b.x * 13 + b.y * 29 + (face === "se" ? 7 : 0));
+        for (let i = 0; i < 9; i++) {
+          const pp = facePt(face, u0 + prand() * (u1 - u0), 14 + prand() * (wallH - 22));
+          ell(ctx, pp[0], pp[1], 9 + prand() * 10, 4 + prand() * 4,
+            i % 2 ? "rgba(255,246,214,.30)" : "rgba(196,152,96,.16)");
+        }
       }
       const rand = rng(b.x * 31 + b.y * 17 + (face === "se" ? 5 : 0));
       for (let i = 0; i < 22; i++) {
-        const p = facePt(face, u0 + rand() * (u1 - u0), 9 + rand() * (wallH - 12));
+        const p = facePt(face, u0 + rand() * (u1 - u0), 12 + rand() * (wallH - 18));
         circ(ctx, p[0], p[1], 1.1, "rgba(120,90,50,.18)");
       }
       ctx.restore();
@@ -1357,29 +1407,37 @@ function drawIsoBuilding(
     for (const [face, u0, u1] of [
       ["sw", b.x, b.x + b.w], ["se", b.y, b.y + b.h],
     ] as ["sw" | "se", number, number][]) {
-      faceQuad(face, u0, u1, 0, 7.5, face === "sw" ? "#b8ab90" : "#9d9077");
-      faceLine(face, u0, 7.5, u1, 7.5, "rgba(70,58,40,.65)", 1.8);
-      faceLine(face, u0, 3.8, u1, 3.8, "rgba(70,58,40,.4)", 1.2);
+      faceQuad(face, u0, u1, 0, 10, face === "sw" ? "#b3a284" : "#97876a");
+      faceLine(face, u0, 10, u1, 10, "rgba(70,58,40,.7)", 2);
+      faceLine(face, u0, 5, u1, 5, "rgba(70,58,40,.45)", 1.3);
       for (let u = u0 + 0.5; u < u1; u += 0.5) {
         const off = Math.round((u - u0) * 2) % 2 ? 0 : 0.25;
-        faceLine(face, u + off * 0, 0.4, u, 3.6, "rgba(70,58,40,.45)", 1.2);
-        faceLine(face, u + 0.25, 4, u + 0.25, 7.2, "rgba(70,58,40,.45)", 1.2);
+        faceLine(face, u + off * 0, 0.4, u, 4.7, "rgba(70,58,40,.45)", 1.3);
+        faceLine(face, u + 0.25, 5.3, u + 0.25, 9.6, "rgba(70,58,40,.45)", 1.3);
       }
     }
     // Timber framing: corner posts, studs, rails, diagonal braces.
     for (const [face, u0, u1] of [
       ["sw", b.x, b.x + b.w], ["se", b.y, b.y + b.h],
     ] as ["sw" | "se", number, number][]) {
-      const timber = face === "sw" ? TIMBER : shade("#7a4a21", 0.78);
-      faceQuad(face, u0, u1, wallH - 4.4, wallH, timber);
-      faceQuad(face, u0, u1, 7.5, 10.6, timber);
+      const timber = face === "sw" ? style.timber : shade(style.timber, 0.8);
+      // Eave beam + mid rail + sill rail: the horizontal bands
+      // that make the taller wall read as two storybook storeys.
+      faceQuad(face, u0, u1, wallH - 4.6, wallH, timber);
+      const midRail = Math.round(wallH * 0.58);
+      faceQuad(face, u0, u1, midRail, midRail + 3.4, timber);
+      faceQuad(face, u0, u1, 10, 13.2, timber);
       for (let u = u0; u <= u1; u += 1) {
-        faceQuad(face, u - 0.055, u + 0.055, 7.5, wallH, timber);
+        const corner = u === u0 || u === u1;
+        faceQuad(face, u - (corner ? 0.085 : 0.05), u + (corner ? 0.085 : 0.05),
+          10, wallH, timber);
       }
       for (let u = u0; u < u1; u += 1) {
         const flip = Math.round(u - u0) % 2 === 0;
-        faceLine(face, u + 0.1, flip ? 11.5 : wallH - 5.4,
-          u + 0.9, flip ? wallH - 5.4 : 11.5, timber, 2.6);
+        // Diagonal braces in the upper panel only (lower panel
+        // carries windows/door), slimmer so plaster shows through.
+        faceLine(face, u + 0.12, flip ? midRail + 4.4 : wallH - 5.6,
+          u + 0.88, flip ? wallH - 5.6 : midRail + 4.4, timber, 2.2);
       }
     }
     // S-corner post cap.
@@ -1390,18 +1448,18 @@ function drawIsoBuilding(
   const glass = b.dest === "center" ? "#a8dcf5"
     : b.dest === "club" ? "#d8f2c0"
     : b.dest === "shop" ? "#ffe9a8" : "#fff3a6";
-  const winBase = wallH > 40 ? 16 : 12.5;
-  const winSpring = wallH > 40 ? 31 : 23;
+  const winBase = 15;
+  const winSpring = Math.min(wallH - 24, 42); // tall, not greenhouse; arch below sign band
   const drawWindow = (face: "sw" | "se", uC: number, display = false) => {
     const ru = display ? 0.36 : 0.27;
-    const upB = display ? 10.5 : winBase;
-    const upS = display ? winSpring + 2 : winSpring;
+    const upB = display ? 12 : winBase;
+    const upS = display ? winSpring + 1 : winSpring;
     if (lite) {
       faceQuad(face, uC - ru, uC + ru, upB, upS + 3, glass, true);
       return;
     }
     if (style.shutters) {
-      const shut = shade(b.accent, face === "sw" ? 0.95 : 0.75);
+      const shut = shade(style.accent, face === "sw" ? 0.95 : 0.75);
       faceQuad(face, uC - ru - 0.17, uC - ru - 0.03, upB, upS + 2, shut, true);
       faceQuad(face, uC + ru + 0.03, uC + ru + 0.17, upB, upS + 2, shut, true);
       for (const su of [uC - ru - 0.1, uC + ru + 0.1]) {
@@ -1431,15 +1489,15 @@ function drawIsoBuilding(
       }
       faceLine(face, uC - ru, upB + 1.2, uC + ru, upB + 1.2, TIMBER, 2.4);
     } else if (b.dest === "lab" && face === "sw") {
-      emblem(ctx, "flask", c[0], c[1], 6.5, b.accent);
+      emblem(ctx, "flask", c[0], c[1], 6.5, style.accent);
     } else if (b.dest === "club") {
       emblem(ctx, "leaf", c[0], c[1], 5.6, "#2d6a4f");
     } else {
       // Curtain swags.
       const l = facePt(face, uC - ru, upS + 3.4);
       const r = facePt(face, uC + ru, upS + 3.4);
-      poly(ctx, [l, c, [l[0], l[1] + 8]], shade(b.accent, 0.95), false);
-      poly(ctx, [r, c, [r[0], r[1] + 8]], shade(b.accent, 0.95), false);
+      poly(ctx, [l, c, [l[0], l[1] + 8]], shade(style.accent, 0.95), false);
+      poly(ctx, [r, c, [r[0], r[1] + 8]], shade(style.accent, 0.95), false);
     }
     // Mullions + glass highlight + sill.
     faceLine(face, uC, upB, uC, upS + 4.6, TIMBER_D, 1.8);
@@ -1452,7 +1510,7 @@ function drawIsoBuilding(
     if (face === "sw" || b.dest === "club" || b.dest === "center") {
       faceQuad(face, uC - ru - 0.05, uC + ru + 0.05, upB - 8.6, upB - 3.6, "#8a5a33", true);
       const rand = rng(Math.round(uC * 13) + (face === "se" ? 3 : 0));
-      const bloomCols = [b.accent, "#f28ba0", "#ffd60a", "#ffffff"];
+      const bloomCols = [style.accent, "#f28ba0", "#ffd60a", "#ffffff"];
       for (let i = 0; i < 6; i++) {
         const p = facePt(face, uC - ru + rand() * ru * 2, upB - 4.6 + rand() * 2);
         circ(ctx, p[0], p[1] - 2.2, 3.1, i % 2 ? "#359e55" : "#47ad58");
@@ -1470,7 +1528,6 @@ function drawIsoBuilding(
 
   // Door: arched, framed, paneled, with step + lanterns.
   const doorC = b.doorX + 0.5;
-  const doorTop = wallH > 40 ? 36 : 28.5;
   if (lite) {
     faceQuad("sw", doorC - 0.32, doorC + 0.32, 0, doorTop, "#5a3a22", true);
     faceQuad("sw", doorC - 0.18, doorC + 0.18, doorTop - 9, doorTop - 2, "#fff3a6");
@@ -1484,11 +1541,11 @@ function drawIsoBuilding(
     poly(ctx, [
       [stepC[0], stepC[1] - 3.6], [stepC[0] + 10, stepC[1] + 1.4],
       [stepC[0], stepC[1] + 6], [stepC[0] - 10, stepC[1] + 1.4],
-    ], shade(b.accent, 0.9), false);
+    ], shade(style.accent, 0.9), false);
     // Frame + door leaf + panels + round window + knob.
     poly(ctx, archPts("sw", doorC, 0, doorTop - 6, 0.4, 7.5), "#e8dcc0");
     poly(ctx, archPts("sw", doorC, 0, doorTop - 6, 0.33, 6.6),
-      b.dest === "lab" ? shade(b.accent, 0.85) : "#6b4423", false);
+      b.dest === "lab" ? shade(style.accent, 0.85) : "#6b4423", false);
     for (const pu of [doorC - 0.16, doorC + 0.16]) {
       faceQuad("sw", pu - 0.11, pu + 0.11, 3.5, doorTop * 0.42, "rgba(36,20,8,.35)");
       faceQuad("sw", pu - 0.11, pu + 0.11, doorTop * 0.52, doorTop - 12, "rgba(36,20,8,.35)");
@@ -1531,30 +1588,30 @@ function drawIsoBuilding(
     for (const col of style.bannerCols) {
       if (col >= b.w) continue;
       const uC = b.x + col + 0.5;
-      const top = wallH - 5.5;
-      const bot = Math.max(13, wallH - 27);
+      const top = wallH - 19;
+      const bot = Math.max(14, wallH - 42);
       const rod0 = SW(uC - 0.42, top + 2.4), rod1 = SW(uC + 0.42, top + 2.4);
       line(ctx, rod0, rod1, TIMBER_D, 3);
       circ(ctx, rod0[0], rod0[1], 2.6, "#ffd60a", true);
       circ(ctx, rod1[0], rod1[1], 2.6, "#ffd60a", true);
-      const bannerFill = b.dest === "club" ? "#2d6a4f" : shade(b.roof, 0.92);
+      const bannerFill = b.dest === "club" ? "#2d6a4f" : shade(style.roof, 0.92);
       poly(ctx, [
         SW(uC - 0.31, top), SW(uC + 0.31, top),
         SW(uC + 0.31, bot + 5), SW(uC, bot), SW(uC - 0.31, bot + 5),
       ], bannerFill);
       poly(ctx, [
         SW(uC - 0.31, top), SW(uC + 0.31, top), SW(uC + 0.31, top - 3.4), SW(uC - 0.31, top - 3.4),
-      ], shade(b.accent, 0.95), false);
+      ], shade(style.accent, 0.95), false);
       const ec = SW(uC, (top + bot) / 2 + 2.5);
       circ(ctx, ec[0], ec[1], 8.6, "#fdf6df", true);
       emblem(ctx, style.emblem, ec[0], ec[1], 6.2,
-        b.dest === "club" ? "#2d6a4f" : shade(b.roof, 0.9));
+        b.dest === "club" ? "#2d6a4f" : shade(style.roof, 0.9));
     }
     // Festoon string lights along the SW eave.
     if (style.festoon) {
       for (let i = 0; i < b.w; i++) {
-        const a = SW(b.x + i + 0.06, wallH - 5.6);
-        const c = SW(b.x + i + 0.94, wallH - 5.6);
+        const a = SW(b.x + i + 0.06, wallH - 18.5);
+        const c = SW(b.x + i + 0.94, wallH - 18.5);
         ctx.strokeStyle = "rgba(60,40,20,.75)";
         ctx.lineWidth = 1.3;
         ctx.beginPath();
@@ -1588,8 +1645,8 @@ function drawIsoBuilding(
       const face = style.awning;
       const u0 = face === "sw" ? doorC - 1.45 : b.y + 0.9;
       const u1 = face === "sw" ? doorC + 1.55 : b.y + b.h - 0.9;
-      const upTop = wallH - 1.5;
-      const out: Pt = face === "sw" ? [-13, 8.5] : [13, 8.5];
+      const upTop = wallH - 16.5; // just under sign band, over the door arch
+      const out: Pt = face === "sw" ? [-10.5, 7] : [10.5, 7];
       const stripes = Math.max(4, Math.round((u1 - u0) / 0.42));
       for (let i = 0; i < stripes; i++) {
         const ua = u0 + ((u1 - u0) * i) / stripes;
@@ -1598,12 +1655,12 @@ function drawIsoBuilding(
         const oa: Pt = [facePt(face, ua, upTop - 7.5)[0] + out[0], facePt(face, ua, upTop - 7.5)[1] + out[1]];
         const ob: Pt = [facePt(face, ub, upTop - 7.5)[0] + out[0], facePt(face, ub, upTop - 7.5)[1] + out[1]];
         poly(ctx, [ta, tb, ob, oa],
-          i % 2 ? "#fdf6df" : shade(b.accent, face === "sw" ? 1 : 0.88), false);
+          i % 2 ? "#fdf6df" : shade(style.accent, face === "sw" ? 1 : 0.88), false);
         // Scalloped valance.
         const mid: Pt = [(oa[0] + ob[0]) / 2, (oa[1] + ob[1]) / 2];
         ctx.beginPath();
         ctx.ellipse(mid[0], mid[1] + 1.6, Math.hypot(ob[0] - oa[0], ob[1] - oa[1]) / 2, 3.4, 0, 0, Math.PI);
-        ctx.fillStyle = i % 2 ? "#fdf6df" : shade(b.accent, 0.92);
+        ctx.fillStyle = i % 2 ? "#fdf6df" : shade(style.accent, 0.92);
         ctx.fill();
         ctx.strokeStyle = "rgba(36,48,77,.45)";
         ctx.lineWidth = 1.1;
@@ -1617,32 +1674,58 @@ function drawIsoBuilding(
     }
   }
 
-  // Hip roof with eave overhang. Ridge inset along the long axis.
-  const ridgeY = b.y + b.h / 2;
-  const r0 = P(b.x + 0.7, ridgeY, H);
-  const r1 = P(b.x + b.w - 0.7, ridgeY, H);
+  // Gabled roof: ridge along the long axis, plaster gable ends
+  // (east/west triangles in wall material with timber bargeboard),
+  // shingled south/north slopes, modest eave overhang that shades
+  // the eave beam without covering the wall. Replaces the old hip
+  // roof whose projected slopes swallowed the whole building.
+  const ridgeY = b.y + b.h * 0.62; // saltbox: short south slope
+  const r0 = P(b.x - 0.14, ridgeY, H);
+  const r1 = P(b.x + b.w + 0.14, ridgeY, H);
+  const apexW = P(b.x, ridgeY, H);
+  const apexE = P(b.x + b.w, ridgeY, H);
   const topC: Pt = [
     (nT[0] + eT[0] + sT[0] + wT[0]) / 4, (nT[1] + eT[1] + sT[1] + wT[1]) / 4,
   ];
   const overhang = (p: Pt): Pt => {
     const dx = p[0] - topC[0], dy = p[1] - topC[1];
     const len = Math.hypot(dx, dy) || 1;
-    const d = lite ? 1.5 : 5;
-    return [p[0] + (dx / len) * d, p[1] + (dy / len) * d + (lite ? 0 : 2.2)];
+    const d = lite ? 1.5 : 4.5;
+    return [p[0] + (dx / len) * d, p[1] + (dy / len) * d + (lite ? 0 : 2)];
   };
   const nE = overhang(nT), eE = overhang(eT), sE = overhang(sT), wE = overhang(wT);
   const southSlope: Pt[] = [wE, sE, r1, r0];
-  const eastHip: Pt[] = [sE, eE, r1];
   const northSlope: Pt[] = [nE, eE, r1, r0];
-  const westHip: Pt[] = [nE, wE, r0];
-  poly(ctx, northSlope, shade(b.roof, 0.9));
-  poly(ctx, westHip, shade(b.roof, 0.97));
-  poly(ctx, southSlope, shade(b.roof, 1.06));
-  poly(ctx, eastHip, shade(b.roof, 0.8));
+  const westGable: Pt[] = [wT, nT, apexW];
+  const eastGable: Pt[] = [sT, eT, apexE];
+  poly(ctx, northSlope, shade(style.roof, 0.88));
+  poly(ctx, westGable, shade(style.wall, 0.88));
+  poly(ctx, southSlope, shade(style.roof, 1.07));
+  poly(ctx, eastGable, shade(style.wall, 0.96));
 
   if (!lite) {
-    // Shingle rows clipped to each slope: course lines + offset
-    // tile ticks + a sunlit band under the ridge.
+    // Gable dressing: timber bargeboard along both sloped edges,
+    // a king post + collar beam, round gable window (east) with
+    // the house emblem, small vent slats (west).
+    const gableDress = (gable: Pt[], apex: Pt, flip: number) => {
+      const [a, bb] = gable as [Pt, Pt, Pt];
+      line(ctx, a, apex, style.timber, 3.4);
+      line(ctx, bb, apex, shade(style.timber, 0.85), 3.4);
+      const midBase: Pt = [(a[0] + bb[0]) / 2, (a[1] + bb[1]) / 2];
+      line(ctx, midBase, apex, shade(style.timber, 0.92), 2.6);
+      const c0 = lerpPt(a, apex, 0.42), c1 = lerpPt(bb, apex, 0.42);
+      line(ctx, c0, c1, shade(style.timber, 0.92), 2.4);
+      const wc = lerpPt(midBase, apex, 0.52);
+      circ(ctx, wc[0], wc[1], 6.4, "#fdf6df", true);
+      circ(ctx, wc[0], wc[1], 5.2, shade(style.roof, 0.95));
+      emblem(ctx, style.emblem, wc[0], wc[1], 4.2, "#fdf6df");
+      void flip;
+    };
+    gableDress(westGable, apexW, -1);
+    gableDress(eastGable, apexE, 1);
+    // Shingle courses clipped to each slope: rows + offset tile
+    // ticks + scallop highlights, denser than before so the
+    // smaller roof still reads as tiled, not flat color.
     const shingleQuad = (quad: Pt[], rows: number) => {
       const [a, bb, c, d] = quad as [Pt, Pt, Pt, Pt];
       ctx.save();
@@ -1650,51 +1733,38 @@ function drawIsoBuilding(
       quad.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       ctx.closePath();
       ctx.clip();
+      // Soft tonal patches so big slopes don't band flat.
+      const prand = rng(b.x * 7 + b.y * 11 + rows);
+      for (let i = 0; i < 7; i++) {
+        const pp = lerpPt(lerpPt(a, bb, prand()), lerpPt(d, c, prand()), prand());
+        ell(ctx, pp[0], pp[1], 11 + prand() * 12, 3.5 + prand() * 3.5,
+          i % 2 ? "rgba(255,255,255,.07)" : "rgba(40,16,40,.08)");
+      }
       for (let i = 1; i <= rows; i++) {
-        const t = i / (rows + 0.6);
+        const t = i / (rows + 0.55);
         const p0 = lerpPt(a, d, t), p1 = lerpPt(bb, c, t);
-        line(ctx, p0, p1, "rgba(40,20,40,.32)", 1.7);
-        line(ctx, [p0[0], p0[1] - 1.7], [p1[0], p1[1] - 1.7], "rgba(255,255,255,.20)", 1.3);
-        const ticks = 9;
+        line(ctx, p0, p1, "rgba(40,20,40,.22)", 1.7);
+        line(ctx, [p0[0], p0[1] - 1.8], [p1[0], p1[1] - 1.8], "rgba(255,255,255,.14)", 1.2);
+        const ticks = 20;
         for (let j = 0; j < ticks; j++) {
           const sPos = (j + (i % 2 ? 0.5 : 0)) / ticks;
           const tp = lerpPt(p0, p1, sPos);
-          line(ctx, tp, [tp[0] - 1.5, tp[1] + 4.6], "rgba(40,20,40,.26)", 1.3);
+          line(ctx, tp, [tp[0] - 1.2, tp[1] + 4.2], "rgba(40,20,40,.17)", 1.2);
         }
       }
       ctx.restore();
     };
-    const shingleTri = (tri: Pt[], apex: Pt, rows: number) => {
-      const [a, bb] = tri as [Pt, Pt, Pt];
-      ctx.save();
-      ctx.beginPath();
-      tri.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.closePath();
-      ctx.clip();
-      for (let i = 1; i <= rows; i++) {
-        const t = i / (rows + 0.6);
-        const p0 = lerpPt(a, apex, t), p1 = lerpPt(bb, apex, t);
-        line(ctx, p0, p1, "rgba(40,20,40,.32)", 1.7);
-        line(ctx, [p0[0], p0[1] - 1.7], [p1[0], p1[1] - 1.7], "rgba(255,255,255,.16)", 1.3);
-      }
-      ctx.restore();
-    };
-    shingleQuad(northSlope, 3);
-    shingleTri(westHip, r0, 3);
-    shingleQuad(southSlope, 4);
-    shingleTri(eastHip, r1, 4);
-    // Hip ribs + ridge beam with end caps + eave fascia.
-    const rib = shade(b.roof, 0.68);
-    line(ctx, wE, r0, rib, 2.6);
-    line(ctx, nE, r0, rib, 2.4);
-    line(ctx, sE, r1, rib, 2.6);
-    line(ctx, eE, r1, rib, 2.4);
-    line(ctx, r0, r1, shade(b.roof, 0.72), 5.4);
-    line(ctx, [r0[0], r0[1] - 1.8], [r1[0], r1[1] - 1.8], shade(b.roof, 1.18), 2);
-    circ(ctx, r0[0], r0[1], 3.6, shade(b.roof, 0.72), true);
-    circ(ctx, r1[0], r1[1], 3.6, shade(b.roof, 0.72), true);
-    line(ctx, wE, sE, shade(b.roof, 0.62), 4);
-    line(ctx, sE, eE, shade(b.roof, 0.55), 4);
+    shingleQuad(northSlope, 4);
+    shingleQuad(southSlope, 5);
+    // Ridge beam with end caps + eave fascia boards (timber, so
+    // the roof edge reads as carpentry over the eave beam).
+    line(ctx, r0, r1, shade(style.roof, 0.7), 5.2);
+    line(ctx, [r0[0], r0[1] - 1.8], [r1[0], r1[1] - 1.8], shade(style.roof, 1.2), 2);
+    circ(ctx, r0[0], r0[1], 3.4, shade(style.roof, 0.7), true);
+    circ(ctx, r1[0], r1[1], 3.4, shade(style.roof, 0.7), true);
+    line(ctx, wE, sE, style.timber, 4.2);
+    line(ctx, sE, eE, shade(style.timber, 0.85), 4.2);
+    line(ctx, nE, eE, shade(style.timber, 0.9), 3.6);
   }
 
   if (!lite) {
@@ -1723,24 +1793,24 @@ function drawIsoBuilding(
     // Dormer on the south slope, offset from the door column.
     if (style.dormer) {
       const uC = b.x + 1.5;
-      const base = lerpPt(SW(uC, wallH), P(uC, ridgeY, H), 0.4);
-      const dw = 11, dh = 17;
+      const base = lerpPt(SW(uC, wallH), P(uC, ridgeY, H), 0.34);
+      const dw = 9, dh = 13;
       poly(ctx, [
         [base[0] - dw, base[1] + 4], [base[0] + dw, base[1] + 4],
         [base[0] + dw, base[1] - dh], [base[0] - dw, base[1] - dh],
-      ], shade(b.wall, 1.02));
+      ], shade(style.wall, 1.02));
       poly(ctx, [
         [base[0] + dw, base[1] + 4], [base[0] + dw + 6, base[1]],
         [base[0] + dw + 6, base[1] - dh - 2], [base[0] + dw, base[1] - dh],
-      ], shade(b.wall, 0.8));
+      ], shade(style.wall, 0.8));
       poly(ctx, [
         [base[0] - dw - 3, base[1] - dh], [base[0] + dw + 3, base[1] - dh],
         [base[0], base[1] - dh - 11],
-      ], shade(b.roof, 1.05));
+      ], shade(style.roof, 1.05));
       poly(ctx, [
         [base[0] + dw + 3, base[1] - dh], [base[0] + dw + 8, base[1] - dh - 3],
         [base[0] + 3, base[1] - dh - 12], [base[0], base[1] - dh - 11],
-      ], shade(b.roof, 0.82));
+      ], shade(style.roof, 0.82));
       ctx.beginPath();
       ctx.moveTo(base[0] - 5.5, base[1] + 1);
       ctx.lineTo(base[0] - 5.5, base[1] - dh + 6);
@@ -1779,30 +1849,20 @@ function drawIsoBuilding(
       poly(ctx, [
         [cp[0] - 10, cp[1] + 5], [cp[0] + 3, cp[1] + 9],
         [cp[0] + 3, cp[1] - 12], [cp[0] - 10, cp[1] - 16],
-      ], shade(b.wall, 1.02));
+      ], shade(style.wall, 1.02));
       poly(ctx, [
         [cp[0] + 3, cp[1] + 9], [cp[0] + 12, cp[1] + 4],
         [cp[0] + 12, cp[1] - 17], [cp[0] + 3, cp[1] - 12],
-      ], shade(b.wall, 0.8));
+      ], shade(style.wall, 0.8));
       const cw = [cp[0] - 3.5, cp[1] - 6] as Pt;
       circ(ctx, cw[0], cw[1], 4.2, glass, true);
       poly(ctx, [
         [cp[0] - 13, cp[1] - 14], [cp[0] + 15, cp[1] - 15], [cp[0] + 1, cp[1] - 32],
-      ], shade(b.roof, 1.05));
+      ], shade(style.roof, 1.05));
       poly(ctx, [
         [cp[0] + 1, cp[1] - 32], [cp[0] + 15, cp[1] - 15], [cp[0] + 6, cp[1] - 13],
-      ], shade(b.roof, 0.82));
-      flagAt([cp[0] + 1, cp[1] - 31], 20, shade(b.roof, 0.95));
-    }
-    // Emblem medallion on the east hip (lab / center).
-    if (b.dest === "lab" || b.dest === "center") {
-      const mc: Pt = [
-        (sE[0] + eE[0] + r1[0]) / 3, (sE[1] + eE[1] + r1[1]) / 3 + 3,
-      ];
-      circ(ctx, mc[0], mc[1], 12.5, "#fdf6df", true);
-      circ(ctx, mc[0], mc[1], 10.4, shade(b.roof, 0.92));
-      emblem(ctx, style.emblem, mc[0], mc[1], 7.6,
-        b.dest === "lab" ? "#fdf6df" : "#d93a3a");
+      ], shade(style.roof, 0.82));
+      flagAt([cp[0] + 1, cp[1] - 31], 20, shade(style.roof, 0.95));
     }
   }
 
@@ -1819,7 +1879,7 @@ function drawIsoBuilding(
         drawCrate(ctx, west[0], west[1], 1);
         drawCrate(ctx, west[0] + 3, west[1] - 13, 0.78, "#b8d8c8");
         drawBarrel(ctx, east[0], east[1], 1);
-        drawPotPlant(ctx, east[0] - 17, east[1] + 3, 0.95, b.accent);
+        drawPotPlant(ctx, east[0] - 17, east[1] + 3, 0.95, style.accent);
         const bp = seNear;
         drawBenchProp(ctx, bp[0], bp[1], -1);
         drawPotPlant(ctx, seFar[0], seFar[1], 0.9, "#f7a8c4");
@@ -1839,7 +1899,7 @@ function drawIsoBuilding(
       case "center": {
         const bp = swBase(b.x + 1.6);
         drawBenchProp(ctx, bp[0], bp[1], 1);
-        drawPotPlant(ctx, west[0], west[1], 1, b.accent);
+        drawPotPlant(ctx, west[0], west[1], 1, style.accent);
         drawPotPlant(ctx, east[0], east[1], 1, "#f28ba0");
         drawCrate(ctx, seNear[0], seNear[1], 0.95);
         drawBarrel(ctx, seFar[0], seFar[1], 0.95);
@@ -1855,7 +1915,7 @@ function drawIsoBuilding(
         line(ctx, [mp[0], mp[1]], [mp[0], mp[1] - 17], TIMBER_D, 3.2);
         ctx.beginPath();
         ctx.roundRect(mp[0] - 8, mp[1] - 27, 16, 11, 5);
-        ctx.fillStyle = shade(b.accent, 0.95);
+        ctx.fillStyle = shade(style.accent, 0.95);
         ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1.5;
@@ -1869,14 +1929,14 @@ function drawIsoBuilding(
         drawCrate(ctx, west[0], west[1], 1);
         drawCrate(ctx, west[0] + 17, west[1] + 5, 0.82);
         const stand = swBase(doorC + 1.85);
-        drawPackStand(ctx, stand[0], stand[1] + 2, b.accent);
+        drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
         drawBarrel(ctx, seNear[0], seNear[1], 1);
         drawBarrel(ctx, seFar[0], seFar[1], 0.9);
         break;
       }
       default: {
         drawCrate(ctx, west[0], west[1], 0.95);
-        drawPotPlant(ctx, east[0], east[1], 0.95, b.accent);
+        drawPotPlant(ctx, east[0], east[1], 0.95, style.accent);
         drawBarrel(ctx, seNear[0], seNear[1], 0.95);
       }
     }
@@ -1895,29 +1955,30 @@ function drawIsoBuilding(
       ctx.strokeStyle = TIMBER_D;
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      emblem(ctx, "card", hp[0] + 11, hp[1] - 25.5, 8.4, shade(b.roof, 0.95));
+      emblem(ctx, "card", hp[0] + 11, hp[1] - 25.5, 8.4, shade(style.roof, 0.95));
     }
   }
 
-  // Sign plaque above the south face, readable (classic sprite),
-  // on a timber backing board with finials.
+  // Sign plaque mounted ON the south wall in the band under the
+  // eave (mockup style), narrower than the facade so timber,
+  // windows, and roof all stay visible around it.
   const sign = scene.buildingSign(b);
-  const signW = Math.min(150, b.w * 30);
-  const mid = P(b.x + b.w / 2, b.y + b.h, wallH + 4);
+  const signW = Math.min(112, b.w * 23);
+  const mid = P(b.x + b.w / 2, b.y + b.h, wallH - 8);
   if (!lite) {
     ctx.beginPath();
-    ctx.roundRect(mid[0] - signW / 2 - 3.5, mid[1] - 19.5, signW + 7, 21, 4);
-    ctx.fillStyle = TIMBER_D;
+    ctx.roundRect(mid[0] - signW / 2 - 3, mid[1] - 9, signW + 6, 18, 4);
+    ctx.fillStyle = style.timber;
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    circ(ctx, mid[0] - signW / 2 - 3.5, mid[1] - 19.5, 3, "#ffd60a", true);
-    circ(ctx, mid[0] + signW / 2 + 3.5, mid[1] - 19.5, 3, "#ffd60a", true);
+    circ(ctx, mid[0] - signW / 2 - 3, mid[1] - 9, 2.6, "#ffd60a", true);
+    circ(ctx, mid[0] + signW / 2 + 3, mid[1] - 9, 2.6, "#ffd60a", true);
   }
-  ctx.drawImage(sign, mid[0] - signW / 2, mid[1] - 17, signW, 17);
+  ctx.drawImage(sign, mid[0] - signW / 2, mid[1] - 7.5, signW, 15);
   if (b.dest === "club" && scene.medal) {
-    const m = P(b.x + b.w - 0.4, b.y + b.h, wallH - 6);
+    const m = P(b.x + b.w - 0.4, b.y + b.h, wallH - 24);
     poly(ctx, [[m[0] - 5, m[1] + 5], [m[0] - 1, m[1] + 5], [m[0] - 4, m[1] + 15]], "#2d6a4f");
     poly(ctx, [[m[0] + 1, m[1] + 5], [m[0] + 5, m[1] + 5], [m[0] + 4, m[1] + 15]], "#ffd60a");
     circ(ctx, m[0], m[1], 8, "#ffd60a", true);
@@ -1949,10 +2010,9 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
   if (hit !== undefined) return hit;
   let bitmap: BuildingBitmap | null = null;
   try {
-    const H = isoBuildingHeight(b);
-    const wallH = H - 26;
+    const { wallH, total: H } = isoBuildingProportions(b);
     const style = buildingStyle(b.dest);
-    const signW = Math.min(150, b.w * 30);
+    const signW = Math.min(112, b.w * 23);
     const signMidX = isoProject(b.x + b.w / 2, b.y + b.h).x;
     const padX = detail >= 2 ? 4 : 20;
     const x0 = Math.floor(Math.min(
@@ -1968,7 +2028,7 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
     const y0 = Math.floor(Math.min(
       isoProject(b.x + 0.7, b.y + b.h / 2).y - H - topExtra,
       isoProject(b.x, b.y).y - wallH - 8,
-      isoProject(b.x + b.w / 2, b.y + b.h).y - wallH - 26,
+      isoProject(b.x + b.w / 2, b.y + b.h).y - wallH - 4,
     )) - 2;
     const y1 = Math.ceil(isoProject(b.x + b.w, b.y + b.h).y) + (detail >= 2 ? 4 : 18);
     const canvas = document.createElement("canvas");
@@ -2459,8 +2519,7 @@ export function drawIsoForeground(
     }
     // Animated lantern flicker over the baked-in glow.
     if (animated && !lite) {
-      const wallH = isoBuildingHeight(b) - 26;
-      const doorTop = wallH > 40 ? 36 : 28.5;
+      const { doorTop } = isoBuildingProportions(b);
       const depth = b.doorX + 0.5 + b.y + b.h + 0.02;
       for (const lu of [b.doorX - 0.24, b.doorX + 1.24]) {
         const p = isoProject(lu, b.y + b.h);
