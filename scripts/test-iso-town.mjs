@@ -49,13 +49,19 @@ import {
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import { drawIsoGround, drawIsoForeground, isoBuildingHeight } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
 import {
-  isoCircleCollides, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
+  isoCircleCollides, isoFreePose, isoFreeSpawn, isoFreeSpeedScreen, isoFreeStep,
   isoGridVelToScreen, isoNearestTile, isoScreenInput, isoSegmentClear,
   isoSmoothPath, isoSteerVelocity, ISO_FREE_MAX_SCREEN_SPEED,
 } from ${JSON.stringify(join(root, "src/iso-free.ts"))};
+import {
+  DIR8_ALL, WALK_FRAMES, WALK_FRAME_PX, WALK_STEP_PX, WALK_STRIDE_PX,
+  dir8FromFacing, dir8FromScreenVector, facingFromDir8, idlePoseAt,
+  poseCacheKey, poseFromMotion, quantizeIdlePhase, walkFrameFromDistance,
+  walkPoseParams,
+} from ${JSON.stringify(join(root, "src/iso-anim.ts"))};
 import { Overworld, townTileWalkable, TOWN_ISO_DATA } from ${JSON.stringify(join(root, "src/Overworld.tsx"))};
 import { normalizeSave } from ${JSON.stringify(join(root, "src/local-api.ts"))};
-import { characterById } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
+import { CHARACTERS, characterById, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
 
 const store = {};
 (globalThis as any).window = {
@@ -265,7 +271,8 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
   const xAtRelease = st.cx;
   const still = runFree(st, { x: 0, y: 0 }, 1, noBlock);
   out.freeStopGlideTiles = Math.abs(st.cx - xAtRelease);
-  out.freeStopped = !still && isoFreeSpeedScreen(st) === 0 && st.frame === 0;
+  out.freeStopped = !still && isoFreeSpeedScreen(st) === 0 && st.frame === -1 &&
+    isoFreePose(st, 5000).frame === -1;
 }
 // Wall sliding along the Verdant Club south face: moving
 // screen-up-left into the wall keeps sliding west, never clips in.
@@ -376,6 +383,168 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
     centerOk: back.cx === tile.x + 0.5 && back.cy === tile.y + 0.5,
     walkable: townTileWalkable(tile.x, tile.y),
   };
+}
+
+// ---- Animation system (iso-anim.ts + pose rig) ----
+// Octants: exact directions, boundaries, zero fallback, hysteresis.
+const vecAt = (deg) => ({ x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180) });
+out.animOctants = {
+  right: dir8FromScreenVector({ x: 1, y: 0 }, "down"),
+  downRight: dir8FromScreenVector({ x: 1, y: 1 }, "down"),
+  down: dir8FromScreenVector({ x: 0, y: 1 }, "right"),
+  downLeft: dir8FromScreenVector({ x: -1, y: 1 }, "right"),
+  left: dir8FromScreenVector({ x: -1, y: 0 }, "down"),
+  upLeft: dir8FromScreenVector({ x: -1, y: -1 }, "down"),
+  up: dir8FromScreenVector({ x: 0, y: -1 }, "down"),
+  upRight: dir8FromScreenVector({ x: 1, y: -1 }, "down"),
+  zero: dir8FromScreenVector({ x: 0, y: 0 }, "up-left"),
+  b224: dir8FromScreenVector(vecAt(22.4), "down"),
+  b226: dir8FromScreenVector(vecAt(22.6), "down"),
+  b674: dir8FromScreenVector(vecAt(67.4), "down"),
+  b676: dir8FromScreenVector(vecAt(67.6), "down"),
+  bNeg226: dir8FromScreenVector(vecAt(-22.6), "down"),
+  b180: dir8FromScreenVector(vecAt(180), "down"),
+  bNeg180: dir8FromScreenVector(vecAt(-180), "down"),
+  // Hysteresis: prev octant sticks 6° past the boundary, then yields.
+  hystStick: dir8FromScreenVector(vecAt(26), "down", "right"),
+  hystYield: dir8FromScreenVector(vecAt(30), "down", "right"),
+  hystStick2: dir8FromScreenVector(vecAt(18), "down", "down-right"),
+  hystYield2: dir8FromScreenVector(vecAt(14), "down", "down-right"),
+};
+out.animFacing = {
+  roundTrip: ["up", "down", "left", "right"].every(
+    (f) => facingFromDir8(dir8FromFacing(f)) === f),
+  diagCollapse: facingFromDir8("down-left") === "down" &&
+    facingFromDir8("down-right") === "down" &&
+    facingFromDir8("up-left") === "up" &&
+    facingFromDir8("up-right") === "up",
+};
+// Walk cycle: 8 distinct frames over one stride, wraps, opposite
+// contact at half stride, stride = 2 iso tile steps.
+out.animWalk = {
+  frames: Array.from({ length: 8 }, (_, i) =>
+    walkFrameFromDistance(i * WALK_FRAME_PX + 0.01)),
+  wrap: walkFrameFromDistance(WALK_STRIDE_PX + 0.01),
+  halfStride: walkFrameFromDistance(WALK_STEP_PX + 0.01),
+  tileStepPx: Math.hypot(22, 11),
+  stridePx: WALK_STRIDE_PX,
+  negative: walkFrameFromDistance(-0.01),
+  params: [0, 2, 4, 6].map((f) => walkPoseParams(f)),
+  armCounter: [0, 1, 2, 3, 4, 5, 6, 7].every(
+    (f) => walkPoseParams(f).armSwing === -walkPoseParams(f).legSwing),
+};
+// Idle: determinism, phase range, blink duty cycle, seed desync.
+{
+  const a = idlePoseAt(123456, "milo");
+  const b = idlePoseAt(123456, "milo");
+  let blinkMs = 0, blinkStarts = 0, wasBlink = false;
+  for (let t = 0; t < 20000; t++) {
+    const { blink } = idlePoseAt(t, "milo");
+    if (blink) blinkMs++;
+    if (blink && !wasBlink) blinkStarts++;
+    wasBlink = blink;
+  }
+  const seeds = ["milo", "fern", "skyler", "marina", "wren", "bram", "aya", "player"];
+  const phases = seeds.map((sd) => idlePoseAt(1000, sd).idlePhase);
+  let blinkDesync = false;
+  for (let t = 0; t < 6000 && !blinkDesync; t += 40) {
+    const states = new Set(seeds.map((sd) => idlePoseAt(t, sd).blink));
+    if (states.size > 1) blinkDesync = true;
+  }
+  out.animIdle = {
+    deterministic: a.idlePhase === b.idlePhase && a.blink === b.blink,
+    phaseRange: phases.every((ph) => ph >= 0 && ph < 1),
+    blinkMsPer20s: blinkMs, blinkStarts,
+    phaseDesync: new Set(phases.map((ph) => ph.toFixed(3))).size >= 6,
+    blinkDesync,
+    quantize: quantizeIdlePhase(0.99) === 0.875 && quantizeIdlePhase(0) === 0,
+  };
+}
+// Free movement drives dir8 + 8-frame cycle; stops to idle pose.
+{
+  const st = isoFreeSpawn(15, 10, "down");
+  const seen = new Set();
+  const dt = 1 / 60;
+  for (let t = 0; t < 1.2; t += dt) {
+    isoFreeStep(st, isoScreenInput(["down", "right"]), dt, noBlock);
+    if (st.frame >= 0) seen.add(st.frame);
+  }
+  out.animFreeDiag = {
+    dir8: st.dir8, facing: st.facing, framesSeen: [...seen].sort(),
+    poseFrame: isoFreePose(st, 0).frame,
+  };
+  runFree(st, { x: 0, y: 0 }, 1, noBlock);
+  out.animFreeStop = {
+    dir8: st.dir8, frame: st.frame, pose: isoFreePose(st, 9999),
+  };
+  const st2 = isoFreeSpawn(15, 10, "down");
+  runFree(st2, isoScreenInput(["up", "left"]), 0.5, noBlock);
+  const st3 = isoFreeSpawn(15, 10, "down");
+  runFree(st3, isoScreenInput(["right"]), 0.5, noBlock);
+  out.animFreeDirs = { upLeft: st2.dir8, right: st3.dir8 };
+}
+// NPC pose derivation: grid-east patrol step faces down-right and
+// one tile of travel = one footfall (frame +4); waiting = idle.
+{
+  const dir8 = dir8FromScreenVector(isoGridVelToScreen(1, 0), "down");
+  const start = poseFromMotion({ dir8, moving: true, distPx: 0, nowMs: 0, seed: "milo" });
+  const oneTile = poseFromMotion({
+    dir8, moving: true, distPx: Math.hypot(22, 11), nowMs: 0, seed: "milo",
+  });
+  const waiting = poseFromMotion({ dir8, moving: false, distPx: 24.6, nowMs: 5000, seed: "milo" });
+  const gridDirs = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dy]) =>
+    dir8FromScreenVector(isoGridVelToScreen(dx, dy), "down"));
+  out.animNpc = { dir8, start, oneTile, waiting, gridDirs };
+}
+// Pose cache keys are bounded: 8 dirs x (8 walk + 16 idle).
+{
+  const keys = new Set();
+  for (const dir8 of DIR8_ALL) {
+    for (let f = 0; f < WALK_FRAMES; f++) {
+      keys.add(poseCacheKey({ dir8, frame: f, idlePhase: 0, blink: false }));
+    }
+    for (let i = 0; i < 16; i++) {
+      keys.add(poseCacheKey({
+        dir8, frame: -1, idlePhase: (i % 8) / 8, blink: i >= 8,
+      }));
+    }
+  }
+  out.animCacheKeys = keys.size;
+}
+// Pose rig smoke: every character + every hair style + dress /
+// glasses variants, all 8 dirs, walk + idle + blink, no throw.
+{
+  let drawCalls = 0;
+  const rigCtx = new Proxy({}, {
+    get: (_t, prop) => {
+      if (typeof prop === "string") return () => { drawCalls++; };
+      return undefined;
+    },
+    set: () => true,
+  });
+  const styles = ["cap", "long", "beanie", "ponytail", "bun", "spiky", "bob", "bucket", "swept"];
+  const apps = [
+    ...CHARACTERS.map((c) => c.appearance),
+    ...styles.map((hairStyle) => ({
+      skin: "#f6c89f", hair: "#5a3a22", top: "#2f6fd0", bottom: "#33415c",
+      accent: "#d93a3a", shoes: "#d93a3a", hairStyle,
+    })),
+    { skin: "#ffd9b8", hair: "#7b2ff7", top: "#ef6aa5", bottom: "#2b2f4a",
+      accent: "#ffd60a", shoes: "#f8f7ee", hairStyle: "long", dress: true },
+    { skin: "#f2c49b", hair: "#23263f", top: "#f2b705", bottom: "#1c6b5e",
+      accent: "#4361ee", shoes: "#f8f7ee", hairStyle: "bob", glasses: true, dress: true },
+  ];
+  let combos = 0;
+  for (const app of apps) {
+    for (const dir8 of DIR8_ALL) {
+      for (const frame of [-1, 0, 1, 2, 3, 4, 5, 6, 7]) {
+        drawTrainerPose(rigCtx, app, dir8,
+          { frame, idlePhase: 0.3, blink: frame === -1 });
+        combos++;
+      }
+    }
+  }
+  out.animRig = { combos, drawCalls };
 }
 
 // SSR render smoke: classic town, iso town, iso-setting harbor.
@@ -511,6 +680,76 @@ check("free: nearest-tile save round-trip",
   out.freeSaveRoundTrip.centerOk && out.freeSaveRoundTrip.walkable &&
   out.freeSaveRoundTrip.facing === "right",
   JSON.stringify(out.freeSaveRoundTrip));
+
+const oct = out.animOctants;
+check("anim: dir8 octants for all 8 screen directions",
+  oct.right === "right" && oct.downRight === "down-right" &&
+  oct.down === "down" && oct.downLeft === "down-left" &&
+  oct.left === "left" && oct.upLeft === "up-left" &&
+  oct.up === "up" && oct.upRight === "up-right", JSON.stringify(oct));
+check("anim: dir8 boundaries at 22.5°/67.5°, zero vector keeps fallback",
+  oct.b224 === "right" && oct.b226 === "down-right" &&
+  oct.b674 === "down-right" && oct.b676 === "down" &&
+  oct.bNeg226 === "up-right" && oct.b180 === "left" &&
+  oct.bNeg180 === "left" && oct.zero === "up-left", JSON.stringify(oct));
+check("anim: dir8 hysteresis sticks past boundary, then yields",
+  oct.hystStick === "right" && oct.hystYield === "down-right" &&
+  oct.hystStick2 === "down-right" && oct.hystYield2 === "right",
+  JSON.stringify(oct));
+check("anim: facing <-> dir8 conversions (diagonals collapse vertical)",
+  out.animFacing.roundTrip && out.animFacing.diagCollapse);
+check("anim: walk cycle is 8 distinct frames over one stride, wraps",
+  JSON.stringify(out.animWalk.frames) === "[0,1,2,3,4,5,6,7]" &&
+  out.animWalk.wrap === 0 && out.animWalk.negative === 7,
+  JSON.stringify(out.animWalk.frames));
+check("anim: stride = 2 iso tile steps (one footfall per tile)",
+  Math.abs(out.animWalk.stridePx - 2 * out.animWalk.tileStepPx) < 0.1 &&
+  out.animWalk.halfStride === 4,
+  `stride ${out.animWalk.stridePx}px tile ${out.animWalk.tileStepPx.toFixed(1)}px`);
+{
+  const [p0, p2, p4, p6] = out.animWalk.params;
+  check("anim: walk params — contact/passing/knee lift/bob/arm counter-swing",
+    p0.legSwing === 1 && p4.legSwing === -1 &&
+    p2.kneeR === 1 && p6.kneeL === 1 &&
+    p2.bobY < p0.bobY && Math.abs(p2.bobY - p6.bobY) < 1e-9 &&
+    out.animWalk.armCounter,
+    JSON.stringify(out.animWalk.params));
+}
+check("anim: idle breathing deterministic, phase in [0,1), quantized",
+  out.animIdle.deterministic && out.animIdle.phaseRange &&
+  out.animIdle.quantize);
+check("anim: blink ~120ms every ~3-5s",
+  out.animIdle.blinkStarts >= 4 && out.animIdle.blinkStarts <= 7 &&
+  Math.abs(out.animIdle.blinkMsPer20s / out.animIdle.blinkStarts - 120) < 2,
+  `${out.animIdle.blinkStarts} blinks, ${out.animIdle.blinkMsPer20s}ms in 20s`);
+check("anim: idle seeds desync breathing and blinking across NPCs",
+  out.animIdle.phaseDesync && out.animIdle.blinkDesync);
+check("anim: free diagonal sets diagonal dir8, frames advance with distance",
+  out.animFreeDiag.dir8 === "down-right" &&
+  out.animFreeDiag.framesSeen.length === 8 &&
+  out.animFreeDiag.poseFrame >= 0,
+  JSON.stringify(out.animFreeDiag));
+check("anim: free stop settles to idle pose, keeps diagonal facing",
+  out.animFreeStop.frame === -1 && out.animFreeStop.pose.frame === -1 &&
+  out.animFreeStop.dir8 === "down-right",
+  JSON.stringify(out.animFreeStop));
+check("anim: free cardinal/diagonal dir8 (right, up-left)",
+  out.animFreeDirs.right === "right" && out.animFreeDirs.upLeft === "up-left",
+  JSON.stringify(out.animFreeDirs));
+check("anim: NPC grid steps map to diagonal screen dir8s",
+  JSON.stringify(out.animNpc.gridDirs) ===
+    JSON.stringify(["down-right", "down-left", "up-left", "up-right"]),
+  JSON.stringify(out.animNpc.gridDirs));
+check("anim: NPC pose — one tile = one footfall, waiting = idle breathing",
+  out.animNpc.start.frame === 0 && out.animNpc.oneTile.frame === 4 &&
+  out.animNpc.waiting.frame === -1 &&
+  out.animNpc.waiting.idlePhase >= 0 && out.animNpc.waiting.idlePhase < 1,
+  JSON.stringify(out.animNpc));
+check("anim: pose cache keys bounded (8 dirs x 24 poses = 192/character)",
+  out.animCacheKeys === 192, `${out.animCacheKeys} keys`);
+check("anim: pose rig draws all characters/styles/dirs/frames",
+  out.animRig.combos === 16 * 8 * 9 && out.animRig.drawCalls > 5000,
+  `${out.animRig.combos} combos, ${out.animRig.drawCalls} draw calls`);
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

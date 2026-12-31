@@ -11,6 +11,7 @@
 // Gen 1 → Gen 3 → Gen 5 reference image was a style reference only.
 
 import { useLayoutEffect, useRef } from "react";
+import { walkPoseParams, type Dir8 } from "./iso-anim";
 
 const K = "#1b2340"; // selective outline navy
 
@@ -1445,6 +1446,434 @@ export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
       poly(ctx, [[9, hy + 1], [9, hy - 7], [20, hy - 8], [24, hy - 4], [23, hy + 2], [19, hy - 4], [12, hy - 3]], a.hair);
       poly(ctx, [[9, hy], [8, hy + 6], [11, hy + 4]], a.hair, null);
       if (back) poly(ctx, [[10, hy - 4], [22, hy - 4], [21, hy + 5], [11, hy + 5]], a.hair, null);
+      break;
+  }
+}
+
+// ---------- 8-direction / 8-frame pose (isometric town) ----------
+// Same 32x36 box and appearance data as drawTrainer, but a real
+// walk rig: legs swing fore/aft along the travel axis with knee
+// lift on swing-through and a planted stance foot, arms counter-
+// swing, body bobs twice per cycle with side sway and forward
+// lean, hair/ponytail/dress hem trail with lagged sway. Eight
+// screen directions: down = front, up = back (+backpack),
+// left/right = profile, diagonals = three-quarter (both eyes
+// offset toward travel on front diagonals, backpack three-quarter
+// on back diagonals, near/far limbs shaded apart). Idle
+// (frame -1) breathes, blinks, and shifts weight subtly.
+// Left-side directions mirror the canonical right-side rig, the
+// same trick classic drawTrainer uses for "right". Classic
+// drawTrainer above is untouched and remains the classic view.
+
+export interface TrainerPoseInput {
+  frame: number; // 0..7 walk, -1 idle
+  idlePhase: number; // breathing 0..1 when idle
+  blink: boolean;
+}
+
+function shadeHex(hex: string, f: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round(((n >> 16) & 255) * f));
+  const g = Math.min(255, Math.round(((n >> 8) & 255) * f));
+  const b = Math.min(255, Math.round((n & 255) * f));
+  return `rgb(${r},${g},${b})`;
+}
+
+export function drawTrainerPose(
+  ctx: Ctx, a: Appearance, dir8: Dir8, pose: TrainerPoseInput,
+) {
+  if (dir8 === "left" || dir8 === "down-left" || dir8 === "up-left") {
+    ctx.save();
+    ctx.translate(32, 0);
+    ctx.scale(-1, 1);
+    drawTrainerPose(
+      ctx, a,
+      dir8 === "left" ? "right" : dir8 === "down-left" ? "down-right" : "up-right",
+      pose,
+    );
+    ctx.restore();
+    return;
+  }
+  // Canonical directions only from here: sx = screen-x travel
+  // sign, sy = toward (+1) / away (-1) from viewer.
+  const sx = dir8 === "down" || dir8 === "up" ? 0 : 1;
+  const sy = dir8 === "down" || dir8 === "down-right" ? 1
+    : dir8 === "up" || dir8 === "up-right" ? -1 : 0;
+  const profile = sy === 0;
+  const diag = sx !== 0 && sy !== 0;
+  const front = sy > 0;
+  const back = sy < 0;
+
+  const walking = pose.frame >= 0;
+  const wp = walking ? walkPoseParams(pose.frame) : null;
+  const breath = walking ? 0 : 0.5 - 0.5 * Math.cos(pose.idlePhase * Math.PI * 2);
+  const bob = wp ? wp.bobY : 0;
+  const sway = wp ? wp.swayX : 0.55 * Math.sin(pose.idlePhase * Math.PI * 2);
+  const hairSway = wp
+    ? wp.hairSway
+    : 0.35 * Math.sin(pose.idlePhase * Math.PI * 2 - 0.9);
+  const cx = 16 + sway * (profile ? 0.35 : 0.8);
+  const leanX = wp ? sx * wp.lean * (profile ? 1.5 : diag ? 1.0 : 0) : 0;
+  const leanY = wp ? (front && !diag ? 0.4 : back && !diag ? -0.2 : 0) : 0;
+
+  // Travel axis in sprite space: feet/hands swing along it.
+  const ax = sx * (profile ? 1 : diag ? 0.82 : 0);
+  const ay = sy * (diag ? 0.34 : 0.5);
+  const amp = profile ? 4.6 : diag ? 3.9 : 3.0;
+  const legSwing = wp ? wp.legSwing : 0;
+  const farTop = shadeHex(a.top, 0.8);
+  const farBottom = shadeHex(a.bottom, 0.8);
+  const farSkin = shadeHex(a.skin, 0.88);
+
+  // ---- legs (far leg first; stance foot planted, swing foot lifts)
+  const hipY = (a.dress ? 27.6 : 26.8) + bob * 0.45;
+  const hipHalf = profile ? 0.9 : diag ? 1.9 : 2.3;
+  const stanceHalf = profile ? 1.0 : diag ? 2.2 : 2.6;
+  interface Leg { hip: Pt; knee: Pt; foot: Pt; far: boolean; shoeScale: number }
+  const mkLeg = (side: -1 | 1, swing: number, kneeLift: number): Leg => {
+    const far = profile || diag ? side === -1 : swing < 0;
+    const foot: Pt = [
+      cx + side * stanceHalf + ax * swing * amp +
+        (!diag && !profile ? -side * swing * 0.4 : 0),
+      33.7 + ay * swing * amp - kneeLift * 2.7 +
+        (!walking && side * sway < 0 ? -0.35 : 0), // idle toe-off
+    ];
+    const hip: Pt = [cx + side * hipHalf + (profile && far ? -0.6 : 0), hipY];
+    const knee: Pt = [
+      (hip[0] + foot[0]) / 2 + ax * (0.7 + kneeLift * 1.7) +
+        (!diag && !profile ? side * 0.35 : 0),
+      (hip[1] + foot[1]) / 2 - kneeLift * 1.1,
+    ];
+    return { hip, knee, foot, far, shoeScale: 1 + Math.max(0, ay * swing) * 0.22 };
+  };
+  const legs = [
+    mkLeg(-1, legSwing, wp ? wp.kneeL : 0),
+    mkLeg(1, -legSwing, wp ? wp.kneeR : 0),
+  ].sort((p, q) => p.foot[1] - q.foot[1]);
+  for (const leg of legs) {
+    const legColor = a.dress
+      ? (leg.far ? farSkin : a.skin)
+      : (leg.far ? farBottom : a.bottom);
+    limb(ctx, [leg.hip, leg.knee, leg.foot], legColor, a.dress ? 3.2 : 3.9);
+    ell(
+      ctx,
+      leg.foot[0] + ax * 0.9 + (profile ? 0.8 : 0),
+      leg.foot[1] + 0.55,
+      (profile ? 3.1 : 2.9) * leg.shoeScale, 1.5,
+      leg.far ? shadeHex(a.shoes, 0.85) : a.shoes,
+    );
+  }
+
+  // ---- arms (counter-swing; far arm behind torso, near in front)
+  const shoulderY = 18.6 + bob - breath * 0.5;
+  const shoulderHalf = profile ? 1.0 : diag ? 4.3 : 4.7;
+  interface Arm { shoulder: Pt; elbow: Pt; hand: Pt; far: boolean }
+  const mkArm = (side: -1 | 1, swing: number): Arm => {
+    const far = profile || diag ? side === -1 : false;
+    const shoulder: Pt = [
+      cx + leanX * 0.55 + side * shoulderHalf + (profile && far ? -0.7 : 0),
+      shoulderY,
+    ];
+    const out = profile ? side * 0.5 : side * (diag && far ? 2.1 : 3.1);
+    const hand: Pt = [
+      shoulder[0] + out + ax * swing * 3.1,
+      shoulder[1] + 6.4 + ay * swing * 3.1 - Math.max(0, swing) * 0.7 -
+        breath * 0.3,
+    ];
+    const elbow: Pt = [
+      (shoulder[0] + hand[0]) / 2 + out * 0.4 + ax * swing * 0.7,
+      (shoulder[1] + hand[1]) / 2 + 0.3,
+    ];
+    return { shoulder, elbow, hand, far };
+  };
+  const armSwing = wp ? wp.armSwing : 0;
+  const arms = [mkArm(-1, armSwing), mkArm(1, -armSwing)];
+  const drawArm = (arm: Arm) => {
+    limb(ctx, [arm.shoulder, arm.elbow, arm.hand],
+      arm.far ? farTop : a.top, 3.9);
+    dot(ctx, arm.hand[0], arm.hand[1], 1.75, arm.far ? farSkin : a.skin);
+  };
+  // Profile backpack sits behind the torso; draw before it.
+  const topY = 16.9 + bob - breath * 0.45;
+  const botY = (a.dress ? 29.2 : 27.6) + bob * 0.6;
+  if (profile && !a.dress) {
+    poly(ctx, [
+      [cx - 4.6, topY + 1.2], [cx - 1.4, topY + 0.8],
+      [cx - 1.2, botY - 1.2], [cx - 4.4, botY - 0.8],
+    ], a.accent);
+    poly(ctx, [
+      [cx - 4.2, topY + 4], [cx - 1.8, topY + 3.8],
+      [cx - 1.8, topY + 7], [cx - 4.2, topY + 7.2],
+    ], "#f8f7ee", null);
+  }
+  for (const arm of arms) if (arm.far || (!diag && !profile)) drawArm(arm);
+
+  // ---- torso / dress
+  const halfTop = profile ? 3.5 : diag ? 4.7 : 5.1;
+  const halfBot = a.dress ? 7.6 : halfTop + 0.9;
+  const torsoCx = cx + leanX * 0.55;
+  const hemCx = cx + hairSway * (a.dress ? 1.3 : 0.3);
+  if (a.dress) {
+    poly(ctx, [
+      [torsoCx - halfTop, topY], [torsoCx + halfTop, topY],
+      [hemCx + halfBot, botY - 0.4], [hemCx + halfBot * 0.45, botY + 0.5],
+      [hemCx - halfBot * 0.45, botY - 0.1], [hemCx - halfBot, botY - 0.7],
+    ], a.top);
+    poly(ctx, [
+      [torsoCx - halfTop - 0.7, topY + 6.6], [torsoCx + halfTop + 0.7, topY + 6.6],
+      [hemCx + halfBot - 0.6, botY - 0.5], [hemCx - halfBot + 0.6, botY - 0.8],
+    ], a.accent, null);
+    if (front) dot(ctx, torsoCx + sx * 1.2, topY + 3.4, 1.5, a.accent);
+  } else {
+    poly(ctx, [
+      [torsoCx - halfTop + (diag ? 0.4 : 0), topY],
+      [torsoCx + halfTop + (diag ? 0.5 : 0), topY],
+      [hemCx + halfBot, botY], [hemCx - halfBot, botY],
+    ], a.top);
+    if (front) {
+      const stripeX = torsoCx + sx * (diag ? 1.7 : 0);
+      const stripeHalf = diag ? 1.1 : 1.6;
+      poly(ctx, [
+        [stripeX - stripeHalf, topY], [stripeX + stripeHalf, topY],
+        [stripeX + stripeHalf, botY], [stripeX - stripeHalf, botY],
+      ], "#ffffff", null);
+      dot(ctx, stripeX, topY + 5, 1.6, a.accent);
+      if (diag) {
+        // Backpack strap over the far shoulder.
+        line(ctx, [[torsoCx - 3.6, topY + 0.6], [torsoCx + 3.4, botY - 1.6]],
+          a.accent, 1.7);
+      }
+    } else if (back) {
+      const packCx = torsoCx - sx * (diag ? 1.1 : 0);
+      const packHalf = diag ? 3.0 : 3.6;
+      poly(ctx, [
+        [packCx - packHalf, topY + 1.4], [packCx + packHalf, topY + 1.4],
+        [packCx + packHalf, botY - 1], [packCx - packHalf, botY - 1],
+      ], a.accent);
+      poly(ctx, [
+        [packCx - packHalf + 1.6, topY + 4], [packCx + packHalf - 1.6, topY + 4],
+        [packCx + packHalf - 1.6, topY + 7.6], [packCx - packHalf + 1.6, topY + 7.6],
+      ], "#f8f7ee", null);
+    }
+  }
+  for (const arm of arms) if (!arm.far && (diag || profile)) drawArm(arm);
+
+  // ---- head + face
+  const hx = cx + leanX + sway * 0.25;
+  const hy = 10.1 + bob - breath * 0.4 + leanY;
+  const headRx = profile ? 6.3 : diag ? 6.6 : 7;
+  ell(ctx, hx, hy, headRx, 6.5, a.skin);
+  if (profile || diag) dot(ctx, hx - sx * 3.1, hy + 1.1, 1.05, farSkin);
+  const eyeY = hy + 0.5;
+  const drawEye = (ex: number, r: number) => {
+    if (pose.blink) {
+      line(ctx, [[ex - r, eyeY], [ex + r, eyeY]], K, 1);
+    } else {
+      dot(ctx, ex, eyeY, r, K);
+      dot(ctx, ex + 0.3, eyeY - 0.4, 0.35, "#ffffff");
+    }
+  };
+  if (front && !diag) {
+    drawEye(hx - 2.5, 1.05);
+    drawEye(hx + 2.5, 1.05);
+    dot(ctx, hx, hy + 2, 0.55, farSkin);
+    line(ctx, [[hx - 1.3, hy + 3.4], [hx + 1.3, hy + 3.4]], "#b06a4a", 1);
+    dot(ctx, hx - 4.6, hy + 2.4, 1, "#f2a7a7");
+    dot(ctx, hx + 4.6, hy + 2.4, 1, "#f2a7a7");
+    if (a.glasses) {
+      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeRect(hx - 5, hy - 1.4, 4.4, 3.6);
+      ctx.strokeRect(hx + 0.6, hy - 1.4, 4.4, 3.6);
+      line(ctx, [[hx - 0.6, hy], [hx + 0.6, hy]], K, 0.9);
+    }
+  } else if (diag && front) {
+    // Three-quarter: both eyes, shifted toward travel, far eye
+    // narrower; nose on the travel-side cheek.
+    drawEye(hx + 2.9, 1.05);
+    drawEye(hx - 1.4, 0.88);
+    ell(ctx, hx + headRx - 0.5, hy + 1.8, 1.05, 1.25, a.skin);
+    line(ctx, [[hx + 0.6, hy + 3.4], [hx + 3.1, hy + 3.4]], "#b06a4a", 1);
+    dot(ctx, hx + 4.4, hy + 2.5, 0.95, "#f2a7a7");
+    dot(ctx, hx - 3.6, hy + 2.4, 0.8, "#f2a7a7");
+    if (a.glasses) {
+      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeRect(hx + 0.9, hy - 1.4, 4.2, 3.6);
+      ctx.strokeRect(hx - 3.2, hy - 1.4, 3.3, 3.6);
+      line(ctx, [[hx + 0.1, hy], [hx + 0.9, hy]], K, 0.9);
+    }
+  } else if (profile) {
+    drawEye(hx + 3.3, 1.05);
+    ell(ctx, hx + headRx - 0.3, hy + 1.8, 1.15, 1.35, a.skin); // nose
+    line(ctx, [[hx + 3.6, hy + 3.5], [hx + 5.2, hy + 3.5]], "#b06a4a", 1);
+    dot(ctx, hx + 4.4, hy + 2.6, 0.9, "#f2a7a7");
+    if (a.glasses) {
+      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeRect(hx + 1.2, hy - 1.4, 4.4, 3.6);
+      line(ctx, [[hx + 1.2, hy - 0.6], [hx - 3.1, hy + 0.6]], K, 0.9);
+    }
+  }
+  // Back / back-diagonal: no face — hair + backpack carry it.
+
+  // ---- hair / headwear (tips trail with lagged sway)
+  const tip = hairSway * (profile ? 1.7 : 1.15) - (wp ? sx * 0.7 : 0);
+  const settle = breath * 0.3;
+  const R = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [hx + x, hy + y]);
+  switch (a.hairStyle) {
+    case "cap":
+      poly(ctx, R([[-7, -2], [-6, -7], [6, -7], [7, -2]]), a.accent);
+      poly(ctx, R([[-2 + sx, -7], [2 + sx, -7], [2 + sx, -2], [-2 + sx, -2]]),
+        "#ffffff", null);
+      if (!back) {
+        // Brim toward travel: full width front, extended profile.
+        poly(ctx, profile
+          ? R([[1, -2.2], [10.5, -1.8], [10.8, -0.2], [1, 0]])
+          : R([[-8 + sx * 2.2, -2], [8 + sx * 2.2, -2],
+               [9 + sx * 2.2, 0], [-7 + sx * 2.2, 0]]), a.accent);
+      }
+      poly(ctx, R([[-7, 0], [-7 + tip * 0.4, 5 + settle], [-5, 3]]), a.hair, null);
+      poly(ctx, R([[7, 0], [7 + tip * 0.4, 5 + settle], [5, 3]]), a.hair, null);
+      if (back) {
+        poly(ctx, R([[-6, -1], [6, -1], [5 + tip * 0.5, 5 + settle],
+          [-5 + tip * 0.5, 5 + settle]]), a.hair, null);
+      }
+      break;
+    case "long":
+      if (back && !diag) {
+        poly(ctx, R([[-6.6, -5], [6.6, -5], [6.6 + tip, 9 + settle],
+          [-6.6 + tip, 9 + settle]]), a.hair);
+      } else if (profile) {
+        // Back panel trails behind, slim front strand.
+        poly(ctx, R([[-7.4, 8 + settle], [-7.2, -6], [4, -6.4], [6.8, -2],
+          [3.4, -3.4], [-2.6, -3.2], [-3.4 + tip, 8 + settle]]), a.hair);
+      } else if (diag && back) {
+        // Back three-quarter: hair covers the back of the head,
+        // skin sliver on the travel side.
+        poly(ctx, R([[-7.4, 8 + settle], [-7.4, -6], [7.4, -6], [7.4, -3],
+          [2.8, -3.2], [2.8 + tip, 8 + settle]]), a.hair);
+      } else {
+        poly(ctx, R([
+          [-7.4, 8 + settle], [-7.4, -6], [7.4, -6], [7.4, 8 + settle],
+          [4 + tip, 8 + settle], [4, -3], [-4, -3], [-4 + tip, 8 + settle],
+        ]), a.hair);
+        if (front) dot(ctx, hx + 5.4 + sx, hy - 4.4, 1.5, a.accent); // clip
+      }
+      break;
+    case "beanie":
+      poly(ctx, R([[-7.2, -1.6], [-6.4, -7.4], [6.4, -7.4], [7.2, -1.6]]),
+        a.accent);
+      poly(ctx, R([[-7.4, -2.6], [7.4, -2.6], [7.4, -0.4], [-7.4, -0.4]]),
+        a.hair, null);
+      dot(ctx, hx - sx * 1.2 + tip * 0.5, hy - 7.3 + bob * 0.4, 1.7, "#f8f7ee");
+      if (back) {
+        poly(ctx, R([[-6, -0.4], [6, -0.4], [5 + tip * 0.5, 4.6 + settle],
+          [-5 + tip * 0.5, 4.6 + settle]]), a.hair, null);
+      } else {
+        poly(ctx, R([[-7, 0], [-6.6 + tip * 0.4, 4.4 + settle], [-5, 2.6]]),
+          a.hair, null);
+        poly(ctx, R([[7, 0], [6.6 + tip * 0.4, 4.4 + settle], [5, 2.6]]),
+          a.hair, null);
+      }
+      break;
+    case "ponytail": {
+      poly(ctx, R([[-7, -1], [-6, -7], [6, -7], [7, -1], [3, -4], [-3, -4]]),
+        a.hair);
+      // Tail hangs opposite travel in profile, to the side in
+      // front view, center-back from behind; tip lags the sway.
+      const baseX = profile ? -4.6 : back ? sx * 2.2 : 5;
+      const tipX = baseX + (profile ? -3.4 : back ? 1.4 : 4.6) + tip * 1.5;
+      poly(ctx, R([
+        [baseX - 1.6, -6], [baseX + 2.6, -4.6],
+        [tipX + 1.2, 8.6 + settle + bob * 0.5], [baseX + tip, 2],
+      ]), back ? shadeHex(a.hair, 0.85) : a.hair);
+      dot(ctx, hx + baseX + 0.6, hy - 5.4, 1.7, a.accent);
+      if (back) {
+        poly(ctx, R([[-6, -3], [6, -3], [5, 4 + settle], [-5, 4 + settle]]),
+          a.hair, null);
+      }
+      break;
+    }
+    case "bun":
+      poly(ctx, R([[-7, -1], [-6, -6.4], [6, -6.4], [7, -1], [3, -4], [-3, -4]]),
+        a.hair);
+      dot(ctx, hx - sx * 1.4 + tip * 0.6, hy - 7.6 + bob * 0.4, 2.7, a.hair);
+      poly(ctx, R([[-7, -1], [-7.6 + tip * 0.5, 6 + settle], [-5, 4]]),
+        a.hair, null);
+      poly(ctx, R([[7, -1], [7.6 + tip * 0.5, 6 + settle], [5, 4]]),
+        a.hair, null);
+      if (back) {
+        poly(ctx, R([[-6, -3], [6, -3], [5.4, 5 + settle], [-5.4, 5 + settle]]),
+          a.hair, null);
+      }
+      break;
+    case "spiky":
+      poly(ctx, R([
+        [-7, -1], [-7, -5], [-4 + sx, -8.6], [-1.6 + sx, -5.4],
+        [1 + sx, -9], [3 + sx, -5.4], [6.4 + sx, -7.6], [7, -1],
+        [3, -3.6], [-3, -3.6],
+      ]), a.hair);
+      if (back) {
+        poly(ctx, R([[-6, -3], [6, -3], [5 + tip * 0.5, 4.4 + settle],
+          [-5 + tip * 0.5, 4.4 + settle]]), a.hair, null);
+      } else {
+        poly(ctx, R([[-7, -0.6], [-7.2 + tip * 0.4, 4.6 + settle], [-5, 3]]),
+          a.hair, null);
+        poly(ctx, R([[7, -0.6], [7.2 + tip * 0.4, 4.6 + settle], [5, 3]]),
+          a.hair, null);
+      }
+      break;
+    case "bob":
+      if (back && !diag) {
+        poly(ctx, R([[-6.6, -5], [6.6, -5], [6.6 + tip * 0.7, 5.4 + settle],
+          [-6.6 + tip * 0.7, 5.4 + settle]]), a.hair);
+      } else if (profile) {
+        poly(ctx, R([
+          [-7.2, 5 + settle], [-7.2, -6], [5.4, -6.2], [7, -2],
+          [4.6, -3.6], [-2.8, -3.4], [-3.2 + tip * 0.7, 5 + settle],
+        ]), a.hair);
+      } else if (diag && back) {
+        poly(ctx, R([[-7.4, 4.6 + settle], [-7.4, -6], [7.4, -6], [7.4, -3.2],
+          [2.6, -3.4], [2.6 + tip * 0.7, 4.6 + settle]]), a.hair);
+      } else {
+        poly(ctx, R([
+          [-7.4, 4.6 + settle], [-7.4, -6], [7.4, -6], [7.4, 4.6 + settle],
+          [4.4 + tip * 0.7, 4.6 + settle], [4.4, -3.4], [-4.4, -3.4],
+          [-4.4 + tip * 0.7, 4.6 + settle],
+        ]), a.hair);
+      }
+      break;
+    case "bucket":
+      poly(ctx, R([[-6, -2], [-5, -7.6], [5, -7.6], [6, -2]]), a.accent);
+      poly(ctx, profile
+        ? R([[-7.6, -2.4], [8.6, -2.4], [9.4, 0.4], [-8.4, 0.4]])
+        : R([[-8.6 + sx, -2.4], [8.6 + sx, -2.4], [9.4 + sx, 0.4],
+             [-9.4 + sx, 0.4]]), a.accent);
+      poly(ctx, R([[-6, -3.4], [6, -3.4], [6, -2.2], [-6, -2.2]]), a.hair, null);
+      if (back) {
+        poly(ctx, R([[-5.6, 0], [5.6, 0], [4.6 + tip * 0.5, 4.6 + settle],
+          [-4.6 + tip * 0.5, 4.6 + settle]]), a.hair, null);
+      } else {
+        poly(ctx, R([[-6.4, 0.2], [-6.2 + tip * 0.4, 4.6 + settle], [-4.8, 3]]),
+          a.hair, null);
+        poly(ctx, R([[6.4, 0.2], [6.2 + tip * 0.4, 4.6 + settle], [4.8, 3]]),
+          a.hair, null);
+      }
+      break;
+    case "swept":
+      poly(ctx, R([
+        [-7, 1], [-7, -7], [4 + sx * 1.6, -8], [8, -4], [7, 2],
+        [3 + sx, -4], [-4, -3],
+      ]), a.hair);
+      poly(ctx, R([[-7, 0], [-8 + tip * 0.6, 6 + settle], [-5, 4]]),
+        a.hair, null);
+      if (!profile) {
+        poly(ctx, R([[7, 0], [7.4 + tip * 0.6, 5 + settle], [5, 3.4]]),
+          a.hair, null);
+      }
+      if (back) {
+        poly(ctx, R([[-6, -4], [6, -4], [5 + tip * 0.5, 5 + settle],
+          [-5 + tip * 0.5, 5 + settle]]), a.hair, null);
+      }
       break;
   }
 }

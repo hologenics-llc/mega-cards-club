@@ -21,7 +21,13 @@
 // pushed out of overlap but can always slide around them.
 
 import { ISO_TILE_H, ISO_TILE_W } from "./iso";
+import {
+  dir8FromFacing, dir8FromScreenVector, poseFromMotion,
+  walkFrameFromDistance, type AnimPose, type Dir8,
+} from "./iso-anim";
 import type { Facing } from "./sprites";
+
+export type { AnimPose, Dir8 };
 
 export interface Vec { x: number; y: number }
 
@@ -106,16 +112,31 @@ export function isoCircleCollides(
 export interface IsoFreeState {
   cx: number; cy: number; // center, tile units
   vx: number; vy: number; // grid velocity, tiles/sec
-  facing: Facing;
-  frame: number; // 0 idle, 1/2 walk cycle
-  walkDist: number; // screen px accumulated for the walk cycle
+  facing: Facing; // 4-way, for save data / prompts
+  dir8: Dir8; // 8-way screen facing for the iso sprite
+  frame: number; // 0..7 walk cycle, -1 idle
+  walkDist: number; // screen px actually travelled (drives frame)
 }
 
 export function isoFreeSpawn(tileX: number, tileY: number, facing: Facing): IsoFreeState {
   return {
     cx: tileX + 0.5, cy: tileY + 0.5, vx: 0, vy: 0,
-    facing, frame: 0, walkDist: 0,
+    facing, dir8: dir8FromFacing(facing), frame: -1, walkDist: 0,
   };
+}
+
+// Current animation pose: 8-frame walk while moving, seeded
+// breathing/blink idle at rest.
+export function isoFreePose(
+  s: IsoFreeState, nowMs: number, seed: string | number = "player",
+): AnimPose {
+  return poseFromMotion({
+    dir8: s.dir8,
+    moving: isoFreeSpeedScreen(s) > STOP_EPSILON,
+    distPx: s.walkDist,
+    nowMs,
+    seed,
+  });
 }
 
 export function isoFreeSpeedScreen(s: IsoFreeState): number {
@@ -200,9 +221,17 @@ export function isoFreeStep(
     opts.facingHint,
   );
   if (facing) s.facing = facing;
+  // 8-way sprite facing follows actual velocity once moving (so
+  // wall slides face the slide), and the intended direction at
+  // rest / first step (turning against a wall). Hysteresis keeps
+  // diagonals from flickering near octant boundaries.
+  const nextSpeed = Math.hypot(nextScreen.x, nextScreen.y);
+  const dirVec = nextSpeed > 10 ? nextScreen : target;
+  s.dir8 = dir8FromScreenVector(dirVec, s.dir8, s.dir8);
 
   // Integrate in substeps so a fast frame can't tunnel through a
   // fence/pond tile or skip a door trigger tile.
+  const startCx = s.cx, startCy = s.cy;
   const disp = Math.hypot(s.vx, s.vy) * stepDt;
   const sub = Math.max(1, Math.min(24, Math.ceil(disp / 0.06)));
   const h = stepDt / sub;
@@ -214,11 +243,15 @@ export function isoFreeStep(
 
   const speed = isoFreeSpeedScreen(s);
   if (speed > STOP_EPSILON) {
-    s.walkDist += speed * stepDt;
-    s.frame = Math.floor(s.walkDist / 26) % 2 === 0 ? 1 : 2;
+    // Walk cycle advances by distance ACTUALLY travelled on
+    // screen (post-collision), so feet plant instead of sliding
+    // when grinding along a wall.
+    const moved = isoGridVelToScreen(s.cx - startCx, s.cy - startCy);
+    s.walkDist += Math.hypot(moved.x, moved.y);
+    s.frame = walkFrameFromDistance(s.walkDist);
     return true;
   }
-  s.vx = 0; s.vy = 0; s.frame = 0;
+  s.vx = 0; s.vy = 0; s.frame = -1;
   return false;
 }
 

@@ -21,9 +21,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  characterById, drawTrainer, TrainerSprite,
+  characterById, drawTrainer, drawTrainerPose, TrainerSprite,
   type Appearance, type Facing,
 } from "./sprites";
+import {
+  dir8FromScreenVector, poseCacheKey, poseFromMotion, quantizeIdlePhase,
+  type AnimPose, type Dir8,
+} from "./iso-anim";
 import {
   AutoQuality, BG_SCALES, NPC_STEP_MS, PLAYER_STEP_MS, PaintMeter,
   SMOOTH_NPC_STEP_MS, SMOOTH_PLAYER_STEP_MS, STEP_BUCKETS,
@@ -34,12 +38,14 @@ import {
   isoTileAtScreen, isoUnproject,
 } from "./iso";
 import {
-  isoCircleCollides, isoFacingFromScreen, isoFreeSpawn, isoFreeSpeedScreen,
-  isoFreeStep, isoGridVelToScreen, isoNearestTile, isoScreenInput,
-  isoSmoothPath, isoSteerVelocity,
+  isoCircleCollides, isoFacingFromScreen, isoFreePose, isoFreeSpawn,
+  isoFreeSpeedScreen, isoFreeStep, isoGridVelToScreen, isoNearestTile,
+  isoScreenInput, isoSmoothPath, isoSteerVelocity,
   type IsoFreeState, type Vec,
 } from "./iso-free";
-import { isoBuildingHeight, paintIsoTown, type IsoScene } from "./iso-town";
+import {
+  isoBuildingHeight, paintIsoTown, type IsoPose, type IsoScene,
+} from "./iso-town";
 
 export type TownView = "classic" | "isometric";
 
@@ -740,6 +746,12 @@ interface NpcState {
   def: NpcDef; tx: number; ty: number; px: number; py: number;
   facing: Facing; patrolIdx: number; waitUntil: number; moving: boolean; frame: number;
   step: Step | null; tag: HTMLCanvasElement | null;
+  // Iso animation: 8-way screen facing (grid steps map through
+  // the projection, so grid-east patrols face down-right) and
+  // accumulated screen distance travelled (drives the 8-frame
+  // walk cycle). lastPx/lastPy = last painted position, so
+  // distance accumulates from actual interpolated movement.
+  dir8: Dir8; walkDist: number; lastPx: number; lastPy: number;
 }
 
 interface Dialogue {
@@ -752,6 +764,13 @@ interface Dialogue {
 const DIRS: Record<Facing, [number, number]> = {
   up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
 };
+
+// Grid step direction -> 8-way screen facing through the iso
+// projection (grid east = screen down-right, grid south =
+// down-left, grid north = up-right, grid west = up-left).
+function dir8FromGridStep(dx: number, dy: number, fallback: Dir8): Dir8 {
+  return dir8FromScreenVector(isoGridVelToScreen(dx, dy), fallback);
+}
 
 function buildingAt(x: number, y: number): Building | undefined {
   return curBuildings().find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
@@ -861,6 +880,7 @@ export function Overworld(props: OverworldProps) {
   // idle work are one-shot timeouts. Idle town = zero frames.
   const sched = useRef({
     raf: 0, npcTimer: 0, idleTimer: 0, saveTimer: 0, shimmerTimer: 0,
+    idleAnimTimer: 0,
     lastTickAt: 0, frozenAt: 0,
   });
   const engineRef = useRef<Engine | null>(null);
@@ -911,6 +931,8 @@ export function Overworld(props: OverworldProps) {
         def, tx: def.start[0], ty: def.start[1], px: def.start[0], py: def.start[1],
         facing: def.facing, patrolIdx: 0, waitUntil: performance.now() + 600 + Math.random() * 900,
         moving: false, frame: 0, step: null, tag: null,
+        dir8: dir8FromGridStep(DIRS[def.facing][0], DIRS[def.facing][1], "down"),
+        walkDist: 0, lastPx: def.start[0], lastPy: def.start[1],
       })),
       lastSaved: `${spawn.x},${spawn.y},${spawn.facing}`, saveAt: 0, entered: false,
     };
@@ -944,13 +966,15 @@ export function Overworld(props: OverworldProps) {
     const t = isoNearestTile(w.free.cx, w.free.cy);
     w.tx = t.x; w.ty = t.y;
     w.facing = w.free.facing;
-    w.frame = w.free.frame;
+    // Classic frame field stays 0..2-shaped; the iso pose carries
+    // the real 8-frame cycle / idle marker.
+    w.frame = Math.max(0, w.free.frame);
     w.moving = isoFreeSpeedScreen(w.free) > 2 || w.waypoints.length > 0;
   };
   const stopFree = (clearPath = true) => {
     const w = world.current;
     if (!w) return;
-    w.free.vx = 0; w.free.vy = 0; w.free.frame = 0;
+    w.free.vx = 0; w.free.vy = 0; w.free.frame = -1;
     if (clearPath) { w.waypoints = []; w.pendingInteract = null; }
     syncFree();
   };
@@ -1680,6 +1704,7 @@ export function Overworld(props: OverworldProps) {
       const dx = w.free.cx - (c.npc.px + 0.5), dy = w.free.cy - (c.npc.py + 0.5);
       const sv = isoGridVelToScreen(dx, dy);
       c.npc.facing = isoFacingFromScreen(sv) ?? c.npc.facing;
+      c.npc.dir8 = dir8FromScreenVector(sv, c.npc.dir8);
       c.npc.waitUntil = performance.now() + 4000;
       openDialogue(npcDialogue(c.npc));
     } else if (c.kind === "sign") {
@@ -1957,6 +1982,7 @@ export function Overworld(props: OverworldProps) {
         const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
         const f = isoFacingFromScreen(sv);
         if (f) w.free.facing = f;
+        w.free.dir8 = dir8FromScreenVector(sv, w.free.dir8);
         stopFree(false);
         paint();
         interactRef.current();
@@ -2012,6 +2038,34 @@ export function Overworld(props: OverworldProps) {
   // chains steps by schedule at step-finish, never waiting on paint.
   const isFrozen = () =>
     dialogueSyncRef.current || menuRef.current || (world.current?.entered ?? false);
+
+  // Iso idle animation repaint: breathing/blinking characters need
+  // occasional paints while nothing moves. A slow ~7fps tick runs
+  // ONLY in the iso town, only when not frozen, and only above
+  // Lite (tier < 2); Lite keeps the zero-frame idle contract and
+  // poses simply freeze between other paints. The tick skips
+  // while the player/NPCs move (the rAF loop already paints) and
+  // while the tab is hidden. Classic view never starts it, so
+  // classic idle stays 0 frames; the fps chip stays honest
+  // because the paint meter counts these paints (~7 fps idle in
+  // iso, and startIdleTimers doesn't claim 0 there).
+  const IDLE_ANIM_MS = 140;
+  const idleAnimWanted = () =>
+    isoActiveRef.current && !isFrozen() && tierRef.current < 2;
+  const syncIdleAnimTimer = () => {
+    const s = sched.current;
+    if (idleAnimWanted() && !s.idleAnimTimer) {
+      s.idleAnimTimer = window.setInterval(() => {
+        const w = world.current;
+        if (!w || !idleAnimWanted() || document.hidden) return;
+        if (w.moving || w.npcs.some((n) => n.moving)) return;
+        engineRef.current?.paint();
+      }, IDLE_ANIM_MS);
+    } else if (!idleAnimWanted() && s.idleAnimTimer) {
+      window.clearInterval(s.idleAnimTimer);
+      s.idleAnimTimer = 0;
+    }
+  };
 
   const camTile = () => {
     const w = world.current as NonNullable<typeof world.current>;
@@ -2071,11 +2125,22 @@ export function Overworld(props: OverworldProps) {
     if (isoActiveRef.current) {
       syncFree();
       if (!w.cam) w.cam = isoCamera(w.px, w.py, MAP_W, MAP_H);
+      // NPC walk distance accumulates from actual interpolated
+      // movement between paints (screen px through the
+      // projection), so their 8-frame cycle plants feet at any
+      // step duration / bucket rate. One patrol tile = ~24.6px =
+      // exactly one footfall of the 49.2px stride.
+      for (const n of w.npcs) {
+        const moved = isoGridVelToScreen(n.px - n.lastPx, n.py - n.lastPy);
+        n.walkDist += Math.hypot(moved.x, moved.y);
+        n.lastPx = n.px; n.lastPy = n.py;
+      }
       const scene: IsoScene = {
         mapW: MAP_W, mapH: MAP_H, terrain: TERRAIN, buildings: BUILDINGS,
         signs: SIGNS, exits: CITIES.town.exits, medal: propsRef.current.medal,
         player: {
           px: w.px, py: w.py, facing: w.facing, frame: w.frame,
+          pose: isoFreePose(w.free, t0, "player"),
           name: propsRef.current.playerName, character: propsRef.current.character,
           appearance: characterById(propsRef.current.character).appearance,
         },
@@ -2083,8 +2148,13 @@ export function Overworld(props: OverworldProps) {
           id: n.def.id, name: n.def.name, appearance: n.def.appearance,
           px: n.px, py: n.py, facing: n.facing, moving: n.moving,
           frame: n.frame, scale: n.def.scale,
+          pose: poseFromMotion({
+            dir8: n.dir8, moving: n.moving, distPx: n.walkDist,
+            nowMs: t0, seed: n.def.id,
+          }),
         })),
-        characterSprite: (id, a, dir, frame) => spriteFor(id, a, dir, frame),
+        characterSprite: (id, a, dir, frame, pose) =>
+          spriteFor(id, a, dir, frame, pose),
         nameTag: (name, isPlayer) => nameTagSprite(name, isPlayer),
         buildingSign: (b) => signSprite(b as Building),
         shadow: () => shadowSprite(),
@@ -2243,6 +2313,7 @@ export function Overworld(props: OverworldProps) {
       }
       npc.patrolIdx = (npc.patrolIdx + 1) % patrol.length;
       npc.facing = nxt[0] > npc.tx ? "right" : nxt[0] < npc.tx ? "left" : nxt[1] > npc.ty ? "down" : "up";
+      npc.dir8 = dir8FromGridStep(nxt[0] - npc.tx, nxt[1] - npc.ty, npc.dir8);
       if (npcVisible(npc) || w.moving) {
         beginStep(npc, nxt[0], nxt[1], smooth ? SMOOTH_NPC_STEP_MS : NPC_STEP_MS, now);
         anyVisibleStep = true;
@@ -2266,12 +2337,17 @@ export function Overworld(props: OverworldProps) {
     if (isoActiveRef.current) syncFree();
     window.clearTimeout(s.idleTimer);
     window.clearTimeout(s.saveTimer);
-    s.idleTimer = window.setTimeout(() => {
-      const meter = meterRef.current as PaintMeter;
-      const text = `idle · 0 fps${tierRef.current > 0 ? " · lite" : ""}`;
-      meter.chipText = text;
-      if (fpsRef.current) fpsRef.current.textContent = text;
-    }, 1200);
+    // Iso above Lite repaints ~7fps for idle breathing/blinking,
+    // so don't claim 0 fps there — the paint meter reports the
+    // real number. Classic and Lite iso keep idle · 0 fps.
+    if (!idleAnimWanted()) {
+      s.idleTimer = window.setTimeout(() => {
+        const meter = meterRef.current as PaintMeter;
+        const text = `idle · 0 fps${tierRef.current > 0 ? " · lite" : ""}`;
+        meter.chipText = text;
+        if (fpsRef.current) fpsRef.current.textContent = text;
+      }, 1200);
+    }
     const sig = `${w.tx},${w.ty},${w.facing}`;
     if (sig !== w.lastSaved) {
       s.saveTimer = window.setTimeout(() => {
@@ -2358,7 +2434,9 @@ export function Overworld(props: OverworldProps) {
         w.pendingInteract = null;
         const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
         const f = isoFacingFromScreen(sv);
-        if (f) { w.free.facing = f; syncFree(); }
+        if (f) w.free.facing = f;
+        w.free.dir8 = dir8FromScreenVector(sv, w.free.dir8);
+        syncFree();
         paint();
         interactRef.current();
         return;
@@ -2427,6 +2505,7 @@ export function Overworld(props: OverworldProps) {
     engineRef.current?.paint();
     engineRef.current?.scheduleNpc();
     engineRef.current?.startIdleTimers();
+    syncIdleAnimTimer();
     if (smooth) {
       s.shimmerTimer = window.setInterval(() => {
         const w = world.current;
@@ -2443,6 +2522,8 @@ export function Overworld(props: OverworldProps) {
       window.clearTimeout(s.idleTimer);
       window.clearTimeout(s.saveTimer);
       if (s.shimmerTimer) window.clearInterval(s.shimmerTimer);
+      if (s.idleAnimTimer) window.clearInterval(s.idleAnimTimer);
+      s.idleAnimTimer = 0;
       (meterRef.current as PaintMeter).persist(
         tierRef.current, (qualityRef.current as AutoQuality).pref,
       );
@@ -2468,6 +2549,7 @@ export function Overworld(props: OverworldProps) {
       window.clearTimeout(s.idleTimer);
       window.clearTimeout(s.saveTimer);
       s.frozenAt = performance.now();
+      syncIdleAnimTimer(); // frozen: stop idle repaint
       engineRef.current?.paint();
     } else if (s.frozenAt) {
       const delta = performance.now() - s.frozenAt;
@@ -2477,6 +2559,7 @@ export function Overworld(props: OverworldProps) {
         if (npc.step) npc.step.startAt += delta;
         npc.waitUntil += delta;
       }
+      syncIdleAnimTimer(); // unfrozen: resume idle repaint if iso
       engineRef.current?.paint();
       if (w.moving || w.npcs.some((n) => n.moving)) engineRef.current?.ensureLoop();
       else { engineRef.current?.scheduleNpc(); engineRef.current?.startIdleTimers(); }
@@ -2504,6 +2587,7 @@ export function Overworld(props: OverworldProps) {
         stopFree();
       }
     }
+    syncIdleAnimTimer();
     engineRef.current?.paint();
   }, [isoActive]);
 
@@ -2511,7 +2595,15 @@ export function Overworld(props: OverworldProps) {
   const tierPaintSkip = useRef(true);
   useEffect(() => {
     if (tierPaintSkip.current) { tierPaintSkip.current = false; return; }
+    // Crossing into/out of Lite starts/stops the iso idle repaint;
+    // refresh idle timers so the fps chip matches the new mode.
+    syncIdleAnimTimer();
     engineRef.current?.paint();
+    const w = world.current;
+    if (isoActiveRef.current && w && !w.moving &&
+        !w.npcs.some((n) => n.moving)) {
+      engineRef.current?.startIdleTimers();
+    }
   }, [tier]);
 
   const p = props;
@@ -2596,7 +2688,7 @@ export function Overworld(props: OverworldProps) {
           <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}{(p.stats.unopenedEmberloftPacks ?? 0) > 0 ? ` (${p.stats.unopenedEmberloftPacks} Emberloft)` : ""}</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
-              title="Paints per second. Town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
+              title="Paints per second. Classic town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle. Isometric town repaints about 7/sec when idle so characters can breathe and blink (0 in Lite) — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
           <span className="gbc-box px-2 py-0.5">{p.city === "emberloft" ? (p.emberMedal ? "Updraft Medal won!" : "Rise on what burns — Updraft Club") : p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won — lift to Emberloft!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
         </div>
 
@@ -2921,9 +3013,16 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
 // walk-frame at SPRITE_SCALE (128x144), then blitted down to display
 // size on the overlay — crisp, never re-vectored per paint. Keyed
 // by stable id, not a JSON.stringify of the appearance per paint.
+// Iso poses key on dir8 + walk frame, or dir8 + quantized idle
+// breathing step + blink (see poseCacheKey), so per character the
+// cache holds at most 8 dirs x (8 walk + 16 idle) = 192 entries;
+// the whole cache is bounded with oldest-first eviction.
 const spriteCache = new Map<string, HTMLCanvasElement>();
-function spriteFor(id: string, a: Appearance, dir: Facing, frame: number): HTMLCanvasElement {
-  const k = `${id}|${dir}|${frame}`;
+const SPRITE_CACHE_MAX = 768;
+function spriteFor(
+  id: string, a: Appearance, dir: Facing, frame: number, pose?: IsoPose,
+): HTMLCanvasElement {
+  const k = pose ? `${id}|${poseCacheKey(pose)}` : `${id}|${dir}|${frame}`;
   let c = spriteCache.get(k);
   if (!c) {
     c = document.createElement("canvas");
@@ -2931,8 +3030,22 @@ function spriteFor(id: string, a: Appearance, dir: Facing, frame: number): HTMLC
     c.height = 36 * SPRITE_SCALE;
     const ctx = c.getContext("2d") as CanvasRenderingContext2D;
     ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
-    drawTrainer(ctx, a, dir, frame);
+    if (pose) {
+      // Draw the quantized breathing step the key promises, so a
+      // cached idle frame never depends on which paint made it.
+      const p: AnimPose = pose.frame >= 0
+        ? pose
+        : { ...pose, idlePhase: quantizeIdlePhase(pose.idlePhase) };
+      drawTrainerPose(ctx, a, p.dir8, p);
+    } else {
+      drawTrainer(ctx, a, dir, frame);
+    }
     spriteCache.set(k, c);
+    while (spriteCache.size > SPRITE_CACHE_MAX) {
+      const oldest = spriteCache.keys().next().value;
+      if (oldest === undefined) break;
+      spriteCache.delete(oldest);
+    }
   }
   return c;
 }
