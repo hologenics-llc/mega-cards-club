@@ -73,18 +73,18 @@ const TILE = 32;
 
 const BUILDINGS: Building[] = [
   { dest: "lab", name: "Professor's Lab", sign: "PROFESSOR'S LAB", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#d93a3a", accent: "#2e9e8b", hint: "Rules, help, and changing your character." },
-  { dest: "club", name: "Verdant Club", sign: "VERDANT CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#a8e0a0", roof: "#2d6a4f", accent: "#ffd60a", hint: "Duel Fern and Master Skyler for packs and the Verdant Medal." },
+  { dest: "club", name: "Verdant Club", sign: "VERDANT CLUB", x: 12, y: 1, w: 7, h: 5, doorX: 15, doorY: 5, wall: "#a8e0a0", roof: "#2d6a4f", accent: "#ffd60a", hint: "Duel Fern and Master Skyler for packs and the Verdant Medal." },
   { dest: "center", name: "Card Center", sign: "CARD CENTER", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#bfe6f7", roof: "#4361ee", accent: "#ef6aa5", hint: "Collection, Deck Lab, and Art Studio under one roof." },
-  { dest: "house", name: "Your House", sign: "YOUR HOUSE", x: 2, y: 9, w: 5, h: 4, doorX: 4, doorY: 12, wall: "#f7d9a0", roof: "#8a5a33", accent: "#d93a3a", hint: "Your profile, save status, and a place to rest." },
-  { dest: "shop", name: "Card Shop", sign: "CARD SHOP", x: 23, y: 9, w: 5, h: 4, doorX: 25, doorY: 12, wall: "#f7c59f", roof: "#7b2ff7", accent: "#ffd60a", hint: "Buy booster packs with Club Coins; pack odds posted inside." },
+  { dest: "house", name: "Your House", sign: "YOUR HOUSE", x: 2, y: 11, w: 5, h: 4, doorX: 4, doorY: 14, wall: "#f7d9a0", roof: "#8a5a33", accent: "#d93a3a", hint: "Your profile, save status, and a place to rest." },
+  { dest: "shop", name: "Card Shop", sign: "CARD SHOP", x: 23, y: 11, w: 5, h: 4, doorX: 25, doorY: 14, wall: "#f7c59f", roof: "#7b2ff7", accent: "#ffd60a", hint: "Buy booster packs with Club Coins; pack odds posted inside." },
 ];
 
 export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Facing }> = {
   lab: { x: 4, y: 5, facing: "down" },
-  club: { x: 14, y: 6, facing: "down" },
+  club: { x: 15, y: 6, facing: "down" },
   center: { x: 25, y: 5, facing: "down" },
-  house: { x: 4, y: 13, facing: "down" },
-  shop: { x: 25, y: 13, facing: "down" },
+  house: { x: 4, y: 15, facing: "down" },
+  shop: { x: 25, y: 15, facing: "down" },
   harborClub: { x: 14, y: 6, facing: "down" },
   lighthouse: { x: 25, y: 14, facing: "down" },
   cottage: { x: 4, y: 13, facing: "down" },
@@ -116,52 +116,52 @@ function buildTerrain() {
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
-  // Main street (2 tiles tall) + avenues + door paths.
-  addRect(path, 2, 7, 27, 8);
-  addRect(path, 4, 5, 4, 7); // lab door
-  addRect(path, 12, 6, 16, 6); // club plaza
-  addRect(path, 14, 6, 14, 19); // central avenue
-  addRect(path, 25, 5, 25, 7); // center door
-  addRect(path, 7, 8, 7, 13); // house east lane
-  addRect(path, 4, 13, 25, 13); // south street (house + shop doors)
-  addRect(path, 22, 8, 22, 13); // shop west lane
-  addRect(path, 7, 19, 22, 19); // pond south path
-  addRect(path, 28, 7, 28, 8); // east exit: main street -> Tidehaven
-  addRect(path, 7, 14, 7, 19); // pond west path
-  // Pond.
-  addRect(water, 9, 15, 12, 18);
-  addRect(water, 8, 16, 8, 17);
-  addRect(water, 13, 16, 13, 17);
-  // Flower garden east of the avenue, fenced with a gap.
-  addRect(flowers, 17, 14, 21, 17);
-  addRect(flowers, 8, 9, 10, 11);
-  addRect(flowers, 18, 3, 20, 4);
-  addRect(flowers, 3, 15, 5, 16);
-  for (let x = 16; x <= 22; x++) { fences.add(key(x, 13 + 0)); }
-  fences.delete(key(19, 13)); // garden gate (on the south street row edge)
-  fences.delete(key(14, 13));
-  for (let y = 14; y <= 18; y++) { fences.add(key(16, y)); fences.add(key(22, y)); }
-  for (let x = 16; x <= 22; x++) fences.add(key(x, 18));
-  // Fence along the pond's north bank with a gap.
-  for (let x = 8; x <= 12; x++) if (x !== 10) fences.add(key(x, 14));
-  // Border trees + clusters (kept off paths, doors, and patrols).
-  for (let x = 0; x < MAP_W; x++) { trees.add(key(x, 0)); trees.add(key(x, MAP_H - 1)); }
-  for (let y = 0; y < MAP_H; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  // 2026-12-31 layout overhaul (docs/iso-town-layout-notes.md):
+  // north-row landmarks, central plaza, doors south onto aprons/
+  // streets, open low foreground, fence border instead of tree wall.
+  addRect(path, 1, 7, 28, 8); // main street -> Tidehaven exit east
+  addRect(path, 10, 7, 19, 11); // central plaza
+  addRect(path, 3, 5, 5, 7); // lab door apron (door x4)
+  addRect(path, 13, 6, 17, 7); // club door apron (door x15)
+  addRect(path, 24, 5, 26, 7); // center door apron (door x25)
+  addRect(path, 3, 15, 5, 15); // house door apron (door x4)
+  addRect(path, 24, 15, 26, 15); // shop door apron (door x25)
+  addRect(path, 2, 15, 27, 15); // south street
+  addRect(path, 14, 11, 15, 19); // central avenue plaza -> south path
+  addRect(path, 7, 8, 7, 19); // west lane
+  addRect(path, 22, 8, 22, 19); // east lane
+  addRect(path, 2, 19, 27, 19); // south path
+  // Pond SW-center, garden SE-center (low foreground).
+  addRect(water, 9, 16, 12, 18);
+  addRect(flowers, 17, 16, 21, 18);
+  // Flower beds: plaza corners + flanking (never in) door columns.
+  addRect(flowers, 10, 12, 12, 12);
+  addRect(flowers, 17, 12, 19, 12);
+  addRect(flowers, 2, 5, 2, 6); addRect(flowers, 6, 5, 6, 5);
+  addRect(flowers, 23, 5, 23, 6); addRect(flowers, 27, 6, 27, 6);
+  addRect(flowers, 2, 16, 5, 17);
+  addRect(flowers, 24, 16, 27, 17);
+  // Garden low fence with gate on east lane side; pond north fence.
+  for (let x = 16; x <= 22; x++) fences.add(key(x, 15));
+  fences.delete(key(19, 15)); fences.delete(key(22, 15));
+  for (let y = 16; y <= 18; y++) fences.add(key(16, y));
+  for (let x = 8; x <= 13; x++) if (x !== 10) fences.add(key(x, 15));
+  // Short fence border (not trees) so sightlines stay open.
+  for (let x = 0; x < MAP_W; x++) { fences.add(key(x, 0)); fences.add(key(x, MAP_H - 1)); }
+  for (let y = 0; y < MAP_H; y++) { fences.add(key(0, y)); fences.add(key(MAP_W - 1, y)); }
+  fences.delete(key(29, 7)); fences.delete(key(29, 8)); // east exit gap
+  // Sparse trees only in north gaps/corners — never south of a
+  // door, NPC, or path where canopy would occlude them.
   const clusters: [number, number][] = [
-    [8, 2], [9, 3], [19, 2], [20, 3], [8, 5], [20, 9], [10, 10], [11, 11],
-    [17, 10], [18, 11], [1, 15], [2, 17], [4, 18], [24, 16], [26, 17], [27, 15],
-    [18, 5], [9, 12], [20, 12], [27, 6], [1, 5], [28, 13],
+    [8, 2], [9, 3], [20, 2], [21, 3], [1, 5], [28, 4], [1, 18], [28, 18],
   ];
   for (const [x, y] of clusters) trees.add(key(x, y));
-  // Terrain never overwrites paths or building footprints.
   for (const b of BUILDINGS) {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
       trees.delete(key(x, y)); fences.delete(key(x, y)); flowers.delete(key(x, y));
     }
   }
   for (const k of path) { trees.delete(k); fences.delete(k); }
-  trees.delete(key(27, 6)); // harbor-path sign tile
-  trees.delete(key(29, 7)); trees.delete(key(29, 8)); // path runs off-map east
   return { path, water, trees, fences, flowers, sand, dock };
 }
 
@@ -178,14 +178,14 @@ for (const k of TERRAIN.trees) {
 }
 
 const SIGNS: Record<string, { title: string; text: string }> = {
-  "5,5": { title: "Professor's Lab", text: "PROFESSOR'S LAB — dueling rules, town help, and character changes inside. The Professor is usually out front." },
-  "17,6": { title: "Verdant Club", text: "VERDANT CLUB — Member Fern and Master Skyler duel here. Win a duel, earn a booster pack. Beat the Master, take the Verdant Medal — one of this island's two club medals." },
-  "26,5": { title: "Card Center", text: "CARD CENTER — Collection binder, Deck Lab, and Art Studio. Everything your cards need, one door." },
-  "5,14": { title: "Your House", text: "YOUR HOUSE — profile, save status, and a comfy chair. Your progress saves itself as you play." },
-  "26,14": { title: "Card Shop", text: "CARD SHOP — booster packs 60 Club Coins. Earn coins by winning duels and selling spare copies beyond 4. Odds posted inside!" },
-  "13,9": { title: "Town Sign", text: "CARD CLUB TOWN (west district) — North: Verdant Club. West: Lab & your house. East: Card Center, Shop, and the main-street path to Tidehaven harbor district. South: the pond (mind the fence)." },
+  "6,6": { title: "Professor's Lab", text: "PROFESSOR'S LAB — dueling rules, town help, and character changes inside. The Professor is usually out front." },
+  "18,6": { title: "Verdant Club", text: "VERDANT CLUB — Member Fern and Master Skyler duel here. Win a duel, earn a booster pack. Beat the Master, take the Verdant Medal — one of this island's two club medals." },
+  "27,5": { title: "Card Center", text: "CARD CENTER — Collection binder, Deck Lab, and Art Studio. Everything your cards need, one door." },
+  "6,15": { title: "Your House", text: "YOUR HOUSE — profile, save status, and a comfy chair. Your progress saves itself as you play." },
+  "23,15": { title: "Card Shop", text: "CARD SHOP — booster packs 60 Club Coins. Earn coins by winning duels and selling spare copies beyond 4. Odds posted inside!" },
+  "10,6": { title: "Town Sign", text: "CARD CLUB TOWN — North: Lab, Verdant Club, Card Center. Plaza center. West: your house. East: Card Shop and main street to Tidehaven. South: pond and garden." },
   "27,6": { title: "Harbor Path", text: "EAST TO TIDEHAVEN — follow the main street off the edge of town to the harbor district and its Tidal Club. No ferry, no ticket: it's the same island, just walk. Earn BOTH the Verdant and Tidal Medals, then Captain June's ferry at the Tidehaven pier sails you off the island." },
-  "13,14": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
+  "13,15": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
 };
 
 interface NpcDef {
@@ -198,17 +198,17 @@ const NPCS: NpcDef[] = [
   {
     id: "professor", name: "Professor",
     appearance: { skin: "#f6c89f", hair: "#cfd8e3", top: "#fdfdf8", bottom: "#7a5a3a", accent: "#2e9e8b", shoes: "#4a3220", hairStyle: "swept", glasses: true },
-    start: [8, 6], facing: "down", patrol: [[7, 6], [8, 6], [9, 6], [8, 6]], pauseMs: 1600,
+    start: [5, 6], facing: "down", patrol: [[3, 6], [4, 6], [5, 6], [4, 6]], pauseMs: 1600,
   },
   {
     id: "milo", name: "Milo",
     appearance: { skin: "#e8a97e", hair: "#e85d04", top: "#4361ee", bottom: "#6a4c93", accent: "#ffd60a", shoes: "#f8f7ee", hairStyle: "spiky" },
-    start: [21, 13], facing: "left", patrol: [[20, 13], [21, 13], [22, 13], [21, 13]], pauseMs: 1300,
+    start: [21, 15], facing: "left", patrol: [[20, 15], [21, 15], [22, 15], [21, 15]], pauseMs: 1300,
   },
   {
     id: "bea", name: "Granny Bea",
     appearance: { skin: "#f2c49b", hair: "#e8e3d3", top: "#c77dff", bottom: "#7b2ff7", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "bun", dress: true },
-    start: [7, 14], facing: "right",
+    start: [11, 10], facing: "right",
   },
   {
     id: "pip", name: "Pip",
@@ -224,7 +224,7 @@ const NPCS: NpcDef[] = [
   {
     id: "finn", name: "Finn",
     appearance: { skin: "#c98a5e", hair: "#5a3a22", top: "#2e9fd8", bottom: "#33415c", accent: "#f2c418", shoes: "#4a3220", hairStyle: "bucket" },
-    start: [13, 15], facing: "left",
+    start: [13, 16], facing: "left",
   },
   {
     id: "captain-town", name: "Captain June",
@@ -234,24 +234,24 @@ const NPCS: NpcDef[] = [
   {
     id: "cora", name: "Cora",
     appearance: { skin: "#ffd9b8", hair: "#d93a3a", top: "#1c6b5e", bottom: "#23263f", accent: "#ef6aa5", shoes: "#f8f7ee", hairStyle: "ponytail" },
-    start: [20, 5], facing: "down", patrol: [[20, 5], [21, 5], [21, 6], [20, 6]], pauseMs: 1800,
+    start: [17, 8], facing: "down", patrol: [[17, 8], [18, 8], [18, 9], [17, 9]], pauseMs: 1800,
   },
   // Roaming island battlers (town): optional street duels, pack +
   // 10-15 coins once per opponent per 24h. See ISLAND_BATTLERS.
   {
     id: "sasha", name: "Sasha",
     appearance: { skin: "#c98a5e", hair: "#c1121f", top: "#e4572e", bottom: "#3b2f2f", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "long" },
-    start: [7, 17], facing: "up", patrol: [[7, 16], [7, 17], [7, 18], [7, 17]], pauseMs: 1700,
+    start: [7, 16], facing: "up", patrol: [[7, 15], [7, 16], [7, 17], [7, 16]], pauseMs: 1700,
   },
   {
     id: "tess", name: "Tess",
     appearance: { skin: "#ffd9b8", hair: "#f2c418", top: "#33415c", bottom: "#f2c418", accent: "#ffffff", shoes: "#d93a3a", hairStyle: "ponytail" },
-    start: [22, 10], facing: "down", patrol: [[22, 9], [22, 10], [22, 11], [22, 10]], pauseMs: 1500,
+    start: [20, 10], facing: "down", patrol: [[20, 9], [20, 10], [20, 11], [20, 10]], pauseMs: 1500,
   },
   {
     id: "hollis", name: "Hollis",
     appearance: { skin: "#8a5a3b", hair: "#8a5a3b", top: "#d8d3c3", bottom: "#5a7a3a", accent: "#2e86de", shoes: "#4a3220", hairStyle: "bucket" },
-    start: [7, 10], facing: "down", patrol: [[7, 9], [7, 10], [7, 11], [7, 10]], pauseMs: 1900,
+    start: [9, 10], facing: "down", patrol: [[9, 9], [9, 10], [9, 11], [9, 10]], pauseMs: 1900,
   },
 ];
 
@@ -731,7 +731,7 @@ export function townTileWalkable(x: number, y: number): boolean {
 }
 export const TOWN_ISO_DATA = {
   mapW: MAP_W, mapH: MAP_H,
-  buildings: BUILDINGS, signs: SIGNS, exits: CITIES.town.exits,
+  buildings: BUILDINGS, signs: SIGNS, exits: CITIES.town.exits, terrain: TERRAIN,
   npcs: NPCS.map((n) => ({ id: n.id, start: n.start, patrol: n.patrol ?? [] })),
 };
 
@@ -921,7 +921,7 @@ export function Overworld(props: OverworldProps) {
           ? { x: 14, y: 12, facing: "down" as Facing }
           : props.city === "stillfist" || props.city === "emberloft"
             ? { x: 14, y: 17, facing: "up" as Facing }
-            : { x: 4, y: 13, facing: "down" as Facing };
+            : { x: 14, y: 10, facing: "down" as Facing }; // plaza fallback if saved tile blocked by new layout
     world.current = {
       px: spawn.x, py: spawn.y, tx: spawn.x, ty: spawn.y, facing: spawn.facing,
       moving: false, frame: 0, step: null,
@@ -1161,7 +1161,7 @@ export function Overworld(props: OverworldProps) {
           : circuitState === 1 && circuitDistinct >= 3
             ? `Island Circuit: ${circuitDistinct} distinct battlers beaten — that's the three! Pick your Trainer, champ: Boss's Orders drags a Benched Pokémon Active (hello, Shaymin), Arven searches a Pokémon + Item, Iono redraws both hands by Prize count, Ultra Ball finds any Pokémon for 2 discards.`
             : circuitState === 1
-              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Lightning, Card Center lane), Hollis (Colorless, west lane) here in town; Sable (Darkness), Opal (Psychic), Kade (Fighting) over in Tidehaven. Wins you already had count.`
+              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Lightning, plaza east), Hollis (Colorless, plaza west) here in town; Sable (Darkness), Opal (Psychic), Kade (Fighting) over in Tidehaven. Wins you already had count.`
               : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Tidehaven. Pack + 10-15 coins each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Trainer: Boss's Orders, Arven, Iono, or Ultra Ball.";
         const circuitChoices: { label: string; action: () => void }[] =
           circuitState === 0

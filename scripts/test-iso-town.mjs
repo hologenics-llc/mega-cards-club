@@ -61,7 +61,7 @@ import {
 } from ${JSON.stringify(join(root, "src/iso-anim.ts"))};
 import { Overworld, townTileWalkable, TOWN_ISO_DATA } from ${JSON.stringify(join(root, "src/Overworld.tsx"))};
 import { normalizeSave } from ${JSON.stringify(join(root, "src/local-api.ts"))};
-import { CHARACTERS, characterById, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
+import { CHARACTERS, characterById, drawTrainer, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
 
 const store = {};
 (globalThis as any).window = {
@@ -165,8 +165,8 @@ out.doorsWalkable = buildings.every((b) => townTileWalkable(b.doorX, b.doorY));
 out.buildingBlocked = buildings.every((b) =>
   !townTileWalkable(b.x, b.y) && !townTileWalkable(b.x + b.w - 1, b.y + b.h - 1));
 out.exitsWalkable = exits.every((e) => townTileWalkable(e.x, e.y));
-out.spawnWalkable = townTileWalkable(4, 13) && townTileWalkable(14, 6);
-out.pondBlocked = !townTileWalkable(10, 16) && !townTileWalkable(9, 15);
+out.spawnWalkable = townTileWalkable(14, 10) && townTileWalkable(15, 6) && townTileWalkable(4, 15);
+out.pondBlocked = !townTileWalkable(10, 16) && !townTileWalkable(9, 16);
 out.signsBlocked = Object.keys(signs).every((k) => {
   const [x, y] = k.split(",").map(Number);
   return !townTileWalkable(x, y);
@@ -175,6 +175,19 @@ out.npcTilesWalkable = npcs.every((n) =>
   townTileWalkable(n.start[0], n.start[1]) &&
   n.patrol.every(([x, y]) => townTileWalkable(x, y)));
 out.borderBlocked = !townTileWalkable(0, 0) && !townTileWalkable(29, 10) && !townTileWalkable(15, 20);
+// Layout overhaul guards: door aprons clear, no tree near doors/NPCs,
+// fence (not tree) border, sparse trees.
+const T = TOWN_ISO_DATA.terrain;
+out.doorApronsClear = buildings.every((b) =>
+  [-1, 0, 1].every((dx) => townTileWalkable(b.doorX + dx, b.y + b.h) || Boolean(signs[(b.doorX + dx) + "," + (b.y + b.h)])) &&
+  townTileWalkable(b.doorX, b.y + b.h));
+out.noTreeNearDoorsNpcs = [...T.trees].every((k) => {
+  const [x, y] = k.split(",").map(Number);
+  const nearDoor = buildings.some((b) => Math.abs(x - b.doorX) <= 2 && y >= b.y + b.h - 1 && y <= b.y + b.h + 2);
+  const nearNpc = npcs.some((n) => Math.abs(x - n.start[0]) <= 1 && Math.abs(y - n.start[1]) <= 1);
+  return !nearDoor && !nearNpc;
+});
+out.borderFenceNotTrees = T.fences.has("0,10") && T.fences.has("15,0") && !T.trees.has("0,10") && T.trees.size <= 10;
 
 // Save settings normalization.
 out.legacyClassic = normalizeSave({ epoch: 2, flags: { story: 6 } })?.settings.townView === "classic";
@@ -290,13 +303,13 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
 }
 // Pond: pushing screen-down at the pond bank never enters water.
 {
-  const st = { ...isoFreeSpawn(10, 14, "down"), cx: 10.5, cy: 14.5 };
+  const st = { ...isoFreeSpawn(11, 14, "down"), cx: 11.5, cy: 14.5 };
   let inWater = false, clipped = false;
   const dt = 1 / 60;
   for (let t = 0; t < 1.5; t += dt) {
     isoFreeStep(st, isoScreenInput(["down"]), dt, townBlocked);
     const tile = isoNearestTile(st.cx, st.cy);
-    if (tile.x >= 9 && tile.x <= 12 && tile.y >= 15 && tile.y <= 18) inWater = true;
+    if (tile.x >= 9 && tile.x <= 12 && tile.y >= 16 && tile.y <= 18) inWater = true;
     if (isoCircleCollides(st.cx, st.cy, 0.3, townBlocked)) clipped = true;
   }
   out.freePond = { cx: st.cx, cy: st.cy, inWater, clipped };
@@ -376,7 +389,7 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
 // Save round-trip: fractional position -> nearest tile -> respawn
 // center is that tile, facing preserved.
 {
-  const st = isoFreeSpawn(4, 13, "down");
+  const st = isoFreeSpawn(14, 10, "down");
   runFree(st, isoScreenInput(["right"]), 0.35, townBlocked);
   const tile = isoNearestTile(st.cx, st.cy);
   const back = isoFreeSpawn(tile.x, tile.y, st.facing);
@@ -548,6 +561,101 @@ out.animWalk = {
   }
   out.animRig = { combos, drawCalls };
 }
+// Character detail pass: richer faces/outfits/accessories in both
+// rigs, still inside the 32x36 box (small tolerance for the walk
+// rig's planted-foot overshoot and stroke widths), and classic
+// drawTrainer smokes every style/direction/frame too.
+{
+  const mkRec = () => {
+    const rec = {
+      colors: new Set(), calls: 0,
+      minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9,
+      m: [1, 0, 0, 1, 0, 0], stack: [],
+      fillStyle: "", strokeStyle: "", lineWidth: 1,
+      lineCap: "", lineJoin: "", globalAlpha: 1,
+    };
+    const pt = (x, y) => {
+      const [a, b, c, d, e, f] = rec.m;
+      const px = a * x + c * y + e, py = b * x + d * y + f;
+      rec.minX = Math.min(rec.minX, px); rec.maxX = Math.max(rec.maxX, px);
+      rec.minY = Math.min(rec.minY, py); rec.maxY = Math.max(rec.maxY, py);
+    };
+    rec.save = () => rec.stack.push([...rec.m]);
+    rec.restore = () => { rec.m = rec.stack.pop() ?? rec.m; };
+    rec.translate = (x, y) => {
+      const [a, b, c, d, e, f] = rec.m;
+      rec.m = [a, b, c, d, e + a * x + c * y, f + b * x + d * y];
+    };
+    rec.scale = (x, y) => {
+      const [a, b, c, d, e, f] = rec.m;
+      rec.m = [a * x, b * x, c * y, d * y, e, f];
+    };
+    rec.beginPath = () => { rec.calls++; };
+    rec.moveTo = pt; rec.lineTo = pt; rec.closePath = () => {};
+    rec.ellipse = (x, y, rx, ry) => { pt(x - rx, y - ry); pt(x + rx, y + ry); };
+    rec.arc = (x, y, r) => { pt(x - r, y - r); pt(x + r, y + r); };
+    rec.fill = () => { rec.calls++; rec.colors.add(rec.fillStyle); };
+    rec.stroke = () => { rec.calls++; rec.colors.add(rec.strokeStyle); };
+    rec.fillRect = (x, y, w, h) => {
+      rec.calls++; rec.colors.add(rec.fillStyle); pt(x, y); pt(x + w, y + h);
+    };
+    rec.strokeRect = (x, y, w, h) => {
+      rec.calls++; rec.colors.add(rec.strokeStyle); pt(x, y); pt(x + w, y + h);
+    };
+    rec.clearRect = () => {};
+    rec.setTransform = () => {};
+    return rec;
+  };
+  const styles = ["cap", "long", "beanie", "ponytail", "bun", "spiky", "bob", "bucket", "swept"];
+  const apps = [
+    ...CHARACTERS.map((c) => c.appearance),
+    ...styles.map((hairStyle) => ({
+      skin: "#c98a5e", hair: "#5a3a22", top: "#2e86de", bottom: "#33415c",
+      accent: "#e4572e", shoes: "#f8f7ee", hairStyle,
+    })),
+    { skin: "#f2c49b", hair: "#e8e3d3", top: "#7b2ff7", bottom: "#3a0ca3",
+      accent: "#ffd60a", shoes: "#4a3220", hairStyle: "bun", dress: true },
+    { skin: "#ffd9b8", hair: "#ef6aa5", top: "#e6dcff", bottom: "#7b2ff7",
+      accent: "#ef476f", shoes: "#f8f7ee", hairStyle: "bob", glasses: true, dress: true },
+  ];
+  let classicCombos = 0;
+  let boundsOk = true;
+  let worst = "";
+  const checkBounds = (rec, label) => {
+    if (rec.minX < -1 || rec.maxX > 33 || rec.minY < -1 || rec.maxY > 37.5) {
+      boundsOk = false;
+      worst = label + " " + [rec.minX, rec.maxX, rec.minY, rec.maxY]
+        .map((v) => v.toFixed(1)).join(",");
+    }
+  };
+  for (const app of apps) {
+    for (const dir8 of DIR8_ALL) {
+      for (const frame of [-1, 0, 2, 4, 6]) {
+        const rec = mkRec();
+        drawTrainerPose(rec, app, dir8, { frame, idlePhase: 0.3, blink: frame === -1 });
+        checkBounds(rec, "pose " + app.hairStyle + " " + dir8 + " f" + frame);
+      }
+    }
+    for (const dir of ["down", "up", "left", "right"]) {
+      for (const frame of [0, 1, 2]) {
+        const rec = mkRec();
+        drawTrainer(rec, app, dir, frame);
+        classicCombos++;
+        checkBounds(rec, "classic " + app.hairStyle + " " + dir + " f" + frame);
+      }
+    }
+  }
+  const poseRec = mkRec();
+  drawTrainerPose(poseRec, CHARACTERS[0].appearance, "down",
+    { frame: -1, idlePhase: 0.3, blink: false });
+  const classicRec = mkRec();
+  drawTrainer(classicRec, CHARACTERS[0].appearance, "down", 0);
+  out.animDetail = {
+    classicCombos, boundsOk, worst,
+    poseColors: poseRec.colors.size, poseCalls: poseRec.calls,
+    classicColors: classicRec.colors.size, classicCalls: classicRec.calls,
+  };
+}
 
 // SSR render smoke: classic town, iso town, iso-setting harbor.
 const noop = () => {};
@@ -629,6 +737,9 @@ check("building footprints blocked", out.buildingBlocked);
 check("district exits walkable", out.exitsWalkable);
 check("spawn + club plaza walkable", out.spawnWalkable);
 check("pond blocked", out.pondBlocked);
+check("door aprons clear + walkable", out.doorApronsClear);
+check("no tree occludes doors/NPCs", out.noTreeNearDoorsNpcs);
+check("fence border, sparse trees", out.borderFenceNotTrees);
 check("sign tiles blocked", out.signsBlocked);
 check("NPC starts + patrols walkable", out.npcTilesWalkable);
 check("map border blocked", out.borderBlocked);
@@ -757,6 +868,11 @@ check("anim: pose cache keys bounded (8 dirs x 24 poses = 192/character)",
 check("anim: pose rig draws all characters/styles/dirs/frames",
   out.animRig.combos === 16 * 8 * 9 && out.animRig.drawCalls > 5000,
   `${out.animRig.combos} combos, ${out.animRig.drawCalls} draw calls`);
+check("anim: character detail pass — rich pose/classic sprites in the 32x36 box",
+  out.animDetail.classicCombos === 16 * 4 * 3 && out.animDetail.boundsOk &&
+  out.animDetail.poseColors >= 16 && out.animDetail.poseCalls >= 70 &&
+  out.animDetail.classicColors >= 14 && out.animDetail.classicCalls >= 50,
+  JSON.stringify(out.animDetail));
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

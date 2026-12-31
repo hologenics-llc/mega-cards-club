@@ -1022,11 +1022,21 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
   // legs + shoes
   limb(ctx, [[14, 27], [13, 33]], p.bottom, 4);
   limb(ctx, [[18, 27], [19, 33]], p.bottom, 4);
-  ell(ctx, 12.5, 34, 3, 1.6, kind === "player" ? "#d93a3a" : "#4a3220");
-  ell(ctx, 19.5, 34, 3, 1.6, kind === "player" ? "#d93a3a" : "#4a3220");
+  const npcShoe = kind === "player" ? "#d93a3a" : "#4a3220";
+  ell(ctx, 12.5, 34, 3, 1.6, npcShoe);
+  ell(ctx, 19.5, 34, 3, 1.6, npcShoe);
+  for (const shoeX of [12.5, 19.5]) {
+    line(ctx, [[shoeX - 2.4, 35.05], [shoeX + 2.4, 35.05]],
+      shadeHex(npcShoe, 0.6), 0.9);
+    line(ctx, [[shoeX - 0.8, 33.1], [shoeX - 0.1, 33.7]], "#f8f7ee", 0.75);
+    line(ctx, [[shoeX - 1.6, 32.1], [shoeX + 1.6, 32.1]],
+      shadeHex(p.bottom, 0.72), 1.2);
+  }
   // arms
   limb(ctx, [[11, 19], [7, 25]], p.top, 4);
   limb(ctx, [[21, 19], [25, 24]], p.top, 4);
+  line(ctx, [[8.2, 23.2], [7.6, 24.4]], p.accent, 3.9);
+  line(ctx, [[23.8, 22.6], [24.6, 23.7]], p.accent, 3.9);
   dot(ctx, 7, 26, 1.8, skin);
   dot(ctx, 25.5, 25, 1.8, skin);
   // body
@@ -1078,16 +1088,50 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
   }
   if (kind === "aurelia") {
     poly(ctx, [[12, 16], [20, 16], [21, 20], [11, 20]], "#e4572e", null); // orange scarf
+    line(ctx, [[12.4, 18.6], [20.6, 18.6]], "#b85a28", 0.9);
+  }
+  // Shared outfit detail: side shading, collar, belt + buckle, pockets.
+  poly(ctx, [[19.4, 17], [21, 17], [22, 28], [20.4, 28]],
+    shadeHex(p.top, 0.82), null);
+  poly(ctx, [[13.4, 17.1], [18.6, 17.1], [16, 19.3]], p.accent, null);
+  poly(ctx, [[14.2, 17.1], [17.8, 17.1], [16, 18.7]], "#f8f7ee", null);
+  poly(ctx, [[10.2, 26.5], [21.8, 26.5], [22, 27.8], [10, 27.8]],
+    shadeHex(p.accent, 0.74), null);
+  ctx.fillStyle = "#ffd60a";
+  ctx.fillRect(15, 26.65, 2, 1);
+  if (kind !== "fern" && kind !== "reef") {
+    for (const px of [12.9, 19.1]) {
+      poly(ctx, [[px - 1.35, 23.5], [px + 1.35, 23.5], [px + 1.25, 26.2],
+        [px - 1.25, 26.2]], shadeHex(p.top, 0.8), null);
+      dot(ctx, px, 24.7, 0.42, "#ffd60a");
+    }
+  }
+  if (kind === "fern") {
+    poly(ctx, [[13.6, 23.4], [18.4, 23.4], [18.2, 26.2], [13.8, 26.2]],
+      shadeHex(p.accent, 0.8), null); // apron pocket
+    line(ctx, [[13.6, 24.3], [18.4, 24.3]], "#f7e8c3", 0.8);
+  }
+  if (kind === "professor") {
+    line(ctx, [[24.2, 23], [26.8, 23]], "#f8f7ee", 0.9); // book pages
+    line(ctx, [[24.2, 24.6], [26.8, 24.6]], "#f8f7ee", 0.9);
+    dot(ctx, 19.6, 20.4, 0.7, "#ffd60a"); // coat pin
   }
   // head
+  ell(ctx, 9.4, 11.1, 1.1, 1.45, skin);
+  ell(ctx, 22.6, 11.1, 1.1, 1.45, skin);
   ell(ctx, 16, 10, 7, 6.5, skin);
-  dot(ctx, 13.5, 10.5, 1, K);
-  dot(ctx, 18.5, 10.5, 1, K);
+  ell(ctx, 13.5, 10.5, 1.15, 1.4, "#ffffff", null);
+  ell(ctx, 18.5, 10.5, 1.15, 1.4, "#ffffff", null);
+  dot(ctx, 13.5, 10.6, 0.9, K);
+  dot(ctx, 18.5, 10.6, 0.9, K);
   dot(ctx, 13.8, 10.1, 0.35, "#ffffff");
   dot(ctx, 18.8, 10.1, 0.35, "#ffffff");
-  line(ctx, [[14.5, 13.5], [17.5, 13.5]], "#b06a4a", 1);
-  dot(ctx, 11.5, 12.5, 1, "#f2a7a7");
-  dot(ctx, 20.5, 12.5, 1, "#f2a7a7");
+  line(ctx, [[12.5, 8.4], [14.6, 8.2]], shadeHex(p.hair, 0.85), 0.85);
+  line(ctx, [[17.4, 8.2], [19.5, 8.4]], shadeHex(p.hair, 0.85), 0.85);
+  line(ctx, [[16.3, 11.6], [15.8, 12.2]], shadeHex(skin, 0.85), 0.8);
+  arcLine(ctx, 16, 12.8, 1.4, Math.PI * 0.22, Math.PI * 0.78, "#b06a4a", 1);
+  ell(ctx, 11.5, 12.5, 1.2, 0.78, "#f2a7a7", null);
+  ell(ctx, 20.5, 12.5, 1.2, 0.78, "#f2a7a7", null);
   if (kind === "player") {
     poly(ctx, [[9, 8], [10, 3], [22, 3], [23, 8]], "#d93a3a"); // cap
     poly(ctx, [[14, 3], [18, 3], [18, 8], [14, 8]], "#ffffff", null);
@@ -1103,6 +1147,10 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     ctx.strokeRect(11, 8.6, 4.4, 3.6);
     ctx.strokeRect(16.6, 8.6, 4.4, 3.6);
     line(ctx, [[15.4, 10], [16.6, 10]], K, 0.9);
+    line(ctx, [[11, 9.4], [9.6, 10.2]], K, 0.85);
+    line(ctx, [[21, 9.4], [22.4, 10.2]], K, 0.85);
+    line(ctx, [[11.8, 11.4], [12.9, 9.8]], "rgba(255,255,255,.45)", 0.7);
+    line(ctx, [[17.4, 11.4], [18.5, 9.8]], "rgba(255,255,255,.45)", 0.7);
   } else if (kind === "fern") {
     poly(ctx, [[9, 10], [9, 4], [23, 4], [23, 10], [19, 6], [13, 6]], p.hair);
     poly(ctx, [[9, 9], [8, 17], [11, 15]], p.hair);
@@ -1125,6 +1173,31 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     poly(ctx, [[9, 11], [9, 3], [20, 2], [24, 6], [23, 12], [19, 6], [12, 7]], p.hair); // swept hair
     poly(ctx, [[9, 10], [8, 16], [11, 14]], p.hair);
     poly(ctx, [[20, 2], [26, 4], [22, 7]], p.hair);
+  }
+  // Hair shading/strands + headwear detail, inside the silhouettes.
+  if (kind === "player") {
+    dot(ctx, 16, 5.5, 1.25, "#d93a3a"); // cap logo
+    dot(ctx, 16, 5.5, 0.6, "#ffffff");
+    line(ctx, [[8.4, 9.4], [24.4, 9.4]], "#8a2438", 0.9); // brim underside
+  } else if (kind === "fern") {
+    arcLine(ctx, 16, 2.5, 1.7, Math.PI * 0.9, Math.PI * 2.25,
+      shadeHex(p.hair, 0.72), 0.9); // bun swirl
+    line(ctx, [[18.6, 2.6], [22, 0.8]], "#1c6b3a", 0.8); // leaf vein
+    line(ctx, [[10.2, 8], [9.6, 15.4]], shadeHex(p.hair, 1.25), 0.85);
+    line(ctx, [[21.8, 8], [22.4, 15.4]], shadeHex(p.hair, 1.25), 0.85);
+  } else if (kind === "milo") {
+    for (const rx of [11, 13.6, 16.2, 18.8, 21.4]) {
+      line(ctx, [[rx, 7.8], [rx, 9.4]], shadeHex(p.accent, 0.78), 0.75);
+    }
+    line(ctx, [[12, 4.6], [12.4, 2.6]], shadeHex(p.hair, 1.25), 0.95);
+    line(ctx, [[17, 4.4], [17.2, 2.2]], shadeHex(p.hair, 1.25), 0.95);
+  } else {
+    arcLine(ctx, 15, 7.4, 3.6, Math.PI * 1.12, Math.PI * 1.78,
+      shadeHex(p.hair, 1.22), 1.05);
+    line(ctx, [[10.2, 7.8], [9.8, 14.6]], shadeHex(p.hair, 1.22), 0.85);
+    line(ctx, [[21.8, 7.8], [22.2, 14.6]], shadeHex(p.hair, 1.22), 0.85);
+    line(ctx, [[11.3, 7.4], [11, 13.8]], shadeHex(p.hair, 0.74), 0.8);
+    line(ctx, [[20.7, 7.4], [21, 13.8]], shadeHex(p.hair, 0.74), 0.8);
   }
 }
 
@@ -1337,60 +1410,147 @@ export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
     limb(ctx, [[14, 27], [13 - step * 0.8, 33 + Math.max(0, step) * 0.8]], a.bottom, 4);
     limb(ctx, [[18, 27], [19 + step * 0.8, 33 + Math.max(0, -step) * 0.8]], a.bottom, 4);
   }
-  ell(ctx, side ? cx - 2.6 * step - 1 : 12.5 - step * 0.8, 34.2, 3, 1.6, a.shoes);
-  ell(ctx, side ? cx + 2.6 * step + 1 : 19.5 + step * 0.8, 34.2, 3, 1.6, a.shoes);
+  const shoeLx = side ? cx - 2.6 * step - 1 : 12.5 - step * 0.8;
+  const shoeRx = side ? cx + 2.6 * step + 1 : 19.5 + step * 0.8;
+  ell(ctx, shoeLx, 34.2, 3, 1.6, a.shoes);
+  ell(ctx, shoeRx, 34.2, 3, 1.6, a.shoes);
+  for (const shoeX of [shoeLx, shoeRx]) {
+    line(ctx, [[shoeX - 2.4, 35.25], [shoeX + 2.4, 35.25]],
+      shadeHex(a.shoes, 0.6), 0.9);
+    line(ctx, [[shoeX - 0.8, 33.3], [shoeX - 0.1, 33.9]], "#f8f7ee", 0.75);
+  }
+  if (!a.dress) {
+    // Pant cuffs.
+    line(ctx, [[shoeLx - 1.6, 32.3], [shoeLx + 1.6, 32.3]],
+      shadeHex(a.bottom, 0.72), 1.3);
+    line(ctx, [[shoeRx - 1.6, 32.3], [shoeRx + 1.6, 32.3]],
+      shadeHex(a.bottom, 0.72), 1.3);
+  }
   // arms swing opposite the legs
   if (side) {
     limb(ctx, [[cx, 19 + bob], [cx + 3.4 * step, 25 + bob]], a.top, 4);
+    line(ctx, [[cx + 2.4 * step, 23.6 + bob], [cx + 3.1 * step, 24.8 + bob]],
+      a.accent, 3.9);
     dot(ctx, cx + 3.6 * step, 26 + bob, 1.8, a.skin);
   } else {
     limb(ctx, [[11, 19 + bob], [7.5, 25 + bob - step * 1.4]], a.top, 4);
     limb(ctx, [[21, 19 + bob], [24.5, 25 + bob + step * 1.4]], a.top, 4);
+    line(ctx, [[8.3, 23.9 + bob - step * 1.2], [7.8, 24.8 + bob - step * 1.37]],
+      a.accent, 3.9);
+    line(ctx, [[23.7, 23.9 + bob + step * 1.2], [24.2, 24.8 + bob + step * 1.37]],
+      a.accent, 3.9);
     dot(ctx, 7.2, 26 + bob - step * 1.4, 1.8, a.skin);
     dot(ctx, 24.8, 26 + bob + step * 1.4, 1.8, a.skin);
   }
   // body
   if (a.dress) {
     poly(ctx, [[11, 17 + bob], [21, 17 + bob], [24, 29 + bob], [8, 29 + bob]], a.top);
+    poly(ctx, [[18.4, 17 + bob], [21, 17 + bob], [24, 29 + bob], [21.6, 29 + bob]],
+      shadeHex(a.top, 0.82), null);
     poly(ctx, [[11, 24 + bob], [21, 24 + bob], [22.4, 29 + bob], [9.6, 29 + bob]], a.accent, null);
+    for (const dx of [-4.6, -2.3, 0, 2.3, 4.6]) {
+      dot(ctx, 16 + dx, 27.9 + bob, 0.6, "#f8f7ee");
+      line(ctx, [[16 + dx * 0.62, 24.3 + bob], [16 + dx, 28.6 + bob]],
+        shadeHex(a.accent, 0.74), 0.8);
+    }
+    poly(ctx, [[10.8, 23.1 + bob], [21.2, 23.1 + bob], [21.4, 24.2 + bob],
+      [10.6, 24.2 + bob]], shadeHex(a.accent, 0.74), null);
+    if (dir !== "up") {
+      poly(ctx, [[13.6, 17.1 + bob], [18.4, 17.1 + bob], [16, 19.2 + bob]],
+        "#f8f7ee", null);
+      dot(ctx, 16, 20.6 + bob, 1.35, a.accent);
+      dot(ctx, 16, 20.6 + bob, 0.65, "#f8f7ee");
+    }
   } else if (side) {
     poly(ctx, [[cx - 3.4, 17 + bob], [cx + 3.4, 17 + bob], [cx + 4, 28 + bob], [cx - 4, 28 + bob]], a.top);
+    poly(ctx, [[cx - 3.4, 17 + bob], [cx - 1.9, 17 + bob], [cx - 2.2, 28 + bob],
+      [cx - 4, 28 + bob]], shadeHex(a.top, 1.22), null);
+    poly(ctx, [[cx - 3.9, 26.4 + bob], [cx + 3.9, 26.4 + bob],
+      [cx + 4, 27.7 + bob], [cx - 4, 27.7 + bob]], shadeHex(a.accent, 0.74), null);
+    poly(ctx, [[cx + 0.7, 17.1 + bob], [cx + 3.3, 17.1 + bob],
+      [cx + 2, 19 + bob]], a.accent, null);
+    poly(ctx, [[cx - 0.4, 23.4 + bob], [cx + 2.8, 23.4 + bob],
+      [cx + 2.9, 26.1 + bob], [cx - 0.3, 26.1 + bob]], shadeHex(a.top, 0.8), null);
   } else {
     poly(ctx, [[11, 17 + bob], [21, 17 + bob], [22, 28 + bob], [10, 28 + bob]], a.top);
+    poly(ctx, [[19.2, 17 + bob], [21, 17 + bob], [22, 28 + bob], [20.2, 28 + bob]],
+      shadeHex(a.top, 0.82), null);
+    poly(ctx, [[10.2, 26.4 + bob], [21.8, 26.4 + bob], [22, 27.7 + bob],
+      [10, 27.7 + bob]], shadeHex(a.accent, 0.74), null);
     if (dir === "down") {
-      poly(ctx, [[14.4, 17 + bob], [17.6, 17 + bob], [17.6, 28 + bob], [14.4, 28 + bob]], "#ffffff", null);
-      dot(ctx, 16, 22 + bob, 1.7, a.accent);
+      poly(ctx, [[14.4, 17 + bob], [17.6, 17 + bob], [17.6, 26.4 + bob], [14.4, 26.4 + bob]], "#ffffff", null);
+      poly(ctx, [[13.5, 17.1 + bob], [18.5, 17.1 + bob], [16, 19.4 + bob]],
+        a.accent, null);
+      poly(ctx, [[14.2, 17.1 + bob], [17.8, 17.1 + bob], [16, 18.8 + bob]],
+        "#ffffff", null);
+      line(ctx, [[12.1, 17.5 + bob], [12.5, 26.1 + bob]], a.accent, 1.5);
+      line(ctx, [[19.9, 17.5 + bob], [19.5, 26.1 + bob]], a.accent, 1.5);
+      dot(ctx, 16, 22 + bob, 1.6, a.accent);
+      dot(ctx, 16, 22 + bob, 0.8, "#ffffff");
+      for (const px of [12.9, 19.1]) {
+        poly(ctx, [[px - 1.4, 23.4 + bob], [px + 1.4, 23.4 + bob],
+          [px + 1.3, 26.1 + bob], [px - 1.3, 26.1 + bob]],
+          shadeHex(a.top, 0.8), null);
+        dot(ctx, px, 24.6 + bob, 0.45, "#ffd60a");
+      }
+      ctx.fillStyle = "#ffd60a";
+      ctx.fillRect(15, 26.55 + bob, 2, 1);
     } else {
       // backpack seen from behind
+      line(ctx, [[11.4, 17.6 + bob], [11.7, 26.2 + bob]],
+        shadeHex(a.accent, 0.74), 1.5);
+      line(ctx, [[20.6, 17.6 + bob], [20.3, 26.2 + bob]],
+        shadeHex(a.accent, 0.74), 1.5);
       poly(ctx, [[12.4, 18.4 + bob], [19.6, 18.4 + bob], [19.6, 26.6 + bob], [12.4, 26.6 + bob]], a.accent);
+      arcLine(ctx, 16, 18.5 + bob, 1.4, Math.PI, Math.PI * 2,
+        shadeHex(a.accent, 0.72), 1.1);
+      line(ctx, [[12.7, 20.1 + bob], [19.3, 20.1 + bob]],
+        shadeHex(a.accent, 0.72), 0.95);
+      poly(ctx, [[18.2, 18.4 + bob], [19.6, 18.4 + bob], [19.6, 26.6 + bob],
+        [18.2, 26.6 + bob]], shadeHex(a.accent, 0.78), null);
       poly(ctx, [[14, 21 + bob], [18, 21 + bob], [18, 24.6 + bob], [14, 24.6 + bob]], "#f8f7ee", null);
+      line(ctx, [[14, 22 + bob], [18, 22 + bob]], a.accent, 0.8);
+      dot(ctx, 16, 23.2 + bob, 0.55, "#ffd60a");
     }
   }
   // head
   const hy = 10 + bob;
   ell(ctx, cx, hy, 7, 6.5, a.skin);
   if (dir === "down") {
-    dot(ctx, 13.5, hy + 0.5, 1.05, K);
-    dot(ctx, 18.5, hy + 0.5, 1.05, K);
+    ell(ctx, 13.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+    ell(ctx, 18.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+    dot(ctx, 13.5, hy + 0.6, 0.95, K);
+    dot(ctx, 18.5, hy + 0.6, 0.95, K);
     dot(ctx, 13.8, hy + 0.1, 0.35, "#ffffff");
     dot(ctx, 18.8, hy + 0.1, 0.35, "#ffffff");
-    line(ctx, [[14.6, hy + 3.4], [17.4, hy + 3.4]], "#b06a4a", 1);
-    dot(ctx, 11.4, hy + 2.4, 1, "#f2a7a7");
-    dot(ctx, 20.6, hy + 2.4, 1, "#f2a7a7");
+    line(ctx, [[12.4, hy - 1.7], [14.6, hy - 1.9]], shadeHex(a.hair, 0.85), 0.85);
+    line(ctx, [[17.4, hy - 1.9], [19.6, hy - 1.7]], shadeHex(a.hair, 0.85), 0.85);
+    arcLine(ctx, 16, hy + 2.7, 1.45, Math.PI * 0.22, Math.PI * 0.78, "#b06a4a", 1);
+    ell(ctx, 11.4, hy + 2.4, 1.25, 0.8, "#f2a7a7", null);
+    ell(ctx, 20.6, hy + 2.4, 1.25, 0.8, "#f2a7a7", null);
     if (a.glasses) {
       ctx.strokeStyle = K; ctx.lineWidth = 0.9;
       ctx.strokeRect(11, hy - 1.4, 4.4, 3.6);
       ctx.strokeRect(16.6, hy - 1.4, 4.4, 3.6);
       line(ctx, [[15.4, hy], [16.6, hy]], K, 0.9);
+      line(ctx, [[11.8, hy + 1.4], [12.9, hy - 0.2]], "rgba(255,255,255,.45)", 0.7);
+      line(ctx, [[17.4, hy + 1.4], [18.5, hy - 0.2]], "rgba(255,255,255,.45)", 0.7);
     }
   } else if (side) {
-    dot(ctx, cx - 3.4, hy + 0.5, 1.05, K);
+    ell(ctx, cx - 3.4, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+    dot(ctx, cx - 3.4, hy + 0.6, 0.95, K);
     dot(ctx, cx - 3.1, hy + 0.1, 0.35, "#ffffff");
+    line(ctx, [[cx - 4.5, hy - 1.7], [cx - 2.4, hy - 1.9]],
+      shadeHex(a.hair, 0.85), 0.85);
     dot(ctx, cx - 6.8, hy + 1.8, 1.1, a.skin); // nose
-    dot(ctx, cx - 4.6, hy + 2.6, 0.9, "#f2a7a7");
+    arcLine(ctx, cx - 4.6, hy + 2.9, 1.05, Math.PI * 0.25, Math.PI * 0.8,
+      "#b06a4a", 0.95);
+    ell(ctx, cx - 4.6, hy + 2.6, 1.1, 0.75, "#f2a7a7", null);
     if (a.glasses) {
       ctx.strokeStyle = K; ctx.lineWidth = 0.9;
       ctx.strokeRect(cx - 6, hy - 1.4, 4.4, 3.6);
+      line(ctx, [[cx - 5.2, hy + 1.4], [cx - 4.1, hy - 0.2]],
+        "rgba(255,255,255,.45)", 0.7);
     }
   }
   // hair / headwear per style; from behind, hair covers the head
@@ -1447,6 +1607,57 @@ export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
       poly(ctx, [[9, hy], [8, hy + 6], [11, hy + 4]], a.hair, null);
       if (back) poly(ctx, [[10, hy - 4], [22, hy - 4], [21, hy + 5], [11, hy + 5]], a.hair, null);
       break;
+  }
+  // Hair/headwear shading + strands, inside the silhouettes above.
+  const hairLight = shadeHex(a.hair, 1.22);
+  const hairDark = shadeHex(a.hair, 0.72);
+  if (a.hairStyle === "cap") {
+    if (!back) {
+      dot(ctx, side ? 13 : 16, hy - 4.5, 1.25, a.accent);
+      dot(ctx, side ? 13 : 16, hy - 4.5, 0.6, "#ffffff");
+    }
+    dot(ctx, 16, hy - 7, 0.8, shadeHex(a.accent, 0.72));
+    line(ctx, [[9.8, hy + 0.6], [9.8, hy + 4.2]], hairDark, 0.8);
+    line(ctx, [[22.2, hy + 0.6], [22.2, hy + 4.2]], hairDark, 0.8);
+  } else if (a.hairStyle === "beanie") {
+    for (const rx of [10.6, 12.8, 15, 17.2, 19.4, 21.6]) {
+      line(ctx, [[rx, hy - 2.5], [rx, hy - 0.5]], hairLight, 0.75);
+    }
+    dot(ctx, 15.4, hy - 8.7, 0.7, "#ffffff");
+    if (back) {
+      line(ctx, [[13, hy + 0.2], [13, hy + 4]], hairDark, 0.8);
+      line(ctx, [[19, hy + 0.2], [19, hy + 4]], hairDark, 0.8);
+    }
+  } else if (a.hairStyle === "bucket") {
+    for (const rx of [11.6, 13.8, 16, 18.2, 20.4]) {
+      line(ctx, [[rx - 0.6, hy - 2.8], [rx + 0.6, hy - 2.8]], "#f8f7ee", 0.7);
+    }
+    if (!back) dot(ctx, side ? 13.4 : 16, hy - 5.4, 0.95, "#f8f7ee");
+  } else {
+    arcLine(ctx, 15, hy - 2.7, 3.7, Math.PI * 1.12, Math.PI * 1.78, hairLight, 1.05);
+    if (a.hairStyle === "long" || a.hairStyle === "bob") {
+      const strandBot = a.hairStyle === "long" ? hy + 7.2 : hy + 3.9;
+      line(ctx, [[10.1, hy - 2.2], [10.2, strandBot]], hairLight, 0.85);
+      line(ctx, [[21.9, hy - 2.2], [21.8, strandBot]], hairLight, 0.85);
+      line(ctx, [[11.2, hy - 2.6], [11.3, strandBot]], hairDark, 0.8);
+      line(ctx, [[20.8, hy - 2.6], [20.7, strandBot]], hairDark, 0.8);
+    }
+    if (a.hairStyle === "ponytail") {
+      line(ctx, side ? [[21.4, hy - 4.4], [22.8, hy + 6.8]]
+        : [[22.6, hy - 4.4], [24.2, hy + 7.8]], hairLight, 0.9);
+    }
+    if (a.hairStyle === "bun") {
+      arcLine(ctx, 16, hy - 7.6, 1.6, Math.PI * 0.9, Math.PI * 2.25, hairDark, 0.9);
+      dot(ctx, 18.2, hy - 9, 0.75, a.accent);
+    }
+    if (a.hairStyle === "spiky") {
+      line(ctx, [[12, hy - 8], [12.4, hy - 5.8]], hairLight, 1);
+      line(ctx, [[17, hy - 8.4], [17.3, hy - 6]], hairLight, 1);
+    }
+    if (back) {
+      line(ctx, [[13.4, hy - 3.4], [13.4, hy + 4.2]], hairDark, 0.8);
+      line(ctx, [[18.6, hy - 3.4], [18.6, hy + 4.2]], hairDark, 0.8);
+    }
   }
 }
 
@@ -1556,13 +1767,48 @@ export function drawTrainerPose(
       ? (leg.far ? farSkin : a.skin)
       : (leg.far ? farBottom : a.bottom);
     limb(ctx, [leg.hip, leg.knee, leg.foot], legColor, a.dress ? 3.2 : 3.9);
-    ell(
-      ctx,
-      leg.foot[0] + ax * 0.9 + (profile ? 0.8 : 0),
-      leg.foot[1] + 0.55,
-      (profile ? 3.1 : 2.9) * leg.shoeScale, 1.5,
-      leg.far ? shadeHex(a.shoes, 0.85) : a.shoes,
-    );
+    if (a.dress) {
+      // Sock band above the shoe.
+      line(ctx, [
+        [leg.foot[0] - 1.5, leg.foot[1] - 2.1],
+        [leg.foot[0] + 1.5, leg.foot[1] - 2.1],
+      ], leg.far ? shadeHex("#f8f7ee", 0.88) : "#f8f7ee", 1.5);
+      line(ctx, [
+        [leg.foot[0] - 1.5, leg.foot[1] - 2.9],
+        [leg.foot[0] + 1.5, leg.foot[1] - 2.9],
+      ], a.accent, 0.8);
+    } else {
+      // Pant-leg highlight seam + cuff band at the ankle.
+      line(ctx, [
+        [leg.hip[0] - 0.9, leg.hip[1] + 0.6],
+        [leg.knee[0] - 0.9, leg.knee[1]],
+        [leg.foot[0] - 0.9, leg.foot[1] - 1.6],
+      ], shadeHex(a.bottom, leg.far ? 1.02 : 1.28), 1);
+      line(ctx, [
+        [leg.foot[0] - 1.7, leg.foot[1] - 1.9],
+        [leg.foot[0] + 1.7, leg.foot[1] - 1.9],
+      ], shadeHex(a.bottom, leg.far ? 0.62 : 0.74), 1.5);
+    }
+    const shoeX = leg.foot[0] + ax * 0.9 + (profile ? 0.8 : 0);
+    const shoeY = leg.foot[1] + 0.55;
+    const shoeRx = (profile ? 3.1 : 2.9) * leg.shoeScale;
+    const shoeColor = leg.far ? shadeHex(a.shoes, 0.85) : a.shoes;
+    ell(ctx, shoeX, shoeY, shoeRx, 1.5, shoeColor);
+    // Sole, toe cap, and lace ticks.
+    line(ctx, [
+      [shoeX - shoeRx + 0.5, shoeY + 1.05],
+      [shoeX + shoeRx - 0.5, shoeY + 1.05],
+    ], shadeHex(a.shoes, leg.far ? 0.5 : 0.6), 1);
+    ell(ctx, shoeX + shoeRx * 0.55, shoeY - 0.45, shoeRx * 0.38, 0.85,
+      shadeHex(a.shoes, leg.far ? 1.0 : 1.22), null);
+    line(ctx, [
+      [shoeX - 0.9, shoeY - 1],
+      [shoeX - 0.2, shoeY - 0.35],
+    ], "#f8f7ee", 0.8);
+    line(ctx, [
+      [shoeX + 0.1, shoeY - 1.05],
+      [shoeX + 0.8, shoeY - 0.4],
+    ], "#f8f7ee", 0.8);
   }
 
   // ---- arms (counter-swing; far arm behind torso, near in front)
@@ -1592,7 +1838,26 @@ export function drawTrainerPose(
   const drawArm = (arm: Arm) => {
     limb(ctx, [arm.shoulder, arm.elbow, arm.hand],
       arm.far ? farTop : a.top, 3.9);
+    // Sleeve highlight along the upper arm.
+    line(ctx, [
+      [arm.shoulder[0] - 0.8, arm.shoulder[1] + 0.4],
+      [arm.elbow[0] - 0.8, arm.elbow[1]],
+    ], shadeHex(a.top, arm.far ? 1.0 : 1.26), 1);
+    // Accent cuff at the wrist.
+    const cuffA: Pt = [
+      arm.elbow[0] + (arm.hand[0] - arm.elbow[0]) * 0.74,
+      arm.elbow[1] + (arm.hand[1] - arm.elbow[1]) * 0.74,
+    ];
+    const cuffB: Pt = [
+      arm.elbow[0] + (arm.hand[0] - arm.elbow[0]) * 0.9,
+      arm.elbow[1] + (arm.hand[1] - arm.elbow[1]) * 0.9,
+    ];
+    line(ctx, [cuffA, cuffB],
+      arm.far ? shadeHex(a.accent, 0.82) : a.accent, 4);
     dot(ctx, arm.hand[0], arm.hand[1], 1.75, arm.far ? farSkin : a.skin);
+    // Thumb notch.
+    dot(ctx, arm.hand[0] + ax * 1.1, arm.hand[1] + 0.5, 0.8,
+      arm.far ? farSkin : a.skin);
   };
   // Profile backpack sits behind the torso; draw before it.
   const topY = 16.9 + bob - breath * 0.45;
@@ -1602,10 +1867,22 @@ export function drawTrainerPose(
       [cx - 4.6, topY + 1.2], [cx - 1.4, topY + 0.8],
       [cx - 1.2, botY - 1.2], [cx - 4.4, botY - 0.8],
     ], a.accent);
+    // Flap seam, side shading, pocket with button, bottom strap.
+    line(ctx, [[cx - 4.5, topY + 3.1], [cx - 1.3, topY + 2.8]],
+      shadeHex(a.accent, 0.7), 1);
+    poly(ctx, [
+      [cx - 4.6, topY + 1.2], [cx - 3.7, topY + 1.1],
+      [cx - 3.6, botY - 0.9], [cx - 4.4, botY - 0.8],
+    ], shadeHex(a.accent, 1.24), null);
     poly(ctx, [
       [cx - 4.2, topY + 4], [cx - 1.8, topY + 3.8],
       [cx - 1.8, topY + 7], [cx - 4.2, topY + 7.2],
     ], "#f8f7ee", null);
+    line(ctx, [[cx - 4.2, topY + 5], [cx - 1.8, topY + 4.9]],
+      shadeHex(a.accent, 0.75), 0.9);
+    dot(ctx, cx - 3, topY + 5.9, 0.65, a.accent);
+    line(ctx, [[cx - 4.4, botY - 2.4], [cx - 1.3, botY - 2.2]],
+      shadeHex(a.accent, 0.68), 1.2);
   }
   for (const arm of arms) if (arm.far || (!diag && !profile)) drawArm(arm);
 
@@ -1614,47 +1891,198 @@ export function drawTrainerPose(
   const halfBot = a.dress ? 7.6 : halfTop + 0.9;
   const torsoCx = cx + leanX * 0.55;
   const hemCx = cx + hairSway * (a.dress ? 1.3 : 0.3);
+  const topDark = shadeHex(a.top, 0.8);
+  const topLight = shadeHex(a.top, 1.24);
+  const accentDark = shadeHex(a.accent, 0.72);
   if (a.dress) {
     poly(ctx, [
       [torsoCx - halfTop, topY], [torsoCx + halfTop, topY],
       [hemCx + halfBot, botY - 0.4], [hemCx + halfBot * 0.45, botY + 0.5],
       [hemCx - halfBot * 0.45, botY - 0.1], [hemCx - halfBot, botY - 0.7],
     ], a.top);
+    // Side shading + pleat lines fanning to the hem.
+    poly(ctx, [
+      [torsoCx + halfTop - 1.7, topY + 0.3], [torsoCx + halfTop, topY],
+      [hemCx + halfBot, botY - 0.4], [hemCx + halfBot - 2.2, botY - 0.6],
+    ], topDark, null);
+    // Accent skirt band with a dotted hem pattern.
     poly(ctx, [
       [torsoCx - halfTop - 0.7, topY + 6.6], [torsoCx + halfTop + 0.7, topY + 6.6],
       [hemCx + halfBot - 0.6, botY - 0.5], [hemCx - halfBot + 0.6, botY - 0.8],
     ], a.accent, null);
-    if (front) dot(ctx, torsoCx + sx * 1.2, topY + 3.4, 1.5, a.accent);
+    for (const f of [-0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78]) {
+      const dotX = hemCx + f * (halfBot - 1.1);
+      dot(ctx, dotX, botY - 1.55 - Math.abs(f) * 0.5, 0.62, "#f8f7ee");
+      dot(ctx, dotX, topY + 7.55, 0.5, accentDark);
+    }
+    line(ctx, [
+      [hemCx - halfBot + 0.7, botY - 0.85],
+      [hemCx + halfBot - 0.7, botY - 0.55],
+    ], accentDark, 0.9);
+    // Pleat lines fanning over the skirt band to the hem.
+    for (const f of [-0.62, -0.22, 0.22, 0.62]) {
+      line(ctx, [
+        [torsoCx + f * halfTop, topY + 6.9],
+        [hemCx + f * (halfBot - 0.7), botY - 1.1],
+      ], accentDark, 0.8);
+    }
+    // Waist sash with a knot/bow, collar, chest brooch.
+    poly(ctx, [
+      [torsoCx - halfTop - 0.5, topY + 5.5], [torsoCx + halfTop + 0.5, topY + 5.5],
+      [torsoCx + halfTop + 0.7, topY + 6.7], [torsoCx - halfTop - 0.7, topY + 6.7],
+    ], accentDark, null);
+    if (!back) {
+      const bowX = torsoCx + sx * 2.4;
+      poly(ctx, [[bowX, topY + 6.1], [bowX - 2.1, topY + 5.2],
+        [bowX - 2, topY + 7.1]], shadeHex(a.accent, 1.15), null);
+      poly(ctx, [[bowX, topY + 6.1], [bowX + 2.1, topY + 5.2],
+        [bowX + 2, topY + 7.1]], shadeHex(a.accent, 1.15), null);
+      dot(ctx, bowX, topY + 6.1, 0.8, "#f8f7ee");
+      poly(ctx, [
+        [torsoCx - 2.6 + sx * 0.8, topY + 0.1],
+        [torsoCx + 2.6 + sx * 0.8, topY + 0.1],
+        [torsoCx + sx * 0.8, topY + 2.2],
+      ], "#f8f7ee", null);
+      dot(ctx, torsoCx + sx * 1.2, topY + 3.6, 1.45, a.accent);
+      dot(ctx, torsoCx + sx * 1.2, topY + 3.6, 0.75, "#f8f7ee");
+      dot(ctx, torsoCx + sx * 1.2, topY + 3.6, 0.38, accentDark);
+    }
   } else {
     poly(ctx, [
       [torsoCx - halfTop + (diag ? 0.4 : 0), topY],
       [torsoCx + halfTop + (diag ? 0.5 : 0), topY],
       [hemCx + halfBot, botY], [hemCx - halfBot, botY],
     ], a.top);
+    // Cel shading: light leading edge, dark trailing panel.
+    poly(ctx, [
+      [torsoCx - halfTop + (diag ? 0.4 : 0), topY],
+      [torsoCx - halfTop + 1.6, topY],
+      [hemCx - halfBot + 1.7, botY], [hemCx - halfBot, botY],
+    ], topLight, null);
+    poly(ctx, [
+      [torsoCx + halfTop - 1.5, topY],
+      [torsoCx + halfTop + (diag ? 0.5 : 0), topY],
+      [hemCx + halfBot, botY], [hemCx + halfBot - 1.8, botY],
+    ], topDark, null);
+    // Belt + buckle + hem trim (visible in every facing).
+    poly(ctx, [
+      [hemCx - halfBot + 0.2, botY - 1.9], [hemCx + halfBot - 0.2, botY - 1.9],
+      [hemCx + halfBot, botY - 0.55], [hemCx - halfBot, botY - 0.55],
+    ], accentDark, null);
+    if (!back) {
+      const buckleX = hemCx + sx * (diag ? 1.7 : profile ? 1.6 : 0);
+      ctx.fillStyle = "#ffd60a";
+      ctx.fillRect(buckleX - 1, botY - 1.75, 2, 1.05);
+      ctx.strokeStyle = K;
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(buckleX - 1, botY - 1.75, 2, 1.05);
+    }
     if (front) {
       const stripeX = torsoCx + sx * (diag ? 1.7 : 0);
       const stripeHalf = diag ? 1.1 : 1.6;
       poly(ctx, [
         [stripeX - stripeHalf, topY], [stripeX + stripeHalf, topY],
-        [stripeX + stripeHalf, botY], [stripeX - stripeHalf, botY],
+        [stripeX + stripeHalf, botY - 1.9], [stripeX - stripeHalf, botY - 1.9],
       ], "#ffffff", null);
-      dot(ctx, stripeX, topY + 5, 1.6, a.accent);
-      if (diag) {
-        // Backpack strap over the far shoulder.
-        line(ctx, [[torsoCx - 3.6, topY + 0.6], [torsoCx + 3.4, botY - 1.6]],
-          a.accent, 1.7);
+      // Collar V + zipper ticks down the stripe.
+      poly(ctx, [
+        [stripeX - stripeHalf - 1.1, topY + 0.1],
+        [stripeX + stripeHalf + 1.1, topY + 0.1],
+        [stripeX, topY + 2.5],
+      ], a.accent, null);
+      poly(ctx, [
+        [stripeX - stripeHalf - 0.2, topY + 0.1],
+        [stripeX + stripeHalf + 0.2, topY + 0.1],
+        [stripeX, topY + 1.8],
+      ], "#ffffff", null);
+      for (const zy of [3.1, 4.6, 6.1, 7.6]) {
+        line(ctx, [[stripeX - 0.55, topY + zy], [stripeX + 0.55, topY + zy]],
+          "#8d99ae", 0.8);
       }
+      // Chest emblem: accent ring, white core.
+      dot(ctx, stripeX, topY + 5.1, 1.55, a.accent);
+      dot(ctx, stripeX, topY + 5.1, 0.8, "#ffffff");
+      dot(ctx, stripeX, topY + 5.1, 0.4, accentDark);
+      // Backpack shoulder straps over both shoulders.
+      line(ctx, [[torsoCx - halfTop + 1.2, topY + 0.5],
+        [torsoCx - halfTop + 1.7, botY - 2.2]], a.accent, 1.5);
+      if (!diag) {
+        line(ctx, [[torsoCx + halfTop - 1.2, topY + 0.5],
+          [torsoCx + halfTop - 1.7, botY - 2.2]], a.accent, 1.5);
+      } else {
+        // Diagonal strap across the torso with a buckle.
+        line(ctx, [[torsoCx - 3.6, topY + 0.6], [torsoCx + 3.4, botY - 2.4]],
+          a.accent, 1.7);
+        dot(ctx, torsoCx + 0.4, topY + 5.6, 0.85, "#ffd60a");
+      }
+      // Pockets with flaps (far pocket hidden on diagonals).
+      const pocket = (px: number) => {
+        poly(ctx, [
+          [px - 1.55, botY - 4.6], [px + 1.55, botY - 4.6],
+          [px + 1.4, botY - 2.2], [px - 1.4, botY - 2.2],
+        ], topDark, null);
+        line(ctx, [[px - 1.55, botY - 3.9], [px + 1.55, botY - 3.9]],
+          topLight, 0.9);
+        dot(ctx, px, botY - 3.35, 0.5, "#ffd60a");
+      };
+      pocket(torsoCx + (diag ? 3.1 : 3.3));
+      if (!diag) pocket(torsoCx - 3.3);
+    } else if (profile) {
+      // Collar tick, chest pocket, strap running to the backpack.
+      poly(ctx, [
+        [torsoCx + 0.6, topY + 0.1], [torsoCx + 3.3, topY + 0.1],
+        [torsoCx + 1.9, topY + 2.1],
+      ], a.accent, null);
+      line(ctx, [[torsoCx - 1.8, topY + 0.8], [torsoCx + 1.4, botY - 2.4]],
+        a.accent, 1.6);
+      dot(ctx, torsoCx + 0.2, topY + 5.4, 0.8, "#ffd60a");
+      poly(ctx, [
+        [torsoCx + 0.9, botY - 4.6], [torsoCx + 3.7, botY - 4.6],
+        [torsoCx + 3.6, botY - 2.2], [torsoCx + 1, botY - 2.2],
+      ], topDark, null);
+      line(ctx, [[torsoCx + 0.9, botY - 3.9], [torsoCx + 3.7, botY - 3.9]],
+        topLight, 0.9);
     } else if (back) {
       const packCx = torsoCx - sx * (diag ? 1.1 : 0);
       const packHalf = diag ? 3.0 : 3.6;
+      // Shoulder straps peeking past the pack.
+      line(ctx, [[packCx - packHalf - 0.9, topY + 0.6],
+        [packCx - packHalf - 0.5, botY - 2]], accentDark, 1.5);
+      if (!diag) {
+        line(ctx, [[packCx + packHalf + 0.9, topY + 0.6],
+          [packCx + packHalf + 0.5, botY - 2]], accentDark, 1.5);
+      }
       poly(ctx, [
         [packCx - packHalf, topY + 1.4], [packCx + packHalf, topY + 1.4],
         [packCx + packHalf, botY - 1], [packCx - packHalf, botY - 1],
       ], a.accent);
+      // Top handle, flap seam, side shading + highlight.
+      arcLine(ctx, packCx, topY + 1.5, 1.5, Math.PI, Math.PI * 2, accentDark, 1.2);
+      line(ctx, [[packCx - packHalf + 0.3, topY + 3.2],
+        [packCx + packHalf - 0.3, topY + 3.2]], accentDark, 1);
+      poly(ctx, [
+        [packCx + packHalf - 1.4, topY + 1.4], [packCx + packHalf, topY + 1.4],
+        [packCx + packHalf, botY - 1], [packCx + packHalf - 1.4, botY - 1],
+      ], accentDark, null);
+      poly(ctx, [
+        [packCx - packHalf, topY + 1.4], [packCx - packHalf + 1.1, topY + 1.4],
+        [packCx - packHalf + 1.1, botY - 1], [packCx - packHalf, botY - 1],
+      ], shadeHex(a.accent, 1.22), null);
+      // Front pocket with flap + button, zipper ticks, patch.
       poly(ctx, [
         [packCx - packHalf + 1.6, topY + 4], [packCx + packHalf - 1.6, topY + 4],
         [packCx + packHalf - 1.6, topY + 7.6], [packCx - packHalf + 1.6, topY + 7.6],
       ], "#f8f7ee", null);
+      line(ctx, [[packCx - packHalf + 1.6, topY + 5.1],
+        [packCx + packHalf - 1.6, topY + 5.1]], a.accent, 0.8);
+      dot(ctx, packCx, topY + 6.3, 0.55, "#ffd60a");
+      for (const zy of [4.5, 5.6, 6.7]) {
+        line(ctx, [[packCx - packHalf + 0.55, topY + zy],
+          [packCx - packHalf + 1.15, topY + zy]], "#f8f7ee", 0.75);
+      }
+      dot(ctx, packCx + packHalf - 0.75, botY - 2.1, 0.6, "#ffd60a");
+      line(ctx, [[packCx - packHalf + 0.3, botY - 1.9],
+        [packCx + packHalf - 0.3, botY - 1.9]], accentDark, 1.1);
     }
   }
   for (const arm of arms) if (!arm.far && (diag || profile)) drawArm(arm);
@@ -1663,29 +2091,72 @@ export function drawTrainerPose(
   const hx = cx + leanX + sway * 0.25;
   const hy = 10.1 + bob - breath * 0.4 + leanY;
   const headRx = profile ? 6.3 : diag ? 6.6 : 7;
+  // Ears first (hair panels cover them where the style demands).
+  if (!back || diag) {
+    ell(ctx, hx - headRx + 0.4, hy + 1.1, 1.15, 1.5, a.skin);
+    dot(ctx, hx - headRx + 0.4, hy + 1.1, 0.55, farSkin);
+  }
+  if (front && !diag) {
+    ell(ctx, hx + headRx - 0.4, hy + 1.1, 1.15, 1.5, a.skin);
+    dot(ctx, hx + headRx - 0.4, hy + 1.1, 0.55, farSkin);
+  }
   ell(ctx, hx, hy, headRx, 6.5, a.skin);
-  if (profile || diag) dot(ctx, hx - sx * 3.1, hy + 1.1, 1.05, farSkin);
+  // Soft cheek/jaw shading + forehead light.
+  ell(ctx, hx - headRx * 0.42, hy - 3.4, headRx * 0.42, 2.1,
+    shadeHex(a.skin, 1.09), null);
   const eyeY = hy + 0.5;
+  const browColor = shadeHex(a.hair, 0.85);
   const drawEye = (ex: number, r: number) => {
     if (pose.blink) {
+      // Closed lid with a lash tick.
       line(ctx, [[ex - r, eyeY], [ex + r, eyeY]], K, 1);
+      line(ctx, [[ex + r * 0.7, eyeY], [ex + r * 1.05, eyeY + 0.55]], K, 0.8);
     } else {
-      dot(ctx, ex, eyeY, r, K);
-      dot(ctx, ex + 0.3, eyeY - 0.4, 0.35, "#ffffff");
+      // Sclera, iris, pupil, glint, upper lash line.
+      ell(ctx, ex, eyeY, r * 1.18, r * 1.42, "#ffffff", null);
+      ell(ctx, ex, eyeY + r * 0.12, r * 0.78, r * 1.05, "#3a2a4a", null);
+      ell(ctx, ex, eyeY + r * 0.2, r * 0.42, r * 0.62, K, null);
+      dot(ctx, ex + r * 0.32, eyeY - r * 0.42, r * 0.34, "#ffffff");
+      arcLine(ctx, ex, eyeY - r * 0.25, r * 1.22,
+        Math.PI * 1.08, Math.PI * 1.92, K, 0.95);
     }
+    // Brow above the eye (headwear drawn later may cover it).
+    line(ctx, [[ex - r * 1.1, eyeY - r * 2.3],
+      [ex + r * 1.0, eyeY - r * 2.5]], browColor, 0.85);
+  };
+  const blush = (bx: number, by: number, r: number) => {
+    ell(ctx, bx, by, r * 1.25, r * 0.8, "#f2a7a7", null);
+    line(ctx, [[bx - r * 0.6, by + r * 0.45], [bx - r * 0.1, by - r * 0.35]],
+      "#e88a9a", 0.7);
+    line(ctx, [[bx + r * 0.15, by + r * 0.45], [bx + r * 0.65, by - r * 0.35]],
+      "#e88a9a", 0.7);
+  };
+  const smile = (mx: number, my: number, w: number) => {
+    arcLine(ctx, mx, my - w * 0.55, w, Math.PI * 0.22, Math.PI * 0.78,
+      "#b06a4a", 1);
+    dot(ctx, mx - w * 0.92, my - w * 0.08, 0.42, "#c98a6a");
+    dot(ctx, mx + w * 0.92, my - w * 0.08, 0.42, "#c98a6a");
+  };
+  const lensShine = (lx: number, ly: number) => {
+    line(ctx, [[lx + 0.3, ly + 2.2], [lx + 1.5, ly + 0.7]],
+      "rgba(255,255,255,.45)", 0.7);
   };
   if (front && !diag) {
     drawEye(hx - 2.5, 1.05);
     drawEye(hx + 2.5, 1.05);
-    dot(ctx, hx, hy + 2, 0.55, farSkin);
-    line(ctx, [[hx - 1.3, hy + 3.4], [hx + 1.3, hy + 3.4]], "#b06a4a", 1);
-    dot(ctx, hx - 4.6, hy + 2.4, 1, "#f2a7a7");
-    dot(ctx, hx + 4.6, hy + 2.4, 1, "#f2a7a7");
+    line(ctx, [[hx + 0.35, hy + 1.55], [hx - 0.3, hy + 2.25]], farSkin, 0.9);
+    smile(hx, hy + 3.55, 1.45);
+    blush(hx - 4.6, hy + 2.4, 1);
+    blush(hx + 4.6, hy + 2.4, 1);
     if (a.glasses) {
-      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeStyle = K; ctx.lineWidth = 0.95;
       ctx.strokeRect(hx - 5, hy - 1.4, 4.4, 3.6);
       ctx.strokeRect(hx + 0.6, hy - 1.4, 4.4, 3.6);
-      line(ctx, [[hx - 0.6, hy], [hx + 0.6, hy]], K, 0.9);
+      line(ctx, [[hx - 0.6, hy], [hx + 0.6, hy]], K, 0.95);
+      line(ctx, [[hx - 5, hy - 0.7], [hx - 6.4, hy + 0.3]], K, 0.9);
+      line(ctx, [[hx + 5, hy - 0.7], [hx + 6.4, hy + 0.3]], K, 0.9);
+      lensShine(hx - 4.5, hy - 1.1);
+      lensShine(hx + 1.1, hy - 1.1);
     }
   } else if (diag && front) {
     // Three-quarter: both eyes, shifted toward travel, far eye
@@ -1693,24 +2164,30 @@ export function drawTrainerPose(
     drawEye(hx + 2.9, 1.05);
     drawEye(hx - 1.4, 0.88);
     ell(ctx, hx + headRx - 0.5, hy + 1.8, 1.05, 1.25, a.skin);
-    line(ctx, [[hx + 0.6, hy + 3.4], [hx + 3.1, hy + 3.4]], "#b06a4a", 1);
-    dot(ctx, hx + 4.4, hy + 2.5, 0.95, "#f2a7a7");
-    dot(ctx, hx - 3.6, hy + 2.4, 0.8, "#f2a7a7");
+    dot(ctx, hx + headRx - 0.15, hy + 2.25, 0.4, farSkin);
+    smile(hx + 1.85, hy + 3.55, 1.3);
+    blush(hx + 4.4, hy + 2.5, 0.95);
+    blush(hx - 3.6, hy + 2.4, 0.8);
     if (a.glasses) {
-      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeStyle = K; ctx.lineWidth = 0.95;
       ctx.strokeRect(hx + 0.9, hy - 1.4, 4.2, 3.6);
       ctx.strokeRect(hx - 3.2, hy - 1.4, 3.3, 3.6);
-      line(ctx, [[hx + 0.1, hy], [hx + 0.9, hy]], K, 0.9);
+      line(ctx, [[hx + 0.1, hy], [hx + 0.9, hy]], K, 0.95);
+      line(ctx, [[hx - 3.2, hy - 0.7], [hx - 5.4, hy + 0.3]], K, 0.9);
+      lensShine(hx + 1.4, hy - 1.1);
+      lensShine(hx - 2.8, hy - 1.1);
     }
   } else if (profile) {
     drawEye(hx + 3.3, 1.05);
     ell(ctx, hx + headRx - 0.3, hy + 1.8, 1.15, 1.35, a.skin); // nose
-    line(ctx, [[hx + 3.6, hy + 3.5], [hx + 5.2, hy + 3.5]], "#b06a4a", 1);
-    dot(ctx, hx + 4.4, hy + 2.6, 0.9, "#f2a7a7");
+    dot(ctx, hx + headRx + 0.1, hy + 2.3, 0.42, farSkin);
+    smile(hx + 4.35, hy + 3.65, 1.05);
+    blush(hx + 4.4, hy + 2.6, 0.9);
     if (a.glasses) {
-      ctx.strokeStyle = K; ctx.lineWidth = 0.9;
+      ctx.strokeStyle = K; ctx.lineWidth = 0.95;
       ctx.strokeRect(hx + 1.2, hy - 1.4, 4.4, 3.6);
       line(ctx, [[hx + 1.2, hy - 0.6], [hx - 3.1, hy + 0.6]], K, 0.9);
+      lensShine(hx + 1.7, hy - 1.1);
     }
   }
   // Back / back-diagonal: no face — hair + backpack carry it.
@@ -1796,7 +2273,7 @@ export function drawTrainerPose(
     case "bun":
       poly(ctx, R([[-7, -1], [-6, -6.4], [6, -6.4], [7, -1], [3, -4], [-3, -4]]),
         a.hair);
-      dot(ctx, hx - sx * 1.4 + tip * 0.6, hy - 7.6 + bob * 0.4, 2.7, a.hair);
+      dot(ctx, hx - sx * 1.4 + tip * 0.6, hy - 6.8 + bob * 0.4, 2.35, a.hair);
       poly(ctx, R([[-7, -1], [-7.6 + tip * 0.5, 6 + settle], [-5, 4]]),
         a.hair, null);
       poly(ctx, R([[7, -1], [7.6 + tip * 0.5, 6 + settle], [5, 4]]),
@@ -1875,6 +2352,173 @@ export function drawTrainerPose(
           [-5 + tip * 0.5, 5 + settle]]), a.hair, null);
       }
       break;
+  }
+
+  // ---- hair / headwear detail overlay (shading + strands, all
+  // inside the silhouettes drawn above; tips follow the sway)
+  const hairLight = shadeHex(a.hair, 1.38);
+  const hairDark = shadeHex(a.hair, 0.7);
+  const strand = (x0: number, y0: number, x1: number, y1: number,
+    color: string = hairDark) => {
+    line(ctx, [[hx + x0, hy + y0], [hx + (x0 + x1) / 2 + tip * 0.3,
+      hy + (y0 + y1) / 2], [hx + x1 + tip * 0.55, hy + y1]], color, 0.85);
+  };
+  switch (a.hairStyle) {
+    case "cap": {
+      // Panel seams, crown button, brim underside, front logo.
+      line(ctx, R([[-3.4, -6.6], [-3.8, -2.2]]), accentDark, 0.85);
+      line(ctx, R([[3.4, -6.6], [3.8, -2.2]]), accentDark, 0.85);
+      dot(ctx, hx + sx * 0.8, hy - 7, 0.85, accentDark);
+      if (!back) {
+        const logoX = hx + sx * (diag ? 2.2 : profile ? 3.4 : 0);
+        dot(ctx, logoX, hy - 4.5, 1.35, a.accent);
+        dot(ctx, logoX, hy - 4.5, 0.65, "#ffffff");
+        line(ctx, profile
+          ? R([[1.4, -0.55], [10.5, -0.35]])
+          : R([[-7.4 + sx * 2.2, -0.55], [8.4 + sx * 2.2, -0.55]]),
+          accentDark, 0.95);
+      }
+      strand(-6.2, 0.6, -6, 4.4);
+      if (!profile) strand(6.2, 0.6, 6, 4.4);
+      if (back) { strand(-3, -0.4, -3.2, 4.4); strand(3, -0.4, 3.2, 4.4); }
+      break;
+    }
+    case "long": {
+      arcLine(ctx, hx - 1, hy - 2.7, 3.7, Math.PI * 1.12, Math.PI * 1.78,
+        shadeHex(a.hair, 1.22), 1.1);
+      strand(-5.9, -2.4, -5.7, 7.4, hairLight);
+      strand(-4.7, -2.6, -4.6, 7.2);
+      if (!profile) {
+        strand(5.9, -2.4, 5.7, 7.4, hairLight);
+        strand(4.7, -2.6, 4.6, 7.2);
+      }
+      if (back) {
+        strand(-2.2, -4.2, -2.4, 8.2);
+        strand(0.6, -4.4, 0.5, 8.4, hairLight);
+        strand(3.2, -4.2, 3.4, 8.2);
+      }
+      if (front && !profile) {
+        // Star clip sparkle.
+        const clipX = hx + 5.4 + sx;
+        line(ctx, [[clipX - 1.9, hy - 4.4], [clipX + 1.9, hy - 4.4]],
+          a.accent, 0.8);
+        line(ctx, [[clipX, hy - 6.3], [clipX, hy - 2.5]], a.accent, 0.8);
+        dot(ctx, clipX, hy - 4.4, 1.1, "#ffffff");
+      }
+      break;
+    }
+    case "beanie": {
+      // Ribbed fold, crown shading, pompom shading, hair strands.
+      for (const rx of [-5.4, -3.2, -1, 1.2, 3.4, 5.6]) {
+        line(ctx, R([[rx, -2.5], [rx, -0.5]]), hairLight, 0.8);
+      }
+      arcLine(ctx, hx - 1, hy - 3.2, 3.8, Math.PI * 1.15, Math.PI * 1.8,
+        shadeHex(a.accent, 1.22), 1.1);
+      dot(ctx, hx - sx * 1.2 + tip * 0.5 - 0.55, hy - 7.85 + bob * 0.4,
+        0.75, "#ffffff");
+      dot(ctx, hx - sx * 1.2 + tip * 0.5 + 0.65, hy - 6.75 + bob * 0.4,
+        0.6, "#cfd8e3");
+      strand(-6.1, 0.4, -5.9, 3.9);
+      if (!profile) strand(6.1, 0.4, 5.9, 3.9);
+      if (back) { strand(-3, 0.2, -3.2, 4); strand(3, 0.2, 3.2, 4); }
+      break;
+    }
+    case "ponytail": {
+      arcLine(ctx, hx - 1, hy - 2.7, 3.7, Math.PI * 1.12, Math.PI * 1.78,
+        shadeHex(a.hair, 1.22), 1.1);
+      const baseX = profile ? -4.6 : back ? sx * 2.2 : 5;
+      const tipX = baseX + (profile ? -3.4 : back ? 1.4 : 4.6) + tip * 1.5;
+      strand(baseX + 0.4, -4.6, tipX + 0.2, 7.6, hairLight);
+      strand(baseX + 1.5, -4.2, tipX + 0.9, 7.2);
+      // Bow at the tie.
+      const tieX = hx + baseX + 0.6;
+      poly(ctx, [[tieX, hy - 5.4], [tieX - 2, hy - 6.4],
+        [tieX - 1.9, hy - 4.5]], a.accent, null);
+      poly(ctx, [[tieX, hy - 5.4], [tieX + 2, hy - 6.4],
+        [tieX + 1.9, hy - 4.5]], a.accent, null);
+      dot(ctx, tieX, hy - 5.4, 0.75, "#ffffff");
+      if (back) { strand(-3.4, -2.4, -3.6, 3.4); strand(3.6, -2.4, 3.8, 3.4); }
+      break;
+    }
+    case "bun": {
+      arcLine(ctx, hx - 1, hy - 2.7, 3.7, Math.PI * 1.12, Math.PI * 1.78,
+        shadeHex(a.hair, 1.22), 1.1);
+      // Bun swirl + hairpin.
+      const bunX = hx - sx * 1.4 + tip * 0.6;
+      const bunY = hy - 6.8 + bob * 0.4;
+      arcLine(ctx, bunX, bunY, 1.7, Math.PI * 0.9, Math.PI * 2.25, hairDark, 0.95);
+      arcLine(ctx, bunX, bunY, 0.85, Math.PI * 1.1, Math.PI * 2.6, hairLight, 0.85);
+      dot(ctx, bunX + 2.2, bunY - 1.4, 0.8, a.accent);
+      line(ctx, [[bunX + 1.2, bunY - 0.6], [bunX + 2.2, bunY - 1.4]],
+        "#ffd60a", 0.8);
+      strand(-6.3, -0.2, -6.4, 5.2);
+      if (!profile) strand(6.3, -0.2, 6.4, 5.2);
+      if (back) { strand(-3, -2.4, -3.2, 4.4); strand(3, -2.4, 3.2, 4.4); }
+      break;
+    }
+    case "spiky": {
+      // Tip highlights + root strands.
+      for (const [tx, ty] of [[-4, -8], [1, -8.4], [6.2, -7.1]] as const) {
+        line(ctx, R([[tx + sx, ty], [tx + sx * 0.6, ty + 2.1]]),
+          hairLight, 1.1);
+      }
+      strand(-5.6, -3.4, -5.9, 3.8);
+      if (!profile) strand(5.8, -3.2, 6, 3.8);
+      if (back) { strand(-2.6, -2.6, -2.8, 3.8); strand(2.8, -2.6, 3, 3.8); }
+      break;
+    }
+    case "bob": {
+      arcLine(ctx, hx - 1, hy - 2.7, 3.8, Math.PI * 1.1, Math.PI * 1.8,
+        shadeHex(a.hair, 1.22), 1.15);
+      strand(-6.1, -2.2, -6, 3.9, hairLight);
+      strand(-4.9, -2.8, -4.8, 3.9);
+      if (!profile) {
+        strand(6.1, -2.2, 6, 3.9, hairLight);
+        strand(4.9, -2.8, 4.8, 3.9);
+        // Side hair clip.
+        const clipX = hx + (diag ? 5.9 : 6.1);
+        line(ctx, [[clipX - 0.9, hy - 3.1], [clipX + 0.9, hy - 2.2]],
+          a.accent, 1.1);
+        dot(ctx, clipX + 0.9, hy - 2.2, 0.55, "#ffffff");
+      }
+      if (back) {
+        strand(-2.4, -4, -2.5, 4.7);
+        strand(1.4, -4.2, 1.5, 4.8, hairLight);
+        line(ctx, R([[-6.2, 4.7], [6.2, 4.7]]), hairDark, 0.9);
+      }
+      break;
+    }
+    case "bucket": {
+      // Stitched band, crown shading, brim underside, logo dot.
+      for (const rx of [-4.4, -2.2, 0, 2.2, 4.4]) {
+        line(ctx, R([[rx - 0.6, -2.8], [rx + 0.6, -2.8]]), "#f8f7ee", 0.75);
+      }
+      arcLine(ctx, hx - 1, hy - 4.4, 3.2, Math.PI * 1.15, Math.PI * 1.8,
+        shadeHex(a.accent, 1.22), 1.05);
+      line(ctx, profile
+        ? R([[-7.9, -0.1], [9, -0.1]])
+        : R([[-8.9 + sx, -0.1], [8.9 + sx, -0.1]]), accentDark, 0.95);
+      if (!back) {
+        dot(ctx, hx + sx * (diag ? 1.6 : profile ? 2.6 : 0), hy - 5.2,
+          1.05, "#f8f7ee");
+        dot(ctx, hx + sx * (diag ? 1.6 : profile ? 2.6 : 0), hy - 5.2,
+          0.5, accentDark);
+      }
+      strand(-5.7, 0.7, -5.6, 4);
+      if (!profile) strand(5.7, 0.7, 5.6, 4);
+      if (back) { strand(-2.8, 0.6, -3, 4); strand(2.8, 0.6, 3, 4); }
+      break;
+    }
+    case "swept": {
+      // Swoop highlight following the sweep + strand lines.
+      line(ctx, R([[-5.6, -5.6], [-0.5 + sx, -6.6], [5.6, -4.6]]),
+        shadeHex(a.hair, 1.22), 1.1);
+      strand(-6.2, -1.6, -6.7, 5.2);
+      strand(-4.6, -2.8, -5, 3.6, hairLight);
+      if (!profile) strand(6.3, -0.6, 6.5, 4.4);
+      if (back) { strand(-2.6, -3.4, -2.8, 4.4); strand(2.8, -3.4, 3, 4.4); }
+      break;
+    }
   }
 }
 

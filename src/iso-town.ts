@@ -20,8 +20,10 @@
 // variants, tree/prop sprites, and the two backdrop layers. A
 // steady-state paint is mostly drawImage calls. Tier 2 (Lite)
 // paints flat ground, a simple backdrop, and simplified building /
-// tree bitmaps with minimal props; tier 1 thins decor; tier 0 is
-// the full storybook treatment.
+// tree bitmaps with minimal props — but the door bay (sign,
+// canopy, lanterns, saturated door, apron) is NEVER simplified
+// away, at any tier; tier 1 thins decor; tier 0 is the full
+// storybook treatment.
 
 import {
   ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoEntityDepth,
@@ -114,20 +116,28 @@ export function shade(hex: string, f: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
-// Building proportions (2026-12-31 redesign): walls carry the
-// building, roofs cap it. The old 32px wall / 26px roof-rise split
-// (club 52/26) made the projected hip roof dominate and read as a
-// tent; now small buildings are 60px wall / 15px rise and the club
-// 74/18, with gabled roofs whose ridge sits south of center
-// (saltbox profile) so the projected south slope stays a cap
-// instead of a second facade. Footprints,
-// doors, and depth slices are unchanged — bitmaps only grow upward.
+// Building proportions (2026-12-31 facade redo): walls carry the
+// building, roofs cap it, and the door bay carries the facade.
+// Small buildings are 76px wall / 15px roof rise, the club 88/18,
+// with gabled roofs whose ridge sits south of center (saltbox
+// profile) so the projected south slope stays a cap instead of a
+// second facade. The extra wall height buys a strict vertical
+// stack on the door axis — sign plaque, porch canopy, tall double
+// door (doorTop = arch apex, 48px small / 60px club) — with
+// windows clearly subordinate. Footprints, door tiles, and depth
+// slices are unchanged — bitmaps only grow upward.
 export function isoBuildingProportions(b: IsoBuilding): {
   wallH: number; roofRise: number; total: number; doorTop: number;
 } {
-  const wallH = b.h >= 5 ? 74 : 60;
+  const wallH = b.h >= 5 ? 88 : 76;
   const roofRise = b.h >= 5 ? 18 : 15;
-  return { wallH, roofRise, total: wallH + roofRise, doorTop: Math.min(46, wallH - 20) };
+  return { wallH, roofRise, total: wallH + roofRise, doorTop: wallH - 28 };
+}
+
+// Sign plaque width: centered on the DOOR (not the building), as
+// wide as the facade allows so the name reads at phone zoom.
+export function isoSignWidth(b: IsoBuilding): number {
+  return Math.min(b.w * 22 + 16, 168);
 }
 
 export function isoBuildingHeight(b: IsoBuilding): number {
@@ -1034,9 +1044,13 @@ export function drawIsoGround(
       }
     }
   }
-  // Building contact shadows + door mats (door tile stays readable).
-  if (!lite) {
-    for (const b of scene.buildings) {
+  // Building contact shadows + bright door aprons. The apron is
+  // the ground half of the door axis (sign -> canopy -> door ->
+  // apron): a pale stone diamond spilling south from the threshold
+  // with a saturated accent mat, drawn at EVERY tier including
+  // Lite so the entry tile is findable before the facade is.
+  for (const b of scene.buildings) {
+    if (!lite) {
       const corners: Pt[] = [
         [b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h],
       ].map(([tx, ty]) => {
@@ -1044,14 +1058,21 @@ export function drawIsoGround(
         return [p.x - camX + 9, p.y - camY + 7] as Pt;
       });
       poly(ctx, corners, "rgba(24,64,40,.20)", false);
-      const mat = isoProject(b.doorX + 0.5, b.y + b.h + 0.42);
-      const mx = mat.x - camX, my = mat.y - camY;
-      if (mx > -30 && mx < ISO_VIEW_W + 30 && my > -20 && my < ISO_VIEW_H + 20) {
-        poly(ctx, [[mx, my - 6], [mx + 13, my], [mx, my + 6], [mx - 13, my]],
-          shade(b.accent, 0.92), false);
-        poly(ctx, [[mx, my - 3.6], [mx + 8, my], [mx, my + 3.6], [mx - 8, my]],
-          "rgba(255,253,244,.55)", false);
-      }
+    }
+    const mat = isoProject(b.doorX + 0.5, b.y + b.h + 0.52);
+    const mx = mat.x - camX, my = mat.y - camY;
+    if (mx > -40 && mx < ISO_VIEW_W + 40 && my > -30 && my < ISO_VIEW_H + 30) {
+      // Warm lantern pool on the stones.
+      if (!lite) ell(ctx, mx, my, 27, 13, "rgba(255,205,84,.20)");
+      poly(ctx, [[mx, my - 12], [mx + 25, my], [mx, my + 12], [mx - 25, my]],
+        "#f3e5bd");
+      poly(ctx, [[mx, my - 8.6], [mx + 18, my], [mx, my + 8.6], [mx - 18, my]],
+        shade(b.accent, 0.95), false);
+      poly(ctx, [[mx, my - 5], [mx + 10.5, my], [mx, my + 5], [mx - 10.5, my]],
+        "#fffdf4", false);
+      // Apron edge ticks pointing south, toward the street.
+      line(ctx, [mx - 6, my + 9.5], [mx, my + 13], shade(b.accent, 0.8), 2.4);
+      line(ctx, [mx + 6, my + 9.5], [mx, my + 13], shade(b.accent, 0.8), 2.4);
     }
   }
   // Pond dock: short plank jetty over the south-bank water tile
@@ -1105,12 +1126,18 @@ export function drawIsoGround(
 // bitmap, so they inherit the slice depth of the wall segment
 // behind them — a character in front of any part of the south or
 // east face still draws over wall and props alike, and the tile
-// left of each door never clips. Props hug the wall ends, never
-// the door column, so doors and signs stay readable.
+// left of each door never clips. Facade composition (mockup): the
+// SW face is the front — a screen-facing door bay on the door
+// axis (sign above, striped porch canopy, posts + lanterns,
+// saturated double door, bright apron) with windows in symmetric
+// pairs flanking it; the SE face is secondary (smaller, muted,
+// sparser windows, no porch/sign/props competing). Nothing —
+// props, banners, festoon, ivy, dormer, hanging sign — is drawn
+// over the door bay; base props hug the wall ends and are
+// guard-checked against the door column so a moved building
+// (parallel layout work) cannot reintroduce the occlusion.
 interface BuildingStyle {
   emblem: string;
-  bannerCols: number[]; // SW columns carrying a hanging banner
-  awning: "sw" | "se" | null;
   chimney: boolean;
   smoke: boolean;
   dormer: boolean;
@@ -1118,9 +1145,13 @@ interface BuildingStyle {
   cupola: boolean;
   ivy: boolean;
   shutters: boolean;
-  festoon: boolean;
   hangingSign: boolean;
   wreath: boolean;
+  // Saturated door-leaf color: the single most findable element
+  // on the facade, color-coded per building like the mockup
+  // (blue Card Center doors, green Verdant, red shop).
+  door: string;
+  canopyHalf: number; // porch canopy half-width in screen px
   // Iso-only storybook palette/material (classic renderer keeps
   // its own flat colors from the town data). Warm plaster walls
   // for every building so roofs read as caps, not tents; the shop
@@ -1134,41 +1165,46 @@ interface BuildingStyle {
 
 function buildingStyle(dest: string): BuildingStyle {
   const base: BuildingStyle = {
-    emblem: "star", bannerCols: [], awning: null, chimney: false,
+    emblem: "star", chimney: false,
     smoke: false, dormer: false, flag: false, cupola: false,
-    ivy: false, shutters: false, festoon: false, hangingSign: false,
-    wreath: false,
+    ivy: false, shutters: false, hangingSign: false,
+    wreath: false, door: "#a52a24", canopyHalf: 29,
     wall: "#fbeed2", roof: "#c93b32", accent: "#2e9e8b",
     timber: "#6f4525", material: "plaster",
   };
   switch (dest) {
     case "lab":
       return { ...base, emblem: "flask", chimney: true, dormer: true,
+        door: "#177e6e",
         wall: "#fff1cf", roof: "#c93b32", accent: "#2e9e8b", material: "siding" };
     case "club":
       return {
-        ...base, emblem: "leaf", bannerCols: [0, 6], flag: true,
-        ivy: true, shutters: true, festoon: true, chimney: true,
+        ...base, emblem: "leaf", flag: true,
+        ivy: true, shutters: true, chimney: true,
+        door: "#1e6b45", canopyHalf: 33,
         wall: "#f3e5bd", roof: "#2f7a52", accent: "#ffd60a",
         timber: "#5d4020", material: "stone",
       };
     case "center":
-      return { ...base, emblem: "card", bannerCols: [0], awning: "se", cupola: true,
+      return { ...base, emblem: "card", cupola: true,
+        door: "#2456b8", canopyHalf: 32,
         wall: "#fdf0d0", roof: "#2f62c4", accent: "#d93a3a" };
     case "house":
       return {
         ...base, emblem: "heart", chimney: true, smoke: true,
         dormer: true, shutters: true, wreath: true,
+        door: "#b03030", canopyHalf: 34,
         wall: "#f7dcb0", roof: "#9a5a2e", accent: "#d93a3a", material: "siding",
       };
     case "shop":
       return {
-        ...base, emblem: "card", bannerCols: [0], awning: "sw",
-        hangingSign: true, festoon: true,
+        ...base, emblem: "card",
+        hangingSign: true,
+        door: "#a52a24", canopyHalf: 28,
         wall: "#fbe3bb", roof: "#c93b32", accent: "#d93a3a",
       };
     default:
-      return { ...base, bannerCols: [0], chimney: true };
+      return { ...base, chimney: true };
   }
 }
 
@@ -1314,6 +1350,9 @@ function drawIsoBuilding(
   };
   // Face-local points: SW face u = tile x along south edge;
   // SE face v = tile y along east edge. `up` is height in px.
+  // doorC is the facade axis: sign, canopy, door, apron, and the
+  // symmetric window pairs all key off it, wherever layout puts it.
+  const doorC = b.doorX + 0.5;
   const SW = (u: number, up: number): Pt => P(u, b.y + b.h, up);
   const SE = (v: number, up: number): Pt => P(b.x + b.w, v, up);
   const facePt = (face: "sw" | "se", u: number, up: number): Pt =>
@@ -1357,9 +1396,10 @@ function drawIsoBuilding(
     ], "rgba(24,64,40,.22)", false);
   }
 
-  // Walls: southwest face (W-S, sunlit) + southeast face (S-E).
+  // Walls: southwest face (W-S, sunlit front facade) + southeast
+  // face (S-E, deliberately darker/secondary).
   poly(ctx, [w, s, sT, wT], shade(style.wall, 1.0));
-  poly(ctx, [s, e, eT, sT], shade(style.wall, 0.82));
+  poly(ctx, [s, e, eT, sT], shade(style.wall, 0.76));
 
   if (!lite) {
     // Stucco / siding texture, clipped per face.
@@ -1420,22 +1460,40 @@ function drawIsoBuilding(
     for (const [face, u0, u1] of [
       ["sw", b.x, b.x + b.w], ["se", b.y, b.y + b.h],
     ] as ["sw" | "se", number, number][]) {
-      const timber = face === "sw" ? style.timber : shade(style.timber, 0.8);
+      const timber = face === "sw" ? style.timber : shade(style.timber, 0.78);
       // Eave beam + mid rail + sill rail: the horizontal bands
       // that make the taller wall read as two storybook storeys.
+      // On the front face the mid/sill rails BREAK across the door
+      // bay so no timber band crosses the door or its canopy.
       faceQuad(face, u0, u1, wallH - 4.6, wallH, timber);
-      const midRail = Math.round(wallH * 0.58);
-      faceQuad(face, u0, u1, midRail, midRail + 3.4, timber);
-      faceQuad(face, u0, u1, 10, 13.2, timber);
+      const midRail = doorTop - 5;
+      const railSegs: [number, number][] = face === "sw"
+        ? [[u0, doorC - 1.02], [doorC + 1.02, u1]]
+        : [[u0, u1]];
+      for (const [r0, r1] of railSegs) {
+        if (r1 - r0 < 0.12) continue;
+        faceQuad(face, r0, r1, midRail, midRail + 3.4, timber);
+        faceQuad(face, r0, r1, 10, 13.2, timber);
+      }
       for (let u = u0; u <= u1; u += 1) {
         const corner = u === u0 || u === u1;
+        // No studs inside the door bay; bay-edge posts frame it.
+        if (face === "sw" && !corner && Math.abs(u - doorC) < 1.05) continue;
         faceQuad(face, u - (corner ? 0.085 : 0.05), u + (corner ? 0.085 : 0.05),
           10, wallH, timber);
       }
+      if (face === "sw") {
+        for (const bu of [doorC - 1.0, doorC + 1.0]) {
+          if (bu > u0 + 0.1 && bu < u1 - 0.1) {
+            faceQuad(face, bu - 0.065, bu + 0.065, 10, wallH - 4.6, timber);
+          }
+        }
+      }
       for (let u = u0; u < u1; u += 1) {
+        // Diagonal braces in the upper panel only, and never in
+        // the panels the sign/canopy/door axis passes through.
+        if (face === "sw" && Math.abs(u + 0.5 - doorC) < 1.25) continue;
         const flip = Math.round(u - u0) % 2 === 0;
-        // Diagonal braces in the upper panel only (lower panel
-        // carries windows/door), slimmer so plaster shows through.
         faceLine(face, u + 0.12, flip ? midRail + 4.4 : wallH - 5.6,
           u + 0.88, flip ? wallH - 5.6 : midRail + 4.4, timber, 2.2);
       }
@@ -1444,36 +1502,59 @@ function drawIsoBuilding(
     circ(ctx, sT[0], sT[1] - 1, 3.2, TIMBER_D, true);
   }
 
-  // Windows. Glass tint + dressing varies by destination.
+  // ---- Front facade (SW) + secondary face (SE) ----
+  //
+  // Door bay first: a pale plaster panel on the SW face behind a
+  // SCREEN-FACING porch (canopy, posts, lanterns, double door all
+  // centered on the door base point, like the mockup's front
+  // doors). Screen-facing is deliberate: an iso-slanted door at
+  // 0.66 tiles wide in timber brown was the thing Rusty could not
+  // find. The door is now ~26px wide / 48-60px tall in a saturated
+  // per-building color with a cream frame, gold knobs, and glowing
+  // glass, on a strict axis with the sign above and apron below.
+  // Windows flank it in symmetric pairs; the SE face gets smaller,
+  // muted, sparser windows and nothing else.
   const glass = b.dest === "center" ? "#a8dcf5"
     : b.dest === "club" ? "#d8f2c0"
     : b.dest === "shop" ? "#ffe9a8" : "#fff3a6";
-  const winBase = 15;
-  const winSpring = Math.min(wallH - 24, 42); // tall, not greenhouse; arch below sign band
-  const drawWindow = (face: "sw" | "se", uC: number, display = false) => {
-    const ru = display ? 0.36 : 0.27;
-    const upB = display ? 12 : winBase;
-    const upS = display ? winSpring + 1 : winSpring;
+  const winBase = b.h >= 5 ? 19 : 17;
+  const winSpring = doorTop - 14;
+  // Pale bay panel + timber inner border (front face only).
+  faceQuad("sw", doorC - 1.0, doorC + 1.0, 0, wallH - 18, "#fff3d6", true);
+  if (!lite) {
+    faceLine("sw", doorC - 0.92, 2, doorC - 0.92, wallH - 20, style.timber, 2.4);
+    faceLine("sw", doorC + 0.92, 2, doorC + 0.92, wallH - 20, style.timber, 2.4);
+    faceLine("sw", doorC - 0.92, wallH - 20, doorC + 0.92, wallH - 20, style.timber, 2.4);
+  }
+  const drawWindow = (
+    face: "sw" | "se", uC: number,
+    opts: { display?: boolean; outer?: boolean; secondary?: boolean } = {},
+  ) => {
+    const secondary = Boolean(opts.secondary);
+    const ru = secondary ? 0.2 : opts.display ? 0.29 : 0.26;
+    const upB = secondary ? winBase + 2 : winBase;
+    const upS = secondary ? winSpring - 7 : winSpring;
+    const glassFill = secondary ? shade(glass, 0.74) : glass;
     if (lite) {
-      faceQuad(face, uC - ru, uC + ru, upB, upS + 3, glass, true);
+      poly(ctx, archPts(face, uC, upB - 1.4, upS, ru + 0.06, 5.8), TIMBER_D);
+      poly(ctx, archPts(face, uC, upB, upS, ru, 5), glassFill, false);
+      faceLine(face, uC, upB, uC, upS + 4, TIMBER_D, 1.6);
       return;
     }
-    if (style.shutters) {
-      const shut = shade(style.accent, face === "sw" ? 0.95 : 0.75);
-      faceQuad(face, uC - ru - 0.17, uC - ru - 0.03, upB, upS + 2, shut, true);
-      faceQuad(face, uC + ru + 0.03, uC + ru + 0.17, upB, upS + 2, shut, true);
-      for (const su of [uC - ru - 0.1, uC + ru + 0.1]) {
-        faceLine(face, su, upB + 2.5, su, upS, "rgba(36,48,77,.4)", 1.3);
-      }
+    // Shutters only on the OUTER pair — the flanking pair stays
+    // clean so nothing crowds the lanterns/door bay.
+    if (style.shutters && opts.outer && !secondary) {
+      const shut = shade(style.accent, 0.95);
+      faceQuad(face, uC - ru - 0.16, uC - ru - 0.03, upB, upS + 2, shut, true);
+      faceQuad(face, uC + ru + 0.03, uC + ru + 0.16, upB, upS + 2, shut, true);
     }
-    poly(ctx, archPts(face, uC, upB - 1.6, upS, ru + 0.07, 6.4), TIMBER_D);
-    poly(ctx, archPts(face, uC, upB, upS, ru, 5.6), glass, false);
-    // Interior dressing: card silhouettes / curtains / flask.
+    poly(ctx, archPts(face, uC, upB - 1.6, upS, ru + 0.07, 6.2), TIMBER_D);
+    poly(ctx, archPts(face, uC, upB, upS, ru, 5.4), glassFill, false);
     const c = facePt(face, uC, (upB + upS) / 2 + 1);
-    if (display || b.dest === "center" || b.dest === "shop") {
+    if (!secondary && (opts.display || b.dest === "center" || b.dest === "shop")) {
       const cols = ["#d93a3a", "#4361ee", "#ffd60a"];
       for (let i = -1; i <= 1; i++) {
-        const p = facePt(face, uC + i * 0.17, upB + 6.4);
+        const p = facePt(face, uC + i * 0.16, upB + 6.2);
         ctx.save();
         ctx.translate(p[0], p[1]);
         ctx.rotate(i * 0.1);
@@ -1488,28 +1569,28 @@ function drawIsoBuilding(
         ctx.restore();
       }
       faceLine(face, uC - ru, upB + 1.2, uC + ru, upB + 1.2, TIMBER, 2.4);
-    } else if (b.dest === "lab" && face === "sw") {
-      emblem(ctx, "flask", c[0], c[1], 6.5, style.accent);
-    } else if (b.dest === "club") {
-      emblem(ctx, "leaf", c[0], c[1], 5.6, "#2d6a4f");
-    } else {
-      // Curtain swags.
-      const l = facePt(face, uC - ru, upS + 3.4);
-      const r = facePt(face, uC + ru, upS + 3.4);
+    } else if (!secondary && b.dest === "lab" && face === "sw") {
+      emblem(ctx, "flask", c[0], c[1], 6.2, style.accent);
+    } else if (!secondary && b.dest === "club") {
+      emblem(ctx, "leaf", c[0], c[1], 5.4, "#2d6a4f");
+    } else if (!secondary) {
+      const l = facePt(face, uC - ru, upS + 3.2);
+      const r = facePt(face, uC + ru, upS + 3.2);
       poly(ctx, [l, c, [l[0], l[1] + 8]], shade(style.accent, 0.95), false);
       poly(ctx, [r, c, [r[0], r[1] + 8]], shade(style.accent, 0.95), false);
     }
-    // Mullions + glass highlight + sill.
-    faceLine(face, uC, upB, uC, upS + 4.6, TIMBER_D, 1.8);
-    faceLine(face, uC - ru, (upB + upS) / 2 + 2, uC + ru, (upB + upS) / 2 + 2, TIMBER_D, 1.6);
-    const hl0 = facePt(face, uC - ru * 0.55, upS + 3);
-    const hl1 = facePt(face, uC + ru * 0.1, upB + 3);
-    line(ctx, hl0, hl1, "rgba(255,255,255,.55)", 2.6);
-    faceQuad(face, uC - ru - 0.09, uC + ru + 0.09, upB - 3.4, upB - 1.4, TIMBER);
-    // Flower box under SW windows (and club/center SE too).
-    if (face === "sw" || b.dest === "club" || b.dest === "center") {
-      faceQuad(face, uC - ru - 0.05, uC + ru + 0.05, upB - 8.6, upB - 3.6, "#8a5a33", true);
-      const rand = rng(Math.round(uC * 13) + (face === "se" ? 3 : 0));
+    faceLine(face, uC, upB, uC, upS + 4.4, TIMBER_D, 1.8);
+    if (!secondary) {
+      faceLine(face, uC - ru, (upB + upS) / 2 + 2, uC + ru, (upB + upS) / 2 + 2, TIMBER_D, 1.6);
+      const hl0 = facePt(face, uC - ru * 0.55, upS + 3);
+      const hl1 = facePt(face, uC + ru * 0.1, upB + 3);
+      line(ctx, hl0, hl1, "rgba(255,255,255,.55)", 2.6);
+    }
+    faceQuad(face, uC - ru - 0.08, uC + ru + 0.08, upB - 3.4, upB - 1.4, TIMBER);
+    // Flower box under front windows only (east face stays plain).
+    if (face === "sw" && !secondary) {
+      faceQuad(face, uC - ru, uC + ru, upB - 8.4, upB - 3.6, "#8a5a33", true);
+      const rand = rng(Math.round(uC * 13));
       const bloomCols = [style.accent, "#f28ba0", "#ffd60a", "#ffffff"];
       for (let i = 0; i < 6; i++) {
         const p = facePt(face, uC - ru + rand() * ru * 2, upB - 4.6 + rand() * 2);
@@ -1519,158 +1600,183 @@ function drawIsoBuilding(
       }
     }
   };
-  const bannerColSet = new Set(style.bannerCols);
-  for (let i = 0; i < b.w; i++) {
-    if (b.x + i === b.doorX || bannerColSet.has(i)) continue;
-    drawWindow("sw", b.x + i + 0.5, b.dest === "shop" && i === 3);
+  // Symmetric window pairs around the door axis. A pair is drawn
+  // only when BOTH sides fit on the facade, so the front always
+  // reads balanced wherever layout places the door.
+  let swPairs = 0;
+  for (const off of [1.38, 2.58, 3.78]) {
+    if (doorC - off < b.x + 0.34 || doorC + off > b.x + b.w - 0.34) continue;
+    const display = (b.dest === "shop" || b.dest === "center") && off < 2;
+    drawWindow("sw", doorC - off, { display, outer: off > 2 });
+    drawWindow("sw", doorC + off, { display, outer: off > 2 });
+    swPairs++;
   }
-  for (let i = 0; i < b.h; i++) drawWindow("se", b.y + i + 0.5);
-
-  // Door: arched, framed, paneled, with step + lanterns.
-  const doorC = b.doorX + 0.5;
-  if (lite) {
-    faceQuad("sw", doorC - 0.32, doorC + 0.32, 0, doorTop, "#5a3a22", true);
-    faceQuad("sw", doorC - 0.18, doorC + 0.18, doorTop - 9, doorTop - 2, "#fff3a6");
-  } else {
-    // Stone step + accent mat at the threshold.
-    const stepC = P(doorC, b.y + b.h + 0.34, 0);
-    poly(ctx, [
-      [stepC[0], stepC[1] - 7], [stepC[0] + 17, stepC[1] + 1.5],
-      [stepC[0], stepC[1] + 9], [stepC[0] - 17, stepC[1] + 1.5],
-    ], "#b8ab90");
-    poly(ctx, [
-      [stepC[0], stepC[1] - 3.6], [stepC[0] + 10, stepC[1] + 1.4],
-      [stepC[0], stepC[1] + 6], [stepC[0] - 10, stepC[1] + 1.4],
-    ], shade(style.accent, 0.9), false);
-    // Frame + door leaf + panels + round window + knob.
-    poly(ctx, archPts("sw", doorC, 0, doorTop - 6, 0.4, 7.5), "#e8dcc0");
-    poly(ctx, archPts("sw", doorC, 0, doorTop - 6, 0.33, 6.6),
-      b.dest === "lab" ? shade(style.accent, 0.85) : "#6b4423", false);
-    for (const pu of [doorC - 0.16, doorC + 0.16]) {
-      faceQuad("sw", pu - 0.11, pu + 0.11, 3.5, doorTop * 0.42, "rgba(36,20,8,.35)");
-      faceQuad("sw", pu - 0.11, pu + 0.11, doorTop * 0.52, doorTop - 12, "rgba(36,20,8,.35)");
+  if (swPairs === 0) {
+    // Door hard against a corner: fall back to tile windows that
+    // clear the bay, rather than leaving the front blank.
+    for (let i = 0; i < b.w; i++) {
+      const uC = b.x + i + 0.5;
+      if (Math.abs(uC - doorC) > 1.15) drawWindow("sw", uC);
     }
-    faceLine("sw", doorC, 1, doorC, doorTop - 7, "rgba(36,20,8,.6)", 1.8);
-    const rw = SW(doorC, doorTop - 5.5);
-    circ(ctx, rw[0], rw[1], 4.6, "#fff3a6", true);
-    line(ctx, [rw[0] - 4.4, rw[1]], [rw[0] + 4.4, rw[1]], TIMBER_D, 1.4);
-    line(ctx, [rw[0], rw[1] - 4.4], [rw[0], rw[1] + 4.4], TIMBER_D, 1.4);
-    const knob = SW(doorC + 0.24, doorTop * 0.46);
-    circ(ctx, knob[0], knob[1], 2.3, "#ffd60a", true);
-    if (style.wreath) {
-      const wc = SW(doorC, doorTop - 14);
+  }
+  // Secondary east face: every other tile, smaller and muted,
+  // and never the corner window when the door sits at that end.
+  for (let i = 0; i < b.h; i += 2) {
+    const vC = b.y + i + 0.5;
+    if (vC > b.y + b.h - 1.1 && doorC > b.x + b.w - 1.3) continue;
+    drawWindow("se", vC, { secondary: true });
+  }
+
+  // ---- Porch + door (screen-facing, centered on door base) ----
+  const doorBase = SW(doorC, 0);
+  const dx = doorBase[0], dy = doorBase[1];
+  const apex = doorTop;
+  // Two-tier stone step over the ground apron.
+  poly(ctx, [[dx - 6, dy - 6], [dx + 17, dy + 5.5], [dx - 6, dy + 17], [dx - 29, dy + 5.5]],
+    "#b8ab90");
+  poly(ctx, [[dx - 6, dy - 2.5], [dx + 10, dy + 5.5], [dx - 6, dy + 13], [dx - 22, dy + 5.5]],
+    shade(style.accent, 0.92), false);
+  // Porch posts framing the bay (fixed offsets: the bay is the
+  // same readable width on every building).
+  const postX = 17.5;
+  for (const sgn of [-1, 1]) {
+    const px = dx + sgn * postX;
+    ctx.fillStyle = TIMBER_D;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(px - 2.6, dy - (apex + 2), 5.2, apex + 5);
+    ctx.strokeRect(px - 2.6, dy - (apex + 2), 5.2, apex + 5);
+    ctx.fillStyle = style.timber;
+    ctx.fillRect(px - 4, dy - (apex + 4.5), 8, 4.5); // capital
+    ctx.fillRect(px - 4, dy - 1, 8, 4.5); // base block
+    ctx.strokeRect(px - 4, dy - (apex + 4.5), 8, 4.5);
+    ctx.strokeRect(px - 4, dy - 1, 8, 4.5);
+  }
+  // Arched door: dark outline, cream frame, saturated double leaf.
+  const archScreen = (halfW: number, springUp: number, apexUp: number): Pt[] => {
+    const pts: Pt[] = [[dx - halfW, dy + 2], [dx - halfW, dy - springUp]];
+    for (let i = 1; i < 8; i++) {
+      const a = Math.PI - (i / 8) * Math.PI;
+      pts.push([
+        dx + Math.cos(a) * halfW,
+        dy - springUp - Math.sin(a) * (apexUp - springUp),
+      ]);
+    }
+    pts.push([dx + halfW, dy - springUp], [dx + halfW, dy + 2]);
+    return pts;
+  };
+  poly(ctx, archScreen(16.2, apex - 11, apex + 2.2), INK, false);
+  poly(ctx, archScreen(15, apex - 11, apex + 1.2), "#fff8e2", false);
+  poly(ctx, archScreen(12.8, apex - 11, apex - 0.6), style.door, false);
+  // Leaf shading: darker outer edges, lit center seam.
+  ctx.fillStyle = "rgba(0,0,0,.18)";
+  ctx.fillRect(dx - 12.8, dy - (apex - 11), 3.2, apex - 9);
+  ctx.fillRect(dx + 9.6, dy - (apex - 11), 3.2, apex - 9);
+  line(ctx, [dx, dy + 2], [dx, dy - (apex - 4)], "rgba(20,10,4,.75)", 2.2);
+  // Glowing glass panes in each leaf + lower panels + kick plate.
+  for (const sgn of [-1, 1]) {
+    const gx = sgn < 0 ? dx - 10.6 : dx + 2.2;
+    ctx.beginPath();
+    ctx.roundRect(gx, dy - (apex - 14), 8.4, apex * 0.34, 3.4);
+    ctx.fillStyle = "#ffe9a8";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(20,10,4,.8)";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    line(ctx, [gx + 4.2, dy - (apex - 14)], [gx + 4.2, dy - (apex - 14) + apex * 0.34],
+      "rgba(20,10,4,.55)", 1.4);
+    if (!lite) {
       ctx.beginPath();
-      ctx.arc(wc[0], wc[1], 6.4, 0, Math.PI * 2);
-      ctx.strokeStyle = "#2e8b4a";
-      ctx.lineWidth = 4.4;
+      ctx.roundRect(gx, dy - apex * 0.36, 8.4, apex * 0.24, 2);
+      ctx.strokeStyle = "rgba(20,10,4,.5)";
+      ctx.lineWidth = 1.8;
       ctx.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        circ(ctx, wc[0] + Math.cos(a) * 6.4, wc[1] + Math.sin(a) * 6.4, 1.8, "#d93a3a");
-      }
-    }
-    // Lanterns flanking the door, warm glow baked in.
-    for (const lu of [doorC - 0.74, doorC + 0.74]) {
-      const lp = SW(lu, doorTop - 3);
-      glow(ctx, lp[0], lp[1] + 3, 15, 0.9);
-      line(ctx, SW(lu, doorTop + 2.5), [lp[0] - 3, lp[1] - 4], TIMBER_D, 2.2);
-      poly(ctx, [
-        [lp[0] - 4.6, lp[1] - 3], [lp[0] + 4.6, lp[1] - 3],
-        [lp[0] + 3.6, lp[1] + 7], [lp[0] - 3.6, lp[1] + 7],
-      ], "#ffd98a");
-      poly(ctx, [[lp[0] - 6, lp[1] - 3], [lp[0] + 6, lp[1] - 3], [lp[0], lp[1] - 8.5]], TIMBER_D);
-      circ(ctx, lp[0], lp[1] + 2, 2.4, "#fff3c4");
+      ctx.beginPath();
+      ctx.roundRect(gx + 1.4, dy - apex * 0.36 + 1.6, 5.6, apex * 0.24 - 3.2, 1.6);
+      ctx.strokeStyle = "rgba(255,255,255,.28)";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
     }
   }
-
+  ctx.fillStyle = "rgba(255,214,10,.85)";
+  ctx.fillRect(dx - 12.8, dy - 3.4, 25.6, 3.4);
+  circ(ctx, dx - 2.7, dy - apex * 0.44, 2.7, "#ffd60a", true);
+  circ(ctx, dx + 2.7, dy - apex * 0.44, 2.7, "#ffd60a", true);
+  if (style.wreath) {
+    ctx.beginPath();
+    ctx.arc(dx, dy - (apex - 17), 6.8, 0, Math.PI * 2);
+    ctx.strokeStyle = "#2e8b4a";
+    ctx.lineWidth = 4.6;
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      circ(ctx, dx + Math.cos(a) * 6.8, dy - (apex - 17) + Math.sin(a) * 6.8, 1.9, "#d93a3a");
+    }
+  }
+  // Striped porch canopy over the door, emblem disc on axis.
+  const canHalf = style.canopyHalf;
+  const canTopY = dy - (apex + 9.5);
+  const canBotY = dy - (apex + 2);
+  const stripes = 7;
+  for (let i = 0; i < stripes; i++) {
+    const t0 = i / stripes, t1 = (i + 1) / stripes;
+    const topX = (t: number) => dx - (canHalf - 4) + t * (canHalf - 4) * 2;
+    const botX = (t: number) => dx - canHalf + t * canHalf * 2;
+    poly(ctx, [
+      [topX(t0), canTopY], [topX(t1), canTopY],
+      [botX(t1), canBotY], [botX(t0), canBotY],
+    ], i % 2 ? "#fdf6df" : shade(style.roof, 1.04), false);
+    // Scalloped valance along the canopy edge.
+    const midX = (botX(t0) + botX(t1)) / 2;
+    ctx.beginPath();
+    ctx.ellipse(midX, canBotY + 1.2, (botX(t1) - botX(t0)) / 2, 4.6, 0, 0, Math.PI);
+    ctx.fillStyle = i % 2 ? "#fdf6df" : shade(style.roof, 0.96);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(36,48,77,.5)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+  line(ctx, [dx - (canHalf - 4), canTopY], [dx + (canHalf - 4), canTopY], TIMBER_D, 3);
+  line(ctx, [dx - canHalf, canBotY], [dx + canHalf, canBotY], "rgba(36,48,77,.65)", 1.8);
+  circ(ctx, dx, dy - (apex + 5.2), 6.6, "#fdf6df", true);
+  emblem(ctx, style.emblem, dx, dy - (apex + 5.2), 4.6, shade(style.roof, 0.92));
+  // Bulbs under the valance (full tier) — festoon, but only ever
+  // framing the door, never strung across the whole facade.
   if (!lite) {
-    // Hanging banners with the house emblem.
-    for (const col of style.bannerCols) {
-      if (col >= b.w) continue;
-      const uC = b.x + col + 0.5;
-      const top = wallH - 19;
-      const bot = Math.max(14, wallH - 42);
-      const rod0 = SW(uC - 0.42, top + 2.4), rod1 = SW(uC + 0.42, top + 2.4);
-      line(ctx, rod0, rod1, TIMBER_D, 3);
-      circ(ctx, rod0[0], rod0[1], 2.6, "#ffd60a", true);
-      circ(ctx, rod1[0], rod1[1], 2.6, "#ffd60a", true);
-      const bannerFill = b.dest === "club" ? "#2d6a4f" : shade(style.roof, 0.92);
-      poly(ctx, [
-        SW(uC - 0.31, top), SW(uC + 0.31, top),
-        SW(uC + 0.31, bot + 5), SW(uC, bot), SW(uC - 0.31, bot + 5),
-      ], bannerFill);
-      poly(ctx, [
-        SW(uC - 0.31, top), SW(uC + 0.31, top), SW(uC + 0.31, top - 3.4), SW(uC - 0.31, top - 3.4),
-      ], shade(style.accent, 0.95), false);
-      const ec = SW(uC, (top + bot) / 2 + 2.5);
-      circ(ctx, ec[0], ec[1], 8.6, "#fdf6df", true);
-      emblem(ctx, style.emblem, ec[0], ec[1], 6.2,
-        b.dest === "club" ? "#2d6a4f" : shade(style.roof, 0.9));
+    for (let i = 0; i < 5; i++) {
+      const bx = dx - canHalf + 6 + i * ((canHalf * 2 - 12) / 4);
+      glow(ctx, bx, canBotY + 5.5, 6, 0.8);
+      circ(ctx, bx, canBotY + 5.5, 2, i % 2 ? "#ffd98a" : "#fff3c4");
     }
-    // Festoon string lights along the SW eave.
-    if (style.festoon) {
-      for (let i = 0; i < b.w; i++) {
-        const a = SW(b.x + i + 0.06, wallH - 18.5);
-        const c = SW(b.x + i + 0.94, wallH - 18.5);
-        ctx.strokeStyle = "rgba(60,40,20,.75)";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.quadraticCurveTo((a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 6.5, c[0], c[1]);
-        ctx.stroke();
-        for (let j = 1; j <= 3; j++) {
-          const t = j / 4;
-          const bx = a[0] + (c[0] - a[0]) * t;
-          const by = a[1] + (c[1] - a[1]) * t + Math.sin(t * Math.PI) * 5.4;
-          glow(ctx, bx, by + 2.4, 5.5, 0.75);
-          circ(ctx, bx, by + 2.4, 1.9, j % 2 ? "#ffd98a" : "#fff3c4");
-        }
-      }
-    }
-    // Ivy climbing the S corner (Verdant Club).
-    if (style.ivy) {
-      const rand = rng(777);
-      for (let i = 0; i < 26; i++) {
-        const up = 4 + rand() * (wallH - 6);
-        const side = rand() > 0.5;
-        const p = side
-          ? SW(b.x + b.w - rand() * 0.55, up)
-          : SE(b.y + b.h - rand() * 0.55, up);
-        circ(ctx, p[0], p[1], 3.4 + rand() * 3.6, i % 3 ? "#359e55" : "#47ad58");
-        if (rand() > 0.72) circ(ctx, p[0] + 2, p[1] - 2, 1.7, "#f7a8c4");
-      }
-    }
-    // Striped awning (shop front / center side).
-    if (style.awning) {
-      const face = style.awning;
-      const u0 = face === "sw" ? doorC - 1.45 : b.y + 0.9;
-      const u1 = face === "sw" ? doorC + 1.55 : b.y + b.h - 0.9;
-      const upTop = wallH - 16.5; // just under sign band, over the door arch
-      const out: Pt = face === "sw" ? [-10.5, 7] : [10.5, 7];
-      const stripes = Math.max(4, Math.round((u1 - u0) / 0.42));
-      for (let i = 0; i < stripes; i++) {
-        const ua = u0 + ((u1 - u0) * i) / stripes;
-        const ub = u0 + ((u1 - u0) * (i + 1)) / stripes;
-        const ta = facePt(face, ua, upTop), tb = facePt(face, ub, upTop);
-        const oa: Pt = [facePt(face, ua, upTop - 7.5)[0] + out[0], facePt(face, ua, upTop - 7.5)[1] + out[1]];
-        const ob: Pt = [facePt(face, ub, upTop - 7.5)[0] + out[0], facePt(face, ub, upTop - 7.5)[1] + out[1]];
-        poly(ctx, [ta, tb, ob, oa],
-          i % 2 ? "#fdf6df" : shade(style.accent, face === "sw" ? 1 : 0.88), false);
-        // Scalloped valance.
-        const mid: Pt = [(oa[0] + ob[0]) / 2, (oa[1] + ob[1]) / 2];
-        ctx.beginPath();
-        ctx.ellipse(mid[0], mid[1] + 1.6, Math.hypot(ob[0] - oa[0], ob[1] - oa[1]) / 2, 3.4, 0, 0, Math.PI);
-        ctx.fillStyle = i % 2 ? "#fdf6df" : shade(style.accent, 0.92);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(36,48,77,.45)";
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
-      for (const uu of [u0 + 0.08, u1 - 0.08]) {
-        const wall = facePt(face, uu, upTop - 13);
-        const tip: Pt = [facePt(face, uu, upTop - 7.5)[0] + out[0], facePt(face, uu, upTop - 7.5)[1] + out[1]];
-        line(ctx, wall, tip, TIMBER_D, 2.2);
-      }
+  }
+  // Lanterns hanging beside the door, clear of frame and windows.
+  for (const sgn of [-1, 1]) {
+    const lx = dx + sgn * 19.5;
+    const ly = dy - (apex - 6); // lantern center
+    glow(ctx, lx, ly, lite ? 12 : 19, 1);
+    line(ctx, [lx, canBotY + 2], [lx, ly - 10], TIMBER_D, 2);
+    poly(ctx, [
+      [lx - 5.6, ly - 7], [lx + 5.6, ly - 7],
+      [lx + 4.4, ly + 8], [lx - 4.4, ly + 8],
+    ], "#ffd98a");
+    poly(ctx, [[lx - 7.2, ly - 7], [lx + 7.2, ly - 7], [lx, ly - 13]], TIMBER_D);
+    circ(ctx, lx, ly + 0.5, 3, "#fff3c4");
+    line(ctx, [lx, ly - 7], [lx, ly + 8], "rgba(93,55,23,.6)", 1.4);
+  }
+
+  if (!lite && style.ivy) {
+    // Ivy on the corner AWAY from the door bay.
+    const rand = rng(777);
+    const eastCorner = doorC <= b.x + b.w - 1.6;
+    for (let i = 0; i < 13; i++) {
+      const up = 4 + rand() * (wallH - 42);
+      const p = eastCorner
+        ? (rand() > 0.5
+          ? SW(b.x + b.w - rand() * 0.34, up)
+          : SE(b.y + b.h - rand() * 0.34, up))
+        : SW(b.x + rand() * 0.34, up);
+      circ(ctx, p[0], p[1], 3.2 + rand() * 3.4, i % 3 ? "#359e55" : "#47ad58");
+      if (rand() > 0.72) circ(ctx, p[0] + 2, p[1] - 2, 1.7, "#f7a8c4");
     }
   }
 
@@ -1768,9 +1874,11 @@ function drawIsoBuilding(
   }
 
   if (!lite) {
-    // Chimney with stone cap (+ lazy smoke puffs for the house).
-    if (style.chimney) {
-      const cp = P(b.x + 1.15, ridgeY, H - 2);
+    // Chimney with stone cap (+ lazy smoke puffs for the house),
+    // on whichever roof end is away from the door axis.
+    const chimU = Math.abs(b.x + 1.15 - doorC) >= 1.5 ? b.x + 1.15 : b.x + b.w - 1.15;
+    if (style.chimney && Math.abs(chimU - doorC) >= 1.2) {
+      const cp = P(chimU, ridgeY, H - 2);
       poly(ctx, [
         [cp[0] - 7, cp[1] + 6], [cp[0] + 2, cp[1] + 10],
         [cp[0] + 2, cp[1] - 13], [cp[0] - 7, cp[1] - 17],
@@ -1790,9 +1898,12 @@ function drawIsoBuilding(
         circ(ctx, cp[0] + 16, cp[1] - 41, 7.6, "rgba(255,255,255,.45)");
       }
     }
-    // Dormer on the south slope, offset from the door column.
-    if (style.dormer) {
-      const uC = b.x + 1.5;
+    // Dormer on the south slope, on the end away from the door
+    // axis (never over the sign/canopy stack).
+    const dormerU = Math.abs(b.x + 1.5 - doorC) >= Math.abs(b.x + b.w - 1.5 - doorC)
+      ? b.x + 1.5 : b.x + b.w - 1.5;
+    if (style.dormer && Math.abs(dormerU - doorC) >= 1.5) {
+      const uC = dormerU;
       const base = lerpPt(SW(uC, wallH), P(uC, ridgeY, H), 0.34);
       const dw = 9, dh = 13;
       poly(ctx, [
@@ -1842,7 +1953,8 @@ function drawIsoBuilding(
         b.dest === "club" ? "#fdf6df" : "#ffd60a");
     };
     if (style.flag) {
-      flagAt(P(b.x + b.w - 1.3, ridgeY, H), 30, "#2d6a4f");
+      const flagU = doorC <= b.x + b.w / 2 ? b.x + b.w - 1.3 : b.x + 1.3;
+      flagAt(P(flagU, ridgeY, H), 30, "#2d6a4f");
     }
     if (style.cupola) {
       const cp = P(b.x + b.w / 2, ridgeY, H - 3);
@@ -1867,51 +1979,63 @@ function drawIsoBuilding(
   }
 
   if (!lite) {
-    // Base props inside the bitmap, hugging the wall ends.
+    // Base props inside the bitmap, hugging the wall ends. Every
+    // SW prop is guard-checked against the door bay (center at
+    // least 1.78 tiles from the door axis) and SE-corner props
+    // are skipped when the door sits at that end, so no prop can
+    // ever be drawn over the door column after a layout move.
     const swBase = (u: number): Pt => P(u, b.y + b.h + 0.44, 0);
     const seBase = (v: number): Pt => P(b.x + b.w + 0.44, v, 0);
+    const clearSW = (u: number) => Math.abs(u - doorC) >= 1.78;
+    const clearSENear = doorC <= b.x + b.w - 1.3;
     const west = swBase(b.x + 0.55);
     const east = swBase(b.x + b.w - 0.55);
+    const westOk = clearSW(b.x + 0.55);
+    const eastOk = clearSW(b.x + b.w - 0.55);
     const seNear = seBase(b.y + b.h - 0.55);
     const seFar = seBase(b.y + 0.6);
     switch (b.dest) {
       case "lab": {
-        drawCrate(ctx, west[0], west[1], 1);
-        drawCrate(ctx, west[0] + 3, west[1] - 13, 0.78, "#b8d8c8");
-        drawBarrel(ctx, east[0], east[1], 1);
-        drawPotPlant(ctx, east[0] - 17, east[1] + 3, 0.95, style.accent);
-        const bp = seNear;
-        drawBenchProp(ctx, bp[0], bp[1], -1);
+        if (westOk) {
+          drawCrate(ctx, west[0], west[1], 1);
+          drawCrate(ctx, west[0] + 3, west[1] - 13, 0.78, "#b8d8c8");
+        }
+        if (eastOk) drawBarrel(ctx, east[0], east[1], 1);
+        if (clearSENear) drawBenchProp(ctx, seNear[0], seNear[1], -1);
         drawPotPlant(ctx, seFar[0], seFar[1], 0.9, "#f7a8c4");
         break;
       }
       case "club": {
-        drawHedgeBlob(ctx, west[0], west[1], 1.05, "#f7a8c4");
-        drawHedgeBlob(ctx, east[0], east[1], 1.05, "#ffd60a");
-        const bp = swBase(b.x + 1.7);
-        drawBenchProp(ctx, bp[0], bp[1], 1);
-        const bp2 = swBase(b.x + b.w - 1.7);
-        drawBenchProp(ctx, bp2[0], bp2[1], 1);
-        drawPotPlant(ctx, seNear[0], seNear[1], 1.05, "#f28ba0");
+        if (westOk) drawHedgeBlob(ctx, west[0], west[1], 1.05, "#f7a8c4");
+        if (eastOk) drawHedgeBlob(ctx, east[0], east[1], 1.05, "#ffd60a");
+        for (const bu of [b.x + 1.55, b.x + b.w - 1.55]) {
+          if (!clearSW(bu)) continue;
+          const bp = swBase(bu);
+          drawBenchProp(ctx, bp[0], bp[1], 1);
+        }
+        if (clearSENear) drawPotPlant(ctx, seNear[0], seNear[1], 1.05, "#f28ba0");
         drawHedgeBlob(ctx, seFar[0], seFar[1], 0.95, "#ffffff");
         break;
       }
       case "center": {
-        const bp = swBase(b.x + 1.6);
-        drawBenchProp(ctx, bp[0], bp[1], 1);
-        drawPotPlant(ctx, west[0], west[1], 1, style.accent);
-        drawPotPlant(ctx, east[0], east[1], 1, "#f28ba0");
-        drawCrate(ctx, seNear[0], seNear[1], 0.95);
+        if (clearSW(b.x + 0.78)) {
+          const bp = swBase(b.x + 0.78);
+          drawBenchProp(ctx, bp[0], bp[1], 1);
+        }
+        if (eastOk) drawPotPlant(ctx, east[0], east[1], 1, "#f28ba0");
+        if (clearSENear) drawCrate(ctx, seNear[0], seNear[1], 0.95);
         drawBarrel(ctx, seFar[0], seFar[1], 0.95);
         break;
       }
       case "house": {
-        const bp = swBase(b.x + 1.55);
-        drawBenchProp(ctx, bp[0], bp[1], 1);
-        drawPotPlant(ctx, west[0], west[1], 1, "#d93a3a");
-        drawHedgeBlob(ctx, east[0], east[1], 0.95, "#f28ba0");
-        // Mailbox by the SE corner.
+        if (clearSW(b.x + 0.78)) {
+          const bp = swBase(b.x + 0.78);
+          drawBenchProp(ctx, bp[0], bp[1], 1);
+        }
+        if (eastOk) drawHedgeBlob(ctx, east[0], east[1], 0.95, "#f28ba0");
+        // Mailbox by the SE corner (skipped if the door is there).
         const mp = seNear;
+        if (clearSENear) {
         line(ctx, [mp[0], mp[1]], [mp[0], mp[1] - 17], TIMBER_D, 3.2);
         ctx.beginPath();
         ctx.roundRect(mp[0] - 8, mp[1] - 27, 16, 11, 5);
@@ -1922,26 +2046,36 @@ function drawIsoBuilding(
         ctx.stroke();
         line(ctx, [mp[0] + 8, mp[1] - 24], [mp[0] + 8, mp[1] - 33], TIMBER_D, 2);
         poly(ctx, [[mp[0] + 8, mp[1] - 33], [mp[0] + 15, mp[1] - 31], [mp[0] + 8, mp[1] - 28.5]], "#ffd60a");
+        }
         drawCrate(ctx, seFar[0], seFar[1], 0.9);
         break;
       }
       case "shop": {
-        drawCrate(ctx, west[0], west[1], 1);
-        drawCrate(ctx, west[0] + 17, west[1] + 5, 0.82);
-        const stand = swBase(doorC + 1.85);
-        drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
-        drawBarrel(ctx, seNear[0], seNear[1], 1);
+        if (eastOk) {
+          drawCrate(ctx, east[0], east[1], 1);
+          drawCrate(ctx, east[0] + 2, east[1] - 13, 0.82);
+        }
+        // Pack stand at the far end from the door bay, whichever
+        // side has room; never beside the lanterns.
+        const standU = doorC - 1.95 >= b.x + 0.55 ? doorC - 1.95
+          : doorC + 1.95 <= b.x + b.w - 0.55 ? doorC + 1.95 : null;
+        if (standU !== null) {
+          const stand = swBase(standU);
+          drawPackStand(ctx, stand[0], stand[1] + 2, style.accent);
+        }
+        if (clearSENear) drawBarrel(ctx, seNear[0], seNear[1], 1);
         drawBarrel(ctx, seFar[0], seFar[1], 0.9);
         break;
       }
       default: {
-        drawCrate(ctx, west[0], west[1], 0.95);
-        drawPotPlant(ctx, east[0], east[1], 0.95, style.accent);
-        drawBarrel(ctx, seNear[0], seNear[1], 0.95);
+        if (westOk) drawCrate(ctx, west[0], west[1], 0.95);
+        if (eastOk) drawPotPlant(ctx, east[0], east[1], 0.95, style.accent);
+        if (clearSENear) drawBarrel(ctx, seNear[0], seNear[1], 0.95);
       }
     }
-    // Hanging card sign on a post at the shop's east corner.
-    if (style.hangingSign) {
+    // Hanging card sign on a post at the shop's east corner —
+    // only when that corner is well clear of the door bay.
+    if (style.hangingSign && doorC <= b.x + b.w - 1.8) {
       const hp = P(b.x + b.w + 0.32, b.y + b.h + 0.1, 0);
       line(ctx, hp, [hp[0], hp[1] - 46], TIMBER_D, 3.6);
       line(ctx, [hp[0], hp[1] - 44], [hp[0] + 19, hp[1] - 44], TIMBER_D, 3);
@@ -1959,31 +2093,35 @@ function drawIsoBuilding(
     }
   }
 
-  // Sign plaque mounted ON the south wall in the band under the
-  // eave (mockup style), narrower than the facade so timber,
-  // windows, and roof all stay visible around it.
+  // Sign plaque DIRECTLY ABOVE THE DOOR, centered on the door
+  // axis (not the building center), wide and tall enough to read
+  // at phone zoom, framed in timber with gold finials at every
+  // tier. Drawn last so roof/canopy never cover the name.
   const sign = scene.buildingSign(b);
-  const signW = Math.min(112, b.w * 23);
-  const mid = P(b.x + b.w / 2, b.y + b.h, wallH - 8);
-  if (!lite) {
-    ctx.beginPath();
-    ctx.roundRect(mid[0] - signW / 2 - 3, mid[1] - 9, signW + 6, 18, 4);
-    ctx.fillStyle = style.timber;
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    circ(ctx, mid[0] - signW / 2 - 3, mid[1] - 9, 2.6, "#ffd60a", true);
-    circ(ctx, mid[0] + signW / 2 + 3, mid[1] - 9, 2.6, "#ffd60a", true);
-  }
-  ctx.drawImage(sign, mid[0] - signW / 2, mid[1] - 7.5, signW, 15);
+  const signW = isoSignWidth(b);
+  const signCx = dx;
+  const signCy = dy - (wallH - 9);
+  ctx.beginPath();
+  ctx.roundRect(signCx - signW / 2 - 3, signCy - 10, signW + 6, 20, 4);
+  ctx.fillStyle = style.timber;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  circ(ctx, signCx - signW / 2 - 3, signCy - 10, 3, "#ffd60a", true);
+  circ(ctx, signCx + signW / 2 + 3, signCy - 10, 3, "#ffd60a", true);
+  ctx.drawImage(sign, signCx - signW / 2, signCy - 8.75, signW, 17.5);
   if (b.dest === "club" && scene.medal) {
-    const m = P(b.x + b.w - 0.4, b.y + b.h, wallH - 24);
-    poly(ctx, [[m[0] - 5, m[1] + 5], [m[0] - 1, m[1] + 5], [m[0] - 4, m[1] + 15]], "#2d6a4f");
-    poly(ctx, [[m[0] + 1, m[1] + 5], [m[0] + 5, m[1] + 5], [m[0] + 4, m[1] + 15]], "#ffd60a");
-    circ(ctx, m[0], m[1], 8, "#ffd60a", true);
-    circ(ctx, m[0], m[1], 3.6, "#2e9e5b");
-    star(ctx, m[0], m[1], 2.6, "#fff7d6");
+    // Medal rosette at the facade end away from the door axis.
+    const medalU = doorC < b.x + b.w / 2 ? b.x + b.w - 0.45 : b.x + 0.45;
+    if (Math.abs(medalU - doorC) > 1.6) {
+      const m = P(medalU, b.y + b.h, wallH - 44);
+      poly(ctx, [[m[0] - 5, m[1] + 5], [m[0] - 1, m[1] + 5], [m[0] - 4, m[1] + 15]], "#2d6a4f");
+      poly(ctx, [[m[0] + 1, m[1] + 5], [m[0] + 5, m[1] + 5], [m[0] + 4, m[1] + 15]], "#ffd60a");
+      circ(ctx, m[0], m[1], 8, "#ffd60a", true);
+      circ(ctx, m[0], m[1], 3.6, "#2e9e5b");
+      star(ctx, m[0], m[1], 2.6, "#fff7d6");
+    }
   }
 }
 
@@ -2012,9 +2150,11 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
   try {
     const { wallH, total: H } = isoBuildingProportions(b);
     const style = buildingStyle(b.dest);
-    const signW = Math.min(112, b.w * 23);
-    const signMidX = isoProject(b.x + b.w / 2, b.y + b.h).x;
-    const padX = detail >= 2 ? 4 : 20;
+    // Sign is centered on the door axis; bounds must cover it
+    // plus the porch/step overhang at every tier (Lite included).
+    const signW = isoSignWidth(b);
+    const signMidX = isoProject(b.doorX + 0.5, b.y + b.h).x;
+    const padX = 26;
     const x0 = Math.floor(Math.min(
       isoProject(b.x, b.y + b.h).x, signMidX - signW / 2,
     )) - padX;
@@ -2030,7 +2170,7 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
       isoProject(b.x, b.y).y - wallH - 8,
       isoProject(b.x + b.w / 2, b.y + b.h).y - wallH - 4,
     )) - 2;
-    const y1 = Math.ceil(isoProject(b.x + b.w, b.y + b.h).y) + (detail >= 2 ? 4 : 18);
+    const y1 = Math.ceil(isoProject(b.x + b.w, b.y + b.h).y) + 24;
     const canvas = document.createElement("canvas");
     canvas.width = (x1 - x0) * BUILDING_CACHE_SCALE;
     canvas.height = (y1 - y0) * BUILDING_CACHE_SCALE;
@@ -2100,9 +2240,9 @@ function drawTreeSprite(ctx: CanvasRenderingContext2D, kind: TreeKind, lite: boo
   if (kind === "pine") {
     poly(ctx, [[cx - 4, base], [cx + 4, base], [cx + 2.6, base - 18], [cx - 2.6, base - 18]], "#7a4a21");
     const tiers: [number, number, number, string][] = lite
-      ? [[base - 14, 24, 30, "#2e7a4c"], [base - 40, 17, 28, "#35915a"], [base - 64, 10, 24, "#47ad58"]]
-      : [[base - 12, 26, 32, "#256b40"], [base - 34, 21, 30, "#2e7a4c"],
-        [base - 55, 15.5, 28, "#35915a"], [base - 74, 9.5, 24, "#47ad58"]];
+      ? [[base - 16, 19, 28, "#2e7a4c"], [base - 42, 13.5, 26, "#35915a"], [base - 65, 8, 22, "#47ad58"]]
+      : [[base - 15, 20, 30, "#256b40"], [base - 37, 16.5, 28, "#2e7a4c"],
+        [base - 57, 12, 26, "#35915a"], [base - 75, 7.5, 22, "#47ad58"]];
     for (const [ty, half, th, color] of tiers) {
       poly(ctx, [
         [cx, ty - th], [cx + half * 0.45, ty - th * 0.42], [cx + half * 0.3, ty - th * 0.42],
@@ -2145,13 +2285,16 @@ function drawTreeSprite(ctx: CanvasRenderingContext2D, kind: TreeKind, lite: boo
     blossom: ["#d96a94", "#ef8fb4", "#f7a8c4", "#fbc2d6", "#ffe0ec"],
   };
   const pal = palettes[kind] as string[];
+  // Sparse canopy, lifted clear of the trunk: fewer, smaller
+  // blobs with gaps, so a tree near a building shades the street
+  // without swallowing the facade behind it.
   const blobs: [number, number, number, number][] = lite
-    ? [[0, -52, 26, 1], [-17, -42, 17, 0], [17, -42, 17, 2], [0, -68, 17, 3]]
+    ? [[0, -56, 21, 1], [-14, -47, 13, 0], [14, -47, 13, 2], [0, -71, 14, 3]]
     : [
-      [-20, -44, 16, 0], [20, -44, 16, 0], [0, -40, 19, 0],
-      [-24, -56, 17, 1], [24, -56, 17, 1], [0, -54, 23, 1],
-      [-14, -68, 17, 2], [15, -68, 16, 2], [0, -64, 20, 2],
-      [-8, -80, 14, 3], [9, -79, 13, 3], [0, -88, 11, 4],
+      [-17, -49, 13, 0], [17, -49, 13, 0],
+      [-20, -60, 14, 1], [20, -60, 14, 1], [0, -57, 18, 1],
+      [-12, -71, 14, 2], [13, -71, 13, 2], [0, -67, 16, 2],
+      [-7, -82, 11, 3], [8, -81, 10, 3], [0, -89, 9, 4],
     ];
   for (const [ox, oy, r, ci] of blobs) {
     circ(ctx, cx + ox, base + oy, r, pal[ci] as string);
@@ -2159,11 +2302,11 @@ function drawTreeSprite(ctx: CanvasRenderingContext2D, kind: TreeKind, lite: boo
   if (!lite) {
     // Leaf-cluster speckle + rim light.
     const rand = rng(kind === "blossom" ? 47 : 43);
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 20; i++) {
       const a = rand() * Math.PI * 2;
-      const rr = Math.sqrt(rand()) * 30;
+      const rr = Math.sqrt(rand()) * 24;
       const lx = cx + Math.cos(a) * rr;
-      const ly = base - 62 + Math.sin(a) * rr * 0.78;
+      const ly = base - 65 + Math.sin(a) * rr * 0.78;
       circ(ctx, lx, ly, 2.4 + rand() * 2.6,
         pal[Math.min(4, 1 + Math.floor(rand() * 4))] as string);
     }
@@ -2199,25 +2342,27 @@ function drawIsoTree(
   const sx = c.x - camX, sy = c.y - camY;
   const kind = treeKind(x, y);
   const lite = tier >= 2;
-  const scale = lite ? 0.78 : 0.74 + hash(x * 7, y * 3) * 0.2;
+  const scale = lite ? 0.62 : 0.62 + hash(x * 7, y * 3) * 0.14;
   blit(ctx, `tree:${kind}:${lite ? "lite" : "full"}`, 92, 108, 46, 100,
     sx, sy + 4, scale, (c2) => drawTreeSprite(c2, kind, lite));
 }
 
 function drawFenceSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
-  // Sprite 60x44, anchor (30, 36) at the tile center. Picket runs
-  // along the SW and SE tile edges meeting at the south corner.
+  // Sprite 60x44, anchor (30, 36) at the tile center. SHORT
+  // pickets (~14px, knee height) along the SW and SE tile edges
+  // meeting at the south corner — a garden border you can see
+  // over, never a wall hiding doors or paths behind it.
   const sw0: Pt = [8, 25], s: Pt = [30, 36], se1: Pt = [52, 25];
   const rail = (a: Pt, b: Pt, up: number, color: string, w: number) =>
     line(ctx, [a[0], a[1] - up], [b[0], b[1] - up], color, w);
-  for (const up of [7, 13.5]) {
-    rail(sw0, s, up, "#c98d54", 3.2);
-    rail(s, se1, up, "#b57e46", 3.2);
+  for (const up of [4.5, 9]) {
+    rail(sw0, s, up, "#c98d54", 2.8);
+    rail(s, se1, up, "#b57e46", 2.8);
   }
   const picket = (p: Pt, color: string) => {
     poly(ctx, [
-      [p[0] - 2.4, p[1]], [p[0] + 2.4, p[1]], [p[0] + 2.4, p[1] - 16],
-      [p[0], p[1] - 20.5], [p[0] - 2.4, p[1] - 16],
+      [p[0] - 2.4, p[1]], [p[0] + 2.4, p[1]], [p[0] + 2.4, p[1] - 11],
+      [p[0], p[1] - 14.5], [p[0] - 2.4, p[1] - 11],
     ], color);
   };
   const n = lite ? 3 : 5;
@@ -2230,15 +2375,15 @@ function drawFenceSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
     ctx.fillStyle = "#a9743f";
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.2;
-    ctx.fillRect(p[0] - 2.6, p[1] - 21, 5.2, 21);
-    ctx.strokeRect(p[0] - 2.6, p[1] - 21, 5.2, 21);
-    circ(ctx, p[0], p[1] - 23, 3.1, "#c98d54", true);
+    ctx.fillRect(p[0] - 2.6, p[1] - 14.5, 5.2, 14.5);
+    ctx.strokeRect(p[0] - 2.6, p[1] - 14.5, 5.2, 14.5);
+    circ(ctx, p[0], p[1] - 16.5, 2.9, "#c98d54", true);
   }
   if (!lite) {
     // A few blooms nodding over the rails.
-    circ(ctx, 17, 12, 2.4, "#f28ba0");
-    circ(ctx, 42, 10, 2.4, "#ffd60a");
-    circ(ctx, 30, 15, 2.6, "#ffffff");
+    circ(ctx, 17, 15, 2.4, "#f28ba0");
+    circ(ctx, 42, 13, 2.4, "#ffd60a");
+    circ(ctx, 30, 18, 2.6, "#ffffff");
   }
 }
 
@@ -2471,7 +2616,7 @@ const LAMP_SPOTS: [number, number][] = [
   [7.92, 15.08], // pond path
 ];
 const STATUE_SPOTS: [number, number][] = [
-  [12.1, 6.88], [16.9, 6.88], // plaza south corners, clear of the facade
+  [11.08, 7.92], [17.92, 7.92], // plaza corners, out from the facade/windows
 ];
 const BENCH_SPOTS: [number, number, number][] = [
   // fx, fy, flip
@@ -2508,6 +2653,19 @@ export function drawIsoForeground(
     return T.trees.has(k) || T.fences.has(k) || T.water.has(k)
       || Boolean(scene.signs[k]) || inBuilding(x, y);
   };
+  // Door sightline: a prop at fractional tile (tx, ty) is in a
+  // door's screen column when it sits south of the facade within
+  // the iso diagonal band through the door (screen-x offset
+  // ((tx-doorCx)-(ty-frontY))*22 near zero). Tall things there
+  // get shrunk, offset, or skipped by the painter — terrain data
+  // is untouched, but nothing drawn may cover a door.
+  const inDoorSightline = (tx: number, ty: number) =>
+    scene.buildings.some((b) => {
+      const frontY = b.y + b.h;
+      const south = ty - frontY;
+      return south >= -0.5 && south <= 3.2
+        && Math.abs((tx - (b.doorX + 0.5)) - south) < 1.35;
+    });
 
   for (const b of scene.buildings) {
     if (!onScreen(b.x + b.w / 2, b.y + b.h / 2, 200)) continue;
@@ -2517,19 +2675,21 @@ export function drawIsoForeground(
         draw: (c2) => drawIsoBuildingSlice(c2, scene, b, slice, camX, camY, tier),
       });
     }
-    // Animated lantern flicker over the baked-in glow.
+    // Animated lantern flicker over the baked-in glow, at the
+    // porch lanterns flanking the door (screen offsets +-19.5).
     if (animated && !lite) {
       const { doorTop } = isoBuildingProportions(b);
       const depth = b.doorX + 0.5 + b.y + b.h + 0.02;
-      for (const lu of [b.doorX - 0.24, b.doorX + 1.24]) {
-        const p = isoProject(lu, b.y + b.h);
-        const sx = p.x - camX, sy = p.y - camY - (doorTop - 3);
+      const base = isoProject(b.doorX + 0.5, b.y + b.h);
+      for (const sgn of [-1, 1]) {
+        const sx = base.x - camX + sgn * 19.5;
+        const sy = base.y - camY - (doorTop - 6);
         objects.push({
           depth,
           draw: (c2) => {
-            const flicker = 0.55 + 0.3 * Math.sin(now / 310 + lu * 2.7)
-              + 0.15 * Math.sin(now / 127 + lu * 5.1);
-            glow(c2, sx, sy + 3, 16, Math.max(0.25, flicker));
+            const flicker = 0.55 + 0.3 * Math.sin(now / 310 + sgn * 2.7 + b.doorX)
+              + 0.15 * Math.sin(now / 127 + sgn * 5.1);
+            glow(c2, sx, sy, 17, Math.max(0.25, flicker));
           },
         });
       }
@@ -2538,6 +2698,25 @@ export function drawIsoForeground(
   for (const k of T.trees) {
     const [x, y] = k.split(",").map(Number) as [number, number];
     if (!onScreen(x + 0.5, y + 0.5, 62)) continue;
+    // Map-edge trees and any tree in a door sightline paint as a
+    // short hedge instead of a full canopy: the border reads as
+    // garden edge, and no canopy can swallow a door. Collision
+    // (terrain data) is unchanged — a hedge still blocks.
+    const onEdge = x === 0 || y === 0 || x === scene.mapW - 1 || y === scene.mapH - 1;
+    const sightline = inDoorSightline(x + 0.5, y + 0.5);
+    if (onEdge || sightline) {
+      const [sx, sy] = screenPt(x + 0.5, y + 0.5);
+      const variant = Math.floor(hash(x * 3, y * 7) * 4);
+      // Border hedge is full; a sightline hedge stays knee-high
+      // so it cannot cover the door bottom or apron either.
+      const hedgeScale = sightline && !onEdge ? 0.58 : 1.0;
+      objects.push({
+        depth: isoPropDepth(x, y),
+        draw: (c2) => blit(c2, `bush:${variant}`, 52, 44, 26, 38,
+          sx, sy + 3, hedgeScale, (c3) => drawBushSprite(c3, variant)),
+      });
+      continue;
+    }
     objects.push({
       depth: isoPropDepth(x, y),
       draw: (c2) => drawIsoTree(c2, x, y, camX, camY, tier),
@@ -2552,14 +2731,16 @@ export function drawIsoForeground(
       draw: (c2) => blit(c2, `fence:${lite ? "lite" : "full"}`, 60, 44, 30, 36,
         sx, sy + 4, 1, (c3) => drawFenceSprite(c3, lite)),
     });
-    // Hedge blobs tucked against some fence runs.
-    if (!lite && hash(x * 5, y * 3) > (tier === 0 ? 0.55 : 0.78)) {
+    // Low hedge blobs tucked against some fence runs (shorter
+    // than the pickets are tall, never in a door sightline).
+    if (!lite && hash(x * 5, y * 3) > (tier === 0 ? 0.68 : 0.85)
+      && !inDoorSightline(x + 0.82, y + 0.82)) {
       const [bx, by] = screenPt(x + 0.82, y + 0.82);
       const variant = Math.floor(hash(x, y * 9) * 4);
       objects.push({
         depth: x + 0.82 + y + 0.82 + 0.25,
         draw: (c2) => blit(c2, `bush:${variant}`, 52, 44, 26, 38,
-          bx, by, 0.72, (c3) => drawBushSprite(c3, variant)),
+          bx, by, 0.52, (c3) => drawBushSprite(c3, variant)),
       });
     }
   }
@@ -2567,15 +2748,20 @@ export function drawIsoForeground(
     const [x, y] = k.split(",").map(Number) as [number, number];
     if (!onScreen(x + 0.5, y + 0.5, 50)) continue;
     const [sx, sy] = screenPt(x + 0.5, y + 0.5);
+    // A sign planted in a door sightline shifts east and shrinks
+    // so the board never covers the door behind it.
+    const shifted = inDoorSightline(x + 0.5, y + 0.5);
     objects.push({
       depth: isoPropDepth(x, y),
-      draw: (c2) => blit(c2, "sign", 44, 52, 22, 46, sx, sy + 3, 1, drawSignSprite),
+      draw: (c2) => blit(c2, "sign", 44, 52, 22, 46,
+        sx + (shifted ? 27 : 0), sy + 3, shifted ? 0.78 : 1, drawSignSprite),
     });
   }
   // Lamp posts at path corners.
   for (const [fx, fy] of LAMP_SPOTS) {
     const tx = Math.floor(fx), ty = Math.floor(fy);
     if (!T.path.has(key(tx, ty)) || blockedTile(tx, ty)) continue;
+    if (inDoorSightline(fx, fy)) continue;
     if (!onScreen(fx, fy, 60)) continue;
     const [sx, sy] = screenPt(fx, fy);
     const depth = fx + fy + 0.25;
@@ -2598,6 +2784,7 @@ export function drawIsoForeground(
   for (const [fx, fy] of STATUE_SPOTS) {
     const tx = Math.floor(fx), ty = Math.floor(fy);
     if (!T.path.has(key(tx, ty)) || blockedTile(tx, ty)) continue;
+    if (inDoorSightline(fx, fy)) continue;
     if (!onScreen(fx, fy, 60)) continue;
     const [sx, sy] = screenPt(fx, fy);
     objects.push({
@@ -2610,7 +2797,7 @@ export function drawIsoForeground(
   {
     const [fx, fy] = FOUNTAIN_SPOT;
     const tx = Math.floor(fx), ty = Math.floor(fy);
-    if (T.flowers.has(key(tx, ty)) && onScreen(fx, fy, 76)) {
+    if (T.flowers.has(key(tx, ty)) && !inDoorSightline(fx, fy) && onScreen(fx, fy, 76)) {
       const [sx, sy] = screenPt(fx, fy);
       const depth = fx + fy + 0.25;
       objects.push({
@@ -2637,6 +2824,7 @@ export function drawIsoForeground(
     for (const [fx, fy, flip] of BENCH_SPOTS) {
       const tx = Math.floor(fx), ty = Math.floor(fy);
       if (blockedTile(tx, ty) || T.path.has(key(tx, ty))) continue;
+      if (inDoorSightline(fx, fy)) continue;
       if (!onScreen(fx, fy, 56)) continue;
       const [sx, sy] = screenPt(fx, fy);
       objects.push({
@@ -2656,6 +2844,7 @@ export function drawIsoForeground(
       if (!onScreen(x + 0.5, y + 0.5, 48)) continue;
       const fx = x + 0.5 + (hash(x, y * 6) - 0.5) * 0.44;
       const fy = y + 0.5 + (hash(x * 6, y) - 0.5) * 0.44;
+      if (inDoorSightline(fx, fy)) continue;
       const [sx, sy] = screenPt(fx, fy);
       const variant = Math.floor(h * 16) % 4;
       const scale = 0.78 + h * 0.4;
