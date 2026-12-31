@@ -26,9 +26,9 @@
 // storybook treatment.
 
 import {
-  ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoEntityDepth,
-  isoProject, isoPropDepth, sortIsoObjects,
-  type IsoBuildingSlice, type IsoObject,
+  ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoDoorBayGeometry,
+  isoEntityDepth, isoProject, isoPropDepth, sortIsoObjects,
+  type IsoBuildingSlice, type IsoObject, type IsoPoint,
 } from "./iso";
 import type { Appearance, Facing } from "./sprites";
 
@@ -1061,18 +1061,32 @@ export function drawIsoGround(
     }
     const mat = isoProject(b.doorX + 0.5, b.y + b.h + 0.52);
     const mx = mat.x - camX, my = mat.y - camY;
-    if (mx > -40 && mx < ISO_VIEW_W + 40 && my > -30 && my < ISO_VIEW_H + 30) {
+    if (mx > -60 && mx < ISO_VIEW_W + 60 && my > -30 && my < ISO_VIEW_H + 30) {
       // Warm lantern pool on the stones.
       if (!lite) ell(ctx, mx, my, 27, 13, "rgba(255,205,84,.20)");
-      poly(ctx, [[mx, my - 12], [mx + 25, my], [mx, my + 12], [mx - 25, my]],
-        "#f3e5bd");
-      poly(ctx, [[mx, my - 8.6], [mx + 18, my], [mx, my + 8.6], [mx - 18, my]],
-        shade(b.accent, 0.95), false);
-      poly(ctx, [[mx, my - 5], [mx + 10.5, my], [mx, my + 5], [mx - 10.5, my]],
-        "#fffdf4", false);
-      // Apron edge ticks pointing south, toward the street.
-      line(ctx, [mx - 6, my + 9.5], [mx, my + 13], shade(b.accent, 0.8), 2.4);
-      line(ctx, [mx + 6, my + 9.5], [mx, my + 13], shade(b.accent, 0.8), 2.4);
+      // Apron/mat as ground-plane quads aligned with the door:
+      // back/front edges parallel to the SW wall, sides along
+      // the south ground axis — same geometry as the step above.
+      const gq = (half: number, out0: number, out1: number): Pt[] => {
+        const c = b.doorX + 0.5, south = b.y + b.h;
+        return [
+          [c - half, south + out0], [c + half, south + out0],
+          [c + half, south + out1], [c - half, south + out1],
+        ].map(([tx, ty]) => {
+          const q = isoProject(tx as number, ty as number);
+          return [q.x - camX, q.y - camY] as Pt;
+        });
+      };
+      poly(ctx, gq(0.95, 0.04, 1.02), "#f3e5bd");
+      poly(ctx, gq(0.78, 0.14, 0.9), shade(b.accent, 0.95), false);
+      poly(ctx, gq(0.58, 0.26, 0.76), "#fffdf4", false);
+      // Apron edge ticks along the front edge, toward the street.
+      const tick = (u: number): Pt => {
+        const q = isoProject(b.doorX + 0.5 + u, b.y + b.h + 1.02);
+        return [q.x - camX, q.y - camY];
+      };
+      line(ctx, tick(-0.3), tick(0), shade(b.accent, 0.8), 2.4);
+      line(ctx, tick(0.3), tick(0), shade(b.accent, 0.8), 2.4);
     }
   }
   // Pond dock: short plank jetty over the south-bank water tile
@@ -1127,9 +1141,10 @@ export function drawIsoGround(
 // behind them — a character in front of any part of the south or
 // east face still draws over wall and props alike, and the tile
 // left of each door never clips. Facade composition (mockup): the
-// SW face is the front — a screen-facing door bay on the door
-// axis (sign above, striped porch canopy, posts + lanterns,
-// saturated double door, bright apron) with windows in symmetric
+// SW face is the front — a door bay IN the SW wall plane on the
+// door axis (sign above, striped porch canopy, posts + lanterns,
+// saturated double door, bright apron; every long edge follows
+// the wall slope, see isoDoorBayGeometry) with windows in symmetric
 // pairs flanking it; the SE face is secondary (smaller, muted,
 // sparser windows, no porch/sign/props competing). Nothing —
 // props, banners, festoon, ivy, dormer, hanging sign — is drawn
@@ -1290,7 +1305,12 @@ function drawBenchProp(ctx: CanvasRenderingContext2D, x: number, y: number, flip
 }
 
 function drawPackStand(ctx: CanvasRenderingContext2D, x: number, y: number, accent: string) {
-  // Card-pack display stand: A-frame shelves of colorful packs.
+  // Card-pack display stand: A-frame shelves of colorful packs,
+  // front sheared into the SW wall plane it stands against.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.transform(22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+  ctx.translate(-x, -y);
   ell(ctx, x, y + 2, 17, 5, "rgba(24,64,40,.3)");
   line(ctx, [x - 13, y], [x - 9, y - 30], TIMBER_D, 3.4);
   line(ctx, [x + 13, y], [x + 9, y - 30], TIMBER_D, 3.4);
@@ -1322,6 +1342,7 @@ function drawPackStand(ctx: CanvasRenderingContext2D, x: number, y: number, acce
   }
   // Header card on top.
   emblem(ctx, "card", x, y - 38, 8, accent);
+  ctx.restore();
 }
 
 function drawHedgeBlob(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, blooms: string) {
@@ -1505,13 +1526,13 @@ function drawIsoBuilding(
   // ---- Front facade (SW) + secondary face (SE) ----
   //
   // Door bay first: a pale plaster panel on the SW face behind a
-  // SCREEN-FACING porch (canopy, posts, lanterns, double door all
-  // centered on the door base point, like the mockup's front
-  // doors). Screen-facing is deliberate: an iso-slanted door at
-  // 0.66 tiles wide in timber brown was the thing Rusty could not
-  // find. The door is now ~26px wide / 48-60px tall in a saturated
-  // per-building color with a cream frame, gold knobs, and glowing
-  // glass, on a strict axis with the sign above and apron below.
+  // porch that lies IN the wall plane (canopy, posts, lanterns,
+  // double door all keyed to isoDoorBayGeometry, long edges on
+  // the wall slope — a screen-facing door read as pasted on).
+  // Findability comes from size/color instead: the leaf spans
+  // 1.1 tiles / 48-60px tall in a saturated per-building color
+  // with a cream frame, gold knobs, and glowing glass, on a
+  // strict axis with the sign above and apron below.
   // Windows flank it in symmetric pairs; the SE face gets smaller,
   // muted, sparser windows and nothing else.
   const glass = b.dest === "center" ? "#a8dcf5"
@@ -1557,6 +1578,9 @@ function drawIsoBuilding(
         const p = facePt(face, uC + i * 0.16, upB + 6.2);
         ctx.save();
         ctx.translate(p[0], p[1]);
+        // Cards lie in the window's wall plane, not screen-flat.
+        const bx = (face === "sw" ? 22 : -22) / Math.hypot(22, 11);
+        ctx.transform(bx, 11 / Math.hypot(22, 11), 0, 1, 0, 0);
         ctx.rotate(i * 0.1);
         ctx.beginPath();
         ctx.roundRect(-3.4, -5, 6.8, 10, 1.2);
@@ -1569,10 +1593,15 @@ function drawIsoBuilding(
         ctx.restore();
       }
       faceLine(face, uC - ru, upB + 1.2, uC + ru, upB + 1.2, TIMBER, 2.4);
-    } else if (!secondary && b.dest === "lab" && face === "sw") {
-      emblem(ctx, "flask", c[0], c[1], 6.2, style.accent);
-    } else if (!secondary && b.dest === "club") {
-      emblem(ctx, "leaf", c[0], c[1], 5.4, "#2d6a4f");
+    } else if (!secondary && (b.dest === "lab" || b.dest === "club")) {
+      ctx.save();
+      ctx.translate(c[0], c[1]);
+      const bx = (face === "sw" ? 22 : -22) / Math.hypot(22, 11);
+      ctx.transform(bx, 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+      emblem(ctx, b.dest === "lab" ? "flask" : "leaf", 0, 0,
+        b.dest === "lab" ? 6.2 : 5.4,
+        b.dest === "lab" ? style.accent : "#2d6a4f");
+      ctx.restore();
     } else if (!secondary) {
       const l = facePt(face, uC - ru, upS + 3.2);
       const r = facePt(face, uC + ru, upS + 3.2);
@@ -1627,141 +1656,146 @@ function drawIsoBuilding(
     drawWindow("se", vC, { secondary: true });
   }
 
-  // ---- Porch + door (screen-facing, centered on door base) ----
-  const doorBase = SW(doorC, 0);
-  const dx = doorBase[0], dy = doorBase[1];
+  // ---- Porch + door (in the SW wall plane) ----
+  // All anchor points come from isoDoorBayGeometry: door/frame/
+  // sign/canopy edges run parallel to the wall slope, posts stand
+  // vertical on ground points south of the wall, and the canopy
+  // is a real sloped plane from its wall back-edge to a front
+  // edge offset south — nothing is a screen-facing rectangle.
   const apex = doorTop;
-  // Two-tier stone step over the ground apron.
-  poly(ctx, [[dx - 6, dy - 6], [dx + 17, dy + 5.5], [dx - 6, dy + 17], [dx - 29, dy + 5.5]],
-    "#b8ab90");
-  poly(ctx, [[dx - 6, dy - 2.5], [dx + 10, dy + 5.5], [dx - 6, dy + 13], [dx - 22, dy + 5.5]],
-    shade(style.accent, 0.92), false);
-  // Porch posts framing the bay (fixed offsets: the bay is the
-  // same readable width on every building).
-  const postX = 17.5;
-  for (const sgn of [-1, 1]) {
-    const px = dx + sgn * postX;
+  const canHalfTiles = style.canopyHalf / 22;
+  const signSpanTiles = Math.min(b.w - 0.24, isoSignWidth(b) / 22);
+  const bay = isoDoorBayGeometry(b, wallH, doorTop, signSpanTiles, canHalfTiles);
+  const bp = (pt: IsoPoint): Pt => [pt.x - camX, pt.y - camY];
+  const wallPt = (u: number, up: number, out = 0): Pt => P(u, b.y + b.h + out, up);
+  // Two-tier stone step + accent mat on the ground plane, edges
+  // parallel to the wall (back/front) and the south axis (sides).
+  poly(ctx, bay.step.map(bp), "#b8ab90");
+  poly(ctx, bay.mat.map(bp), shade(style.accent, 0.92), false);
+  // Porch posts: vertical timbers on the step corners, capitals
+  // and base blocks skewed along the wall direction.
+  for (let i = 0; i < 2; i++) {
+    const base = bp(bay.postBases[i] as IsoPoint);
+    const top = bp(bay.postTops[i] as IsoPoint);
     ctx.fillStyle = TIMBER_D;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.4;
-    ctx.fillRect(px - 2.6, dy - (apex + 2), 5.2, apex + 5);
-    ctx.strokeRect(px - 2.6, dy - (apex + 2), 5.2, apex + 5);
-    ctx.fillStyle = style.timber;
-    ctx.fillRect(px - 4, dy - (apex + 4.5), 8, 4.5); // capital
-    ctx.fillRect(px - 4, dy - 1, 8, 4.5); // base block
-    ctx.strokeRect(px - 4, dy - (apex + 4.5), 8, 4.5);
-    ctx.strokeRect(px - 4, dy - 1, 8, 4.5);
-  }
-  // Arched door: dark outline, cream frame, saturated double leaf.
-  const archScreen = (halfW: number, springUp: number, apexUp: number): Pt[] => {
-    const pts: Pt[] = [[dx - halfW, dy + 2], [dx - halfW, dy - springUp]];
-    for (let i = 1; i < 8; i++) {
-      const a = Math.PI - (i / 8) * Math.PI;
-      pts.push([
-        dx + Math.cos(a) * halfW,
-        dy - springUp - Math.sin(a) * (apexUp - springUp),
-      ]);
+    ctx.fillRect(base[0] - 2.6, top[1], 5.2, base[1] - top[1] + 3);
+    ctx.strokeRect(base[0] - 2.6, top[1], 5.2, base[1] - top[1] + 3);
+    for (const cy of [top[1] - 2.5, base[1] - 1]) {
+      poly(ctx, [
+        [base[0] - 5.4, cy + 2.7], [base[0] + 5.4, cy - 2.7],
+        [base[0] + 5.4, cy + 1.8], [base[0] - 5.4, cy + 7.2],
+      ], style.timber);
     }
-    pts.push([dx + halfW, dy - springUp], [dx + halfW, dy + 2]);
-    return pts;
-  };
-  poly(ctx, archScreen(16.2, apex - 11, apex + 2.2), INK, false);
-  poly(ctx, archScreen(15, apex - 11, apex + 1.2), "#fff8e2", false);
-  poly(ctx, archScreen(12.8, apex - 11, apex - 0.6), style.door, false);
+  }
+  // Arched door in face coords: dark outline, cream frame,
+  // saturated double leaf — arch spring/apex follow the wall.
+  poly(ctx, archPts("sw", doorC, -1.5, apex - 9, 0.7, 11.5), INK, false);
+  poly(ctx, archPts("sw", doorC, -1, apex - 9, 0.64, 10.5), "#fff8e2", false);
+  poly(ctx, archPts("sw", doorC, 0, apex - 11, 0.55, 10.4), style.door, false);
   // Leaf shading: darker outer edges, lit center seam.
-  ctx.fillStyle = "rgba(0,0,0,.18)";
-  ctx.fillRect(dx - 12.8, dy - (apex - 11), 3.2, apex - 9);
-  ctx.fillRect(dx + 9.6, dy - (apex - 11), 3.2, apex - 9);
-  line(ctx, [dx, dy + 2], [dx, dy - (apex - 4)], "rgba(20,10,4,.75)", 2.2);
-  // Glowing glass panes in each leaf + lower panels + kick plate.
+  faceQuad("sw", doorC - 0.55, doorC - 0.42, 0, apex - 11, "rgba(0,0,0,.18)");
+  faceQuad("sw", doorC + 0.42, doorC + 0.55, 0, apex - 11, "rgba(0,0,0,.18)");
+  faceLine("sw", doorC, 0, doorC, apex - 4, "rgba(20,10,4,.75)", 2.2);
+  // Glowing glass panes + lower panels in each leaf, all quads
+  // in the wall plane.
   for (const sgn of [-1, 1]) {
-    const gx = sgn < 0 ? dx - 10.6 : dx + 2.2;
-    ctx.beginPath();
-    ctx.roundRect(gx, dy - (apex - 14), 8.4, apex * 0.34, 3.4);
-    ctx.fillStyle = "#ffe9a8";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(20,10,4,.8)";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    line(ctx, [gx + 4.2, dy - (apex - 14)], [gx + 4.2, dy - (apex - 14) + apex * 0.34],
+    const u0 = doorC + (sgn < 0 ? -0.46 : 0.09);
+    const u1 = doorC + (sgn < 0 ? -0.09 : 0.46);
+    const paneTop = apex - 14, paneBot = apex - 14 - apex * 0.34;
+    faceQuad("sw", u0, u1, paneBot, paneTop, "#ffe9a8", true);
+    faceLine("sw", (u0 + u1) / 2, paneBot, (u0 + u1) / 2, paneTop,
       "rgba(20,10,4,.55)", 1.4);
     if (!lite) {
-      ctx.beginPath();
-      ctx.roundRect(gx, dy - apex * 0.36, 8.4, apex * 0.24, 2);
-      ctx.strokeStyle = "rgba(20,10,4,.5)";
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.roundRect(gx + 1.4, dy - apex * 0.36 + 1.6, 5.6, apex * 0.24 - 3.2, 1.6);
-      ctx.strokeStyle = "rgba(255,255,255,.28)";
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
+      const panTop = apex * 0.36, panBot = apex * 0.12;
+      faceLine("sw", u0, panBot, u1, panBot, "rgba(20,10,4,.5)", 1.8);
+      faceLine("sw", u0, panTop, u1, panTop, "rgba(20,10,4,.5)", 1.8);
+      faceLine("sw", u0, panBot, u0, panTop, "rgba(20,10,4,.5)", 1.8);
+      faceLine("sw", u1, panBot, u1, panTop, "rgba(20,10,4,.5)", 1.8);
+      faceLine("sw", u0 + 0.06, panBot + 1.6, u1 - 0.06, panBot + 1.6,
+        "rgba(255,255,255,.28)", 1.3);
     }
   }
-  ctx.fillStyle = "rgba(255,214,10,.85)";
-  ctx.fillRect(dx - 12.8, dy - 3.4, 25.6, 3.4);
-  circ(ctx, dx - 2.7, dy - apex * 0.44, 2.7, "#ffd60a", true);
-  circ(ctx, dx + 2.7, dy - apex * 0.44, 2.7, "#ffd60a", true);
-  if (style.wreath) {
+  faceQuad("sw", doorC - 0.55, doorC + 0.55, 0, 3.4, "rgba(255,214,10,.85)");
+  // Gold knobs: ellipses sheared to the wall plane.
+  for (const sgn of [-1, 1]) {
+    const k = SW(doorC + sgn * 0.11, apex * 0.44);
     ctx.beginPath();
-    ctx.arc(dx, dy - (apex - 17), 6.8, 0, Math.PI * 2);
+    ctx.ellipse(k[0], k[1], 3, 2.7, Math.atan2(11, 22), 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd60a";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
+  if (style.wreath) {
+    const wc = SW(doorC, apex - 17);
+    ctx.beginPath();
+    ctx.ellipse(wc[0], wc[1], 7.6, 6.8, Math.atan2(11, 22), 0, Math.PI * 2);
     ctx.strokeStyle = "#2e8b4a";
     ctx.lineWidth = 4.6;
     ctx.stroke();
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      circ(ctx, dx + Math.cos(a) * 6.8, dy - (apex - 17) + Math.sin(a) * 6.8, 1.9, "#d93a3a");
+      const rp = SW(doorC + Math.cos(a) * 0.31, apex - 17 + Math.sin(a) * 6.8);
+      circ(ctx, rp[0], rp[1], 1.9, "#d93a3a");
     }
   }
-  // Striped porch canopy over the door, emblem disc on axis.
-  const canHalf = style.canopyHalf;
-  const canTopY = dy - (apex + 9.5);
-  const canBotY = dy - (apex + 2);
+  // Striped porch canopy: a sloped plane from the wall back-edge
+  // to the south-offset front edge, stripes running down-slope,
+  // valance hanging from the front edge (bottom edge parallel to
+  // the wall), emblem disc sheared onto the valance center.
   const stripes = 7;
   for (let i = 0; i < stripes; i++) {
-    const t0 = i / stripes, t1 = (i + 1) / stripes;
-    const topX = (t: number) => dx - (canHalf - 4) + t * (canHalf - 4) * 2;
-    const botX = (t: number) => dx - canHalf + t * canHalf * 2;
+    const u0 = doorC - canHalfTiles + (i / stripes) * canHalfTiles * 2;
+    const u1 = doorC - canHalfTiles + ((i + 1) / stripes) * canHalfTiles * 2;
     poly(ctx, [
-      [topX(t0), canTopY], [topX(t1), canTopY],
-      [botX(t1), canBotY], [botX(t0), canBotY],
+      wallPt(u0, apex + 9.5, 0.02), wallPt(u1, apex + 9.5, 0.02),
+      wallPt(u1, apex + 2, 0.58), wallPt(u0, apex + 2, 0.58),
     ], i % 2 ? "#fdf6df" : shade(style.roof, 1.04), false);
-    // Scalloped valance along the canopy edge.
-    const midX = (botX(t0) + botX(t1)) / 2;
-    ctx.beginPath();
-    ctx.ellipse(midX, canBotY + 1.2, (botX(t1) - botX(t0)) / 2, 4.6, 0, 0, Math.PI);
-    ctx.fillStyle = i % 2 ? "#fdf6df" : shade(style.roof, 0.96);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(36,48,77,.5)";
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
+    poly(ctx, [
+      wallPt(u0, apex + 2, 0.58), wallPt(u1, apex + 2, 0.58),
+      wallPt(u1, apex - 2.6, 0.58), wallPt(u0, apex - 2.6, 0.58),
+    ], i % 2 ? "#fdf6df" : shade(style.roof, 0.96), false);
   }
-  line(ctx, [dx - (canHalf - 4), canTopY], [dx + (canHalf - 4), canTopY], TIMBER_D, 3);
-  line(ctx, [dx - canHalf, canBotY], [dx + canHalf, canBotY], "rgba(36,48,77,.65)", 1.8);
-  circ(ctx, dx, dy - (apex + 5.2), 6.6, "#fdf6df", true);
-  emblem(ctx, style.emblem, dx, dy - (apex + 5.2), 4.6, shade(style.roof, 0.92));
-  // Bulbs under the valance (full tier) — festoon, but only ever
-  // framing the door, never strung across the whole facade.
+  line(ctx, bp(bay.canopyBack[0]), bp(bay.canopyBack[1]), TIMBER_D, 3);
+  line(ctx, bp(bay.canopyFront[0]), bp(bay.canopyFront[1]),
+    "rgba(36,48,77,.65)", 1.8);
+  const emblemC = wallPt(doorC, apex - 0.3, 0.58);
+  ctx.beginPath();
+  ctx.ellipse(emblemC[0], emblemC[1], 7.4, 6.6, Math.atan2(11, 22), 0, Math.PI * 2);
+  ctx.fillStyle = "#fdf6df";
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  emblem(ctx, style.emblem, emblemC[0], emblemC[1], 4.6, shade(style.roof, 0.92));
+  // Bulbs under the valance front edge (full tier).
   if (!lite) {
     for (let i = 0; i < 5; i++) {
-      const bx = dx - canHalf + 6 + i * ((canHalf * 2 - 12) / 4);
-      glow(ctx, bx, canBotY + 5.5, 6, 0.8);
-      circ(ctx, bx, canBotY + 5.5, 2, i % 2 ? "#ffd98a" : "#fff3c4");
+      const u = doorC - canHalfTiles + 0.27 + i * ((canHalfTiles * 2 - 0.54) / 4);
+      const bulb = wallPt(u, apex - 4.4, 0.58);
+      glow(ctx, bulb[0], bulb[1], 6, 0.8);
+      circ(ctx, bulb[0], bulb[1], 2, i % 2 ? "#ffd98a" : "#fff3c4");
     }
   }
-  // Lanterns hanging beside the door, clear of frame and windows.
-  for (const sgn of [-1, 1]) {
-    const lx = dx + sgn * 19.5;
-    const ly = dy - (apex - 6); // lantern center
-    glow(ctx, lx, ly, lite ? 12 : 19, 1);
-    line(ctx, [lx, canBotY + 2], [lx, ly - 10], TIMBER_D, 2);
+  // Wall lanterns flanking the door, chains up to the canopy.
+  for (let i = 0; i < 2; i++) {
+    const c = bp(bay.lanterns[i] as IsoPoint);
+    const hang = wallPt(doorC + (i === 0 ? -0.88 : 0.88), apex + 7, 0.08);
+    glow(ctx, c[0], c[1], lite ? 12 : 19, 1);
+    line(ctx, hang, [c[0], c[1] - 10], TIMBER_D, 2);
     poly(ctx, [
-      [lx - 5.6, ly - 7], [lx + 5.6, ly - 7],
-      [lx + 4.4, ly + 8], [lx - 4.4, ly + 8],
+      [c[0] - 5.6, c[1] - 7], [c[0] + 5.6, c[1] - 7],
+      [c[0] + 4.4, c[1] + 8], [c[0] - 4.4, c[1] + 8],
     ], "#ffd98a");
-    poly(ctx, [[lx - 7.2, ly - 7], [lx + 7.2, ly - 7], [lx, ly - 13]], TIMBER_D);
-    circ(ctx, lx, ly + 0.5, 3, "#fff3c4");
-    line(ctx, [lx, ly - 7], [lx, ly + 8], "rgba(93,55,23,.6)", 1.4);
+    // Cap roof skewed along the wall direction.
+    poly(ctx, [
+      [c[0] - 7.2, c[1] - 10.6], [c[0] + 7.2, c[1] - 3.4], [c[0], c[1] - 13],
+    ], TIMBER_D);
+    circ(ctx, c[0], c[1] + 0.5, 3, "#fff3c4");
+    line(ctx, [c[0], c[1] - 7], [c[0], c[1] + 8], "rgba(93,55,23,.6)", 1.4);
   }
 
   if (!lite && style.ivy) {
@@ -1822,9 +1856,20 @@ function drawIsoBuilding(
       const c0 = lerpPt(a, apex, 0.42), c1 = lerpPt(bb, apex, 0.42);
       line(ctx, c0, c1, shade(style.timber, 0.92), 2.4);
       const wc = lerpPt(midBase, apex, 0.52);
-      circ(ctx, wc[0], wc[1], 6.4, "#fdf6df", true);
-      circ(ctx, wc[0], wc[1], 5.2, shade(style.roof, 0.95));
-      emblem(ctx, style.emblem, wc[0], wc[1], 4.2, "#fdf6df");
+      // Gable plane runs along the south axis: window is an
+      // ellipse sheared to that plane, emblem likewise.
+      for (const [r, fill] of [[6.4, "#fdf6df"], [5.2, shade(style.roof, 0.95)]] as [number, string][]) {
+        ctx.beginPath();
+        ctx.ellipse(wc[0], wc[1], r * 1.12, r, Math.atan2(11, -22), 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (r > 6) { ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke(); }
+      }
+      ctx.save();
+      ctx.translate(wc[0], wc[1]);
+      ctx.transform(-22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+      emblem(ctx, style.emblem, 0, 0, 4.2, "#fdf6df");
+      ctx.restore();
       void flip;
     };
     gableDress(westGable, apexW, -1);
@@ -1906,34 +1951,42 @@ function drawIsoBuilding(
       const uC = dormerU;
       const base = lerpPt(SW(uC, wallH), P(uC, ridgeY, H), 0.34);
       const dw = 9, dh = 13;
+      // Dormer front lies in the SW wall plane (sheared local
+      // coords); its side cheek and roof return run south-east.
+      const dPt = (lx: number, ly: number): Pt => [
+        base[0] + lx * (22 / Math.hypot(22, 11)),
+        base[1] + lx * (11 / Math.hypot(22, 11)) + ly,
+      ];
+      poly(ctx, [dPt(-dw, 4), dPt(dw, 4), dPt(dw, -dh), dPt(-dw, -dh)],
+        shade(style.wall, 1.02));
       poly(ctx, [
-        [base[0] - dw, base[1] + 4], [base[0] + dw, base[1] + 4],
-        [base[0] + dw, base[1] - dh], [base[0] - dw, base[1] - dh],
-      ], shade(style.wall, 1.02));
-      poly(ctx, [
-        [base[0] + dw, base[1] + 4], [base[0] + dw + 6, base[1]],
-        [base[0] + dw + 6, base[1] - dh - 2], [base[0] + dw, base[1] - dh],
+        dPt(dw, 4), [dPt(dw, 4)[0] + 6, dPt(dw, 4)[1] - 4],
+        [dPt(dw, -dh)[0] + 6, dPt(dw, -dh)[1] - 6], dPt(dw, -dh),
       ], shade(style.wall, 0.8));
+      poly(ctx, [dPt(-dw - 3, -dh), dPt(dw + 3, -dh), dPt(0, -dh - 11)],
+        shade(style.roof, 1.05));
       poly(ctx, [
-        [base[0] - dw - 3, base[1] - dh], [base[0] + dw + 3, base[1] - dh],
-        [base[0], base[1] - dh - 11],
-      ], shade(style.roof, 1.05));
-      poly(ctx, [
-        [base[0] + dw + 3, base[1] - dh], [base[0] + dw + 8, base[1] - dh - 3],
-        [base[0] + 3, base[1] - dh - 12], [base[0], base[1] - dh - 11],
+        dPt(dw + 3, -dh),
+        [dPt(dw + 3, -dh)[0] + 6, dPt(dw + 3, -dh)[1] - 4],
+        [dPt(0, -dh - 11)[0] + 6, dPt(0, -dh - 11)[1] - 4],
+        dPt(0, -dh - 11),
       ], shade(style.roof, 0.82));
+      ctx.save();
+      ctx.translate(base[0], base[1]);
+      ctx.transform(22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
       ctx.beginPath();
-      ctx.moveTo(base[0] - 5.5, base[1] + 1);
-      ctx.lineTo(base[0] - 5.5, base[1] - dh + 6);
-      ctx.quadraticCurveTo(base[0], base[1] - dh - 1, base[0] + 5.5, base[1] - dh + 6);
-      ctx.lineTo(base[0] + 5.5, base[1] + 1);
+      ctx.moveTo(-5.5, 1);
+      ctx.lineTo(-5.5, -dh + 6);
+      ctx.quadraticCurveTo(0, -dh - 1, 5.5, -dh + 6);
+      ctx.lineTo(5.5, 1);
       ctx.closePath();
       ctx.fillStyle = glass;
       ctx.fill();
       ctx.strokeStyle = TIMBER_D;
       ctx.lineWidth = 1.8;
       ctx.stroke();
-      line(ctx, [base[0], base[1] + 1], [base[0], base[1] - dh + 3], TIMBER_D, 1.5);
+      line(ctx, [0, 1], [0, -dh + 3], TIMBER_D, 1.5);
+      ctx.restore();
     }
     // Ridge flag (club) / cupola with pennant (center).
     const flagAt = (fp: Pt, poleH: number, color: string) => {
@@ -1967,7 +2020,13 @@ function drawIsoBuilding(
         [cp[0] + 12, cp[1] - 17], [cp[0] + 3, cp[1] - 12],
       ], shade(style.wall, 0.8));
       const cw = [cp[0] - 3.5, cp[1] - 6] as Pt;
-      circ(ctx, cw[0], cw[1], 4.2, glass, true);
+      ctx.beginPath();
+      ctx.ellipse(cw[0], cw[1], 4.7, 4.2, Math.atan2(11, 22), 0, Math.PI * 2);
+      ctx.fillStyle = glass;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
       poly(ctx, [
         [cp[0] - 13, cp[1] - 14], [cp[0] + 15, cp[1] - 15], [cp[0] + 1, cp[1] - 32],
       ], shade(style.roof, 1.05));
@@ -2037,13 +2096,17 @@ function drawIsoBuilding(
         const mp = seNear;
         if (clearSENear) {
         line(ctx, [mp[0], mp[1]], [mp[0], mp[1] - 17], TIMBER_D, 3.2);
+        ctx.save();
+        ctx.translate(mp[0], mp[1] - 21.5);
+        ctx.transform(-22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
         ctx.beginPath();
-        ctx.roundRect(mp[0] - 8, mp[1] - 27, 16, 11, 5);
+        ctx.roundRect(-8, -5.5, 16, 11, 5);
         ctx.fillStyle = shade(style.accent, 0.95);
         ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1.5;
         ctx.stroke();
+        ctx.restore();
         line(ctx, [mp[0] + 8, mp[1] - 24], [mp[0] + 8, mp[1] - 33], TIMBER_D, 2);
         poly(ctx, [[mp[0] + 8, mp[1] - 33], [mp[0] + 15, mp[1] - 31], [mp[0] + 8, mp[1] - 28.5]], "#ffd60a");
         }
@@ -2076,41 +2139,52 @@ function drawIsoBuilding(
     // Hanging card sign on a post at the shop's east corner —
     // only when that corner is well clear of the door bay.
     if (style.hangingSign && doorC <= b.x + b.w - 1.8) {
+      // Bracket arm runs south (perpendicular to the SW wall);
+      // the hanging sign's plane follows that axis, sheared
+      // accordingly instead of screen-flat.
       const hp = P(b.x + b.w + 0.32, b.y + b.h + 0.1, 0);
+      const armEnd: Pt = [hp[0] - 17, hp[1] - 44 + 8.5];
       line(ctx, hp, [hp[0], hp[1] - 46], TIMBER_D, 3.6);
-      line(ctx, [hp[0], hp[1] - 44], [hp[0] + 19, hp[1] - 44], TIMBER_D, 3);
+      line(ctx, [hp[0], hp[1] - 44], armEnd, TIMBER_D, 3);
       circ(ctx, hp[0], hp[1] - 47.5, 3, "#ffd60a", true);
-      line(ctx, [hp[0] + 5, hp[1] - 44], [hp[0] + 5, hp[1] - 38], TIMBER_D, 1.8);
-      line(ctx, [hp[0] + 16, hp[1] - 44], [hp[0] + 16, hp[1] - 38], TIMBER_D, 1.8);
+      const signC: Pt = [(hp[0] + armEnd[0]) / 2, hp[1] - 25.5];
+      line(ctx, [hp[0] - 4.5, hp[1] - 41.75], [signC[0] - 4.5, hp[1] - 38], TIMBER_D, 1.8);
+      line(ctx, [hp[0] - 13.5, hp[1] - 37.25], [signC[0] - 13.5, hp[1] - 33.5], TIMBER_D, 1.8);
+      ctx.save();
+      ctx.translate(signC[0], signC[1]);
+      ctx.transform(-22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
       ctx.beginPath();
-      ctx.roundRect(hp[0] + 1, hp[1] - 38, 20, 25, 3);
+      ctx.roundRect(-10, -12.5, 20, 25, 3);
       ctx.fillStyle = "#fdf6df";
       ctx.fill();
       ctx.strokeStyle = TIMBER_D;
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      emblem(ctx, "card", hp[0] + 11, hp[1] - 25.5, 8.4, shade(style.roof, 0.95));
+      emblem(ctx, "card", 0, 0, 8.4, shade(style.roof, 0.95));
+      ctx.restore();
     }
   }
 
   // Sign plaque DIRECTLY ABOVE THE DOOR, centered on the door
-  // axis (not the building center), wide and tall enough to read
-  // at phone zoom, framed in timber with gold finials at every
-  // tier. Drawn last so roof/canopy never cover the name.
+  // axis, lying IN the SW wall plane: the plaque quad comes from
+  // isoDoorBayGeometry (top/bottom edges on the wall slope) and
+  // the text sprite is drawn under the matching shear transform
+  // (local x = wall direction, local y = vertical), so lettering
+  // sits on the facade instead of floating screen-facing.
   const sign = scene.buildingSign(b);
-  const signW = isoSignWidth(b);
-  const signCx = dx;
-  const signCy = dy - (wallH - 9);
-  ctx.beginPath();
-  ctx.roundRect(signCx - signW / 2 - 3, signCy - 10, signW + 6, 20, 4);
-  ctx.fillStyle = style.timber;
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-  circ(ctx, signCx - signW / 2 - 3, signCy - 10, 3, "#ffd60a", true);
-  circ(ctx, signCx + signW / 2 + 3, signCy - 10, 3, "#ffd60a", true);
-  ctx.drawImage(sign, signCx - signW / 2, signCy - 8.75, signW, 17.5);
+  const signQuad = bay.sign.map(bp);
+  poly(ctx, signQuad, style.timber);
+  const [sqBL, , sqTR, sqTL] = signQuad as [Pt, Pt, Pt, Pt];
+  const signCenter: Pt = [(sqBL[0] + sqTR[0]) / 2, (sqBL[1] + sqTR[1]) / 2];
+  // Gold finials at the plaque's top corners (wall-plane points).
+  circ(ctx, sqTL[0], sqTL[1], 3, "#ffd60a", true);
+  circ(ctx, sqTR[0], sqTR[1], 3, "#ffd60a", true);
+  const signLocalW = signSpanTiles * Math.hypot(22, 11);
+  ctx.save();
+  ctx.translate(signCenter[0], signCenter[1]);
+  ctx.transform(22 / Math.hypot(22, 11), 11 / Math.hypot(22, 11), 0, 1, 0, 0);
+  ctx.drawImage(sign, -signLocalW / 2 + 3, -8.75, signLocalW - 6, 17.5);
+  ctx.restore();
   if (b.dest === "club" && scene.medal) {
     // Medal rosette at the facade end away from the door axis.
     const medalU = doorC < b.x + b.w / 2 ? b.x + b.w - 0.45 : b.x + 0.45;
@@ -2118,7 +2192,13 @@ function drawIsoBuilding(
       const m = P(medalU, b.y + b.h, wallH - 44);
       poly(ctx, [[m[0] - 5, m[1] + 5], [m[0] - 1, m[1] + 5], [m[0] - 4, m[1] + 15]], "#2d6a4f");
       poly(ctx, [[m[0] + 1, m[1] + 5], [m[0] + 5, m[1] + 5], [m[0] + 4, m[1] + 15]], "#ffd60a");
-      circ(ctx, m[0], m[1], 8, "#ffd60a", true);
+      ctx.beginPath();
+      ctx.ellipse(m[0], m[1], 8.9, 8, Math.atan2(11, 22), 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd60a";
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       circ(ctx, m[0], m[1], 3.6, "#2e9e5b");
       star(ctx, m[0], m[1], 2.6, "#fff7d6");
     }

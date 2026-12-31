@@ -44,7 +44,7 @@ import { renderToString } from "react-dom/server";
 import {
   isoProject, isoUnproject, isoTileAtScreen, isoCamera,
   isoScreenDirPair, isoScreenStep, isoScreenVector, isoEntityDepth,
-  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt,
+  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoDoorBayGeometry,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import { drawIsoGround, drawIsoForeground, isoBuildingHeight, isoBuildingProportions } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
@@ -237,6 +237,46 @@ const bb = isoBuildingScreenBounds(club, cam.camX, cam.camY, isoBuildingHeight(c
 out.buildingBoundsOk = bb.x1 > bb.x0 && bb.y1 > bb.y0 && bb.y0 < 320;
 // Building redesign proportions: walls dominate, roof is a cap.
 out.buildingProps = buildings.map((b) => ({ dest: b.dest, ...isoBuildingProportions(b) }));
+// Door-bay plane audit: door/frame/sign/canopy long edges must be
+// parallel to the SW wall vector (22,11), sides vertical, step/mat
+// sides parallel to the south ground axis (-22,11), posts vertical.
+out.doorBay = buildings.map((b) => {
+  const { wallH, doorTop } = isoBuildingProportions(b);
+  const g = isoDoorBayGeometry(b, wallH, doorTop,
+    Math.min(b.w - 0.24, 7), 1.4);
+  const vec = (a, c) => [c.x - a.x, c.y - a.y];
+  const parallel = (v, w) => Math.abs(v[0] * w[1] - v[1] * w[0]) < 1e-9;
+  const wallV = [22, 11], southV = [-22, 11];
+  const quadOk = (q) =>
+    parallel(vec(q[0], q[1]), wallV) && parallel(vec(q[3], q[2]), wallV) &&
+    Math.abs(q[0].x - q[3].x) < 1e-9 && Math.abs(q[1].x - q[2].x) < 1e-9;
+  const groundOk = (q) =>
+    parallel(vec(q[0], q[1]), wallV) && parallel(vec(q[3], q[2]), wallV) &&
+    parallel(vec(q[0], q[3]), southV) && parallel(vec(q[1], q[2]), southV);
+  return {
+    dest: b.dest,
+    frame: quadOk(g.doorFrame), leaf: quadOk(g.doorLeaf), sign: quadOk(g.sign),
+    // Canopy is a parallelogram plane: back/front edges on the
+    // wall slope, side edges equal (south + down-slope drop).
+    canopy: parallel(vec(g.canopyBack[0], g.canopyBack[1]), wallV) &&
+      parallel(vec(g.canopyFront[0], g.canopyFront[1]), wallV) &&
+      parallel(vec(g.canopyBack[0], g.canopyFront[0]),
+        vec(g.canopyBack[1], g.canopyFront[1])),
+    posts: g.postBases.every((base, i) =>
+      Math.abs(base.x - g.postTops[i].x) < 1e-9 && g.postTops[i].y < base.y),
+    // Lantern centers sit in the wall plane flanking the door:
+    // unprojecting (with height added back) lands at doorC+-0.88
+    // on the south wall line (+0.08 out).
+    lanternsOnFront: g.lanterns.every((l, i) => {
+      const { doorTop } = isoBuildingProportions(b);
+      const t = isoUnproject(l.x, l.y + (doorTop - 6));
+      return Math.abs(t.tx - (g.doorC + (i === 0 ? -0.88 : 0.88))) < 1e-9 &&
+        Math.abs(t.ty - (b.y + b.h + 0.08)) < 1e-9;
+    }),
+    step: groundOk(g.step), mat: groundOk(g.mat),
+    leafWide: g.doorLeaf[1].x - g.doorLeaf[0].x >= 24,
+  };
+});
 
 // ---- Free movement (iso-free.ts) ----
 const townBlocked = (x, y) => !townTileWalkable(x, y);
@@ -720,6 +760,11 @@ check("buildings: wall dominates roof rise on all 5 (no tent proportions)",
     b.wallH >= 60 && b.roofRise <= 18 && b.wallH >= b.roofRise * 3 &&
     b.total === b.wallH + b.roofRise && b.doorTop >= 36),
   JSON.stringify(out.buildingProps));
+check("door bay lies in SW wall plane on all 5 buildings (door/frame/sign/canopy/step parallel to wall, posts vertical)",
+  out.doorBay.length === 5 && out.doorBay.every((d) =>
+    d.frame && d.leaf && d.sign && d.canopy && d.posts &&
+    d.lanternsOnFront && d.step && d.mat && d.leafWide),
+  JSON.stringify(out.doorBay));
 check("depth: tile left of every door is in front of the wall (clipping regression)",
   out.leftOfDoor.every(Boolean), JSON.stringify(out.leftOfDoor));
 check("buildings slice per wall tile (w+h slices)",

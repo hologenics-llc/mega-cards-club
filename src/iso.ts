@@ -202,3 +202,80 @@ export function isoBuildingScreenBounds(
     y0: Math.min(...ys) - heightPx, y1: Math.max(...ys),
   };
 }
+
+// Door-bay geometry, in iso world pixels. The door, frame, sign,
+// and canopy back/front edges all lie in (or parallel to) the
+// southwest wall plane: their long edges follow the wall vector
+// (+22,+11 per tile) and their sides are vertical, exactly like
+// the wall quad itself — never screen-facing rectangles pasted
+// over the facade. `out` offsets a point south of the wall (porch
+// posts, canopy front, step) along the ground's south axis
+// (-22,+11 per tile). The renderer draws from these points and
+// the tests assert the parallelism, so the two cannot drift.
+export interface IsoPoint { x: number; y: number }
+export interface IsoDoorBayGeometry {
+  doorC: number;
+  // Quads ordered [bottom-left, bottom-right, top-right, top-left]
+  // in wall-local terms (left = west end of the SW face).
+  doorFrame: IsoPoint[];
+  doorLeaf: IsoPoint[];
+  sign: IsoPoint[];
+  canopyBack: [IsoPoint, IsoPoint];
+  canopyFront: [IsoPoint, IsoPoint];
+  postBases: [IsoPoint, IsoPoint];
+  postTops: [IsoPoint, IsoPoint];
+  lanterns: [IsoPoint, IsoPoint];
+  // Ground quads [back-left, back-right, front-right, front-left].
+  step: IsoPoint[];
+  mat: IsoPoint[];
+}
+
+export function isoDoorBayGeometry(
+  b: { x: number; y: number; w: number; h: number; doorX: number },
+  wallH: number, doorTop: number,
+  signSpanTiles: number, canopyHalfTiles: number,
+): IsoDoorBayGeometry {
+  const doorC = b.doorX + 0.5;
+  const wall = (u: number, up: number, out = 0): IsoPoint => {
+    const p = isoProject(u, b.y + b.h + out);
+    return { x: p.x, y: p.y - up };
+  };
+  const quad = (
+    halfTiles: number, up0: number, up1: number, out = 0,
+  ): IsoPoint[] => [
+    wall(doorC - halfTiles, up0, out), wall(doorC + halfTiles, up0, out),
+    wall(doorC + halfTiles, up1, out), wall(doorC - halfTiles, up1, out),
+  ];
+  const groundQuad = (halfTiles: number, out0: number, out1: number): IsoPoint[] => [
+    wall(doorC - halfTiles, 0, out0), wall(doorC + halfTiles, 0, out0),
+    wall(doorC + halfTiles, 0, out1), wall(doorC - halfTiles, 0, out1),
+  ];
+  const postU = 0.82, porchOut = 0.38;
+  return {
+    doorC,
+    doorFrame: quad(0.66, 0, doorTop - 9),
+    doorLeaf: quad(0.55, 0, doorTop - 11),
+    sign: quad(signSpanTiles / 2, wallH - 19, wallH + 1),
+    canopyBack: [
+      wall(doorC - canopyHalfTiles, doorTop + 9.5, 0.02),
+      wall(doorC + canopyHalfTiles, doorTop + 9.5, 0.02),
+    ],
+    canopyFront: [
+      wall(doorC - canopyHalfTiles, doorTop + 2, 0.58),
+      wall(doorC + canopyHalfTiles, doorTop + 2, 0.58),
+    ],
+    postBases: [wall(doorC - postU, 0, porchOut), wall(doorC + postU, 0, porchOut)],
+    postTops: [
+      wall(doorC - postU, doorTop + 4, porchOut),
+      wall(doorC + postU, doorTop + 4, porchOut),
+    ],
+    // Wall lanterns flanking the door in the wall plane (canopy-
+    // corner lanterns would project over the leaf/windows).
+    lanterns: [
+      wall(doorC - 0.88, doorTop - 6, 0.08),
+      wall(doorC + 0.88, doorTop - 6, 0.08),
+    ],
+    step: groundQuad(0.8, 0.02, 0.62),
+    mat: groundQuad(0.62, 0.1, 0.52),
+  };
+}
