@@ -86,6 +86,9 @@ export interface Save {
   posY: number;
   facing: string;
   flags: Record<string, number>;
+  // Player settings (not progress): town view prototype toggle.
+  // Legacy saves normalize to classic.
+  settings: { townView: "classic" | "isometric" };
 }
 
 export interface CustomArtEntry {
@@ -238,6 +241,10 @@ export function normalizeSave(raw: unknown): Save | null {
     posY: num(s.posY, 13),
     facing: ["up", "down", "left", "right"].includes(str(s.facing)) ? str(s.facing) : "down",
     flags,
+    settings: {
+      townView: (s.settings as { townView?: unknown } | null)?.townView === "isometric"
+        ? "isometric" : "classic",
+    },
   };
 }
 
@@ -416,6 +423,7 @@ function storyStartSave(
     posY: 13,
     facing: "down",
     flags: { ...extraFlags, [STORY_RESET_FLAG]: 1, story: 1 },
+    settings: { townView: "classic" },
   };
 }
 
@@ -602,6 +610,7 @@ export const localApi = {
       playerName: args.playerName ?? "Trainer",
       posX: 4, posY: 13, facing: "down",
       flags: { [STORY_RESET_FLAG]: 1, story: 6 },
+      settings: { townView: "classic" },
     };
     return { save: storeSave(save) };
   },
@@ -614,6 +623,7 @@ export const localApi = {
     const current = requireSave();
     if (current.flags[STORY_RESET_FLAG]) return { save: current, reset: false };
     const save = storyStartSave(current.character, current.playerName, current.presets);
+    save.settings = current.settings;
     return { save: storeSave(save), reset: true };
   },
 
@@ -811,6 +821,16 @@ export const localApi = {
         ...current,
         character: args.character.slice(0, 20),
         playerName: args.playerName.trim().slice(0, 12) || "Trainer",
+      }),
+    };
+  },
+
+  async setTownView(args: { townView: "classic" | "isometric" }): Promise<{ save: Save }> {
+    const current = requireSave();
+    return {
+      save: storeSave({
+        ...current,
+        settings: { townView: args.townView === "isometric" ? "isometric" : "classic" },
       }),
     };
   },

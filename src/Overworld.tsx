@@ -29,6 +29,13 @@ import {
   SMOOTH_NPC_STEP_MS, SMOOTH_PLAYER_STEP_MS, STEP_BUCKETS,
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
+import {
+  ISO_VIEW_H, ISO_VIEW_W, isoBuildingScreenBounds, isoCamera,
+  isoScreenDirToGrid, isoTileAtScreen,
+} from "./iso";
+import { isoBuildingHeight, paintIsoTown, type IsoScene } from "./iso-town";
+
+export type TownView = "classic" | "isometric";
 
 export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harborClub" | "lighthouse" | "cottage" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall";
 export type CityId = "town" | "harbor" | "stillfist" | "emberloft";
@@ -695,6 +702,27 @@ const curSigns = () => activeCity.signs;
 const exitAt = (x: number, y: number): DistrictExit | undefined =>
   activeCity.exits.find((e) => e.x === x && e.y === y);
 
+// Tile walkability for Card Club Town ignoring NPC occupancy —
+// exported so the iso prototype's parity test can prove the iso
+// view walks exactly the classic grid (same doors/signs/exits).
+export function townTileWalkable(x: number, y: number): boolean {
+  if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
+  const k = key(x, y);
+  const T = CITIES.town.terrain;
+  if (T.trees.has(k) || T.water.has(k) || T.fences.has(k)) return false;
+  if (CITIES.town.signs[k]) return false;
+  const b = CITIES.town.buildings.find(
+    (bb) => x >= bb.x && x < bb.x + bb.w && y >= bb.y && y < bb.y + bb.h,
+  );
+  if (b && !(b.doorX === x && b.doorY === y)) return false;
+  return true;
+}
+export const TOWN_ISO_DATA = {
+  mapW: MAP_W, mapH: MAP_H,
+  buildings: BUILDINGS, signs: SIGNS, exits: CITIES.town.exits,
+  npcs: NPCS.map((n) => ({ id: n.id, start: n.start, patrol: n.patrol ?? [] })),
+};
+
 // One tile-to-tile step in flight. fx/fy = tile stepped from;
 // tx/ty on the entity = tile stepped to. bucket = last painted
 // sub-frame (discrete mode paints STEP_BUCKETS sub-frames per step).
@@ -777,6 +805,10 @@ export interface OverworldProps {
   onDuelMilo: () => void;
   onClaimGift: () => void;
   onSavePosition: (x: number, y: number, facing: Facing) => void;
+  // Isometric prototype: only Card Club Town renders iso; every
+  // other district/interior/battle stays classic regardless.
+  townView?: TownView;
+  onTownViewChange?: (view: TownView) => void;
 }
 
 interface Engine {
@@ -809,6 +841,11 @@ export function Overworld(props: OverworldProps) {
   const qualityRef = useRef<AutoQuality | null>(null);
   if (!qualityRef.current) qualityRef.current = new AutoQuality(getQualityPref());
   const smooth = isSmooth(qualityRef.current.pref);
+  // Isometric prototype: Card Club Town only. Toggle off (or any
+  // other district) = the classic renderer, untouched.
+  const isoActive = props.city === "town" && props.townView === "isometric";
+  const isoActiveRef = useRef(isoActive);
+  isoActiveRef.current = isoActive;
   const [tier, setTier] = useState(qualityRef.current.tier);
   const tierRef = useRef(tier);
   tierRef.current = tier;
@@ -1654,7 +1691,8 @@ export function Overworld(props: OverworldProps) {
         else if (k === "Escape" || k.toLowerCase() === "x") closeDialogue();
         return;
       }
-      const dir = dirFor(k);
+      const rawDir = dirFor(k);
+      const dir = rawDir && isoActiveRef.current ? isoScreenDirToGrid(rawDir) : rawDir;
       if (dir) {
         w.pathQueue = [];
         w.pendingInteract = null;
@@ -1672,7 +1710,8 @@ export function Overworld(props: OverworldProps) {
     const up = (e: KeyboardEvent) => {
       const w = world.current;
       if (!w) return;
-      const dir = dirFor(e.key);
+      const rawDir = dirFor(e.key);
+      const dir = rawDir && isoActiveRef.current ? isoScreenDirToGrid(rawDir) : rawDir;
       if (dir) w.held = w.held.filter((d) => d !== dir);
     };
     window.addEventListener("keydown", down);
@@ -1760,6 +1799,24 @@ export function Overworld(props: OverworldProps) {
     const w = world.current;
     if (!canvas || !w) return;
     const rect = canvas.getBoundingClientRect();
+    if (isoActiveRef.current) {
+      const sx = ((e.clientX - rect.left) / rect.width) * ISO_VIEW_W;
+      const sy = ((e.clientY - rect.top) / rect.height) * ISO_VIEW_H;
+      const { camX, camY } = isoCamera(w.px, w.py, MAP_W, MAP_H);
+      // Tapping a building (roof included) walks to its door;
+      // tapping an NPC walks to them. Otherwise unproject the tap
+      // to its diamond tile. Same tapTile/BFS/interact as classic.
+      for (const b of BUILDINGS) {
+        const bb = isoBuildingScreenBounds(b, camX, camY, isoBuildingHeight(b));
+        if (sx >= bb.x0 && sx <= bb.x1 && sy >= bb.y0 && sy <= bb.y1) {
+          tapTile(b.doorX, b.doorY);
+          return;
+        }
+      }
+      const tile = isoTileAtScreen(sx, sy, camX, camY);
+      tapTile(tile.x, tile.y);
+      return;
+    }
     const camX = clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W);
     const camY = clamp(w.py + 0.5 - VIEW_H / 2, 0, MAP_H - VIEW_H);
     const gx = Math.floor(camX + ((e.clientX - rect.left) / rect.width) * VIEW_W);
@@ -1787,6 +1844,10 @@ export function Overworld(props: OverworldProps) {
     };
   };
   const npcVisible = (npc: NpcState) => {
+    if (isoActiveRef.current) {
+      const w = world.current as NonNullable<typeof world.current>;
+      return Math.abs(npc.px - w.px) <= 13 && Math.abs(npc.py - w.py) <= 13;
+    }
     const c = camTile();
     return npc.px >= c.x - 1 && npc.px <= c.x + VIEW_W &&
       npc.py >= c.y - 1 && npc.py <= c.y + VIEW_H;
@@ -1825,8 +1886,35 @@ export function Overworld(props: OverworldProps) {
     const fg = fgCanvasRef.current;
     if (!w || !bg || !fg) return 0;
     const t0 = performance.now();
-    drawBackground(bg, w, t0, BG_SCALES[tierRef.current] as number, smooth);
-    drawForeground(fg, w);
+    if (isoActiveRef.current) {
+      const scene: IsoScene = {
+        mapW: MAP_W, mapH: MAP_H, terrain: TERRAIN, buildings: BUILDINGS,
+        signs: SIGNS, exits: CITIES.town.exits, medal: propsRef.current.medal,
+        player: {
+          px: w.px, py: w.py, facing: w.facing, frame: w.frame,
+          name: propsRef.current.playerName, character: propsRef.current.character,
+          appearance: characterById(propsRef.current.character).appearance,
+        },
+        npcs: w.npcs.map((n) => ({
+          id: n.def.id, name: n.def.name, appearance: n.def.appearance,
+          px: n.px, py: n.py, facing: n.facing, moving: n.moving,
+          frame: n.frame, scale: n.def.scale,
+        })),
+        characterSprite: (id, a, dir, frame) => spriteFor(id, a, dir, frame),
+        nameTag: (name, isPlayer) => nameTagSprite(name, isPlayer),
+        buildingSign: (b) => signSprite(b as Building),
+        shadow: () => shadowSprite(),
+        spriteScale: SPRITE_SCALE,
+      };
+      paintIsoTown(bg, fg, scene, {
+        bgScale: BG_SCALES[tierRef.current] as number,
+        fgScale: fitOverlayCanvas(fg, ISO_VIEW_W, ISO_VIEW_H),
+        tier: tierRef.current, animated: smooth, now: t0,
+      });
+    } else {
+      drawBackground(bg, w, t0, BG_SCALES[tierRef.current] as number, smooth);
+      drawForeground(fg, w);
+    }
     const ms = performance.now() - t0;
     const meter = meterRef.current as PaintMeter;
     meter.record(t0, ms);
@@ -2071,7 +2159,7 @@ export function Overworld(props: OverworldProps) {
         const w = world.current;
         if (!w || isFrozen() || w.moving || w.npcs.some((n) => n.moving)) return;
         const c = camTile();
-        if (propsRef.current.city === "town" && c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18) {
+        if (propsRef.current.city === "town" && (isoActiveRef.current || (c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18))) {
           engineRef.current?.paint();
         }
       }, 1000);
@@ -2123,6 +2211,13 @@ export function Overworld(props: OverworldProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frozenNow]);
 
+  // Town view toggled: repaint in the new projection.
+  const isoPaintSkip = useRef(true);
+  useEffect(() => {
+    if (isoPaintSkip.current) { isoPaintSkip.current = false; return; }
+    engineRef.current?.paint();
+  }, [isoActive]);
+
   // Background resolution changed (auto tier): repaint at new size.
   const tierPaintSkip = useRef(true);
   useEffect(() => {
@@ -2142,13 +2237,14 @@ export function Overworld(props: OverworldProps) {
         const w = world.current;
         if (!w || dialogueRef.current || menuRef.current) return;
         w.pathQueue = []; w.pendingInteract = null;
-        w.facing = dir; w.queuedDir = dir;
-        if (!w.held.includes(dir)) w.held.push(dir);
+        const gridDir = isoActiveRef.current ? isoScreenDirToGrid(dir) : dir;
+        w.facing = gridDir; w.queuedDir = gridDir;
+        if (!w.held.includes(gridDir)) w.held.push(gridDir);
         engineRef.current?.tryStartPlayer(performance.now());
       }}
-      onPointerUp={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
-      onPointerLeave={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
-      onPointerCancel={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== dir); }}
+      onPointerUp={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
+      onPointerLeave={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
+      onPointerCancel={() => { const w = world.current; if (w) w.held = w.held.filter((d) => d !== (isoActiveRef.current ? isoScreenDirToGrid(dir) : dir)); }}
       onContextMenu={(e) => e.preventDefault()}
     >{glyph}</button>
   );
@@ -2294,6 +2390,12 @@ export function Overworld(props: OverworldProps) {
                   <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Art Studio</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Card Shop · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Lab</button>
+                  {p.city === "town" && p.onTownViewChange && (
+                    <button type="button" className="gbc-btn" aria-pressed={isoActive}
+                      onClick={() => p.onTownViewChange?.(isoActive ? "classic" : "isometric")}>
+                      Town view: {isoActive ? "Isometric (prototype)" : "Classic"} — tap to switch
+                    </button>
+                  )}
                   <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setMenuOpen(false)}>Back to town</button>
                 </div>
                 <p className="mt-2 text-[11px] font-bold leading-snug">
@@ -2307,7 +2409,9 @@ export function Overworld(props: OverworldProps) {
 
         <div className="mt-2 flex min-h-[34px] items-center justify-between gap-2">
           <span className="gbc-box px-2.5 py-1 text-[13px] font-black" role="status">
-            {prompt || "Walk with the D-pad, arrows/WASD, or tap where to go."}
+            {prompt || (isoActive
+              ? "Isometric prototype: ▲ walks up-right, ▶ down-right, ▼ down-left, ◀ up-left. Tap where to go."
+              : "Walk with the D-pad, arrows/WASD, or tap where to go.")}
           </span>
           <span className="hidden text-[11px] font-black sm:block" style={{ color: "#26330a" }}>
             Enter/Z: talk · Esc/X: menu

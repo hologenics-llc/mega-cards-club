@@ -34,7 +34,7 @@ import {
 } from "./supabase";
 import { ArtStudioScreen } from "./ArtStudio";
 import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, TrainerSprite, characterById, type Facing, type NpcKind } from "./sprites";
-import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId } from "./Overworld";
+import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId, type TownView } from "./Overworld";
 import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
 
@@ -559,6 +559,15 @@ export function App() {
     mutationFn: (args: { character: string; playerName: string }) => api.setCharacter(args),
     onSuccess: () => invalidate(),
     onError: (e) => setNotice(`Couldn't save character: ${String(e)}`),
+  });
+  const setTownView = useMutation({
+    mutationFn: (townView: TownView) => api.setTownView({ townView }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
+        old ? { ...old, save: res.save } : old);
+      invalidate();
+    },
+    onError: (e) => setNotice(`Couldn't save town view: ${String(e)}`),
   });
   const savePosition = useMutation({
     mutationFn: (args: { posX: number; posY: number; facing: Facing; city?: string }) => api.savePosition(args),
@@ -1245,6 +1254,8 @@ export function App() {
               lastPosRef.current = { x, y, facing };
               savePosition.mutate({ posX: x, posY: y, facing, city: save.city });
             }}
+            townView={save.settings?.townView ?? "classic"}
+            onTownViewChange={(view) => setTownView.mutate(view)}
           />
         )}
         {screen === "club" && save && (
@@ -1385,6 +1396,7 @@ export function App() {
         {screen === "help" && (
           <HelpScreen
             save={save}
+            onTownViewChange={save ? (view) => setTownView.mutate(view) : undefined}
             onEditCharacter={save ? () => editCharacter("help") : undefined}
             onBack={() => setScreen(save ? "hub" : "title")}
           />
@@ -5545,8 +5557,9 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
   );
 }
 
-function HelpScreen({ onBack, save, onEditCharacter }: {
+function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
   onBack: () => void; save?: Save | null; onEditCharacter?: () => void;
+  onTownViewChange?: (view: TownView) => void;
 }) {
   const [quality, setQuality] = useState<QualityPref>(() => getQualityPref());
   const [perfStats] = useState(() => loadPerfStats());
@@ -5634,6 +5647,27 @@ function HelpScreen({ onBack, save, onEditCharacter }: {
         </div>
       )}
       <CloudSaveSection />
+      {save && onTownViewChange && (
+        <section className="gbc-box mt-3 p-4" aria-label="Town view">
+          <h2 className="gbc-title text-sm">Town view — isometric prototype</h2>
+          <p className="mt-2 text-sm leading-relaxed">
+            Card Club Town can render as a top-down isometric town (diamond tiles,
+            buildings with roofs, walk behind trees and houses). Same town, same
+            save, same doors and people — only the view changes, and only in Card
+            Club Town; Tidehaven, Stillfist, Emberloft, interiors, and battles stay
+            classic for now. In isometric view the D-pad is rotated with the town:
+            ▲ walks up-right, ▶ down-right, ▼ down-left, ◀ up-left. Tap-to-move
+            works as usual. Switch back any time — nothing about your progress moves.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Town view">
+            {([["classic", "Classic"], ["isometric", "Isometric (prototype)"]] as [TownView, string][]).map(([v, label]) => (
+              <button key={v} type="button" aria-pressed={(save.settings?.townView ?? "classic") === v}
+                className={`gbc-btn flex-1 ${(save.settings?.townView ?? "classic") === v ? "gbc-btn-primary" : ""}`}
+                onClick={() => onTownViewChange(v)}>{label}</button>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="gbc-box mt-3 p-4" aria-label="Town render quality">
         <h2 className="gbc-title text-sm">Town render quality</h2>
         <p className="mt-2 text-sm leading-relaxed">
