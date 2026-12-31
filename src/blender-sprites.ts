@@ -7,7 +7,12 @@
 // public Supabase `card-art` bucket under the immutable
 // versioned prefix `town-v1/` (same CDN as card art; binary
 // assets can't go through the repo push path). Never overwrite
-// town-v1/ in place — bump to town-v2/ for changed sprites.
+// a versioned prefix in place. Open-door variants (leaves swung
+// open, warm interior — Rusty Dec 31: the canvas door overlay
+// over Blender closed doors read wrong) live at `town-v2/`;
+// closed sprites stay town-v1. Open renders use the identical
+// camera + trim box as closed, so anchor/scale are shared and
+// the two crossfade in place by isoDoorOpenAmount.
 // Canvas fallback covers CDN failure / paused project.
 //
 // Anchoring is calibrated, not eyeballed: each building model
@@ -41,9 +46,13 @@ const cardCenterUrl = `${TOWN_SPRITES_BASE}/card-center.webp`;
 const professorsLabUrl = `${TOWN_SPRITES_BASE}/professors-lab.webp`;
 const yourHouseUrl = `${TOWN_SPRITES_BASE}/your-house.webp`;
 const aceSheetUrl = `${TOWN_SPRITES_BASE}/ace-walk-sheet.webp`;
+const TOWN_OPEN_BASE =
+  "https://xnphtnhtudwygzyuzjwq.supabase.co/storage/v1/object/public/card-art/town-v2";
 
 export interface BlenderBuildingSprite {
   src: string;
+  // Open-door variant (town-v2), same trim box/anchor as src.
+  openSrc: string;
   // Alpha-trimmed render size (px at 1024 render scale).
   trimW: number; trimH: number;
   // Footprint south corner as a fraction of the trimmed sprite.
@@ -57,23 +66,23 @@ const CLUB_SCALE = (22 * Math.SQRT2) / (1024 / 11.6); // ~0.3524
 
 export const BLENDER_BUILDINGS: Record<string, BlenderBuildingSprite> = {
   lab: {
-    src: professorsLabUrl, trimW: 965, trimH: 759,
+    src: professorsLabUrl, openSrc: `${TOWN_OPEN_BASE}/professors-lab-open.webp`, trimW: 965, trimH: 759,
     anchorFx: 0.5763, anchorFy: 0.9625, scale: SMALL_SCALE,
   },
   club: {
-    src: verdantClubUrl, trimW: 943, trimH: 768,
+    src: verdantClubUrl, openSrc: `${TOWN_OPEN_BASE}/verdant-club-open.webp`, trimW: 943, trimH: 768,
     anchorFx: 0.5943, anchorFy: 0.9461, scale: CLUB_SCALE,
   },
   center: {
-    src: cardCenterUrl, trimW: 973, trimH: 781,
+    src: cardCenterUrl, openSrc: `${TOWN_OPEN_BASE}/card-center-open.webp`, trimW: 973, trimH: 781,
     anchorFx: 0.5812, anchorFy: 0.9555, scale: SMALL_SCALE,
   },
   house: {
-    src: yourHouseUrl, trimW: 949, trimH: 881,
+    src: yourHouseUrl, openSrc: `${TOWN_OPEN_BASE}/your-house-open.webp`, trimW: 949, trimH: 881,
     anchorFx: 0.5734, anchorFy: 0.9509, scale: SMALL_SCALE,
   },
   shop: {
-    src: cardShopUrl, trimW: 965, trimH: 799,
+    src: cardShopUrl, openSrc: `${TOWN_OPEN_BASE}/card-shop-open.webp`, trimW: 965, trimH: 799,
     anchorFx: 0.5763, anchorFy: 0.9144, scale: SMALL_SCALE,
   },
 };
@@ -95,6 +104,13 @@ export function blenderBuildingRect(
     y0: south.y - meta.anchorFy * h,
     w, h,
   };
+}
+
+// Crossfade weight for the open-door sprite: the approach
+// amount is already smoothstepped (isoDoorOpenAmount); clamp
+// defensively so paint alpha is always valid.
+export function blenderDoorCrossfade(openAmount: number): number {
+  return Math.max(0, Math.min(1, openAmount));
 }
 
 // ---- Ace walk sheet ----
@@ -135,8 +151,11 @@ export function preloadBlenderSprites(onReady?: () => void): void {
   if (preloadStarted || typeof Image === "undefined") return;
   preloadStarted = true;
   const sources: [string, string][] = [
-    ...Object.entries(BLENDER_BUILDINGS).map(
-      ([dest, meta]) => [dest, meta.src] as [string, string]),
+    ...Object.entries(BLENDER_BUILDINGS).flatMap(
+      ([dest, meta]) => [
+        [dest, meta.src] as [string, string],
+        [`${dest}:open`, meta.openSrc] as [string, string],
+      ]),
     ["ace", aceSheetUrl],
   ];
   for (const [key, src] of sources) {
@@ -155,6 +174,10 @@ function readyImage(key: string): HTMLImageElement | null {
 
 export function blenderBuildingImage(dest: string): HTMLImageElement | null {
   return readyImage(dest);
+}
+
+export function blenderBuildingOpenImage(dest: string): HTMLImageElement | null {
+  return readyImage(`${dest}:open`);
 }
 
 export function aceSheetImage(): HTMLImageElement | null {

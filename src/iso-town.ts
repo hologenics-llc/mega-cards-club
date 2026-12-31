@@ -34,7 +34,8 @@ import {
 import type { Appearance, Facing } from "./sprites";
 import {
   ACE_DRAWN_CELL, ACE_FEET_FY, ACE_SHEET_CELL, aceCell, aceSheetImage,
-  blenderBuildingImage, blenderBuildingRect,
+  blenderBuildingImage, blenderBuildingOpenImage, blenderBuildingRect,
+  blenderDoorCrossfade,
 } from "./blender-sprites";
 
 export interface IsoBuilding {
@@ -2466,14 +2467,29 @@ function drawIsoBuildingSlice(
     const stripX0 = Math.max(slice.x0, rect.x0);
     const stripX1 = Math.min(slice.x1, rect.x0 + rect.w);
     if (stripX1 <= stripX0) return;
-    const srcScale = img.naturalWidth / rect.w;
-    ctx.drawImage(
-      img,
-      (stripX0 - rect.x0) * srcScale, 0,
-      (stripX1 - stripX0) * srcScale, img.naturalHeight,
-      stripX0 - camX, rect.y0 - camY,
-      stripX1 - stripX0, rect.h,
-    );
+    const blit = (im: HTMLImageElement, alpha: number) => {
+      const srcScale = im.naturalWidth / rect.w;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(
+        im,
+        (stripX0 - rect.x0) * srcScale, 0,
+        (stripX1 - stripX0) * srcScale, im.naturalHeight,
+        stripX0 - camX, rect.y0 - camY,
+        stripX1 - stripX0, rect.h,
+      );
+      ctx.restore();
+    };
+    blit(img, 1);
+    // Open-door variant crossfades in by approach amount (same
+    // trim box/anchor, so slices/depth zone are untouched). No
+    // canvas door overlay over Blender buildings — Rusty Dec 31.
+    const openImg = blenderBuildingOpenImage(b.dest);
+    if (openImg) {
+      const fade = blenderDoorCrossfade(isoDoorOpenAmount(
+        scene.player.px + 0.5, scene.player.py + 0.5, b));
+      if (fade > 0.02) blit(openImg, fade);
+    }
     return;
   }
   const bitmap = buildingBitmap(scene, b, tier);
@@ -3036,7 +3052,13 @@ export function drawIsoForeground(
     // closed leaf, below any character in the door-front zone.
     const doorOpen = isoDoorOpenAmount(
       scene.player.px + 0.5, scene.player.py + 0.5, b);
-    if (doorOpen > 0.02) {
+    // Blender buildings crossfade to their open-door sprite in
+    // the slice painter; the canvas overlay is only for canvas
+    // buildings (Lite/winter/CDN fallback). If the open sprite
+    // hasn't loaded, keep the overlay so entry still reads open.
+    const blenderDoor = blenderBuildingActive(scene, b, tier)
+      && blenderBuildingOpenImage(b.dest) !== null;
+    if (doorOpen > 0.02 && !blenderDoor) {
       const doorSlice = isoBuildingSlices(b).find((sl) =>
         sl.face === "sw" && sl.index === Math.min(b.w - 1, Math.max(0, b.doorX - b.x)));
       objects.push({

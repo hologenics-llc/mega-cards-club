@@ -73,4 +73,9 @@ shareable without copyrighted assets.
   until other characters render; idle holds walk frame 0
   (no breathing/blink yet). Building-base collision props
   paint as foreground objects over Blender sprites so no
-  blocker is invisible.
+  blocker is invisible. Open-door variants at `town-v2/`
+  (`render_open_door.py` swings leaves in the .blend, warm
+  interior; same trim box/anchor) crossfade by approach amount
+  — never draw the canvas door overlay over a Blender building
+  (Rusty Dec 31: both doors visible). Canvas overlay remains
+  for Lite/winter/CDN-fallback buildings only.

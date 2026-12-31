@@ -73,7 +73,7 @@ import {
 } from ${JSON.stringify(join(root, "src/door-transition.ts"))};
 import { CHARACTERS, characterById, drawTrainer, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
 import {
-  ACE_ROW_BY_DIR8, BLENDER_BUILDINGS, aceCell, blenderBuildingRect,
+  ACE_ROW_BY_DIR8, BLENDER_BUILDINGS, aceCell, blenderBuildingRect, blenderDoorCrossfade,
 } from ${JSON.stringify(join(root, "src/blender-sprites.ts"))};
 
 const store = {};
@@ -1119,11 +1119,16 @@ out.blender = buildings.map((b) => {
   const spriteDiamondPx = ((b.w + b.h) / Math.SQRT2)
     * (1024 / (b.h >= 5 ? 11.6 : 8.6)) * meta.scale;
   return {
-    dest: b.dest, ok: true, src: meta.src, anchorErr,
+    dest: b.dest, ok: true, src: meta.src, openSrc: meta.openSrc, anchorErr,
     diamondErr: Math.abs(diamondPx - spriteDiamondPx),
     w: Math.round(rect.w), h: Math.round(rect.h),
   };
 });
+out.doorCrossfade = {
+  closed: blenderDoorCrossfade(0), open: blenderDoorCrossfade(1),
+  mid: blenderDoorCrossfade(0.5), clampLo: blenderDoorCrossfade(-2),
+  clampHi: blenderDoorCrossfade(3),
+};
 out.aceRows = {
   rows: Object.values(ACE_ROW_BY_DIR8).sort((a, b) => a - b),
   down: aceCell("down", 3), idle: aceCell("up-left", -1),
@@ -1430,6 +1435,14 @@ check("blender: sprite sources are versioned CDN URLs, no bundled binaries",
   out.blender.every((d) =>
     /^https:\/\/xnphtnhtudwygzyuzjwq\.supabase\.co\/storage\/v1\/object\/public\/card-art\/town-v1\/[a-z-]+\.webp$/.test(d.src)),
   JSON.stringify(out.blender.map((d) => d.src)));
+check("blender doors: open variants at town-v2, crossfade clamped 0..1 (no canvas overlay over Blender)",
+  out.blender.every((d) =>
+    /^https:\/\/xnphtnhtudwygzyuzjwq\.supabase\.co\/storage\/v1\/object\/public\/card-art\/town-v2\/[a-z-]+-open\.webp$/.test(d.openSrc))
+  && out.doorCrossfade.closed === 0 && out.doorCrossfade.open === 1
+  && out.doorCrossfade.mid === 0.5 && out.doorCrossfade.clampLo === 0
+  && out.doorCrossfade.clampHi === 1
+  && out.doorOpen.every((d) => d.atFront === 1 && d.far === 0),
+  JSON.stringify({ open: out.blender.map((d) => d.openSrc), fade: out.doorCrossfade }));
 check("blender Ace: 8 screen dirs map to 8 sheet rows, idle/wrap frames sane",
   JSON.stringify(out.aceRows.rows) === JSON.stringify([0,1,2,3,4,5,6,7])
   && out.aceRows.down.row === 1 && out.aceRows.down.col === 3
