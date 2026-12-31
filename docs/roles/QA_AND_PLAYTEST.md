@@ -74,3 +74,8 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
 - Camera-jitter audit: sweep camera positions, painted cam +
   backdrop offsets integer, skirt detail fractions constant,
   parallax bounded px across town.
+- Fence geometry audit: no tile emits two parallel segments,
+  border/garden runs are single edge lines, corners joined,
+  gate ends flagged at openings, fence tiles still block, and
+  the full walkthrough (reachable tiles, disjoint door routes)
+  re-runs after any fence/layout change.

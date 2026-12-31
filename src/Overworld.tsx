@@ -34,7 +34,7 @@ import {
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
 import {
-  ISO_VIEW_H, ISO_VIEW_W, isoBuildingScreenBounds, isoCamera,
+  ISO_VIEW_H, ISO_VIEW_W, fenceSegments, isoBuildingScreenBounds, isoCamera,
   isoTileAtScreen, isoUnproject,
 } from "./iso";
 import {
@@ -157,11 +157,11 @@ function buildTerrain() {
   // into dead segments (Quinn walkthrough) — the street now
   // runs continuous x2-27, pond bank and garden open onto it.
   for (let y = 16; y <= 18; y++) fences.add(key(16, y));
-  // Fenced side yards: walkable pockets sealed behind the Lab /
-  // Card Center are fenced off instead of stranding the player
-  // in unreachable grass (Quinn: every walkable tile reachable).
-  for (let y = 1; y <= 4; y++) fences.add(key(1, y));
-  fences.add(key(28, 2)); fences.add(key(28, 3));
+  // Side yards behind the Lab / Card Center are sealed with
+  // hedge props (TOWN_SOLID_PROPS), not a second fence column
+  // beside the border fence — parallel fence rows read as a
+  // rendering bug (Rusty, Dec 31). Hedges still block, so no
+  // unreachable walkable pocket opens up.
   // Short fence border (not trees) so sightlines stay open.
   for (let x = 0; x < MAP_W; x++) { fences.add(key(x, 0)); fences.add(key(x, MAP_H - 1)); }
   for (let y = 0; y < MAP_H; y++) { fences.add(key(0, y)); fences.add(key(MAP_W - 1, y)); }
@@ -3106,11 +3106,55 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
       }
     }
   }
-  // Fences + signs.
+  // Town fences: single edge-aligned segments (fenceSegments,
+  // shared with iso) — one clean line per run, corners joined,
+  // gate posts at openings. The old per-tile horizontal rails
+  // stacked into ladders on vertical runs. Other cities keep
+  // the legacy per-tile paint (their "fences" are pier rails /
+  // blocked prop blocks, not fence runs).
+  if (city.id === "town") {
+    for (const seg of fenceSegments(city.terrain.fences, MAP_W, MAP_H)) {
+      const ax = seg.a.x * TILE, ay = seg.a.y * TILE;
+      const bx = seg.b.x * TILE, by = seg.b.y * TILE;
+      ctx.strokeStyle = "#1b2340";
+      ctx.lineWidth = 1.6;
+      // Rails offset either side of the segment line, pickets
+      // across it — orientation follows the run axis.
+      for (const off of [-4, 4]) {
+        ctx.fillStyle = "#c98d54";
+        if (seg.axis === "h") {
+          ctx.fillRect(ax, ay + off - 2, TILE, 4);
+          ctx.strokeRect(ax, ay + off - 2, TILE, 4);
+        } else {
+          ctx.fillRect(ax + off - 2, ay, 4, TILE);
+          ctx.strokeRect(ax + off - 2, ay, 4, TILE);
+        }
+      }
+      ctx.fillStyle = "#fdf6df";
+      for (let i = 1; i < 4; i++) {
+        const px = ax + (bx - ax) * i / 4, py = ay + (by - ay) * i / 4;
+        ctx.fillRect(px - 2.5, py - 7, 5, 14);
+        ctx.strokeRect(px - 2.5, py - 7, 5, 14);
+      }
+      const post = (px: number, py: number, gate: boolean) => {
+        const h = gate ? 20 : 15;
+        ctx.fillStyle = "#a9743f";
+        ctx.fillRect(px - 3, py - h / 2, 6, h);
+        ctx.strokeRect(px - 3, py - h / 2, 6, h);
+        ctx.fillStyle = gate ? "#ffd60a" : "#c98d54";
+        ctx.beginPath();
+        ctx.arc(px, py - h / 2 - 2.5, gate ? 3.6 : 2.8, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      };
+      post(ax, ay, seg.endA);
+      post(bx, by, seg.endB);
+    }
+  }
+  // Fences (non-town legacy) + signs.
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
       const px = x * TILE, py = y * TILE, k = key(x, y);
-      if (city.terrain.fences.has(k)) {
+      if (city.id !== "town" && city.terrain.fences.has(k)) {
         ctx.fillStyle = "#c98d54";
         ctx.strokeStyle = "#1b2340";
         ctx.lineWidth = 1.6;

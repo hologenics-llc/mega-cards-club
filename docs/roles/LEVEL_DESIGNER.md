@@ -86,3 +86,12 @@ teach progression through space, and never hide doors, NPCs, or exits.
   re-randomized as camera moved — cliff crawled). Camera
   integer-snapped in paint; parallax only distant hills/sky,
   subtle (far 0.04 / near 0.07), offsets integer-snapped.
+- **Fences are edges, not per-tile sprites.** Drawing both front
+  edges of every fence tile (a V sprite) tiles into two offset
+  parallel rows — Rusty's double staggered fences. Each fence
+  tile emits one segment per run axis on its interior-facing
+  edge (`fenceSegments` in `src/iso.ts`, shared iso + classic),
+  consecutive segments share endpoints, corners join, run ends
+  get gate posts. No hedge blobs tucked along a fence run, and
+  no second fence column hugging the border — side yards seal
+  with hedges, not parallel fence rows.

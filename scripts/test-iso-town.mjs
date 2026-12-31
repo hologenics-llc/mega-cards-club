@@ -44,7 +44,7 @@ import { renderToString } from "react-dom/server";
 import {
   isoProject, isoUnproject, isoTileAtScreen, isoCamera,
   isoScreenDirPair, isoScreenStep, isoScreenVector, isoEntityDepth,
-  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoDoorBayGeometry,
+  isoPropDepth, isoBuildingSlices, isoBuildingSliceAt, isoDoorBayGeometry, fenceSegments,
   isoBuildingScreenBounds,
 } from ${JSON.stringify(join(root, "src/iso.ts"))};
 import {
@@ -197,6 +197,56 @@ out.noTreeNearDoorsNpcs = [...T.trees].every((k) => {
   return !nearDoor && !nearNpc;
 });
 out.borderFenceNotTrees = T.fences.has("0,10") && T.fences.has("15,0") && !T.trees.has("0,10") && T.trees.size <= 10;
+// Fence geometry audit (Rusty double-row bug): segments are
+// single edge-aligned lines — no tile emits two parallel
+// segments, consecutive run segments share endpoints, corners
+// join, run ends at the east exit gap + garden gate are flagged
+// for gate posts, and no second fence column hugs the border
+// (side yards are hedges now).
+{
+  const segs = fenceSegments(T.fences, mapW, mapH);
+  const byTile = {};
+  for (const sg of segs) (byTile[sg.x + "," + sg.y] ??= []).push(sg);
+  const noParallel = Object.values(byTile).every((list) =>
+    new Set(list.map((sg) => sg.axis)).size === list.length);
+  const segAt = (x, y, axis) => segs.find((sg) => sg.x === x && sg.y === y && sg.axis === axis);
+  const joined = (s1, s2) => s1 && s2 &&
+    ((s1.b.x === s2.a.x && s1.b.y === s2.a.y) ||
+     (s1.a.x === s2.b.x && s1.a.y === s2.b.y) ||
+     (s1.b.x === s2.b.x && s1.b.y === s2.b.y) ||
+     (s1.a.x === s2.a.x && s1.a.y === s2.a.y));
+  out.fenceAudit = {
+    segmentCount: segs.length,
+    fenceTiles: T.fences.size,
+    noParallel,
+    // South border is one north-edge line; east border one
+    // west-edge line; garden one west-edge column.
+    southLine: segs.filter((sg) => sg.y === mapH - 1 && sg.axis === "h")
+      .every((sg) => sg.edge === "north"),
+    eastLine: segs.filter((sg) => sg.x === mapW - 1 && sg.axis === "v")
+      .every((sg) => sg.edge === "west"),
+    gardenLine: [16, 17, 18].every((y) => {
+      const sg = segAt(16, y, "v");
+      return sg && sg.edge === "west";
+    }),
+    runJoined: joined(segAt(10, mapH - 1, "h"), segAt(11, mapH - 1, "h")) &&
+      joined(segAt(16, 16, "v"), segAt(16, 17, "v")),
+    cornersJoined: [[0, 0], [mapW - 1, 0], [0, mapH - 1], [mapW - 1, mapH - 1]]
+      .every(([x, y]) => joined(segAt(x, y, "h"), segAt(x, y, "v"))),
+    exitGateEnds: segAt(mapW - 1, 6, "v")?.endB === true &&
+      segAt(mapW - 1, 9, "v")?.endA === true &&
+      !T.fences.has((mapW - 1) + ",7") && !T.fences.has((mapW - 1) + ",8"),
+    gardenGateEnds: segAt(16, 16, "v")?.endA === true &&
+      segAt(16, 18, "v")?.endB === true,
+    noBorderDoubleColumn: ![1, 2, 3, 4].some((y) => T.fences.has("1," + y)) &&
+      ![2, 3].some((y) => T.fences.has("28," + y)) &&
+      props.filter((prop) => prop.kind === "hedge" && prop.street).length >= 6,
+    fenceTilesBlocked: [...T.fences].every((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return !townTileWalkable(x, y);
+    }),
+  };
+}
 // Solid-prop audit: every registered fountain/statue/lamp/bench/
 // crate/barrel/pot/hedge/pack-stand/mailbox/sign-post tile blocks
 // the shared classic/iso grid, without sealing doors, NPC routes,
@@ -1075,6 +1125,15 @@ check("pond blocked", out.pondBlocked);
 check("door aprons clear + walkable", out.doorApronsClear);
 check("no tree occludes doors/NPCs", out.noTreeNearDoorsNpcs);
 check("fence border, sparse trees", out.borderFenceNotTrees);
+check("fences: single edge-aligned lines, no parallel double rows, corners joined",
+  out.fenceAudit.noParallel && out.fenceAudit.southLine &&
+  out.fenceAudit.eastLine && out.fenceAudit.gardenLine &&
+  out.fenceAudit.runJoined && out.fenceAudit.cornersJoined,
+  JSON.stringify(out.fenceAudit));
+check("fences: gate ends at east exit + garden, no border double column, tiles block",
+  out.fenceAudit.exitGateEnds && out.fenceAudit.gardenGateEnds &&
+  out.fenceAudit.noBorderDoubleColumn && out.fenceAudit.fenceTilesBlocked,
+  JSON.stringify(out.fenceAudit));
 check("sign tiles blocked", out.signsBlocked);
 check("NPC starts + patrols walkable", out.npcTilesWalkable);
 check("map border blocked", out.borderBlocked);

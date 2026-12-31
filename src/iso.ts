@@ -113,6 +113,73 @@ export function isoPropDepth(x: number, y: number): number {
   return x + y + 1.25;
 }
 
+// Fences are EDGES, not per-tile sprites. The old fence sprite
+// drew both front edges of every fence tile (a shallow V); tiled
+// along a run, one arm of each V formed the fence line and the
+// other arm formed a second, offset parallel row — Rusty's
+// "double staggered fences" (Dec 31). Instead, each fence tile
+// contributes exactly ONE segment per run axis, lying on the
+// tile edge that faces the town interior (north edge of the
+// south border, east edge of the west border, …), so consecutive
+// segments share endpoints and read as one clean line with
+// joined corners. Run ends (exit gap, garden gate) are flagged
+// so renderers can cap them with gate posts. Both renderers
+// (iso + classic town) draw from these segments, and Quinn's
+// tests assert no tile ever emits two parallel segments.
+export type FenceEdge = "north" | "south" | "east" | "west";
+export interface FenceSegment {
+  x: number; y: number; // fence tile
+  axis: "h" | "v"; // run direction: h = east-west, v = north-south
+  edge: FenceEdge; // which tile edge the segment lies on
+  // Endpoints in tile coordinates (shared with the next segment
+  // in the run, and with the perpendicular segment at corners).
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  // True where the run terminates at this end (gate / opening).
+  endA: boolean;
+  endB: boolean;
+  depth: number; // iso depth of the segment midpoint
+}
+
+export function fenceSegments(
+  fences: ReadonlySet<string>, mapW: number, mapH: number,
+): FenceSegment[] {
+  const has = (x: number, y: number) => fences.has(`${x},${y}`);
+  const segments: FenceSegment[] = [];
+  for (const k of fences) {
+    const [x, y] = k.split(",").map(Number) as [number, number];
+    const fN = has(x, y - 1), fS = has(x, y + 1);
+    const fE = has(x + 1, y), fW = has(x - 1, y);
+    const horiz = fE || fW;
+    const vert = fN || fS;
+    // Interior-facing edge per axis. Interior columns (garden
+    // west fence) face west, toward the avenue they guard.
+    const hEdge: FenceEdge = y === 0 ? "south"
+      : y === mapH - 1 ? "north" : "north";
+    const vEdge: FenceEdge = x === 0 ? "east"
+      : x === mapW - 1 ? "west" : "west";
+    const push = (axis: "h" | "v", edge: FenceEdge) => {
+      const a = edge === "north" ? { x, y }
+        : edge === "south" ? { x, y: y + 1 }
+        : edge === "west" ? { x, y }
+        : { x: x + 1, y };
+      const b = edge === "north" ? { x: x + 1, y }
+        : edge === "south" ? { x: x + 1, y: y + 1 }
+        : edge === "west" ? { x, y: y + 1 }
+        : { x: x + 1, y: y + 1 };
+      segments.push({
+        x, y, axis, edge, a, b,
+        endA: axis === "h" ? !fW : !fN,
+        endB: axis === "h" ? !fE : !fS,
+        depth: (a.x + b.x) / 2 + (a.y + b.y) / 2 + 0.25,
+      });
+    };
+    if (horiz || !vert) push("h", hEdge);
+    if (vert) push("v", vEdge);
+  }
+  return segments;
+}
+
 // Buildings are NOT one depth object. A single key (the old
 // south-edge midpoint) put every south-row tile west of the door
 // behind the wall — the sprite clipped into the building. Instead

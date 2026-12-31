@@ -26,7 +26,7 @@
 // storybook treatment.
 
 import {
-  ISO_VIEW_H, ISO_VIEW_W, isoBuildingSlices, isoCamera, isoDoorBayGeometry,
+  ISO_VIEW_H, ISO_VIEW_W, fenceSegments, isoBuildingSlices, isoCamera, isoDoorBayGeometry,
   isoEntityDepth, isoProject, isoPropDepth, sortIsoObjects,
   type IsoBuildingSlice, type IsoObject, type IsoPoint,
 } from "./iso";
@@ -151,6 +151,15 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "barrel", x: 28, y: 14, fx: 28.44, fy: 14.45 },
   { kind: "barrel", x: 27, y: 10, fx: 27.5, fy: 10.5, street: true },
   { kind: "hangingSign", x: 28, y: 15, fx: 28.32, fy: 15.1 },
+  // Side-yard hedges sealing the pockets west of the Lab and
+  // east of the Card Center (formerly a second fence column
+  // beside the border — parallel rows, Dec 31).
+  { kind: "hedge", x: 1, y: 1, fx: 1.5, fy: 1.5, street: true },
+  { kind: "hedge", x: 1, y: 2, fx: 1.5, fy: 2.5, street: true },
+  { kind: "hedge", x: 1, y: 3, fx: 1.5, fy: 3.5, street: true },
+  { kind: "hedge", x: 1, y: 4, fx: 1.5, fy: 4.5, street: true },
+  { kind: "hedge", x: 28, y: 2, fx: 28.5, fy: 2.5, street: true },
+  { kind: "hedge", x: 28, y: 3, fx: 28.5, fy: 3.5, street: true },
 ];
 
 export const TOWN_PROP_TILES: ReadonlySet<string> = new Set(
@@ -2586,44 +2595,37 @@ function drawIsoTree(
     sx, sy + 4, scale, (c2) => drawTreeSprite(c2, kind, lite));
 }
 
-function drawFenceSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
-  // Sprite 60x44, anchor (30, 36) at the tile center. SHORT
-  // pickets (~14px, knee height) along the SW and SE tile edges
-  // meeting at the south corner — a garden border you can see
-  // over, never a wall hiding doors or paths behind it.
-  const sw0: Pt = [8, 25], s: Pt = [30, 36], se1: Pt = [52, 25];
-  const rail = (a: Pt, b: Pt, up: number, color: string, w: number) =>
+// One fence segment along a tile edge (see fenceSegments in
+// iso.ts): rails + pickets interpolated between the shared
+// endpoints, so a run reads as a single line. Run ends get
+// taller gate posts with ball caps; joints get plain posts.
+function drawFenceSegment(
+  ctx: CanvasRenderingContext2D, a: Pt, b: Pt,
+  endA: boolean, endB: boolean, lite: boolean,
+) {
+  const rail = (up: number, color: string, w: number) =>
     line(ctx, [a[0], a[1] - up], [b[0], b[1] - up], color, w);
-  for (const up of [4.5, 9]) {
-    rail(sw0, s, up, "#c98d54", 2.8);
-    rail(s, se1, up, "#b57e46", 2.8);
-  }
-  const picket = (p: Pt, color: string) => {
+  rail(4.5, "#c98d54", 2.8);
+  rail(9, "#b57e46", 2.8);
+  const n = lite ? 3 : 5;
+  for (let i = 1; i < n; i++) {
+    const p = lerpPt(a, b, i / n);
     poly(ctx, [
       [p[0] - 2.4, p[1]], [p[0] + 2.4, p[1]], [p[0] + 2.4, p[1] - 11],
       [p[0], p[1] - 14.5], [p[0] - 2.4, p[1] - 11],
-    ], color);
-  };
-  const n = lite ? 3 : 5;
-  for (let i = 0; i <= n; i++) {
-    picket(lerpPt(sw0, s, i / n), i % 2 ? "#e8dcc0" : "#fdf6df");
-    picket(lerpPt(s, se1, i / n), i % 2 ? "#dccdaa" : "#f2e6c8");
+    ], i % 2 ? "#e8dcc0" : "#fdf6df");
   }
-  // Corner posts with ball caps.
-  for (const p of [sw0, s, se1]) {
+  const post = (p: Pt, gate: boolean) => {
+    const h = gate ? 19 : 14.5;
     ctx.fillStyle = "#a9743f";
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.2;
-    ctx.fillRect(p[0] - 2.6, p[1] - 14.5, 5.2, 14.5);
-    ctx.strokeRect(p[0] - 2.6, p[1] - 14.5, 5.2, 14.5);
-    circ(ctx, p[0], p[1] - 16.5, 2.9, "#c98d54", true);
-  }
-  if (!lite) {
-    // A few blooms nodding over the rails.
-    circ(ctx, 17, 15, 2.4, "#f28ba0");
-    circ(ctx, 42, 13, 2.4, "#ffd60a");
-    circ(ctx, 30, 18, 2.6, "#ffffff");
-  }
+    ctx.fillRect(p[0] - 2.6, p[1] - h, 5.2, h);
+    ctx.strokeRect(p[0] - 2.6, p[1] - h, 5.2, h);
+    circ(ctx, p[0], p[1] - h - 2, gate ? 3.6 : 2.9, gate ? "#ffd60a" : "#c98d54", true);
+  };
+  post(a, endA);
+  post(b, endB);
 }
 
 function drawSignSprite(ctx: CanvasRenderingContext2D) {
@@ -2942,27 +2944,20 @@ export function drawIsoForeground(
       draw: (c2) => drawIsoTree(c2, x, y, camX, camY, tier),
     });
   }
-  for (const k of T.fences) {
-    const [x, y] = k.split(",").map(Number) as [number, number];
-    if (!onScreen(x + 0.5, y + 0.5, 50)) continue;
-    const [sx, sy] = screenPt(x + 0.5, y + 0.5);
+  // Fences: single edge-aligned segments (fenceSegments), one
+  // line per run, corners joined at shared endpoints, gate
+  // posts where a run ends at an opening. No per-tile V sprite
+  // and no hedge blobs tucked along the run — both read as a
+  // second parallel fence row (Rusty, Dec 31).
+  for (const seg of fenceSegments(T.fences, scene.mapW, scene.mapH)) {
+    const midX = (seg.a.x + seg.b.x) / 2, midY = (seg.a.y + seg.b.y) / 2;
+    if (!onScreen(midX, midY, 50)) continue;
+    const a = screenPt(seg.a.x, seg.a.y);
+    const b = screenPt(seg.b.x, seg.b.y);
     objects.push({
-      depth: isoPropDepth(x, y),
-      draw: (c2) => blit(c2, `fence:${lite ? "lite" : "full"}`, 60, 44, 30, 36,
-        sx, sy + 4, 1, (c3) => drawFenceSprite(c3, lite)),
+      depth: seg.depth,
+      draw: (c2) => drawFenceSegment(c2, a, b, seg.endA, seg.endB, lite),
     });
-    // Low hedge blobs tucked against some fence runs (shorter
-    // than the pickets are tall, never in a door sightline).
-    if (!lite && hash(x * 5, y * 3) > (tier === 0 ? 0.68 : 0.85)
-      && !inDoorSightline(x + 0.82, y + 0.82)) {
-      const [bx, by] = screenPt(x + 0.82, y + 0.82);
-      const variant = Math.floor(hash(x, y * 9) * 4);
-      objects.push({
-        depth: x + 0.82 + y + 0.82 + 0.25,
-        draw: (c2) => blit(c2, `bush:${variant}`, 52, 44, 26, 38,
-          bx, by, 0.52, (c3) => drawBushSprite(c3, variant)),
-      });
-    }
   }
   for (const k of Object.keys(scene.signs)) {
     const [x, y] = k.split(",").map(Number) as [number, number];
@@ -3068,7 +3063,12 @@ export function drawIsoForeground(
       objects.push({
         depth: prop.fx + prop.fy + 0.25,
         draw: (c2) => {
-          if (prop.kind === "crate") drawCrate(c2, sx, sy, 0.95);
+          if (prop.kind === "hedge") {
+            const variant = Math.floor(hash(prop.x * 3, prop.y * 7) * 4);
+            blit(c2, `bush:${variant}`, 52, 44, 26, 38, sx, sy + 3, 1,
+              (c3) => drawBushSprite(c3, variant));
+          }
+          else if (prop.kind === "crate") drawCrate(c2, sx, sy, 0.95);
           else if (prop.kind === "barrel") drawBarrel(c2, sx, sy, 0.95);
           else if (prop.kind === "mailbox") {
             line(c2, [sx, sy], [sx, sy - 17], TIMBER_D, 3.2);
