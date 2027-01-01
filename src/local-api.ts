@@ -86,9 +86,12 @@ export interface Save {
   posY: number;
   facing: string;
   flags: Record<string, number>;
-  // Player settings (not progress): town view prototype toggle.
-  // Legacy saves normalize to classic.
-  settings: { townView: "classic" | "isometric" };
+  // Player settings (not progress): Classic 2D is the default
+  // again (Jan 1, 2027); isometric stays behind the toggle.
+  // townViewDefaultVersion marks saves that have taken the
+  // one-time Classic-default migration, so an explicit toggle
+  // to isometric afterwards is respected.
+  settings: { townView: "classic" | "isometric"; townViewDefaultVersion: number };
 }
 
 export interface CustomArtEntry {
@@ -241,10 +244,21 @@ export function normalizeSave(raw: unknown): Save | null {
     posY: num(s.posY, 13),
     facing: ["up", "down", "left", "right"].includes(str(s.facing)) ? str(s.facing) : "down",
     flags,
-    settings: {
-      townView: (s.settings as { townView?: unknown } | null)?.townView === "isometric"
-        ? "isometric" : "classic",
-    },
+    settings: (() => {
+      const raw = s.settings as { townView?: unknown; townViewDefaultVersion?: unknown } | null;
+      const version = typeof raw?.townViewDefaultVersion === "number"
+        && Number.isFinite(raw.townViewDefaultVersion)
+        ? Math.trunc(raw.townViewDefaultVersion) : 0;
+      // One-time migration (Jan 1, 2027): every pre-existing save
+      // — including one left in isometric — loads in Classic.
+      // The toggle remains available; choosing isometric after
+      // this migration stamps the version and persists.
+      return {
+        townView: version >= 1 && raw?.townView === "isometric"
+          ? "isometric" as const : "classic" as const,
+        townViewDefaultVersion: Math.max(1, version),
+      };
+    })(),
   };
 }
 
@@ -423,7 +437,7 @@ function storyStartSave(
     posY: 13,
     facing: "down",
     flags: { ...extraFlags, [STORY_RESET_FLAG]: 1, story: 1 },
-    settings: { townView: "classic" },
+    settings: { townView: "classic", townViewDefaultVersion: 1 },
   };
 }
 
@@ -610,7 +624,7 @@ export const localApi = {
       playerName: args.playerName ?? "Trainer",
       posX: 4, posY: 13, facing: "down",
       flags: { [STORY_RESET_FLAG]: 1, story: 6 },
-      settings: { townView: "classic" },
+      settings: { townView: "classic", townViewDefaultVersion: 1 },
     };
     return { save: storeSave(save) };
   },
@@ -830,7 +844,10 @@ export const localApi = {
     return {
       save: storeSave({
         ...current,
-        settings: { townView: args.townView === "isometric" ? "isometric" : "classic" },
+        settings: {
+          townView: args.townView === "isometric" ? "isometric" : "classic",
+          townViewDefaultVersion: 1,
+        },
       }),
     };
   },

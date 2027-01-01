@@ -1046,21 +1046,53 @@ function isoCityProps(p: OverworldProps): IsoScene["cityProps"] {
   return [];
 }
 
-// Saved positions from older layouts can sit on/adjacent to an
-// exit tile (old harbor entry was (2,7), one tile from the
-// exit, behind the old cottage). Nudge those to the open
-// entry tile so arrival is always visible and never bounces.
-function sanitizeSpawn(
+// Arrival-spawn hardening (Lena/Quinn): a saved, overridden, or
+// view-toggle position must never strand the player hidden or
+// trapped. Door tiles settle on the door front (stepping off a
+// door tile in Classic would not re-trigger entry, and the
+// outward step from an exit tile is the blocked map border);
+// exit/near-exit tiles settle on the open district entry (old
+// harbor entry was (2,7), behind the old cottage); blocked or
+// NPC-occupied tiles settle on the nearest safe tile, falling
+// back to the plaza/dock. Exported for Quinn's classic audit.
+export function sanitizeSpawn(
   city: CityId, spawn: { x: number; y: number; facing: Facing },
 ): { x: number; y: number; facing: Facing } {
-  const exits = CITIES[city].exits;
-  const nearExit = exits.some((e) =>
+  const C = CITIES[city];
+  const door = C.buildings.find((b) => b.doorX === spawn.x && b.doorY === spawn.y);
+  if (door) return doorFront(city, door.dest);
+  const nearExit = C.exits.some((e) =>
     Math.abs(spawn.x - e.x) <= 1 && Math.abs(spawn.y - e.y) <= 1);
-  if (!nearExit) return spawn;
-  const row = spawn.y <= 7 ? 7 : 8;
-  return city === "harbor"
-    ? { x: DISTRICT_ENTRY_X.harbor as number, y: row, facing: "right" }
-    : { x: DISTRICT_ENTRY_X.town as number, y: row, facing: "left" };
+  if (nearExit) {
+    const row = spawn.y <= 7 ? 7 : 8;
+    return city === "harbor"
+      ? { x: DISTRICT_ENTRY_X.harbor as number, y: row, facing: "right" }
+      : { x: DISTRICT_ENTRY_X.town as number, y: row, facing: "left" };
+  }
+  const npcTiles = new Set(C.npcs.map((n) => key(n.start[0], n.start[1])));
+  const safe = (x: number, y: number) =>
+    cityTileWalkable(city, x, y) && !npcTiles.has(key(x, y))
+    && !C.buildings.some((b) => b.doorX === x && b.doorY === y)
+    && !C.exits.some((e) => e.x === x && e.y === y);
+  if (safe(spawn.x, spawn.y)) return spawn;
+  // Nearest safe tile by BFS over the whole grid (through
+  // blocked tiles too — a layout change may have buried the
+  // saved tile inside a building).
+  const seen = new Set([key(spawn.x, spawn.y)]);
+  const queue: [number, number][] = [[spawn.x, spawn.y]];
+  while (queue.length) {
+    const [cx, cy] = queue.shift() as [number, number];
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+      const nx = cx + dx, ny = cy + dy, nk = key(nx, ny);
+      if (nx < 1 || ny < 1 || nx >= MAP_W - 1 || ny >= MAP_H - 1 || seen.has(nk)) continue;
+      if (safe(nx, ny)) return { x: nx, y: ny, facing: spawn.facing };
+      seen.add(nk);
+      queue.push([nx, ny]);
+    }
+  }
+  return city === "stillfist" || city === "emberloft"
+    ? { x: 14, y: 17, facing: "up" }
+    : { x: 14, y: 10, facing: "down" };
 }
 
 export function Overworld(props: OverworldProps) {
@@ -1136,13 +1168,7 @@ export function Overworld(props: OverworldProps) {
     pendingArrival = null;
     const spawn = arrival && arrival.city === props.city && Date.now() - arrival.at < 15000
       ? { x: arrival.x, y: arrival.y, facing: arrival.facing }
-      : isWalkable(props.spawn.x, props.spawn.y, [])
-        ? sanitizeSpawn(props.city, props.spawn)
-        : props.city === "harbor"
-          ? { x: 14, y: 10, facing: "down" as Facing }
-          : props.city === "stillfist" || props.city === "emberloft"
-            ? { x: 14, y: 17, facing: "up" as Facing }
-            : { x: 14, y: 10, facing: "down" as Facing }; // plaza fallback if saved tile blocked by new layout
+      : sanitizeSpawn(props.city, props.spawn);
     // Returning through a door we entered earlier: start at the
     // threshold under black, walk south out to the front.
     let exitTransition: (DoorTransitionSpec & { building: Building }) | null = null;
@@ -1824,9 +1850,10 @@ export function Overworld(props: OverworldProps) {
     if (!w) return;
     if (isoActiveRef.current) syncFree(); // persist nearest tile
     // Never persist a door/exit tile as spawn (free movement can
-    // stop with its center just inside one): save the tile in
-    // front of the door / just inside the exit instead.
-    if (isoActiveRef.current) {
+    // stop with its center just inside one; a Classic toggle can
+    // settle on one): save the tile in front of the door / just
+    // inside the exit instead.
+    {
       const door = doorAt(w.tx, w.ty);
       const exit = exitAt(w.tx, w.ty);
       if (door) {
@@ -2974,10 +3001,17 @@ export function Overworld(props: OverworldProps) {
         w.waypoints = []; w.cam = null;
         syncFree();
       } else {
-        // Back to classic: settle on the nearest tile.
+        // Back to classic: settle on the nearest SAFE tile —
+        // never a door/exit/blocked tile the free center grazed.
         syncFree();
-        w.px = w.tx; w.py = w.ty; w.frame = 0; w.moving = false; w.step = null;
-        stopFree();
+        const safe = sanitizeSpawn(propsRef.current.city,
+          { x: w.tx, y: w.ty, facing: w.facing });
+        w.tx = safe.x; w.ty = safe.y; w.facing = safe.facing;
+        w.px = safe.x; w.py = safe.y; w.frame = 0; w.moving = false; w.step = null;
+        w.free = isoFreeSpawn(safe.x, safe.y, safe.facing);
+        w.exitArmed = exitArmDistance(safe.x + 0.5, safe.y + 0.5,
+          CITIES[propsRef.current.city].exits) > 2.5;
+        w.exitIntent = false;
       }
     }
     syncIdleAnimTimer();
@@ -3174,7 +3208,7 @@ export function Overworld(props: OverworldProps) {
                   {p.onTownViewChange && (
                     <button type="button" className="gbc-btn" aria-pressed={isoActive}
                       onClick={() => p.onTownViewChange?.(isoActive ? "classic" : "isometric")}>
-                      Town view: {isoActive ? "Isometric" : "Classic"} — tap to switch
+                      Town view: {isoActive ? "Isometric (optional)" : "Classic (default)"} — tap to switch
                     </button>
                   )}
                   <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setMenuOpen(false)}>Back to town</button>

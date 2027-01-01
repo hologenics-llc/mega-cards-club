@@ -133,3 +133,21 @@ teach progression through space, and never hide doors, NPCs, or exits.
   deliberate; BFS exclusion covers tap routing there too.
 - Harbor mirrors town layout: north landmarks, central plaza,
   south cottage/lighthouse onto beachfront, pier/sea foreground.
+
+## Classic default again (Jan 1, 2027, Rusty decision)
+- Classic 2D is the default view for new AND existing saves
+  (one-time migration in `normalizeSave`: pre-migration saves
+  load Classic even if left isometric; explicit toggle after
+  migration stamps `townViewDefaultVersion` and persists).
+  Isometric code stays behind the settings/quick-menu toggle —
+  do not delete; same save, same grid, same progress.
+- Arrival spawn is a safety contract in BOTH views
+  (`sanitizeSpawn`, exported): door tile -> door front,
+  exit/near-exit -> district entry, blocked/NPC-occupied ->
+  nearest safe reachable tile. Classic outward step from an
+  exit tile is the blocked border, so an exit-tile spawn is a
+  trap even though the tile is "walkable". View toggle to
+  Classic settles through the same sanitizer.
+- Lena classic audit: all four cities, door fronts south of
+  doors with 3-wide aprons, ferry/lift arrivals open,
+  Captain June reachable, no unreachable pockets.

@@ -5649,10 +5649,12 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       <CloudSaveSection />
       {save && onTownViewChange && (
         <section className="gbc-box mt-3 p-4" aria-label="Town view">
-          <h2 className="gbc-title text-sm">Town view — isometric</h2>
+          <h2 className="gbc-title text-sm">Town view — Classic (default)</h2>
           <p className="mt-2 text-sm leading-relaxed">
-            Every city — Card Club Town, Tidehaven, Stillfist, and Emberloft —
-            can render as a top-down isometric town (diamond tiles, buildings
+            Classic 2D is the default view for every city. Isometric is
+            still available here if you want it: Card Club Town, Tidehaven,
+            Stillfist, and Emberloft can render as a top-down isometric
+            town (diamond tiles, buildings
             with roofs, walk behind trees and houses). Same towns, same save,
             same doors and people — only the view changes; interiors and
             battles stay classic. In isometric view movement is free and
@@ -5663,7 +5665,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
             any time — nothing about your progress moves.
           </p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Town view">
-            {([["classic", "Classic"], ["isometric", "Isometric"]] as [TownView, string][]).map(([v, label]) => (
+            {([["classic", "Classic (default)"], ["isometric", "Isometric (optional)"]] as [TownView, string][]).map(([v, label]) => (
               <button key={v} type="button" aria-pressed={(save.settings?.townView ?? "classic") === v}
                 className={`gbc-btn flex-1 ${(save.settings?.townView ?? "classic") === v ? "gbc-btn-primary" : ""}`}
                 onClick={() => onTownViewChange(v)}>{label}</button>

@@ -568,7 +568,8 @@ out.seasonDecor = {
 
 // Save settings normalization.
 out.legacyClassic = normalizeSave({ epoch: 2, flags: { story: 6 } })?.settings.townView === "classic";
-out.isoPersists = normalizeSave({ epoch: 2, flags: { story: 6 }, settings: { townView: "isometric" } })?.settings.townView === "isometric";
+out.isoMigratesClassic = normalizeSave({ epoch: 2, flags: { story: 6 }, settings: { townView: "isometric" } })?.settings.townView === "classic";
+out.isoPersists = normalizeSave({ epoch: 2, flags: { story: 6 }, settings: { townView: "isometric", townViewDefaultVersion: 1 } })?.settings.townView === "isometric";
 out.junkClassic = normalizeSave({ epoch: 2, flags: { story: 6 }, settings: { townView: "3d" } })?.settings.townView === "classic";
 
 // Iso painter against a recording fake ctx.
@@ -1292,7 +1293,8 @@ check("season decor: default none/card banners, winter wreath/festoon opt-in",
   JSON.stringify(out.seasonDecor.everyday.statueRibbons) === JSON.stringify(["#4361ee", "#ffd60a"]),
   JSON.stringify(out.seasonDecor));
 check("legacy save settings normalize to classic", out.legacyClassic);
-check("isometric setting persists through normalize", out.isoPersists);
+check("pre-migration isometric save defaults to classic once", out.isoMigratesClassic);
+check("explicit isometric after migration persists through normalize", out.isoPersists);
 check("junk townView falls back to classic", out.junkClassic);
 check("iso ground painter paints terrain", out.groundCalls > 200, `${out.groundCalls} calls`);
 check("iso foreground painter paints sorted objects + sprites",

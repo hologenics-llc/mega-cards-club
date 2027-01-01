@@ -108,3 +108,14 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   explicit exit goal still paths, harbor layout asserts.
 - Spawn audit every city entry/fallback/ferry tile for sprite
   occlusion, not only walkability/reachability.
+
+## Classic-default guard (Jan 1, 2027)
+- `scripts/test-classic-maps.mjs` in `npm test`: migration
+  (legacy/pre-migration-iso/junk -> Classic, explicit toggle
+  persists, progress kept), per-city Classic BFS/doors/NPCs/
+  signs/specials/arrivals, spawn sanitization cases, district
+  BFS exit/door exclusion, Classic SSR all cities, and source
+  guards that Classic paint/preload/idle-repaint never touch
+  Blender/iso paths (Classic idle stays 0 frames).
+- Quinn classic walkthrough found the exit/door-tile spawn
+  trap class; Lena resolved via `sanitizeSpawn`; re-walk clean.
