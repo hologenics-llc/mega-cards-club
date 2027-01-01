@@ -79,3 +79,20 @@ shareable without copyrighted assets.
   — never draw the canvas door overlay over a Blender building
   (Rusty Dec 31: both doors visible). Canvas overlay remains
   for Lite/winter/CDN-fallback buildings only.
+
+## Full iso integration (Dec 31, all cities)
+- Iso view covers town/harbor/stillfist/emberloft. Blender
+  buildings per city (`harbor-v1`/`stillfist-v1`/`emberloft-v1`,
+  open-door `<city>-v2/<slug>-open.webp` crossfade; harbor
+  center reuses town card-center), winter town `winter-v1`
+  behind season flag (no winter open render yet — canvas door
+  overlay on approach), all 5 players + 31 overworld NPCs on
+  walk sheets (Ace `town-v1`, rest `chars-v1`), props/trees
+  `props-v1`. Lazy per-city load; Lite/CDN-fail = canvas.
+- Deliberately unplaced: emberloft-glassworks (would cover west
+  brazier/sign/Old Tam patrol), fence sprites (edge segments
+  stay canvas — double-row lesson), palm (no render; canvas).
+  Meditation huts placed on stillfist hut blocks.
+- 512-frame building anchors derive from town calibration
+  (diamond/drawn-width 0.79); Quinn door-axis test guards,
+  Rusty's visual check decides final fit.

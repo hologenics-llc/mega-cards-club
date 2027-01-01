@@ -105,3 +105,12 @@ teach progression through space, and never hide doors, NPCs, or exits.
   (`isoCharacterDepth`); north/west occlusion unchanged.
   Doors open on approach (`isoDoorOpenAmount`, full ~1 tile,
   shut beyond ~2.3) so entry never walks through a closed door.
+
+## All-cities iso audit (Dec 31)
+- Harbor/stillfist/emberloft iso on the classic grid. Lena
+  fixes from Quinn walkthrough: 3-wide north door aprons
+  (harbor/stillfist/emberloft), shop/hall signs moved out of
+  aprons (6,5 / 27,5), sanctuary/ember town sign off the ring
+  path (13,10), pond/vent sign off ring path (12,17),
+  stillfist/emberloft side yards sealed with pines (x1/x28,
+  y1-5). Classic parity: same tiles paint in both views.

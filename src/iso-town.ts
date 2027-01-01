@@ -1,6 +1,7 @@
-// Isometric renderer for Card Club Town (prototype).
+// Isometric renderer for all four cities (Card Club Town,
+// Tidehaven harbor, Stillfist Sanctuary, Emberloft).
 //
-// Reads the exact same town data as the classic renderer (terrain
+// Reads the exact same city data as the classic renderer (terrain
 // sets, buildings, signs, NPC positions) and paints it as 2:1
 // diamond tiles with extruded iso buildings/props, depth-sorted so
 // characters pass behind buildings and trees. All art is original
@@ -33,9 +34,10 @@ import {
 } from "./iso";
 import type { Appearance, Facing } from "./sprites";
 import {
-  ACE_DRAWN_CELL, ACE_FEET_FY, ACE_SHEET_CELL, aceCell, aceSheetImage,
-  blenderBuildingImage, blenderBuildingOpenImage, blenderBuildingRect,
-  blenderDoorCrossfade,
+  ACE_DRAWN_CELL, ACE_FEET_FY, ACE_SHEET_CELL, BLENDER_FILLERS, BLENDER_PROPS,
+  aceCell, blenderBuildingImage, blenderBuildingOpenImage, blenderBuildingRect,
+  blenderDoorCrossfade, blenderFillerImage, blenderPropImage,
+  characterSheetImage, type BlenderCityId,
 } from "./blender-sprites";
 
 export interface IsoBuilding {
@@ -192,12 +194,39 @@ export interface IsoNpc {
   scale?: number;
 }
 
+export type IsoCityId = BlenderCityId;
+
+// Themed blocked-tile props that are not fence runs: stance
+// stones, braziers, kilns, huts, boats… Painted as depth
+// objects on their (already blocked) tiles; collision lives in
+// terrain, never here.
+export interface IsoCityProp {
+  kind: "stanceStone" | "brazier" | "ashRoost" | "bellPost" | "windsock"
+    | "meditationHut" | "kiln" | "yardPost" | "perchRail" | "boat" | "buoy";
+  x: number; y: number;
+  n?: number; // stance order pips / brazier number
+  lit?: boolean; // brazier flame / ash roost eyes
+  flip?: number;
+}
+
 export interface IsoScene {
+  // Which city this is (theme, backdrop, Blender building set).
+  // Defaults to town for legacy scene stubs in tests.
+  city?: IsoCityId;
   mapW: number; mapH: number;
   terrain: IsoTerrain;
   buildings: IsoBuilding[];
   signs: Record<string, { title: string; text: string }>;
-  exits: { x: number; y: number }[];
+  exits: { x: number; y: number; dir?: number }[];
+  // Solid-prop registry for this city (town furniture). Other
+  // cities pass [] and use cityProps for themed blocked tiles.
+  solidProps?: readonly TownSolidProp[];
+  // Tiles that paint as edge-aligned fence/rail segments. Town:
+  // the fence border; harbor: pier rails; stillfist/emberloft:
+  // empty (their fence-set tiles are huts/kilns/stones, painted
+  // via cityProps — pickets around a kiln read wrong).
+  fenceTiles?: ReadonlySet<string>;
+  cityProps?: readonly IsoCityProp[];
   medal: boolean;
   season?: TownSeason;
   player: {
@@ -446,6 +475,26 @@ function emblem(
     ell(ctx, x, y + r * 0.55, r * 0.52, r * 0.34, color);
     circ(ctx, x - r * 0.2, y + r * 0.3, r * 0.14, "rgba(255,255,255,.85)");
     circ(ctx, x + r * 0.24, y + r * 0.62, r * 0.1, "rgba(255,255,255,.85)");
+  } else if (kind === "wave") {
+    ctx.strokeStyle = color; ctx.lineWidth = r * 0.34; ctx.lineCap = "round";
+    for (const oy of [-0.42, 0.08, 0.58]) {
+      ctx.beginPath();
+      ctx.moveTo(x - r, y + oy * r);
+      ctx.quadraticCurveTo(x - r * 0.5, y + oy * r - r * 0.42, x, y + oy * r);
+      ctx.quadraticCurveTo(x + r * 0.5, y + oy * r + r * 0.42, x + r, y + oy * r);
+      ctx.stroke();
+    }
+  } else if (kind === "flame") {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + r * 0.85, y - r * 0.1, x + r * 0.55, y + r * 0.55);
+    ctx.quadraticCurveTo(x + r * 0.3, y + r, x, y + r);
+    ctx.quadraticCurveTo(x - r * 0.3, y + r, x - r * 0.55, y + r * 0.55);
+    ctx.quadraticCurveTo(x - r * 0.85, y - r * 0.1, x, y - r);
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+    circ(ctx, x, y + r * 0.42, r * 0.34, "#ffd60a");
   } else if (kind === "heart") {
     ctx.beginPath();
     ctx.moveTo(x, y + r * 0.85);
@@ -524,7 +573,7 @@ function hillBand(
   ctx.fill();
 }
 
-function drawBackdropFar(ctx: CanvasRenderingContext2D, tier: number) {
+function drawBackdropFar(ctx: CanvasRenderingContext2D, tier: number, city: IsoCityId = "town") {
   // Sun glow + clouds.
   if (tier < 2) {
     glow(ctx, 742, 52, 64, 0.8);
@@ -546,8 +595,36 @@ function drawBackdropFar(ctx: CanvasRenderingContext2D, tier: number) {
       ell(ctx, cx, cy + 9 * s, 30 * s, 7 * s, "rgba(190,220,245,.55)");
     }
   }
-  hillBand(ctx, 196, 74, tier >= 2 ? "#8fc7a8" : "#7fb8a4", 7);
-  hillBand(ctx, 222, 56, tier >= 2 ? "#6db287" : "#5da87e", 13);
+  const farPal: Record<IsoCityId, [string, string]> = {
+    town: ["#7fb8a4", "#5da87e"], harbor: ["#7fb8c9", "#4f9db8"],
+    stillfist: ["#8fb8a8", "#63917e"], emberloft: ["#c99a7a", "#a8765a"],
+  };
+  hillBand(ctx, 196, 74, tier >= 2 ? "#8fc7a8" : farPal[city][0], 7);
+  hillBand(ctx, 222, 56, tier >= 2 ? "#6db287" : farPal[city][1], 13);
+  if (city === "harbor" && tier < 2) {
+    // Sea horizon + distant sails behind the boardwalk.
+    ctx.fillStyle = "rgba(33,150,211,.55)";
+    ctx.fillRect(-20, 214, BACK_W + 40, 34);
+    const randS = rng(123);
+    for (let i = 0; i < 5; i++) {
+      const bx = 60 + randS() * (BACK_W - 120), by = 222 + randS() * 14;
+      poly(ctx, [[bx, by], [bx + 16, by], [bx + 12, by + 5], [bx + 4, by + 5]], "#7a4a21", false);
+      poly(ctx, [[bx + 8, by - 16], [bx + 8, by], [bx + 18, by]], "#ffffff", false);
+    }
+  }
+  if (city === "emberloft" && tier < 2) {
+    // Thermal columns rising off the cliff terraces.
+    const randT = rng(321);
+    ctx.strokeStyle = "rgba(255,240,220,.65)";
+    ctx.lineWidth = 3; ctx.lineCap = "round";
+    for (let i = 0; i < 6; i++) {
+      const cx = 80 + randT() * (BACK_W - 160);
+      ctx.beginPath();
+      ctx.moveTo(cx, 228);
+      ctx.bezierCurveTo(cx - 16, 190, cx + 16, 160, cx - 6, 118 - randT() * 30);
+      ctx.stroke();
+    }
+  }
   if (tier < 2) {
     // Distant pine speckle on the far ridge.
     const rand = rng(97);
@@ -558,10 +635,83 @@ function drawBackdropFar(ctx: CanvasRenderingContext2D, tier: number) {
   }
 }
 
-function drawBackdropNear(ctx: CanvasRenderingContext2D, tier: number) {
+// Distant landmark per non-town city: harbor lighthouse on the
+// point, stillfist pagoda in the pines, emberloft roost spire
+// over the cliff. Silhouette-scale only; playable buildings
+// carry the detail.
+function drawCityLandmark(
+  ctx: CanvasRenderingContext2D, tier: number, city: IsoCityId, base: number,
+) {
+  void tier;
+  if (city === "harbor") {
+    const tx = 620;
+    poly(ctx, [[tx - 52, base + 8], [tx - 30, base - 26], [tx + 34, base - 26], [tx + 58, base + 8]], "#8d9a8b", false);
+    for (let i = 0; i < 5; i++) {
+      const y = base - 26 - i * 26;
+      poly(ctx, [[tx - 15 + i * 1.6, y], [tx + 15 - i * 1.6, y],
+        [tx + 13.4 - i * 1.6, y - 26], [tx - 13.4 + i * 1.6, y - 26]],
+        i % 2 ? "#d93a3a" : "#fdf6df", false);
+    }
+    poly(ctx, [[tx - 17, base - 156], [tx + 17, base - 156], [tx, base - 182]], "#33415c", false);
+    glow(ctx, tx, base - 146, 30, 1);
+    circ(ctx, tx, base - 146, 7, "#ffe9a8", true);
+    ctx.save(); ctx.globalAlpha = 0.16;
+    poly(ctx, [[tx, base - 146], [tx - 260, base - 104], [tx - 260, base - 60]], "#ffe9a8", false);
+    ctx.restore();
+    pineSilhouette(ctx, tx - 84, base + 4, 15, "#2e7a4c");
+    pineSilhouette(ctx, tx + 88, base + 6, 12, "#35915a");
+  } else if (city === "stillfist") {
+    const tx = 560;
+    poly(ctx, [[tx - 34, base + 8], [tx - 28, base - 60], [tx + 28, base - 60], [tx + 34, base + 8]], "#c9b896", false);
+    for (let i = 0; i < 3; i++) {
+      const y = base - 60 - i * 34, wHalf = 52 - i * 11;
+      poly(ctx, [[tx - wHalf, y], [tx + wHalf, y], [tx + wHalf - 14, y - 16], [tx - wHalf + 14, y - 16]], "#3a0ca3", false);
+      if (i < 2) poly(ctx, [[tx - 24 + i * 5, y - 16], [tx + 24 - i * 5, y - 16],
+        [tx + 20 - i * 5, y - 34], [tx - 20 + i * 5, y - 34]], "#e6dcff", false);
+    }
+    line(ctx, [tx, base - 162], [tx, base - 184], TIMBER_D, 3);
+    circ(ctx, tx, base - 188, 5, "#ffd60a", true);
+    glow(ctx, tx, base - 34, 18, 0.7);
+    pineSilhouette(ctx, tx - 92, base + 4, 19, "#256b40");
+    pineSilhouette(ctx, tx + 96, base + 6, 16, "#2e7a4c");
+    ctx.save(); ctx.globalAlpha = 0.35;
+    ell(ctx, 300, base - 40, 220, 16, "#ffffff");
+    ell(ctx, 640, base - 18, 260, 14, "#ffffff");
+    ctx.restore();
+  } else {
+    const tx = 580;
+    poly(ctx, [[tx - 74, base + 8], [tx - 40, base - 120], [tx - 12, base - 168],
+      [tx + 26, base - 150], [tx + 56, base - 70], [tx + 78, base + 8]], "#9a7a5e", false);
+    poly(ctx, [[tx - 40, base - 120], [tx - 12, base - 168], [tx + 4, base - 60], [tx - 22, base + 8], [tx - 58, base + 8]], "#85664c", false);
+    poly(ctx, [[tx - 16, base - 96], [tx - 16, base - 128], [tx, base - 142],
+      [tx + 16, base - 128], [tx + 16, base - 96]], "#2b2b2b", false);
+    circ(ctx, tx - 5, base - 118, 2.6, "#f4842c");
+    circ(ctx, tx + 5, base - 118, 2.6, "#f4842c");
+    glow(ctx, tx, base - 60, 26, 0.9);
+    circ(ctx, tx, base - 58, 6, "#f4842c", true);
+    pineSilhouette(ctx, tx - 110, base + 4, 14, "#5a6b3a");
+    pineSilhouette(ctx, tx + 116, base + 6, 12, "#6b7a42");
+  }
+}
+
+function drawBackdropNear(ctx: CanvasRenderingContext2D, tier: number, city: IsoCityId = "town") {
   const base = 232;
   if (tier >= 2) {
-    hillBand(ctx, base + 14, 40, "#4f9e63", 21);
+    hillBand(ctx, base + 14, 40,
+      city === "emberloft" ? "#9a7a52" : city === "harbor" ? "#4f9e8f" : "#4f9e63", 21);
+    return;
+  }
+  if (city !== "town") {
+    drawCityLandmark(ctx, tier, city, base);
+    const nearPal: Record<string, string> = {
+      harbor: "#3d9e7a", stillfist: "#3f8f5f", emberloft: "#8f7a4a",
+    };
+    hillBand(ctx, base + 26, 34, nearPal[city] as string, 29);
+    const rand = rng(83);
+    for (let i = 0; i < (tier === 0 ? 40 : 22); i++) {
+      pineSilhouette(ctx, rand() * BACK_W, base + 12 + rand() * 30,
+        6 + rand() * 9, city === "emberloft" ? "rgba(90,70,40,.85)" : "rgba(46,122,76,.88)");
+    }
     return;
   }
   // Waterfall cliff (left) — rock face, falls, mist pool.
@@ -654,8 +804,8 @@ function drawBackdropNear(ctx: CanvasRenderingContext2D, tier: number) {
   }
 }
 
-function backdropLayer(tier: number, near: boolean): HTMLCanvasElement | null {
-  const cacheKey = `${near ? "near" : "far"}:${tier >= 2 ? 2 : tier}`;
+function backdropLayer(tier: number, near: boolean, city: IsoCityId = "town"): HTMLCanvasElement | null {
+  const cacheKey = `${city}:${near ? "near" : "far"}:${tier >= 2 ? 2 : tier}`;
   const hit = backdropCache.get(cacheKey);
   if (hit !== undefined) return hit;
   let canvas: HTMLCanvasElement | null = null;
@@ -666,7 +816,7 @@ function backdropLayer(tier: number, near: boolean): HTMLCanvasElement | null {
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
-      if (near) drawBackdropNear(ctx, tier); else drawBackdropFar(ctx, tier);
+      if (near) drawBackdropNear(ctx, tier, city); else drawBackdropFar(ctx, tier, city);
     } else {
       canvas = null;
     }
@@ -708,13 +858,21 @@ export function isoSkirtDetail(face: "sw" | "se"): { t: number; jy: number; len:
 
 function drawBackdrop(
   ctx: CanvasRenderingContext2D, camX: number, camY: number, tier: number,
+  city: IsoCityId = "town",
 ) {
+  const skyPal: Record<IsoCityId, string[]> = {
+    town: ["#6ec3f5", "#bfe6f7", "#fdf0c0", "#8fce7e", "#478f57"],
+    harbor: ["#5fb8f0", "#bfeaf7", "#fdf3c8", "#7fd6c9", "#2e8fb8"],
+    stillfist: ["#7fc8e8", "#d8f0e8", "#fdf6d8", "#8fce9e", "#4a8f63"],
+    emberloft: ["#7ab8e8", "#f7ddba", "#fde8c0", "#c9a86b", "#8f6b42"],
+  };
+  const stops = skyPal[city];
   const sky = ctx.createLinearGradient(0, 0, 0, ISO_VIEW_H);
-  sky.addColorStop(0, "#6ec3f5");
-  sky.addColorStop(0.34, "#bfe6f7");
-  sky.addColorStop(0.52, "#fdf0c0");
-  sky.addColorStop(0.7, "#8fce7e");
-  sky.addColorStop(1, "#478f57");
+  sky.addColorStop(0, stops[0] as string);
+  sky.addColorStop(0.34, stops[1] as string);
+  sky.addColorStop(0.52, stops[2] as string);
+  sky.addColorStop(0.7, stops[3] as string);
+  sky.addColorStop(1, stops[4] as string);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, ISO_VIEW_W, ISO_VIEW_H);
   const layers: [boolean, number, number, number, number][] = [
@@ -728,13 +886,13 @@ function drawBackdrop(
   ];
   for (const [near, parX, parY, baseDx, baseDy] of layers) {
     const { dx, dy } = isoBackdropOffset(near, camX, camY, parX, parY, baseDx, baseDy);
-    const canvas = backdropLayer(tier, near);
+    const canvas = backdropLayer(tier, near, city);
     if (canvas) {
       ctx.drawImage(canvas, dx, dy, BACK_W, BACK_H);
     } else {
       ctx.save();
       ctx.translate(dx, dy);
-      if (near) drawBackdropNear(ctx, tier); else drawBackdropFar(ctx, tier);
+      if (near) drawBackdropNear(ctx, tier, city); else drawBackdropFar(ctx, tier, city);
       ctx.restore();
     }
   }
@@ -759,6 +917,8 @@ function drawMapSkirt(
     [s[0] + 14, s[1] + 40], [w[0] + 14, w[1] + 40],
   ], "rgba(24,64,40,.28)", false);
   const depth = 34;
+  const skirtLip = (scene.city ?? "town") === "harbor" ? "#f2dfae"
+    : (scene.city ?? "town") === "emberloft" ? "#c98d54" : "#3d9e4d";
   const skirt = (a: Pt, b: Pt, fill: string, strata: string, face: "sw" | "se") => {
     poly(ctx, [a, b, [b[0], b[1] + depth], [a[0], a[1] + depth]], fill, false);
     if (tier < 2) {
@@ -774,11 +934,16 @@ function drawMapSkirt(
         ell(ctx, p[0] + 5, p[1] + mark.jy + 4, 3.4, 2.2, strata);
       }
     }
-    line(ctx, a, b, "#3d9e4d", 5); // grass lip
+    line(ctx, a, b, skirtLip, 5); // grass/sand lip
     line(ctx, [a[0], a[1] + depth], [b[0], b[1] + depth], "rgba(36,48,77,.55)", 2);
   };
-  skirt(w, s, tier >= 2 ? "#8a6a45" : "#9a774e", "rgba(90,64,38,.38)", "sw");
-  skirt(s, e, tier >= 2 ? "#75572f" : "#85643e", "rgba(70,48,28,.38)", "se");
+  const skirtPal: Record<IsoCityId, [string, string]> = {
+    town: ["#9a774e", "#85643e"], harbor: ["#c9a86b", "#b08d52"],
+    stillfist: ["#8a8f7a", "#767c66"], emberloft: ["#8f6b4e", "#75543a"],
+  };
+  const [swFill, seFill] = skirtPal[scene.city ?? "town"];
+  skirt(w, s, tier >= 2 ? "#8a6a45" : swFill, "rgba(90,64,38,.38)", "sw");
+  skirt(s, e, tier >= 2 ? "#75572f" : seFill, "rgba(70,48,28,.38)", "se");
 }
 
 // ---- Ground tiles (cached variants) ----
@@ -1016,10 +1181,86 @@ function drawDockTile(ctx: CanvasRenderingContext2D, variant: number) {
   ctx.stroke();
 }
 
-type TileKind = "grass" | "cobble" | "plaza" | "water" | "flowers" | "paving" | "sand" | "dock";
+function drawLavaTile(ctx: CanvasRenderingContext2D, variant: number) {
+  const rand = rng(8000 + variant * 23);
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.fillStyle = variant % 2 ? "#c1121f" : "#a80f1c";
+  ctx.fill();
+  ctx.save();
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.clip();
+  ell(ctx, TILE_AX - 6 + rand() * 12, TILE_AY + 2, 15, 6, "rgba(244,132,44,.75)");
+  ell(ctx, TILE_AX - 10 + rand() * 20, TILE_AY - 4, 10, 4, "rgba(255,180,60,.8)");
+  // Dark crust plates floating on the vent.
+  for (let i = 0; i < 4; i++) {
+    const cx = TILE_AX - 14 + rand() * 28, cy = TILE_AY - 6 + rand() * 12;
+    poly(ctx, [[cx - 6, cy], [cx - 2, cy - 3], [cx + 5, cy - 2], [cx + 7, cy + 2], [cx, cy + 3.4]],
+      "rgba(43,32,32,.85)", false);
+  }
+  for (let i = 0; i < 5; i++) {
+    circ(ctx, TILE_AX - 15 + rand() * 30, TILE_AY - 6 + rand() * 12, 1.3, "#ffd60a");
+  }
+  ctx.restore();
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.strokeStyle = "rgba(90,20,10,.5)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
 
-function tileSprite(kind: TileKind, variant: number): Sprite | null {
-  const draw = (ctx: CanvasRenderingContext2D) => {
+function drawSkyTile(ctx: CanvasRenderingContext2D, variant: number) {
+  // Emberloft south edge: open sky below the cliff (the water
+  // set there is "sky below", not a lake). Cloud puffs on blue.
+  const rand = rng(9000 + variant * 19);
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.fillStyle = variant % 2 ? "#8fd0f5" : "#7cc4ef";
+  ctx.fill();
+  ctx.save();
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.clip();
+  for (let i = 0; i < 3; i++) {
+    const cx = TILE_AX - 14 + rand() * 28, cy = TILE_AY - 5 + rand() * 10;
+    ell(ctx, cx, cy, 10 + rand() * 6, 4, "rgba(255,255,255,.85)");
+    ell(ctx, cx + 4, cy - 2.4, 7, 3.2, "rgba(255,255,255,.9)");
+  }
+  ctx.restore();
+}
+
+function drawGravelTile(ctx: CanvasRenderingContext2D, variant: number) {
+  // Stillfist raked gravel: pale sand + concentric rake arcs.
+  drawSandTile(ctx, variant);
+  ctx.save();
+  diamondPath(ctx, TILE_AX, TILE_AY);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(150,130,90,.55)";
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(TILE_AX, TILE_AY + 8, 6 + i * 6, 3 + i * 3, 0, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+type TileKind = "grass" | "cobble" | "plaza" | "water" | "flowers" | "paving" | "sand" | "dock"
+  | "sea" | "pond" | "lava" | "sky" | "gravel" | "terrace" | "stonePath"
+  | "shells" | "emberFlowers" | "grassHarbor" | "grassStill" | "grassEmber";
+
+// Themed kinds reuse a base painter + a translucent tint diamond
+// (cached per kind, so the tint costs nothing per paint).
+const TILE_BASE: Partial<Record<TileKind, [TileKind, string]>> = {
+  sea: ["water", "rgba(10,90,180,.22)"],
+  pond: ["water", "rgba(20,140,130,.25)"],
+  terrace: ["cobble", "rgba(150,110,70,.28)"],
+  stonePath: ["paving", "rgba(120,130,140,.22)"],
+  shells: ["sand", "rgba(255,240,220,.18)"],
+  emberFlowers: ["flowers", "rgba(220,90,30,.30)"],
+  grassHarbor: ["grass", "rgba(120,220,120,.14)"],
+  grassStill: ["grass", "rgba(40,140,120,.16)"],
+  grassEmber: ["grass", "rgba(200,140,50,.24)"],
+};
+
+function tileSpriteDraw(kind: TileKind, variant: number): (ctx: CanvasRenderingContext2D) => void {
+  return (ctx) => {
     switch (kind) {
       case "cobble": drawCobbleTile(ctx, variant, false); break;
       case "plaza": drawCobbleTile(ctx, variant, true); break;
@@ -1028,8 +1269,34 @@ function tileSprite(kind: TileKind, variant: number): Sprite | null {
       case "paving": drawPavingTile(ctx, variant); break;
       case "sand": drawSandTile(ctx, variant); break;
       case "dock": drawDockTile(ctx, variant); break;
+      case "lava": drawLavaTile(ctx, variant); break;
+      case "sky": drawSkyTile(ctx, variant); break;
+      case "gravel": drawGravelTile(ctx, variant); break;
       default: drawGrassTile(ctx, variant);
     }
+  };
+}
+
+function tileSprite(kind: TileKind, variant: number): Sprite | null {
+  const draw = (ctx: CanvasRenderingContext2D) => {
+    const themed = TILE_BASE[kind];
+    if (themed) {
+      const [baseKind, tint] = themed;
+      const drawBase = tileSpriteDraw(baseKind, variant);
+      drawBase(ctx);
+      diamondPath(ctx, TILE_AX, TILE_AY);
+      ctx.fillStyle = tint;
+      ctx.fill();
+      if (kind === "shells") {
+        const rand = rng(11000 + variant * 13);
+        for (let i = 0; i < 5; i++) {
+          circ(ctx, TILE_AX - 14 + rand() * 28, TILE_AY - 5 + rand() * 10, 1.8,
+            i % 2 ? "#ffffff" : "#f7c8d8");
+        }
+      }
+      return;
+    }
+    tileSpriteDraw(kind, variant)(ctx);
   };
   return makeSprite(`tile:${kind}:${variant}`, TILE_SPR_W, TILE_SPR_H, TILE_AX, TILE_AY, draw);
 }
@@ -1058,7 +1325,7 @@ export function drawIsoGround(
   ctx: CanvasRenderingContext2D, scene: IsoScene,
   camX: number, camY: number, tier: number, animated: boolean, now: number,
 ) {
-  drawBackdrop(ctx, camX, camY, tier);
+  drawBackdrop(ctx, camX, camY, tier, scene.city ?? "town");
   drawMapSkirt(ctx, scene, camX, camY, tier);
 
   const buildingTiles = new Set<string>();
@@ -1082,23 +1349,33 @@ export function drawIsoGround(
       const isPath = T.path.has(k);
       const h = hash(x, y);
       const variant = Math.floor(h * 6) % 6;
+      const city = scene.city ?? "town";
       if (lite) {
         let fill: string;
-        if (isWater) fill = (x + y) % 2 ? "#2e9fd8" : "#35aede";
+        if (isWater) fill = city === "emberloft"
+          ? (y >= 19 ? "#8fd0f5" : (x + y) % 2 ? "#e4572e" : "#c1121f")
+          : city === "harbor" ? ((x + y) % 2 ? "#1b7fc1" : "#2196d3")
+          : city === "stillfist" ? ((x + y) % 2 ? "#2a7f8f" : "#3599a8")
+          : (x + y) % 2 ? "#2e9fd8" : "#35aede";
         else if (buildingTiles.has(k)) fill = (x + y) % 2 ? "#d8c9a3" : "#cdbb92";
-        else if (isPath) fill = (x + y) % 2 ? "#e3c98f" : "#dcbf82";
-        else if (T.flowers.has(k)) fill = (x + y) % 2 ? "#6fca7f" : "#63c274";
-        else if (T.sand.has(k)) fill = "#f2dfae";
-        else if (T.dock.has(k)) fill = "#a9743f";
-        else fill = (x + y) % 2 ? "#63c274" : "#58b368";
+        else if (T.dock.has(k) || (city === "harbor" && isPath)) fill = "#a9743f";
+        else if (isPath) fill = city === "stillfist" ? "#b8ab8f"
+          : city === "emberloft" ? "#a89a86" : (x + y) % 2 ? "#e3c98f" : "#dcbf82";
+        else if (T.flowers.has(k)) fill = city === "harbor" ? "#f2dfae"
+          : (x + y) % 2 ? "#6fca7f" : "#63c274";
+        else if (T.sand.has(k)) fill = city === "stillfist" ? "#e8dfc8"
+          : city === "emberloft" ? "#cbb9a0" : "#f2dfae";
+        else fill = city === "emberloft" ? ((x + y) % 2 ? "#9aa86b" : "#8f9c5f")
+          : city === "stillfist" ? ((x + y) % 2 ? "#7fae7a" : "#74a26e")
+          : (x + y) % 2 ? "#63c274" : "#58b368";
         diamond(ctx, x, y, camX, camY);
         ctx.fillStyle = fill;
         ctx.fill();
         ctx.strokeStyle = "rgba(27,35,64,.14)";
         ctx.lineWidth = 1;
         ctx.stroke();
-        if (isWater) {
-          ctx.strokeStyle = "rgba(255,255,255,.7)";
+        if (isWater && !(city === "emberloft" && y >= 19)) {
+          ctx.strokeStyle = city === "emberloft" ? "rgba(255,214,90,.8)" : "rgba(255,255,255,.7)";
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(sx - 9, sy - 2); ctx.lineTo(sx + 1, sy - 2);
@@ -1108,26 +1385,39 @@ export function drawIsoGround(
         continue;
       }
       // Full / mid: cached tile variant.
-      let kind: TileKind = "grass";
-      if (isWater) kind = "water";
+      let kind: TileKind = city === "harbor" ? "grassHarbor"
+        : city === "stillfist" ? "grassStill"
+        : city === "emberloft" ? "grassEmber" : "grass";
+      if (isWater) kind = city === "emberloft" ? (y >= 19 ? "sky" : "lava")
+        : city === "harbor" ? "sea" : city === "stillfist" ? "pond" : "water";
       else if (buildingTiles.has(k)) kind = "paving";
-      else if (isPath) {
-        const neighbors = (T.path.has(key(x + 1, y)) ? 1 : 0)
-          + (T.path.has(key(x - 1, y)) ? 1 : 0)
-          + (T.path.has(key(x, y + 1)) ? 1 : 0)
-          + (T.path.has(key(x, y - 1)) ? 1 : 0);
-        kind = neighbors >= 3 ? "plaza" : "cobble";
-      } else if (T.flowers.has(k)) kind = "flowers";
-      else if (T.sand.has(k)) kind = "sand";
       else if (T.dock.has(k)) kind = "dock";
+      else if (isPath) {
+        if (city === "harbor") kind = "dock"; // boardwalk planks
+        else if (city === "stillfist") kind = "stonePath";
+        else if (city === "emberloft") kind = "terrace";
+        else {
+          const neighbors = (T.path.has(key(x + 1, y)) ? 1 : 0)
+            + (T.path.has(key(x - 1, y)) ? 1 : 0)
+            + (T.path.has(key(x, y + 1)) ? 1 : 0)
+            + (T.path.has(key(x, y - 1)) ? 1 : 0);
+          kind = neighbors >= 3 ? "plaza" : "cobble";
+        }
+      } else if (T.flowers.has(k)) kind = city === "harbor" ? "shells"
+        : city === "emberloft" ? "emberFlowers" : "flowers";
+      else if (T.sand.has(k)) kind = city === "stillfist" ? "gravel"
+        : city === "emberloft" ? "terrace" : "sand";
       const sprite = tileSprite(kind, variant);
       if (sprite) {
         ctx.drawImage(sprite.canvas, sx - TILE_AX, sy - TILE_AY, TILE_SPR_W, TILE_SPR_H);
       } else {
         diamond(ctx, x, y, camX, camY);
-        ctx.fillStyle = kind === "water" ? "#27a8d8"
-          : kind === "cobble" || kind === "plaza" ? "#e0c48c"
-          : kind === "flowers" ? "#4da35c" : "#5cb964";
+        ctx.fillStyle = kind === "lava" ? "#c1121f" : kind === "sky" ? "#8fd0f5"
+          : kind === "water" || kind === "sea" || kind === "pond" ? "#27a8d8"
+          : kind === "dock" ? "#a9743f"
+          : kind === "cobble" || kind === "plaza" || kind === "terrace" ? "#e0c48c"
+          : kind === "sand" || kind === "gravel" || kind === "shells" ? "#f2dfae"
+          : kind === "flowers" || kind === "emberFlowers" ? "#4da35c" : "#5cb964";
         ctx.fill();
         ctx.strokeStyle = "rgba(27,60,40,.2)";
         ctx.lineWidth = 1;
@@ -1145,7 +1435,7 @@ export function drawIsoGround(
           const nk = key(x + dx, y + dy);
           const a = corners[d] as Pt;
           const b = corners[(d + 1) % 4] as Pt;
-          if (isPath && !T.path.has(nk) && !buildingTiles.has(nk)) {
+          if (isPath && city !== "harbor" && !T.path.has(nk) && !buildingTiles.has(nk)) {
             // Edge stones lining the cobbles.
             for (let i = 0; i < 4; i++) {
               const p = lerpPt(a, b, 0.14 + i * 0.24);
@@ -1153,7 +1443,7 @@ export function drawIsoGround(
               ell(ctx, inset[0], inset[1], 3.1, 1.9, i % 2 ? "#b8a888" : "#c9b995");
               ell(ctx, inset[0] - 0.7, inset[1] - 0.7, 1.6, 0.9, "rgba(255,248,220,.8)");
             }
-          } else if (isWater && !T.water.has(nk)) {
+          } else if (isWater && city !== "emberloft" && !T.water.has(nk)) {
             // Sandy bank rim + foam line.
             line(ctx, a, b, "rgba(242,223,174,.95)", 3.6);
             const fa = lerpPt(a, [sx, sy], 0.14), fb = lerpPt(b, [sx, sy], 0.14);
@@ -1162,7 +1452,7 @@ export function drawIsoGround(
         }
       }
       // Pond life: lily pads + blooms on still water.
-      if (isWater && tier === 0 && h > 0.52) {
+      if (isWater && (city === "town" || city === "stillfist") && tier === 0 && h > 0.52) {
         const lx = sx - 9 + hash(x * 3, y * 7) * 18;
         const ly = sy - 3 + hash(x * 5, y * 3) * 7;
         ell(ctx, lx, ly, 6.5, 3.4, "#2e9e5b");
@@ -1175,11 +1465,13 @@ export function drawIsoGround(
         }
       }
       // Animated pond glints (Full only, rides existing paints).
-      if (isWater && animated) {
+      if (isWater && animated && !(city === "emberloft" && y >= 19)) {
         const phase = now / 700 + x * 1.7 + y * 2.3;
         const off = Math.sin(phase) * 4;
         const alpha = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(phase * 1.6));
-        ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+        ctx.strokeStyle = city === "emberloft"
+          ? `rgba(255,190,70,${alpha.toFixed(3)})`
+          : `rgba(255,255,255,${alpha.toFixed(3)})`;
         ctx.lineWidth = 1.8;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -1195,7 +1487,7 @@ export function drawIsoGround(
         }
       }
       // Grass extras: mushrooms / pebbles near the wild edges.
-      if (tier === 0 && kind === "grass" && h > 0.86) {
+      if (tier === 0 && kind.startsWith("grass") && h > 0.86) {
         const mx = sx - 10 + hash(x * 11, y) * 20;
         const my = sy + 1 + hash(x, y * 11) * 5;
         ctx.fillStyle = "#fdf6df";
@@ -1257,7 +1549,7 @@ export function drawIsoGround(
   // Pond dock: short plank jetty over the south-bank water tile
   // (visual only — the water stays unwalkable), with mooring posts
   // drawn in the foreground layer.
-  if (!lite && T.water.has(key(11, 18)) && T.path.has(key(11, 19))) {
+  if (!lite && (scene.city ?? "town") === "town" && T.water.has(key(11, 18)) && T.path.has(key(11, 19))) {
     const c = isoProject(11.5, 18.55);
     const sx = c.x - camX, sy = c.y - camY;
     if (sx > -60 && sx < ISO_VIEW_W + 60 && sy > -40 && sy < ISO_VIEW_H + 40) {
@@ -1274,11 +1566,12 @@ export function drawIsoGround(
   for (const ex of scene.exits) {
     const c = isoProject(ex.x + 0.5, ex.y + 0.5);
     const sx = c.x - camX, sy = c.y - camY;
+    const dir = ex.dir ?? 1;
     if (!lite) {
-      const beyond = isoProject(ex.x + 1.5, ex.y + 0.5);
+      const beyond = isoProject(ex.x + 0.5 + dir, ex.y + 0.5);
       const bx = beyond.x - camX, by = beyond.y - camY;
       poly(ctx, [
-        [bx - 22, by], [bx, by + 11], [bx, by + 23], [bx - 22, by + 12],
+        [bx - 22 * dir, by], [bx, by + 11], [bx, by + 23], [bx - 22 * dir, by + 12],
       ], "#85643e", false);
       const sprite = tileSprite("cobble", 3);
       if (sprite) ctx.drawImage(sprite.canvas, bx - TILE_AX, by - TILE_AY, TILE_SPR_W, TILE_SPR_H);
@@ -1289,9 +1582,9 @@ export function drawIsoGround(
     ctx.lineCap = "round";
     for (const off of [-8, 2]) {
       ctx.beginPath();
-      ctx.moveTo(sx + off, sy - 7);
-      ctx.lineTo(sx + off + 8, sy);
-      ctx.lineTo(sx + off, sy + 7);
+      ctx.moveTo(sx + off * dir, sy - 7);
+      ctx.lineTo(sx + (off + 8) * dir, sy);
+      ctx.lineTo(sx + off * dir, sy + 7);
       ctx.stroke();
     }
   }
@@ -1383,6 +1676,39 @@ function buildingStyle(dest: string, season: TownSeason = DEFAULT_TOWN_SEASON): 
         door: "#a52a24", canopyHalf: 28,
         wall: "#fbe3bb", roof: "#c93b32", accent: "#d93a3a",
       };
+    case "harborClub":
+      return { ...base, emblem: "wave", flag: true, shutters: true,
+        door: "#1565c0", canopyHalf: 33,
+        wall: "#fdf3d8", roof: "#1565c0", accent: "#ffd60a", material: "siding" };
+    case "cottage":
+      return { ...base, emblem: "wave", chimney: true, smoke: true, shutters: true,
+        door: "#2e9fd8", wall: "#f7dcb0", roof: "#8a5a33", accent: "#2e9fd8",
+        material: "siding" };
+    case "lighthouse":
+      return { ...base, emblem: "star", cupola: true,
+        door: "#d93a3a", wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a",
+        material: "stone" };
+    case "mindMuscle":
+      return { ...base, emblem: "star", hangingSign: true,
+        door: "#7b2ff7", wall: "#f3e9c8", roof: "#b5651d", accent: "#7b2ff7" };
+    case "stillfistClub":
+      return { ...base, emblem: "leaf", flag: true, ivy: true, cupola: true,
+        door: "#3a0ca3", canopyHalf: 33,
+        wall: "#efe6ff", roof: "#3a0ca3", accent: "#ffd60a", material: "stone" };
+    case "scrollHall":
+      return { ...base, emblem: "card", cupola: true,
+        door: "#4361ee", wall: "#dff6f3", roof: "#4361ee", accent: "#ffd60a" };
+    case "kilnShop":
+      return { ...base, emblem: "flame", chimney: true, smoke: true, hangingSign: true,
+        door: "#c1121f", wall: "#f7dcb0", roof: "#c1121f", accent: "#f4842c" };
+    case "emberloftClub":
+      return { ...base, emblem: "flame", flag: true, chimney: true,
+        door: "#e4572e", canopyHalf: 33,
+        wall: "#fdf0d0", roof: "#e4572e", accent: "#ffd60a", material: "stone" };
+    case "roostHall":
+      return { ...base, emblem: "star", dormer: true, shutters: true,
+        door: "#7a3b1d", wall: "#ffe8d6", roof: "#7a3b1d", accent: "#2e86de",
+        material: "siding" };
     default:
       return { ...base, chimney: true };
   }
@@ -1702,9 +2028,10 @@ function drawIsoBuilding(
   // strict axis with the sign above and apron below.
   // Windows flank it in symmetric pairs; the SE face gets smaller,
   // muted, sparser windows and nothing else.
-  const glass = b.dest === "center" ? "#a8dcf5"
-    : b.dest === "club" ? "#d8f2c0"
-    : b.dest === "shop" ? "#ffe9a8" : "#fff3a6";
+  const glass = b.dest === "center" || b.dest === "scrollHall" ? "#a8dcf5"
+    : b.dest === "club" || b.dest === "stillfistClub" ? "#d8f2c0"
+    : b.dest === "harborClub" || b.dest === "cottage" ? "#bfe9fb"
+    : b.dest === "shop" || b.dest === "kilnShop" || b.dest === "mindMuscle" ? "#ffe9a8" : "#fff3a6";
   const winBase = b.h >= 5 ? 19 : 17;
   const winSpring = doorTop - 14;
   // Pale bay panel + timber inner border (front face only).
@@ -2396,7 +2723,7 @@ const buildingBitmapCache = new Map<string, BuildingBitmap | null>();
 function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): BuildingBitmap | null {
   const detail = tier >= 2 ? 2 : 0;
   const season = scene.season ?? DEFAULT_TOWN_SEASON;
-  const cacheKey = [b.dest, scene.medal ? 1 : 0, season, b.wall, b.roof, b.accent, b.sign,
+  const cacheKey = [scene.city ?? "town", b.dest, scene.medal ? 1 : 0, season, b.wall, b.roof, b.accent, b.sign,
     b.x, b.y, b.w, b.h, b.doorX, b.doorY, detail].join("|");
   const hit = buildingBitmapCache.get(cacheKey);
   if (hit !== undefined) return hit;
@@ -2441,18 +2768,19 @@ function buildingBitmap(scene: IsoScene, b: IsoBuilding, tier: number): Building
   return bitmap;
 }
 
-// Blender sprite active for this building? Full/Auto tiers and
-// the everyday (non-seasonal) town use Aria's team renders;
+// Blender sprite active for this building? Full/Auto tiers use
+// Aria's team renders (winter town uses the winter-v1 set);
 // Lite keeps the simplified canvas building (perf + the door
-// bay guarantee), winter keeps canvas seasonal dressing, and
-// until the WebP loads the canvas building paints — no holes.
+// bay guarantee), and until the WebP loads the canvas building
+// paints — no holes.
 export function blenderBuildingActive(
   scene: IsoScene, b: IsoBuilding, tier: number,
 ): boolean {
+  const city = scene.city ?? "town";
+  const season = scene.season ?? DEFAULT_TOWN_SEASON;
   return tier < 2
-    && (scene.season ?? DEFAULT_TOWN_SEASON) === "none"
-    && blenderBuildingImage(b.dest) !== null
-    && blenderBuildingRect(b) !== null;
+    && blenderBuildingImage(b.dest, city, season) !== null
+    && blenderBuildingRect(b, city, season) !== null;
 }
 
 function drawIsoBuildingSlice(
@@ -2462,8 +2790,10 @@ function drawIsoBuildingSlice(
   // Blender sprite, blitted as the same vertical depth slices
   // as the canvas bitmap — door-front zone sorting unchanged.
   if (blenderBuildingActive(scene, b, tier)) {
-    const img = blenderBuildingImage(b.dest) as HTMLImageElement;
-    const rect = blenderBuildingRect(b) as { x0: number; y0: number; w: number; h: number };
+    const city = scene.city ?? "town";
+    const season = scene.season ?? DEFAULT_TOWN_SEASON;
+    const img = blenderBuildingImage(b.dest, city, season) as HTMLImageElement;
+    const rect = blenderBuildingRect(b, city, season) as { x0: number; y0: number; w: number; h: number };
     const stripX0 = Math.max(slice.x0, rect.x0);
     const stripX1 = Math.min(slice.x1, rect.x0 + rect.w);
     if (stripX1 <= stripX0) return;
@@ -2484,7 +2814,7 @@ function drawIsoBuildingSlice(
     // Open-door variant crossfades in by approach amount (same
     // trim box/anchor, so slices/depth zone are untouched). No
     // canvas door overlay over Blender buildings — Rusty Dec 31.
-    const openImg = blenderBuildingOpenImage(b.dest);
+    const openImg = blenderBuildingOpenImage(b.dest, city, season);
     if (openImg) {
       const fade = blenderDoorCrossfade(isoDoorOpenAmount(
         scene.player.px + 0.5, scene.player.py + 0.5, b));
@@ -2526,8 +2856,12 @@ function drawIsoBuildingSlice(
 // blossom, pine, apple) and sizes come from the tile hash.
 type TreeKind = "oak" | "blossom" | "pine" | "apple";
 
-function treeKind(x: number, y: number): TreeKind {
+type TreeKindAll = TreeKind | "palm";
+function treeKind(x: number, y: number, city: IsoCityId = "town"): TreeKindAll {
+  if (city === "harbor") return "palm";
   const h = hash(x * 3 + 11, y * 7 + 5);
+  if (city === "stillfist") return h > 0.72 ? "blossom" : "pine";
+  if (city === "emberloft") return h > 0.85 ? "oak" : "pine";
   if (h > 0.9) return "blossom";
   if (h > 0.72) return "pine";
   if (hash(x, y) > 0.55) return "apple";
@@ -2635,15 +2969,204 @@ function drawTreeSprite(ctx: CanvasRenderingContext2D, kind: TreeKind, lite: boo
   }
 }
 
+// Blender prop sprite anchored at its ground-contact point
+// (sx, sy). Returns false when the sprite is unavailable
+// (Lite / not loaded / CDN fail) so callers paint canvas.
+function drawBlenderProp(
+  ctx: CanvasRenderingContext2D, kind: string,
+  sx: number, sy: number, scaleMul = 1, flip = 1,
+): boolean {
+  const meta = BLENDER_PROPS[kind];
+  const img = blenderPropImage(kind);
+  if (!meta || !img) return false;
+  const w = meta.drawnW * scaleMul;
+  const h = w * meta.trimH / meta.trimW;
+  ctx.save();
+  if (flip < 0) { ctx.translate(sx * 2, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(img, sx - meta.anchorFx * w, sy - meta.anchorFy * h, w, h);
+  ctx.restore();
+  return true;
+}
+
+function drawPalmSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
+  // Sprite 92x108, anchor (46, 100) — same box as canvas trees.
+  // No palm in props-v1; harbor keeps a canvas palm.
+  const cx = 46, base = 100;
+  ell(ctx, cx, base + 3, 17, 6, "rgba(20,60,30,.3)");
+  ctx.strokeStyle = "#8a6a45"; ctx.lineCap = "round"; ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(cx - 6, base);
+  ctx.quadraticCurveTo(cx - 2, base - 30, cx + 8, base - 52);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(90,64,38,.6)";
+  for (let i = 1; i < 5; i++) {
+    const t = i / 5;
+    line(ctx, [cx - 9 + t * 14, base - t * 48], [cx - 2 + t * 14, base - t * 48 - 3],
+      "rgba(90,64,38,.6)", 2);
+  }
+  const top: Pt = [cx + 8, base - 52];
+  const fronds: [number, number][] = lite
+    ? [[-34, -16], [-16, -26], [8, -30], [30, -20], [36, -4]]
+    : [[-38, -10], [-34, -24], [-14, -32], [10, -34], [30, -26], [40, -12], [38, 2]];
+  ctx.strokeStyle = "#2e9e5b"; ctx.lineWidth = 5;
+  for (const [ox, oy] of fronds) {
+    ctx.beginPath();
+    ctx.moveTo(top[0], top[1]);
+    ctx.quadraticCurveTo(top[0] + ox * 0.6, top[1] + oy - 8, top[0] + ox, top[1] + oy + 8);
+    ctx.stroke();
+  }
+  circ(ctx, top[0] - 4, top[1] + 5, 4, "#7a4a21", true);
+  circ(ctx, top[0] + 5, top[1] + 6, 3.6, "#8a5a33", true);
+}
+
+// Themed blocked-tile props (scene.cityProps): canvas painters
+// mirroring the classic drawHarborProps/drawStillfistProps/
+// drawEmberloftProps, depth-sorted at their tile. Meditation
+// huts prefer the Blender filler sprite.
+function drawCityProp(
+  ctx: CanvasRenderingContext2D, prop: IsoCityProp,
+  sx: number, sy: number, tier: number, animated: boolean, now: number,
+) {
+  const lite = tier >= 2;
+  switch (prop.kind) {
+    case "stanceStone": {
+      ell(ctx, sx, sy + 3, 14, 4.6, "rgba(20,60,30,.3)");
+      poly(ctx, [[sx - 11, sy + 2], [sx - 8, sy - 26], [sx, sy - 33],
+        [sx + 9, sy - 27], [sx + 12, sy + 2]], "#8d99ae");
+      poly(ctx, [[sx, sy - 33], [sx + 9, sy - 27], [sx + 12, sy + 2], [sx + 2, sy + 2]], "#75859c", false);
+      ell(ctx, sx - 4, sy - 20, 4.4, 7, "rgba(201,212,227,.8)");
+      const n = prop.n ?? 1;
+      for (let i = 0; i < n; i++) {
+        circ(ctx, sx + (i - (n - 1) / 2) * 7, sy - 6, 2.4, "#ffd60a", true);
+      }
+      break;
+    }
+    case "brazier": {
+      ell(ctx, sx, sy + 3, 13, 4.2, "rgba(40,20,10,.35)");
+      poly(ctx, [[sx - 4, sy + 2], [sx + 4, sy + 2], [sx + 2.6, sy - 12], [sx - 2.6, sy - 12]], "#5a4632");
+      poly(ctx, [[sx - 13, sy - 12], [sx + 13, sy - 12], [sx + 8, sy - 20], [sx - 8, sy - 20]], "#3b3b3b");
+      if (prop.lit) {
+        const flick = animated && !lite ? Math.sin(now / 160 + sx) * 2.4 : 0;
+        if (!lite) glow(ctx, sx, sy - 30, 20, 0.9);
+        poly(ctx, [[sx, sy - 44 + flick], [sx + 8, sy - 28], [sx + 4, sy - 19],
+          [sx - 4, sy - 19], [sx - 8, sy - 28]], "#f4842c", false);
+        circ(ctx, sx, sy - 24, 4.4, "#ffd60a");
+      } else {
+        ell(ctx, sx, sy - 19, 8, 2.8, "#8d99ae");
+      }
+      break;
+    }
+    case "ashRoost": {
+      poly(ctx, [[sx - 17, sy + 3], [sx - 15, sy - 30], [sx, sy - 42],
+        [sx + 15, sy - 30], [sx + 17, sy + 3]], "#4a3a32");
+      poly(ctx, [[sx - 11, sy + 3], [sx - 10, sy - 26], [sx, sy - 35],
+        [sx + 10, sy - 26], [sx + 11, sy + 3]], "#241c18", false);
+      if (prop.lit) {
+        circ(ctx, sx - 4, sy - 20, 2.4, "#f4842c");
+        circ(ctx, sx + 4, sy - 20, 2.4, "#f4842c");
+        if (!lite) glow(ctx, sx, sy - 18, 13, 0.55);
+      }
+      break;
+    }
+    case "bellPost": {
+      line(ctx, [sx, sy + 2], [sx, sy - 38], TIMBER_D, 5);
+      line(ctx, [sx - 12, sy - 36], [sx + 12, sy - 36], TIMBER_D, 4);
+      poly(ctx, [[sx - 9, sy - 22], [sx + 9, sy - 22], [sx + 6, sy - 34], [sx - 6, sy - 34]], "#ffd60a");
+      circ(ctx, sx, sy - 20, 3, "#b8860b", true);
+      break;
+    }
+    case "windsock": {
+      line(ctx, [sx, sy + 2], [sx, sy - 42], TIMBER_D, 4.4);
+      const wave = animated && !lite ? Math.sin(now / 300) * 3 : 0;
+      poly(ctx, [[sx, sy - 42], [sx + 24, sy - 36 + wave], [sx, sy - 30]], "#e4572e");
+      poly(ctx, [[sx + 8, sy - 40], [sx + 15, sy - 38 + wave * 0.6], [sx + 8, sy - 33]], "#fdf6df", false);
+      break;
+    }
+    case "yardPost": {
+      ell(ctx, sx, sy + 3, 11, 3.6, "rgba(20,60,30,.3)");
+      poly(ctx, [[sx - 8, sy + 2], [sx - 6, sy - 30], [sx + 6, sy - 30], [sx + 8, sy + 2]], "#8d99ae");
+      poly(ctx, [[sx - 6, sy - 30], [sx + 6, sy - 30], [sx + 4, sy - 36], [sx - 4, sy - 36]], "#c9d4e3");
+      break;
+    }
+    case "perchRail": {
+      line(ctx, [sx, sy + 2], [sx, sy - 26], TIMBER_D, 5);
+      line(ctx, [sx - 17, sy - 24], [sx + 17, sy - 24], "#5a3a22", 4.4);
+      circ(ctx, sx, sy - 28, 3, "#c98d54", true);
+      break;
+    }
+    case "kiln": {
+      // Anchored at the south-center of a 2x2 kiln block.
+      ell(ctx, sx, sy + 4, 34, 10, "rgba(40,20,10,.3)");
+      poly(ctx, [[sx - 32, sy + 2], [sx - 26, sy - 30], [sx, sy - 46],
+        [sx + 26, sy - 30], [sx + 32, sy + 2]], "#b5651d");
+      poly(ctx, [[sx, sy - 46], [sx + 26, sy - 30], [sx + 32, sy + 2], [sx + 6, sy + 2]], "#9a5520", false);
+      poly(ctx, [[sx + 12, sy - 34], [sx + 22, sy - 34], [sx + 22, sy - 56], [sx + 12, sy - 56]], "#5a4632");
+      if (!lite) {
+        circ(ctx, sx + 17, sy - 62, 5.5, "rgba(255,255,255,.75)");
+        circ(ctx, sx + 21, sy - 70, 7, "rgba(255,255,255,.5)");
+      }
+      poly(ctx, [[sx - 8, sy + 2], [sx - 7, sy - 20], [sx, sy - 26],
+        [sx + 7, sy - 20], [sx + 8, sy + 2]], "#3b2f2f", false);
+      circ(ctx, sx, sy - 10, 4.6, "#f4842c");
+      if (!lite) glow(ctx, sx, sy - 10, 14, 0.7);
+      break;
+    }
+    case "meditationHut": {
+      // Anchored at the south corner of a 2x2 hut block.
+      const meta = BLENDER_FILLERS.meditationHut;
+      const img = tier < 2 ? blenderFillerImage("meditationHut") : null;
+      if (meta && img) {
+        const w = meta.drawnW, h = w * meta.trimH / meta.trimW;
+        ctx.drawImage(img, sx - meta.anchorFx * w, sy - meta.anchorFy * h, w, h);
+        break;
+      }
+      ell(ctx, sx - 16, sy + 2, 32, 9, "rgba(20,60,30,.28)");
+      poly(ctx, [[sx - 46, sy - 6], [sx - 16, sy - 22], [sx + 14, sy - 6],
+        [sx + 14, sy + 2], [sx - 46, sy + 2]], "#f3e9c8");
+      poly(ctx, [[sx - 52, sy - 14], [sx - 16, sy - 40], [sx + 20, sy - 14],
+        [sx + 8, sy - 8], [sx - 16, sy - 26], [sx - 40, sy - 8]], "#7a3b1d");
+      poly(ctx, [[sx - 22, sy + 2], [sx - 21, sy - 18], [sx - 11, sy - 18], [sx - 10, sy + 2]], "#5a3a22", false);
+      break;
+    }
+    case "boat": {
+      const f = prop.flip ?? 1;
+      ell(ctx, sx, sy + 6, 30, 7, "rgba(10,80,130,.4)");
+      poly(ctx, [[sx - 30 * f, sy - 2], [sx + 30 * f, sy - 2],
+        [sx + 20 * f, sy + 9], [sx - 20 * f, sy + 9]], f > 0 ? "#d93a3a" : "#1565c0");
+      line(ctx, [sx, sy - 2], [sx, sy - 46], TIMBER_D, 3.6);
+      poly(ctx, [[sx + 2 * f, sy - 44], [sx + 2 * f, sy - 6], [sx + 24 * f, sy - 6]], "#ffffff");
+      poly(ctx, [[sx - 2 * f, sy - 38], [sx - 2 * f, sy - 6], [sx - 18 * f, sy - 6]], "#ffd60a");
+      break;
+    }
+    case "buoy": {
+      ell(ctx, sx, sy + 4, 11, 3.6, "rgba(255,255,255,.55)");
+      circ(ctx, sx, sy - 4, 8, "#ef476f", true);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx - 8, sy - 6.4, 16, 4.4);
+      circ(ctx, sx, sy - 13, 3, "#ffd60a", true);
+      break;
+    }
+  }
+}
+
 function drawIsoTree(
   ctx: CanvasRenderingContext2D, x: number, y: number,
-  camX: number, camY: number, tier: number,
+  camX: number, camY: number, tier: number, city: IsoCityId = "town",
 ) {
   const c = isoProject(x + 0.5, y + 0.5);
   const sx = c.x - camX, sy = c.y - camY;
-  const kind = treeKind(x, y);
+  const kind = treeKind(x, y, city);
   const lite = tier >= 2;
   const scale = lite ? 0.62 : 0.62 + hash(x * 7, y * 3) * 0.14;
+  // Blender tree (props-v1) at canvas-tree size; palm has no
+  // Blender render and stays canvas, as does Lite/CDN-fail.
+  if (!lite && kind !== "palm" && drawBlenderProp(ctx, kind, sx, sy + 4, scale / 0.62)) return;
+  if (kind === "palm") {
+    blit(ctx, `tree:palm:${lite ? "lite" : "full"}`, 92, 108, 46, 100,
+      sx, sy + 4, scale, (c2) => drawPalmSprite(c2, lite));
+    return;
+  }
   blit(ctx, `tree:${kind}:${lite ? "lite" : "full"}`, 92, 108, 46, 100,
     sx, sy + 4, scale, (c2) => drawTreeSprite(c2, kind, lite));
 }
@@ -2654,8 +3177,29 @@ function drawIsoTree(
 // taller gate posts with ball caps; joints get plain posts.
 function drawFenceSegment(
   ctx: CanvasRenderingContext2D, a: Pt, b: Pt,
-  endA: boolean, endB: boolean, lite: boolean,
+  endA: boolean, endB: boolean, lite: boolean, pierRail = false,
 ) {
+  if (pierRail) {
+    // Harbor pier rail: posts + two rope rails, no pickets.
+    const post = (p: Pt, gate: boolean) => {
+      const h = gate ? 20 : 16;
+      ctx.fillStyle = "#7a4a21"; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+      ctx.fillRect(p[0] - 2.6, p[1] - h, 5.2, h);
+      ctx.strokeRect(p[0] - 2.6, p[1] - h, 5.2, h);
+      circ(ctx, p[0], p[1] - h - 2, gate ? 3.6 : 2.9, "#c98d54", true);
+    };
+    for (const up of [7, 13]) {
+      const mid = lerpPt(a, b, 0.5);
+      ctx.strokeStyle = up === 13 ? "#a9743f" : "#c98d54";
+      ctx.lineWidth = 2.6; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1] - up);
+      ctx.quadraticCurveTo(mid[0], mid[1] - up + 2.4, b[0], b[1] - up);
+      ctx.stroke();
+    }
+    post(a, endA); post(b, endB);
+    return;
+  }
   const rail = (up: number, color: string, w: number) =>
     line(ctx, [a[0], a[1] - up], [b[0], b[1] - up], color, w);
   rail(4.5, "#c98d54", 2.8);
@@ -2871,20 +3415,22 @@ function drawIsoCharacter(
   id: string, name: string, appearance: Appearance,
   px: number, py: number, facing: Facing, frame: number,
   isPlayer: boolean, scale: number, camX: number, camY: number,
-  pose?: IsoPose, tagDy = 0,
+  pose?: IsoPose, tagDy = 0, tier = 0,
 ) {
   const c = isoProject(px + 0.5, py + 0.5);
   const sx = c.x - camX, sy = c.y - camY;
-  // Blender Ace (player only, until other characters render):
-  // 8-dir x 8-frame sheet driven by the same pose (velocity
-  // dir8 + distance-tied frame). Feet anchor at sy+6 like the
-  // canvas sprite; baked contact shadow replaces the ellipse.
-  const aceImg = isPlayer && id === "player:ace" && pose ? aceSheetImage() : null;
-  if (aceImg && pose) {
+  // Blender walk sheet (every player + overworld NPC with a
+  // chars-v1 slug): 8-dir x 8-frame driven by the same pose
+  // (velocity dir8 + distance-tied frame; idle holds frame 0).
+  // Feet anchor at sy+6 like the canvas sprite; baked contact
+  // shadow replaces the ellipse. Lite / unloaded / no slug
+  // (interior-only speakers) keep the canvas rig.
+  const sheetImg = pose && tier < 2 ? characterSheetImage(id) : null;
+  if (sheetImg && pose) {
     const { row, col } = aceCell(pose.dir8, pose.frame);
     const cell = ACE_DRAWN_CELL * scale;
     ctx.drawImage(
-      aceImg,
+      sheetImg,
       col * ACE_SHEET_CELL, row * ACE_SHEET_CELL,
       ACE_SHEET_CELL, ACE_SHEET_CELL,
       Math.round(sx - cell / 2),
@@ -2992,8 +3538,8 @@ function drawIsoDoorOpen(
 // statue, bench, or fountain can never be visual-only again.
 // Building-base props are baked into building bitmaps and are
 // registered there; only street kinds are painted here.
-const streetProps = (kind: TownPropKind) =>
-  TOWN_SOLID_PROPS.filter((prop) => prop.kind === kind);
+const streetProps = (scene: IsoScene, kind: TownPropKind) =>
+  (scene.solidProps ?? TOWN_SOLID_PROPS).filter((prop) => prop.kind === kind);
 
 // Foreground layer: every tall thing depth-sorted. Culling is by
 // screen bounds so offscreen objects cost nothing. `tier` gates
@@ -3057,7 +3603,7 @@ export function drawIsoForeground(
     // buildings (Lite/winter/CDN fallback). If the open sprite
     // hasn't loaded, keep the overlay so entry still reads open.
     const blenderDoor = blenderBuildingActive(scene, b, tier)
-      && blenderBuildingOpenImage(b.dest) !== null;
+      && blenderBuildingOpenImage(b.dest, scene.city ?? "town", scene.season ?? DEFAULT_TOWN_SEASON) !== null;
     if (doorOpen > 0.02 && !blenderDoor) {
       const doorSlice = isoBuildingSlices(b).find((sl) =>
         sl.face === "sw" && sl.index === Math.min(b.w - 1, Math.max(0, b.doorX - b.x)));
@@ -3112,7 +3658,7 @@ export function drawIsoForeground(
     }
     objects.push({
       depth: isoPropDepth(x, y),
-      draw: (c2) => drawIsoTree(c2, x, y, camX, camY, tier),
+      draw: (c2) => drawIsoTree(c2, x, y, camX, camY, tier, scene.city ?? "town"),
     });
   }
   // Fences: single edge-aligned segments (fenceSegments), one
@@ -3120,14 +3666,14 @@ export function drawIsoForeground(
   // posts where a run ends at an opening. No per-tile V sprite
   // and no hedge blobs tucked along the run — both read as a
   // second parallel fence row (Rusty, Dec 31).
-  for (const seg of fenceSegments(T.fences, scene.mapW, scene.mapH)) {
+  for (const seg of fenceSegments(scene.fenceTiles ?? T.fences, scene.mapW, scene.mapH)) {
     const midX = (seg.a.x + seg.b.x) / 2, midY = (seg.a.y + seg.b.y) / 2;
     if (!onScreen(midX, midY, 50)) continue;
     const a = screenPt(seg.a.x, seg.a.y);
     const b = screenPt(seg.b.x, seg.b.y);
     objects.push({
       depth: seg.depth,
-      draw: (c2) => drawFenceSegment(c2, a, b, seg.endA, seg.endB, lite),
+      draw: (c2) => drawFenceSegment(c2, a, b, seg.endA, seg.endB, lite, (scene.city ?? "town") === "harbor"),
     });
   }
   for (const k of Object.keys(scene.signs)) {
@@ -3139,12 +3685,15 @@ export function drawIsoForeground(
     const shifted = inDoorSightline(x + 0.5, y + 0.5);
     objects.push({
       depth: isoPropDepth(x, y),
-      draw: (c2) => blit(c2, "sign", 44, 52, 22, 46,
-        sx + (shifted ? 27 : 0), sy + 3, shifted ? 0.78 : 1, drawSignSprite),
+      draw: (c2) => {
+        const gx = sx + (shifted ? 27 : 0), gy = sy + 3;
+        if (!lite && drawBlenderProp(c2, "sign", gx, gy, shifted ? 0.78 : 1)) return;
+        blit(c2, "sign", 44, 52, 22, 46, gx, gy, shifted ? 0.78 : 1, drawSignSprite);
+      },
     });
   }
   // Lamp posts on dedicated solid tiles.
-  for (const prop of streetProps("lamp")) {
+  for (const prop of streetProps(scene, "lamp")) {
     const { fx, fy } = prop;
     if (!propTile(prop)) continue;
     if (inDoorSightline(fx, fy)) continue;
@@ -3153,8 +3702,11 @@ export function drawIsoForeground(
     const depth = fx + fy + 0.25;
     objects.push({
       depth,
-      draw: (c2) => blit(c2, `lamp:${lite ? "lite" : "full"}`, 44, 72, 22, 66,
-        sx, sy, 0.92, (c3) => drawLampSprite(c3, lite)),
+      draw: (c2) => {
+        if (!lite && drawBlenderProp(c2, "lamp", sx, sy)) return;
+        blit(c2, `lamp:${lite ? "lite" : "full"}`, 44, 72, 22, 66,
+          sx, sy, 0.92, (c3) => drawLampSprite(c3, lite));
+      },
     });
     if (animated && !lite) {
       objects.push({
@@ -3167,7 +3719,7 @@ export function drawIsoForeground(
     }
   }
   // Card statues flanking the plaza flower beds.
-  for (const prop of streetProps("statue")) {
+  for (const prop of streetProps(scene, "statue")) {
     const { fx, fy } = prop;
     if (!propTile(prop)) continue;
     if (inDoorSightline(fx, fy)) continue;
@@ -3175,21 +3727,27 @@ export function drawIsoForeground(
     const [sx, sy] = screenPt(fx, fy);
     objects.push({
       depth: fx + fy + 0.25,
-      draw: (c2) => blit(c2, `statue:${lite ? "lite" : "full"}`, 48, 76, 24, 70,
-        sx, sy, 0.8, (c3) => drawStatueSprite(c3, lite)),
+      draw: (c2) => {
+        if (!lite && drawBlenderProp(c2, "statue", sx, sy)) return;
+        blit(c2, `statue:${lite ? "lite" : "full"}`, 48, 76, 24, 70,
+          sx, sy, 0.8, (c3) => drawStatueSprite(c3, lite, scene.season ?? DEFAULT_TOWN_SEASON));
+      },
     });
   }
   // Garden fountain, centered in the garden so the north gate
   // opens onto walkable flowers and the basin itself blocks.
-  for (const prop of streetProps("fountain")) {
+  for (const prop of streetProps(scene, "fountain")) {
     const { fx, fy } = prop;
     if (propTile(prop) && !inDoorSightline(fx, fy) && onScreen(fx, fy, 76)) {
       const [sx, sy] = screenPt(fx, fy);
       const depth = fx + fy + 0.25;
       objects.push({
         depth,
-        draw: (c2) => blit(c2, `fountain:${lite ? "lite" : "full"}`, 84, 84, 42, 74,
-          sx, sy + 4, 1, (c3) => drawFountainSprite(c3, lite)),
+        draw: (c2) => {
+          if (!lite && drawBlenderProp(c2, "fountain", sx, sy + 4)) return;
+          blit(c2, `fountain:${lite ? "lite" : "full"}`, 84, 84, 42, 74,
+            sx, sy + 4, 1, (c3) => drawFountainSprite(c3, lite));
+        },
       });
       if (animated && !lite) {
         objects.push({
@@ -3208,7 +3766,7 @@ export function drawIsoForeground(
   // Outdoor street benches (building-base benches are baked
   // into building bitmaps; these three are foreground objects).
   if (!lite) {
-    const streetBenches = streetProps("bench").filter((prop) =>
+    const streetBenches = streetProps(scene, "bench").filter((prop) =>
       prop.street || blenderPropVisible(prop));
     for (const prop of streetBenches) {
       const { fx, fy } = prop;
@@ -3219,15 +3777,18 @@ export function drawIsoForeground(
       const [sx, sy] = screenPt(fx, fy);
       objects.push({
         depth: fx + fy + 0.25,
-        draw: (c2) => blit(c2, `bench:${flip}`, 64, 48, 32, 40, sx, sy, 1,
-          (c3) => drawBenchProp(c3, 32, 40, flip)),
+        draw: (c2) => {
+          if (drawBlenderProp(c2, "bench", sx, sy, 1, flip)) return;
+          blit(c2, `bench:${flip}`, 64, 48, 32, 40, sx, sy, 1,
+            (c3) => drawBenchProp(c3, 32, 40, flip));
+        },
       });
     }
   }
   // Relocated wall-base props (crate/barrel/mailbox) paint as
   // foreground objects at their verge tiles.
   if (!lite) {
-    for (const prop of TOWN_SOLID_PROPS) {
+    for (const prop of scene.solidProps ?? TOWN_SOLID_PROPS) {
       if (prop.kind === "bench") continue;
       if (!prop.street && !blenderPropVisible(prop)) continue;
       if (!propTile(prop) || inDoorSightline(prop.fx, prop.fy)) continue;
@@ -3241,7 +3802,9 @@ export function drawIsoForeground(
             blit(c2, `bush:${variant}`, 52, 44, 26, 38, sx, sy + 3, 1,
               (c3) => drawBushSprite(c3, variant));
           }
-          else if (prop.kind === "crate") drawCrate(c2, sx, sy, 0.95);
+          else if (prop.kind === "crate") {
+            if (!drawBlenderProp(c2, "crates", sx, sy)) drawCrate(c2, sx, sy, 0.95);
+          }
           else if (prop.kind === "pot") drawPotPlant(c2, sx, sy, 0.95, "#f28ba0");
           else if (prop.kind === "packStand") drawPackStand(c2, sx, sy + 2, "#ffd60a");
           else if (prop.kind === "hangingSign") {
@@ -3250,7 +3813,9 @@ export function drawIsoForeground(
             circ(c2, sx, sy - 47.5, 3, "#ffd60a", true);
             emblem(c2, "card", sx - 8.5, sy - 25.5, 8.4, "#d93a3a");
           }
-          else if (prop.kind === "barrel") drawBarrel(c2, sx, sy, 0.95);
+          else if (prop.kind === "barrel") {
+            if (!drawBlenderProp(c2, "crates", sx, sy, 0.85)) drawBarrel(c2, sx, sy, 0.95);
+          }
           else if (prop.kind === "mailbox") {
             line(c2, [sx, sy], [sx, sy - 17], TIMBER_D, 3.2);
             c2.save();
@@ -3272,8 +3837,9 @@ export function drawIsoForeground(
     }
   }
   if (!lite) {
-    // Bushes/hedges puffing out of flower beds at their edges.
-    for (const k of T.flowers) {
+    // Bushes/hedges puffing out of flower beds at their edges
+    // (harbor flower tiles are shell drifts — ground only).
+    for (const k of (scene.city ?? "town") === "harbor" ? [] : T.flowers) {
       const [x, y] = k.split(",").map(Number) as [number, number];
       if (T.props?.has(k)) continue; // solid prop owns this tile
       const h = hash(x * 9, y * 4);
@@ -3287,12 +3853,17 @@ export function drawIsoForeground(
       const scale = 0.78 + h * 0.4;
       objects.push({
         depth: fx + fy + 0.25,
-        draw: (c2) => blit(c2, `bush:${variant}`, 52, 44, 26, 38,
-          sx, sy, scale, (c3) => drawBushSprite(c3, variant)),
+        draw: (c2) => {
+          if (drawBlenderProp(c2, "flowerBed", sx, sy + 2, scale)) return;
+          blit(c2, `bush:${variant}`, 52, 44, 26, 38,
+            sx, sy, scale, (c3) => drawBushSprite(c3, variant));
+        },
       });
     }
-    // Reeds/cattails + bank rocks around the pond.
-    for (const k of T.water) {
+    // Reeds/cattails + bank rocks around the pond (town +
+    // stillfist reflecting pond; never sea/lava/sky).
+    const reedCity = (scene.city ?? "town") === "town" || scene.city === "stillfist";
+    for (const k of reedCity ? T.water : []) {
       const [x, y] = k.split(",").map(Number) as [number, number];
       if (!onScreen(x + 0.5, y + 0.5, 52)) continue;
       const dirs: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -3321,7 +3892,7 @@ export function drawIsoForeground(
       }
     }
     // Dock mooring posts (jetty planks are in the ground layer).
-    if (T.water.has(key(11, 18)) && T.path.has(key(11, 19)) && onScreen(11.5, 18.3, 52)) {
+    if ((scene.city ?? "town") === "town" && T.water.has(key(11, 18)) && T.path.has(key(11, 19)) && onScreen(11.5, 18.3, 52)) {
       for (const fx of [11.14, 11.86]) {
         const fy = 18.14;
         const [sx, sy] = screenPt(fx, fy);
@@ -3335,6 +3906,24 @@ export function drawIsoForeground(
         });
       }
     }
+  }
+  // Themed blocked-tile props (huts/kilns/stones/braziers/
+  // boats…): depth at their tile/block south edge so characters
+  // south/east pass in front, north/west behind — same contract
+  // as trees and building slices.
+  for (const prop of scene.cityProps ?? []) {
+    const block = prop.kind === "meditationHut" || prop.kind === "kiln";
+    const fx = block ? prop.x + 1 : prop.x + 0.5;
+    const fy = block ? prop.y + 2 : prop.y + 0.5;
+    if (!onScreen(fx, fy, 80)) continue;
+    const [sx, sy] = screenPt(fx, fy);
+    // Hut anchors on its block south CORNER (x+2), kiln on the
+    // south-center; both depth-sort at the block south edge.
+    const ax = prop.kind === "meditationHut" ? screenPt(prop.x + 2, prop.y + 2)[0] : sx;
+    objects.push({
+      depth: fx + fy + 0.25,
+      draw: (c2) => drawCityProp(c2, prop, ax, sy, tier, animated, now),
+    });
   }
   // Characters: door-front depth zone (Silas) so facade/canopy/
   // sign slices never paint over a sprite in a door apron, plus
@@ -3360,7 +3949,7 @@ export function drawIsoForeground(
       draw: (c2) => drawIsoCharacter(
         c2, scene, npc.id, npc.name, npc.appearance, npc.px, npc.py,
         npc.facing, npc.moving ? npc.frame : 0, false, npc.scale ?? 1, camX, camY, npc.pose,
-        tagOffsets[i + 1] ?? 0,
+        tagOffsets[i + 1] ?? 0, tier,
       ),
     });
   });
@@ -3371,7 +3960,7 @@ export function drawIsoForeground(
     draw: (c2) => drawIsoCharacter(
       c2, scene, `player:${p.character}`, p.name, p.appearance,
       p.px, p.py, p.facing, p.frame, true, 1, camX, camY, p.pose,
-      tagOffsets[0] ?? 0,
+      tagOffsets[0] ?? 0, tier,
     ),
   });
   for (const o of sortIsoObjects(objects)) o.draw(ctx);
@@ -3381,6 +3970,12 @@ export function drawIsoForeground(
 // is tier-scaled by the caller (transform set here from `bgScale`);
 // foreground is display-resolution via fitOverlayCanvas upstream —
 // caller passes the logical->device scale.
+export const paintIsoCity = (
+  bg: HTMLCanvasElement, fg: HTMLCanvasElement, scene: IsoScene,
+  opts: { bgScale: number; fgScale: number; tier: number; animated: boolean; now: number;
+    camX?: number; camY?: number },
+): { camX: number; camY: number } => paintIsoTown(bg, fg, scene, opts);
+
 export function paintIsoTown(
   bg: HTMLCanvasElement, fg: HTMLCanvasElement, scene: IsoScene,
   opts: { bgScale: number; fgScale: number; tier: number; animated: boolean; now: number;

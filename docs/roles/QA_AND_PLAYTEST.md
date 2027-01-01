@@ -89,3 +89,12 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   per-tile diamond scale, Ace dir8->sheet-row mapping
   (Blender compass vs screen dirs) in `test-iso-town.mjs`.
   Rusty's visual check still decides door feel/occlusion.
+
+## All-cities iso guard (Dec 31)
+- `scripts/test-iso-cities.mjs` in `npm test`: per city BFS
+  reachable tiles, 2 disjoint door routes, aprons, sign/prop
+  placement, NPC/patrol/special reachability, fractional door
+  depth samples, Blender URL/anchor/door-axis patterns,
+  character slug coverage, paint smoke Full+Lite+winter, SSR
+  iso all cities. Caught sealed side yards + signs on paths
+  on first run; Lena fixed, re-walk clean.

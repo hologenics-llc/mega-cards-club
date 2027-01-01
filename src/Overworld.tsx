@@ -52,7 +52,7 @@ import {
   DOOR_ENTER_MS, DOOR_EXIT_MS, DOOR_FADE_MS, doorFrontPoint,
   doorThreshold, doorTransitionAt, type DoorTransitionSpec,
 } from "./door-transition";
-import { preloadBlenderSprites } from "./blender-sprites";
+import { preloadBlenderForCity } from "./blender-sprites";
 
 export type TownView = "classic" | "isometric";
 
@@ -298,10 +298,11 @@ function buildHarborTerrain() {
   };
   // Boardwalk main street + door paths + avenue to the pier.
   addRect(path, 2, 7, 27, 8);
-  addRect(path, 4, 5, 4, 7);
+  // 3-wide door aprons (Lena): south doors onto clear boardwalk.
+  addRect(path, 3, 5, 5, 6);
   addRect(path, 12, 6, 16, 6);
   addRect(path, 14, 6, 14, 13);
-  addRect(path, 25, 5, 25, 7);
+  addRect(path, 24, 5, 26, 6);
   addRect(path, 4, 13, 25, 13); // beachfront walk
   addRect(path, 7, 8, 7, 13);
   addRect(path, 22, 8, 22, 13);
@@ -429,9 +430,10 @@ function buildStillfistTerrain() {
   addRect(sand, 8, 9, 20, 16);
   // Walkways: main street, door paths, pond ring, dock avenue.
   addRect(path, 2, 7, 27, 8);
-  addRect(path, 4, 5, 4, 7);
+  // 3-wide door aprons (Lena): south doors onto clear stone.
+  addRect(path, 3, 5, 5, 6);
   addRect(path, 12, 6, 16, 6);
-  addRect(path, 25, 5, 25, 7);
+  addRect(path, 24, 5, 26, 6);
   addRect(path, 10, 9, 18, 9);
   addRect(path, 10, 16, 18, 16);
   addRect(path, 10, 9, 10, 16);
@@ -471,6 +473,10 @@ function buildStillfistTerrain() {
   const clusters: [number, number][] = [
     [8, 2], [20, 2], [1, 6], [28, 6], [2, 17], [6, 18], [22, 18], [27, 17],
     [8, 17], [20, 17], [1, 11], [28, 11],
+    // Side yards behind the north-row buildings sealed with
+    // pines (Lena: no unreachable walkable pockets).
+    [1, 1], [1, 2], [1, 3], [1, 4], [1, 5],
+    [28, 1], [28, 2], [28, 3], [28, 4], [28, 5],
   ];
   for (const [x, y] of clusters) trees.add(key(x, y));
   for (const b of STILLFIST_BUILDINGS) {
@@ -487,12 +493,12 @@ const STILLFIST_TERRAIN = buildStillfistTerrain();
 
 const STILLFIST_SIGNS: Record<string, { title: string; text: string }> = {
   "18,6": { title: "Stillfist Tower", text: "STILLFIST CLUB — Open Palm Medal. Two masters: Serene (Psychic) and Kaito (Fighting). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
-  "5,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Psychic and Fighting printings only in the Pokémon slots. Odds posted inside." },
-  "26,5": { title: "Scroll Hall", text: "SCROLL HALL — Collection, Deck Lab, Art Studio, and the quest log. Quiet voices, loud decks." },
-  "13,9": { title: "Sanctuary Sign", text: "STILLFIST SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Scroll Hall. Center: the reflecting pond. South: Captain June's return ferry to Tidehaven (free)." },
+  "6,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Psychic and Fighting printings only in the Pokémon slots. Odds posted inside." },
+  "27,5": { title: "Scroll Hall", text: "SCROLL HALL — Collection, Deck Lab, Art Studio, and the quest log. Quiet voices, loud decks." },
+  "13,10": { title: "Sanctuary Sign", text: "STILLFIST SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Scroll Hall. Center: the reflecting pond. South: Captain June's return ferry to Tidehaven (free)." },
   "6,14": { title: "Meditation Huts", text: "MEDITATION HUTS — novices sit, breathe, and quietly goldfish their opening hands. Old Monk Tetsu keeps the yard." },
   "22,14": { title: "Training Yard", text: "TRAINING YARD — stance first, strike second. The four stones around the pond remember an older order…" },
-  "12,16": { title: "Pond Sign", text: "REFLECTING POND — still water, still mind. The stance stones stand at its four corners." },
+  "12,17": { title: "Pond Sign", text: "REFLECTING POND — still water, still mind. The stance stones stand at its four corners." },
   "12,18": { title: "Ferry Dock", text: "STILLFIST DOCK — Captain June's return ferry to Tidehaven pier. Always free; your medals travel with you." },
 };
 
@@ -568,9 +574,10 @@ function buildEmberloftTerrain() {
   addRect(sand, 8, 9, 20, 16);
   // Walkways: top terrace street, door paths, vent ring, lanes.
   addRect(path, 2, 7, 27, 8);
-  addRect(path, 4, 5, 4, 7);
+  // 3-wide door aprons (Lena): south doors onto clear stone.
+  addRect(path, 3, 5, 5, 6);
   addRect(path, 12, 6, 16, 6);
-  addRect(path, 25, 5, 25, 7);
+  addRect(path, 24, 5, 26, 6);
   addRect(path, 10, 9, 18, 9);
   addRect(path, 10, 16, 18, 16);
   addRect(path, 10, 9, 10, 16);
@@ -610,6 +617,10 @@ function buildEmberloftTerrain() {
   const clusters: [number, number][] = [
     [8, 2], [20, 2], [1, 6], [28, 6], [2, 17], [6, 18], [22, 18], [27, 17],
     [8, 17], [20, 17], [1, 11], [28, 11],
+    // Side yards behind the north-row buildings sealed with
+    // pines (Lena: no unreachable walkable pockets).
+    [1, 1], [1, 2], [1, 3], [1, 4], [1, 5],
+    [28, 1], [28, 2], [28, 3], [28, 4], [28, 5],
   ];
   for (const [x, y] of clusters) trees.add(key(x, y));
   for (const b of EMBERLOFT_BUILDINGS) {
@@ -625,12 +636,12 @@ const EMBERLOFT_TERRAIN = buildEmberloftTerrain();
 
 const EMBERLOFT_SIGNS: Record<string, { title: string; text: string }> = {
   "18,6": { title: "Updraft Club", text: "EMBERLOFT UPDRAFT CLUB — Updraft Medal. Pippa, then Dario, then Captain Juno; Master Aurelia Vane waits at the top of the column. The braziers must burn and your glider must fly before Juno races you." },
-  "5,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Colorless-flying printings only in the Pokémon slots. Odds posted inside." },
-  "26,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Staraptor bends them." },
-  "13,9": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
+  "6,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Colorless-flying printings only in the Pokémon slots. Odds posted inside." },
+  "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Staraptor bends them." },
+  "13,10": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
   "6,15": { title: "Kiln Yards", text: "KILN YARDS — glassworks and firing kilns keep the thermal column rising. Old Tam blows glass feathers here; the west brazier stands by the lane." },
   "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Starly. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
-  "12,16": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
+  "12,17": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
   "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Stillfist Sanctuary. Always free; your medals travel with you." },
 };
 
@@ -742,17 +753,21 @@ const exitAt = (x: number, y: number): DistrictExit | undefined =>
 // Tile walkability for Card Club Town ignoring NPC occupancy —
 // exported so the iso prototype's parity test can prove the iso
 // view walks exactly the classic grid (same doors/signs/exits).
-export function townTileWalkable(x: number, y: number): boolean {
+export function cityTileWalkable(city: CityId, x: number, y: number): boolean {
   if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
   const k = key(x, y);
-  const T = CITIES.town.terrain;
+  const C = CITIES[city];
+  const T = C.terrain;
   if (T.trees.has(k) || T.water.has(k) || T.fences.has(k) || T.props.has(k)) return false;
-  if (CITIES.town.signs[k]) return false;
-  const b = CITIES.town.buildings.find(
+  if (C.signs[k]) return false;
+  const b = C.buildings.find(
     (bb) => x >= bb.x && x < bb.x + bb.w && y >= bb.y && y < bb.y + bb.h,
   );
   if (b && !(b.doorX === x && b.doorY === y)) return false;
   return true;
+}
+export function townTileWalkable(x: number, y: number): boolean {
+  return cityTileWalkable("town", x, y);
 }
 export const TOWN_ISO_DATA = {
   mapW: MAP_W, mapH: MAP_H,
@@ -760,6 +775,20 @@ export const TOWN_ISO_DATA = {
   props: TOWN_SOLID_PROPS,
   npcs: NPCS.map((n) => ({ id: n.id, start: n.start, patrol: n.patrol ?? [] })),
 };
+// Per-city iso data for Quinn's all-cities walkthrough
+// (scripts/test-iso-cities.mjs): same shared grid the classic
+// renderer walks, exported so tests audit the real maps.
+export const CITY_ISO_DATA = Object.fromEntries(
+  (Object.keys(CITIES) as CityId[]).map((id) => {
+    const c = CITIES[id];
+    return [id, {
+      mapW: MAP_W, mapH: MAP_H, buildings: c.buildings, signs: c.signs,
+      exits: c.exits, terrain: c.terrain,
+      props: id === "town" ? TOWN_SOLID_PROPS : [],
+      npcs: c.npcs.map((n) => ({ id: n.id, name: n.name, start: n.start, patrol: n.patrol ?? [] })),
+    }];
+  }),
+) as Record<CityId, typeof TOWN_ISO_DATA & { npcs: { id: string; name: string; start: [number, number]; patrol: [number, number][] }[] }>;
 
 // One tile-to-tile step in flight. fx/fy = tile stepped from;
 // tx/ty on the entity = tile stepped to. bucket = last painted
@@ -856,8 +885,8 @@ export interface OverworldProps {
   onDuelMilo: () => void;
   onClaimGift: () => void;
   onSavePosition: (x: number, y: number, facing: Facing) => void;
-  // Isometric prototype: only Card Club Town renders iso; every
-  // other district/interior/battle stays classic regardless.
+  // Isometric view: every city renders iso when selected;
+  // interiors/battles stay classic regardless.
   townView?: TownView;
   onTownViewChange?: (view: TownView) => void;
 }
@@ -869,6 +898,50 @@ interface Engine {
   scheduleNpc: () => void;
   startIdleTimers: () => void;
   tick: (now: number) => void;
+}
+
+const EMPTY_TILES: ReadonlySet<string> = new Set();
+
+// Themed blocked-tile props per city for the iso painter (the
+// classic renderer paints these in drawHarborProps /
+// drawStillfistProps / drawEmberloftProps). Tiles are already
+// blocked in terrain; this is paint only.
+function isoCityProps(p: OverworldProps): IsoScene["cityProps"] {
+  if (p.city === "harbor") {
+    return [
+      { kind: "boat", x: 9, y: 17, flip: 1 }, { kind: "boat", x: 18, y: 18, flip: -1 },
+      { kind: "boat", x: 4, y: 18, flip: 1 },
+      { kind: "buoy", x: 7, y: 19 }, { kind: "buoy", x: 21, y: 17 },
+      { kind: "buoy", x: 26, y: 19 },
+    ];
+  }
+  if (p.city === "stillfist") {
+    return [
+      { kind: "meditationHut", x: 2, y: 14 }, { kind: "meditationHut", x: 4, y: 14 },
+      ...([[23, 14], [26, 14], [23, 15], [26, 15], [24, 14], [25, 15]] as [number, number][])
+        .map(([x, y]) => ({ kind: "yardPost" as const, x, y })),
+      { kind: "bellPost", x: 11, y: 6 }, { kind: "bellPost", x: 17, y: 6 },
+      ...Object.entries(STANCE_STONES).map(([k, n]) => {
+        const [x, y] = k.split(",").map(Number) as [number, number];
+        return { kind: "stanceStone" as const, x, y, n };
+      }),
+    ];
+  }
+  if (p.city === "emberloft") {
+    const [rx, ry] = ASH_ROOST.split(",").map(Number) as [number, number];
+    return [
+      { kind: "kiln", x: 2, y: 14 }, { kind: "kiln", x: 4, y: 14 },
+      ...([[23, 14], [26, 14], [23, 15], [26, 15], [24, 14], [25, 15]] as [number, number][])
+        .map(([x, y]) => ({ kind: "perchRail" as const, x, y })),
+      ...Object.entries(BRAZIERS).map(([k, n]) => {
+        const [x, y] = k.split(",").map(Number) as [number, number];
+        return { kind: "brazier" as const, x, y, n, lit: !!p.questFlags?.[`brazier${n}`] };
+      }),
+      { kind: "ashRoost", x: rx, y: ry, lit: !!p.emberMedal },
+      { kind: "windsock", x: 17, y: 6 },
+    ];
+  }
+  return [];
 }
 
 export function Overworld(props: OverworldProps) {
@@ -893,9 +966,9 @@ export function Overworld(props: OverworldProps) {
   const qualityRef = useRef<AutoQuality | null>(null);
   if (!qualityRef.current) qualityRef.current = new AutoQuality(getQualityPref());
   const smooth = isSmooth(qualityRef.current.pref);
-  // Isometric prototype: Card Club Town only. Toggle off (or any
-  // other district) = the classic renderer, untouched.
-  const isoActive = props.city === "town" && props.townView === "isometric";
+  // Isometric view in all four cities. Toggle off = the classic
+  // renderer, untouched (same grid either way).
+  const isoActive = props.townView === "isometric";
   const isoActiveRef = useRef(isoActive);
   isoActiveRef.current = isoActive;
   const [tier, setTier] = useState(qualityRef.current.tier);
@@ -1004,8 +1077,8 @@ export function Overworld(props: OverworldProps) {
     return true;
   }
 
-  // ---- isometric free movement helpers (town + iso view only) ----
-  const townBlocked = (x: number, y: number) => !townTileWalkable(x, y);
+  // ---- isometric free movement helpers (iso view, any city) ----
+  const townBlocked = (x: number, y: number) => !cityTileWalkable(propsRef.current.city, x, y);
   const npcCircles = () => {
     const w = world.current;
     return w ? w.npcs.map((n) => ({ cx: n.px + 0.5, cy: n.py + 0.5 })) : [];
@@ -1638,7 +1711,8 @@ export function Overworld(props: OverworldProps) {
         const front = doorFront(propsRef.current.city, door.dest);
         w.tx = front.x; w.ty = front.y;
       } else if (exit) {
-        w.tx = 27; w.ty = exit.y;
+        // Just inside the exit edge (town exits east, harbor west).
+        w.tx = exit.x > MAP_W / 2 ? exit.x - 1 : exit.x + 1; w.ty = exit.y;
       }
     }
     const sig = `${w.tx},${w.ty},${w.facing}`;
@@ -1727,6 +1801,56 @@ export function Overworld(props: OverworldProps) {
     return [w.tx + dx, w.ty + dy];
   };
 
+  // Stance stones / braziers / Ash Roost: one implementation for
+  // classic facing-tile interact and iso proximity/tap alike, so
+  // quest behavior can never fork between views.
+  const specialInteract = (x: number, y: number): boolean => {
+    const city = propsRef.current.city;
+    const stone = city === "stillfist" ? STANCE_STONES[key(x, y)] : undefined;
+    if (stone) {
+      void (async () => {
+        try {
+          const message = await propsRef.current.onTouchStanceStone?.(stone);
+          openDialogue({ speaker: "Stance Stone", lines: [message ?? "The stone is cool and patient."] });
+        } catch (e) {
+          openDialogue({ speaker: "Stance Stone", lines: [e instanceof Error ? e.message : String(e)] });
+        }
+      })();
+      return true;
+    }
+    const brazier = city === "emberloft" ? BRAZIERS[key(x, y)] : undefined;
+    if (brazier) {
+      void (async () => {
+        try {
+          const message = await propsRef.current.onLightBrazier?.(brazier);
+          openDialogue({ speaker: "Terrace Brazier", lines: [message ?? "The brazier crackles."] });
+        } catch (e) {
+          openDialogue({ speaker: "Terrace Brazier", lines: [e instanceof Error ? e.message : String(e)] });
+        }
+      })();
+      return true;
+    }
+    if (city === "emberloft" && key(x, y) === ASH_ROOST) {
+      if (!propsRef.current.emberMedal) {
+        openDialogue({ speaker: "Ash Roost", lines: ["A soot-dark alcove behind the top brazier. Something vast shifts in the dark, and the updraft is not strong enough to lift you in. Earn the Updraft Medal first."] });
+      } else {
+        const done = !!propsRef.current.questFlags?.ashRoostDone;
+        openDialogue({
+          speaker: "Ash Roost",
+          lines: [done
+            ? "The alcove is quiet now — the best lookout in Emberloft. But a great shadow still circles the column at dawn. Duel the roost again?"
+            : "Heat shimmers off the stone. A wild Moltres roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
+          choices: [
+            { label: "Challenge the roost!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshRoost?.(); } },
+            { label: "Back away slowly", action: closeDialogue },
+          ],
+        });
+      }
+      return true;
+    }
+    return false;
+  };
+
   // Iso interaction is proximity-based: nearest NPC/sign/door/exit
   // within reach, preferring whatever the player faces on screen.
   type IsoCandidate =
@@ -1734,6 +1858,7 @@ export function Overworld(props: OverworldProps) {
     | { kind: "sign"; sign: { title: string; text: string }; label: string }
     | { kind: "door"; building: Building; label: string }
     | { kind: "exit"; exit: DistrictExit; label: string }
+    | { kind: "special"; x: number; y: number; label: string }
     | { kind: "building"; building: Building; label: string };
   const isoCandidate = (): IsoCandidate | null => {
     const w = world.current;
@@ -1755,12 +1880,12 @@ export function Overworld(props: OverworldProps) {
       consider({ kind: "npc", npc, label: `A: Talk to ${npc.def.name}` },
         npc.px + 0.5, npc.py + 0.5, 1.15, 0);
     }
-    for (const [k, sign] of Object.entries(SIGNS)) {
+    for (const [k, sign] of Object.entries(curSigns())) {
       const [x, y] = k.split(",").map(Number) as [number, number];
       consider({ kind: "sign", sign, label: `A: Read the ${sign.title} sign` },
         x + 0.5, y + 0.5, 1.2, 0.05);
     }
-    for (const b of BUILDINGS) {
+    for (const b of curBuildings()) {
       consider({ kind: "door", building: b, label: `${b.name} — walk in, or press A` },
         b.doorX + 0.5, b.doorY + 0.5, 1.15, 0.1);
       const rdx = Math.max(b.x - cx, 0, cx - (b.x + b.w));
@@ -1774,7 +1899,24 @@ export function Overworld(props: OverworldProps) {
           0.62, 0.3);
       }
     }
-    for (const exit of CITIES.town.exits) {
+    if (propsRef.current.city === "stillfist") {
+      for (const k of Object.keys(STANCE_STONES)) {
+        const [x, y] = k.split(",").map(Number) as [number, number];
+        consider({ kind: "special", x, y, label: "A: Touch the stance stone" },
+          x + 0.5, y + 0.5, 1.2, 0.02);
+      }
+    }
+    if (propsRef.current.city === "emberloft") {
+      for (const k of Object.keys(BRAZIERS)) {
+        const [x, y] = k.split(",").map(Number) as [number, number];
+        consider({ kind: "special", x, y, label: "A: Tend the terrace brazier" },
+          x + 0.5, y + 0.5, 1.2, 0.02);
+      }
+      const [rx, ry] = ASH_ROOST.split(",").map(Number) as [number, number];
+      consider({ kind: "special", x: rx, y: ry, label: "A: Peer into the Ash Roost" },
+        rx + 0.5, ry + 0.5, 1.2, 0.02);
+    }
+    for (const exit of activeCity.exits) {
       consider({ kind: "exit", exit, label: `${exit.label} — walk on, or press A` },
         exit.x + 0.5, exit.y + 0.5, 1.15, 0.1);
     }
@@ -1798,6 +1940,8 @@ export function Overworld(props: OverworldProps) {
       enterBuilding(c.building.dest);
     } else if (c.kind === "exit") {
       travelOnFoot(c.exit);
+    } else if (c.kind === "special") {
+      specialInteract(c.x, c.y);
     } else {
       const b = c.building;
       openDialogue({
@@ -1825,48 +1969,7 @@ export function Overworld(props: OverworldProps) {
       openDialogue(npcDialogue(npc));
       return;
     }
-    const stone = propsRef.current.city === "stillfist" ? STANCE_STONES[key(fx, fy)] : undefined;
-    if (stone) {
-      void (async () => {
-        try {
-          const message = await propsRef.current.onTouchStanceStone?.(stone);
-          openDialogue({ speaker: "Stance Stone", lines: [message ?? "The stone is cool and patient."] });
-        } catch (e) {
-          openDialogue({ speaker: "Stance Stone", lines: [e instanceof Error ? e.message : String(e)] });
-        }
-      })();
-      return;
-    }
-    const brazier = propsRef.current.city === "emberloft" ? BRAZIERS[key(fx, fy)] : undefined;
-    if (brazier) {
-      void (async () => {
-        try {
-          const message = await propsRef.current.onLightBrazier?.(brazier);
-          openDialogue({ speaker: "Terrace Brazier", lines: [message ?? "The brazier crackles."] });
-        } catch (e) {
-          openDialogue({ speaker: "Terrace Brazier", lines: [e instanceof Error ? e.message : String(e)] });
-        }
-      })();
-      return;
-    }
-    if (propsRef.current.city === "emberloft" && key(fx, fy) === ASH_ROOST) {
-      if (!propsRef.current.emberMedal) {
-        openDialogue({ speaker: "Ash Roost", lines: ["A soot-dark alcove behind the top brazier. Something vast shifts in the dark, and the updraft is not strong enough to lift you in. Earn the Updraft Medal first."] });
-      } else {
-        const done = !!propsRef.current.questFlags?.ashRoostDone;
-        openDialogue({
-          speaker: "Ash Roost",
-          lines: [done
-            ? "The alcove is quiet now — the best lookout in Emberloft. But a great shadow still circles the column at dawn. Duel the roost again?"
-            : "Heat shimmers off the stone. A wild Moltres roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
-          choices: [
-            { label: "Challenge the roost!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshRoost?.(); } },
-            { label: "Back away slowly", action: closeDialogue },
-          ],
-        });
-      }
-      return;
-    }
+    if (specialInteract(fx, fy)) return;
     const sign = curSigns()[key(fx, fy)];
     if (sign) { openDialogue({ speaker: sign.title, lines: [sign.text] }); return; }
     const exit = exitAt(fx, fy);
@@ -2094,7 +2197,7 @@ export function Overworld(props: OverworldProps) {
       // Tapping a building (roof included) walks to its door;
       // tapping an NPC walks to them. Otherwise unproject the tap
       // to its diamond tile. Same tapTile/BFS/interact as classic.
-      for (const b of BUILDINGS) {
+      for (const b of curBuildings()) {
         const bb = isoBuildingScreenBounds(b, camX, camY, isoBuildingHeight(b));
         if (sx >= bb.x0 && sx <= bb.x1 && sy >= bb.y0 && sy <= bb.y1) {
           tapTile(b.doorX, b.doorY);
@@ -2222,10 +2325,18 @@ export function Overworld(props: OverworldProps) {
         n.walkDist += Math.hypot(moved.x, moved.y);
         n.lastPx = n.px; n.lastPy = n.py;
       }
+      const cityDef = CITIES[propsRef.current.city];
       const scene: IsoScene = {
-        mapW: MAP_W, mapH: MAP_H, terrain: TERRAIN, buildings: BUILDINGS,
-        signs: SIGNS, exits: CITIES.town.exits, medal: propsRef.current.medal,
+        city: propsRef.current.city,
+        mapW: MAP_W, mapH: MAP_H, terrain: cityDef.terrain, buildings: cityDef.buildings,
+        signs: cityDef.signs,
+        exits: cityDef.exits.map((e) => ({ x: e.x, y: e.y, dir: e.to === "harbor" ? 1 : -1 })),
+        medal: propsRef.current.medal,
         season: DEFAULT_TOWN_SEASON,
+        solidProps: propsRef.current.city === "town" ? TOWN_SOLID_PROPS : [],
+        fenceTiles: propsRef.current.city === "town" || propsRef.current.city === "harbor"
+          ? cityDef.terrain.fences : EMPTY_TILES,
+        cityProps: isoCityProps(propsRef.current),
         player: {
           px: w.px, py: w.py, facing: w.facing, frame: w.frame,
           pose: isoFreePose(w.free, t0, "player"),
@@ -2646,9 +2757,16 @@ export function Overworld(props: OverworldProps) {
   // saves position (leaving town for any screen).
   useEffect(() => {
     const s = sched.current;
-    // Blender town sprites: canvas paints until each WebP
-    // loads, then repaint swaps it in (idle town included).
-    preloadBlenderSprites(() => engineRef.current?.paint());
+    // Blender sprites, lazy per city: canvas paints until each
+    // WebP loads, then repaint swaps it in (idle included).
+    // Lite tier loads nothing — canvas wholesale.
+    if (isoActiveRef.current && tierRef.current < 2) {
+      preloadBlenderForCity(propsRef.current.city, {
+        playerCharacter: propsRef.current.character,
+        npcIds: CITIES[propsRef.current.city].npcs.map((n) => n.id),
+        season: DEFAULT_TOWN_SEASON,
+      }, () => engineRef.current?.paint());
+    }
     engineRef.current?.paint();
     if (world.current?.transition) engineRef.current?.ensureLoop();
     engineRef.current?.scheduleNpc();
@@ -2659,7 +2777,7 @@ export function Overworld(props: OverworldProps) {
         const w = world.current;
         if (!w || isFrozen() || w.moving || w.npcs.some((n) => n.moving)) return;
         const c = camTile();
-        if (propsRef.current.city === "town" && (isoActiveRef.current || (c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18))) {
+        if (isoActiveRef.current || (propsRef.current.city === "town" && c.x + VIEW_W >= 8 && c.x <= 13 && c.y + VIEW_H >= 15 && c.y <= 18)) {
           engineRef.current?.paint();
         }
       }, 1000);
@@ -2724,6 +2842,13 @@ export function Overworld(props: OverworldProps) {
     if (w) {
       w.held = []; w.queuedDir = null; w.pathQueue = [];
       if (isoActive) {
+        if (tierRef.current < 2) {
+          preloadBlenderForCity(propsRef.current.city, {
+            playerCharacter: propsRef.current.character,
+            npcIds: CITIES[propsRef.current.city].npcs.map((n) => n.id),
+            season: DEFAULT_TOWN_SEASON,
+          }, () => engineRef.current?.paint());
+        }
         // Enter iso at the current tile center, camera snapped.
         w.free = isoFreeSpawn(w.tx, w.ty, w.facing);
         w.waypoints = []; w.cam = null;
@@ -2926,10 +3051,10 @@ export function Overworld(props: OverworldProps) {
                   <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Art Studio</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Card Shop · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Lab</button>
-                  {p.city === "town" && p.onTownViewChange && (
+                  {p.onTownViewChange && (
                     <button type="button" className="gbc-btn" aria-pressed={isoActive}
                       onClick={() => p.onTownViewChange?.(isoActive ? "classic" : "isometric")}>
-                      Town view: {isoActive ? "Isometric (prototype)" : "Classic"} — tap to switch
+                      Town view: {isoActive ? "Isometric" : "Classic"} — tap to switch
                     </button>
                   )}
                   <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setMenuOpen(false)}>Back to town</button>
