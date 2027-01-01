@@ -13,7 +13,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { walkPoseParams, type Dir8 } from "./iso-anim";
 import {
-  classicWalkPoseParams, CLASSIC_FOOT_AMP_SPRITE_PX,
+  classicWalkPoseParams, CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX,
   type ClassicIdleOptions,
 } from "./classic-anim";
 import { CARD_MAP } from "./game/cards";
@@ -1391,9 +1391,10 @@ export function characterById(id: string): DuelistCharacter {
   return CHARACTERS.find((c) => c.id === id) ?? (CHARACTERS[0] as DuelistCharacter);
 }
 
-// frame: 0 = idle (breathing/blink via `idle`), 1..16 = the
-// 16-frame walk cycle from classic-anim.ts, driven by distance
-// travelled so feet stay planted at any paint rate.
+// frame: 0 = idle (breathing/blink via `idle`); walk frames
+// from classic-anim.ts (1..16 front/back over one tile, 1..24
+// profile over 1.5 tiles), driven by distance travelled so
+// feet stay planted at any paint rate.
 export function drawDuelist(
   ctx: Ctx, a: Appearance, dir: Facing, frame: number,
   idle?: ClassicIdleOptions,
@@ -1407,7 +1408,7 @@ export function drawDuelist(
     return;
   }
   const walking = frame > 0;
-  const wp = walking ? classicWalkPoseParams(frame) : null;
+  const wp = walking ? classicWalkPoseParams(frame, dir) : null;
   const breath = walking || !idle ? 0
     : 0.5 - 0.5 * Math.cos(idle.idlePhase * Math.PI * 2);
   const blink = !walking && (idle?.blink ?? false);
@@ -1433,19 +1434,22 @@ export function drawDuelist(
   let shoeLScale = 1, shoeRScale = 1;
   if (side) {
     // Facing left: forward is -x. Left leg forward at contact.
-    shoeLx = cx - footL.travel * CLASSIC_FOOT_AMP_SPRITE_PX - 0.6;
-    shoeRx = cx - footR.travel * CLASSIC_FOOT_AMP_SPRITE_PX + 0.6;
-    shoeLy = 34.2 - kneeL * 2.3;
-    shoeRy = 34.2 - kneeR * 2.3;
+    // Profile stride is longer (1.5-tile cycle) so amplitude
+    // grows to keep stance velocity at -ground speed; lift and
+    // knee break stay low so it reads as walking, not jogging.
+    shoeLx = cx - footL.travel * CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX - 0.6;
+    shoeRx = cx - footR.travel * CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX + 0.6;
+    shoeLy = 34.2 - kneeL * 1.9;
+    shoeRy = 34.2 - kneeR * 1.9;
     const legColor = a.dress ? a.skin : a.bottom;
     const legW = a.dress ? 3.4 : 4;
     // Far leg first (shaded), then near leg. Knee breaks
     // forward (-x) on the swing leg, stays soft in stance.
     limb(ctx, [[cx + 0.8, 27 + bob * 0.4],
-      [(cx + 0.8 + shoeRx) / 2 - 0.6 - kneeR * 1.8, 30.4 - kneeR * 1.2],
+      [(cx + 0.8 + shoeRx) / 2 - 0.6 - kneeR * 1.4, 30.4 - kneeR * 1.0],
       [shoeRx + 0.6, shoeRy - 1]], shadeHex(legColor, 0.82), legW);
     limb(ctx, [[cx - 0.8, 27 + bob * 0.4],
-      [(cx - 0.8 + shoeLx) / 2 - 0.6 - kneeL * 1.8, 30.4 - kneeL * 1.2],
+      [(cx - 0.8 + shoeLx) / 2 - 0.6 - kneeL * 1.4, 30.4 - kneeL * 1.0],
       [shoeLx + 0.6, shoeLy - 1]], legColor, legW);
   } else {
     const down = dir === "down";

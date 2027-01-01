@@ -167,3 +167,13 @@ assignment so parallel work doesn't collide.
   swing eased with lift, side amplitude 8.2 sprite px (96%
   exact town / 82% interior), front/back travel mapped to
   shoe y + scale, discrete sub-frames 8 -> 12/tile.
+- Profile cadence fix (Jan 1 2027): east/west read "super
+  fast, running in place" while north/south was fine — two
+  footfalls/tile at ~4.6 tiles/sec is ~9 steps/sec, fully
+  visible only in profile. East/west now runs a 1.5-tile,
+  24-frame cycle (same 2px/frame density, ~6 steps/sec),
+  stance 40% of cycle, amplitude 9.84 sprite px so stance
+  velocity stays exactly -ground speed (AMP = stride x
+  stance / 2; longer cycle without wider amplitude or
+  shorter stance reintroduces skate). Arms/bob/sway/lean/
+  hair calmed in profile; front/back unchanged 16f/1 tile.

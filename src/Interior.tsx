@@ -602,7 +602,7 @@ export function Interior(props: InteriorProps) {
       };
       w.tx = nextTile[0]; w.ty = nextTile[1];
       w.moving = true;
-      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE);
+      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE, w.facing);
       paint(); // first sub-frame now: zero input latency
       ensureLoop();
     } else if (w.facing !== facingBefore) {
@@ -631,7 +631,7 @@ export function Interior(props: InteriorProps) {
       w.px = step.fx + (w.tx - step.fx) * f;
       w.py = step.fy + (w.ty - step.fy) * f;
       w.walkDist = step.baseDist + f * TILE;
-      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE);
+      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE, w.facing);
       const bucket = f >= 1 ? STEP_BUCKETS - 1 : Math.floor(f * STEP_BUCKETS);
       if (bucket !== step.bucket) { step.bucket = bucket; dirty = true; }
       if (f >= 1) {

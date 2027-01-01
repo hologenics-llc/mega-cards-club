@@ -4,8 +4,10 @@
 // for all characters with more frames.
 //
 // Quinn checks: pose math is continuous over 16 frames, the
-// cycle is distance-tied (two footfalls per tile at any paint
-// rate), the stance foot is ground-locked (relative velocity
+// cycle is distance-tied (front/back two footfalls per tile;
+// profile east/west a 1.5-tile/24-frame cycle so it does not
+// read as running in place — Rusty Jan 1 2027), the stance
+// foot is ground-locked in both (relative velocity
 // exactly -ground speed, sampled world position constant
 // through stance — the Jan 1 2027 foot-skate regression),
 // every player option / hair style / dress / glasses
@@ -32,6 +34,10 @@ writeFileSync(entry, `
 import {
   CLASSIC_WALK_FRAMES, CLASSIC_STRIDE_PX, CLASSIC_FRAME_PX,
   CLASSIC_FOOT_AMP_GROUND_PX, CLASSIC_FOOT_AMP_SPRITE_PX,
+  CLASSIC_PROFILE_WALK_FRAMES, CLASSIC_PROFILE_STRIDE_TILES,
+  CLASSIC_PROFILE_STANCE_FRACTION,
+  CLASSIC_PROFILE_FOOT_AMP_GROUND_PX,
+  CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX, classicWalkFramesFor,
   classicWalkFrameFromDistance,
   classicWalkPhaseFromDistance, classicWalkPoseParams,
   classicIdlePoseAt, classicSpriteCacheKey, quantizeClassicIdlePhase,
@@ -126,13 +132,70 @@ out.swingLiftPeak = Math.max(...poses.map((p) =>
 out.stanceLiftMax = Math.max(...poses.flatMap((p) =>
   [p.footL, p.footR].filter((f) => f.stance).map((f) => f.lift)));
 
+// Profile (east/west): 24 frames over 1.5 tiles, stance 40%,
+// exact ground-lock at the wider amplitude, calmer arms/bob.
+out.profileFrames = CLASSIC_PROFILE_WALK_FRAMES;
+out.profileStrideTiles = CLASSIC_PROFILE_STRIDE_TILES;
+out.profileStance = CLASSIC_PROFILE_STANCE_FRACTION;
+out.profileAmpGround = CLASSIC_PROFILE_FOOT_AMP_GROUND_PX;
+out.profileAmpSprite = CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX;
+out.framesFor = ["down", "up", "left", "right"].map(classicWalkFramesFor);
+out.profileFrameAt = [0, 2, 30, 46, 47.9, 48, 96, -2]
+  .map((d) => classicWalkFrameFromDistance(d, 32, "left"));
+out.profileFrameAtInterior = [0, 20, 40, 59, 60]
+  .map((d) => classicWalkFrameFromDistance(d, 40, "right"));
+out.profilePhaseAt = [0, 24, 48].map((d) =>
+  classicWalkPhaseFromDistance(d, 32, "left"));
+const pposes = Array.from({ length: 24 }, (_, i) =>
+  classicWalkPoseParams(i + 1, "left"));
+out.profilePoses = pposes;
+out.profileDistinct = new Set(pposes.map((p) => JSON.stringify(p))).size;
+out.profileMaxLegDelta = Math.max(...pposes.map((p, i) =>
+  Math.abs(p.legSwing - pposes[(i + 1) % 24].legSwing)));
+out.profileStanceVelocities = [];
+out.profileStanceWorldSpread = 0;
+for (const side of ["footL", "footR"]) {
+  let world0 = null;
+  // Walk two cycles so stance runs crossing the wrap are sampled.
+  for (let i = 0; i < 48; i++) {
+    const foot = pposes[i % 24][side];
+    const next = pposes[(i + 1) % 24][side];
+    if (foot.stance) {
+      const world = i * CLASSIC_FRAME_PX
+        + foot.travel * CLASSIC_PROFILE_FOOT_AMP_GROUND_PX;
+      if (world0 === null) world0 = world;
+      out.profileStanceWorldSpread = Math.max(
+        out.profileStanceWorldSpread, Math.abs(world - world0));
+      if (next.stance) {
+        out.profileStanceVelocities.push(
+          (next.travel - foot.travel)
+            * CLASSIC_PROFILE_FOOT_AMP_GROUND_PX / CLASSIC_FRAME_PX);
+      }
+    } else {
+      world0 = null;
+    }
+  }
+}
+out.profileArmPeak = Math.max(...pposes.map((p) => Math.abs(p.armSwing)));
+out.frontArmPeak = Math.max(...poses.map((p) => Math.abs(p.armSwing)));
+out.profileBobRange = Math.max(...pposes.map((p) => p.bobY))
+  - Math.min(...pposes.map((p) => p.bobY));
+out.frontBobRange = Math.max(...poses.map((p) => p.bobY))
+  - Math.min(...poses.map((p) => p.bobY));
+out.profileSwingLiftPeak = Math.max(...pposes.map((p) =>
+  Math.max(p.footL.lift, p.footR.lift)));
+out.profileStanceLiftMax = Math.max(...pposes.flatMap((p) =>
+  [p.footL, p.footR].filter((f) => f.stance).map((f) => f.lift)));
+
 // Every player option, every facing, idle + 16 walk frames.
 out.draws = 0;
 out.drawErrors = [];
-const aceSigs = { down: new Set(), left: new Set(), up: new Set() };
+const aceSigs = { down: new Set(), left: new Set(), up: new Set(),
+  right: new Set() };
 for (const c of CHARACTERS) {
   for (const dir of ["down", "up", "left", "right"]) {
-    for (let frame = 0; frame <= 16; frame++) {
+    const maxFrame = (dir === "left" || dir === "right") ? 24 : 16;
+    for (let frame = 0; frame <= maxFrame; frame++) {
       try {
         const { ctx, prims } = recordingCtx();
         drawDuelist(ctx, c.appearance, dir, frame,
@@ -161,7 +224,9 @@ for (const hairStyle of HAIRS) {
         bottom: "#33415c", accent: "#d93a3a", shoes: "#f8f7ee",
         hairStyle, dress, glasses };
       for (const dir of ["down", "up", "left", "right"]) {
-        for (const frame of [0, 1, 5, 9, 13]) {
+        const frames = (dir === "left" || dir === "right")
+        ? [0, 1, 7, 13, 19, 24] : [0, 1, 5, 9, 13];
+      for (const frame of frames) {
           const { ctx } = recordingCtx();
           drawDuelist(ctx, a, dir, frame,
             frame === 0 ? { idlePhase: 0.6, blink: true } : undefined);
@@ -195,7 +260,8 @@ out.blinkSeen = blinkSeen;
 out.quantized = [0, 0.13, 0.5, 0.99, 1.2].map(quantizeClassicIdlePhase);
 const keys = new Set();
 for (const dir of ["down", "up", "left", "right"]) {
-  for (let f = 1; f <= 16; f++) keys.add(classicSpriteCacheKey(dir, f));
+  const maxFrame = (dir === "left" || dir === "right") ? 24 : 16;
+  for (let f = 1; f <= maxFrame; f++) keys.add(classicSpriteCacheKey(dir, f));
   for (let q = 0; q < 8; q++) for (const blink of [false, true]) {
     keys.add(classicSpriteCacheKey(dir, 0, { idlePhase: q / 8, blink }));
   }
@@ -234,6 +300,40 @@ check("frame is distance-tied: 2px/frame, wraps at stride, negative safe",
 check("interior tile size (40px) keeps two footfalls per tile",
   JSON.stringify(out.frameAtInterior) === JSON.stringify([1, 2, 9, 16, 1]),
   JSON.stringify(out.frameAtInterior));
+check("profile cycle: 24 frames over 1.5 tiles, stance 40%, wider amp",
+  out.profileFrames === 24 && out.profileStrideTiles === 1.5
+    && out.profileStance === 0.40
+    && Math.abs(out.profileAmpGround - 9.6) < 1e-9
+    && Math.abs(out.profileAmpSprite - 9.84) < 1e-9
+    && JSON.stringify(out.framesFor) === JSON.stringify([16, 16, 24, 24]));
+check("profile frame distance-tied: 2px/frame, wraps at 48px (1.5 tiles)",
+  JSON.stringify(out.profileFrameAt) === JSON.stringify([1, 2, 16, 24, 24, 1, 1, 24])
+    && JSON.stringify(out.profilePhaseAt) === JSON.stringify([0, 0.5, 0]),
+  JSON.stringify(out.profileFrameAt));
+check("profile interior (40px tile): 1.5-tile cycle wraps at 60px",
+  JSON.stringify(out.profileFrameAtInterior) === JSON.stringify([1, 9, 17, 24, 1]),
+  JSON.stringify(out.profileFrameAtInterior));
+check("profile stance foot ground-locked: velocity exactly -ground speed",
+  out.profileStanceVelocities.length >= 16
+    && out.profileStanceVelocities.every((v) => Math.abs(v + 1) < 1e-9),
+  JSON.stringify(out.profileStanceVelocities));
+check("profile stance world position constant through stance (no skate)",
+  out.profileStanceWorldSpread < 1e-9,
+  String(out.profileStanceWorldSpread));
+check("profile swing lifts, stance never lifts; poses distinct/continuous",
+  out.profileSwingLiftPeak > 0.98 && out.profileStanceLiftMax === 0
+    && out.profileDistinct === 24 && out.profileMaxLegDelta < 0.35,
+  `legΔ=${out.profileMaxLegDelta.toFixed(3)}`);
+check("profile contacts at 1/13, arms + bob calmer than front/back",
+  out.profilePoses[0].footL.stance && out.profilePoses[0].legSwing > 0.90
+    && out.profilePoses[12].footR.stance
+    && out.profilePoses[12].legSwing < -0.90
+    && out.profileArmPeak < out.frontArmPeak * 0.7
+    && out.profileBobRange < out.frontBobRange,
+  `arm ${out.profileArmPeak.toFixed(2)} vs ${out.frontArmPeak.toFixed(2)}`);
+check("profile drawn amplitude keeps town 96% / interior 82% ground-lock",
+  Math.abs(out.profileAmpSprite * (30 / 32) / out.profileAmpGround - 0.96) < 0.01
+    && Math.abs(out.profileAmpSprite / (40 * 1.5 * 0.40 / 2) - 0.82) < 0.01);
 check("stance foot ground-locked: relative velocity exactly -ground speed",
   out.stanceVelocities.length >= 12
     && out.stanceVelocities.every((v) => Math.abs(v + 1) < 1e-9),
@@ -261,14 +361,15 @@ check("arms counter-swing the legs; hair/hem lag the sway",
   out.poses.every((p) => Math.sign(p.armSwing) !== Math.sign(p.legSwing)
     || Math.abs(p.legSwing) < 0.4)
     && out.poses[4].hairSway !== out.poses[4].swayX);
-check(`all 5 players x 4 facings x idle+16 frames draw clean (${out.draws})`,
-  out.draws === 5 * 4 * 17 && out.drawErrors.length === 0,
+check(`all 5 players x 4 facings x idle+walk frames draw clean (${out.draws})`,
+  out.draws === 5 * (2 * 17 + 2 * 25) && out.drawErrors.length === 0,
   out.drawErrors.slice(0, 4).join("; "));
-check("Ace walk poses are visually distinct every frame (down/left/up)",
-  out.aceDistinct.down === 16 && out.aceDistinct.left === 16
+check("Ace walk poses visually distinct every frame (16 front, 24 profile)",
+  out.aceDistinct.down === 16 && out.aceDistinct.left === 24
+    && out.aceDistinct.right === 24
     && out.aceDistinct.up === 16, JSON.stringify(out.aceDistinct));
 check(`every hair/dress/glasses combo draws clean (${out.comboDraws})`,
-  out.comboDraws === 9 * 2 * 2 * 4 * 5);
+  out.comboDraws === 9 * 2 * 2 * (2 * 5 + 2 * 6));
 check("idle blink + breathing change the sprite",
   out.blinkDiffers && out.breathDiffers);
 check("idle is seeded per character and blinks on schedule",
@@ -276,8 +377,8 @@ check("idle is seeded per character and blinks on schedule",
 check("idle breath quantizes to 8 cache steps",
   JSON.stringify(out.quantized) === JSON.stringify([0, 0.125, 0.5, 0.875, 0.125]),
   JSON.stringify(out.quantized));
-check("sprite cache bounded per character (4 dirs x 16 walk + 16 idle = 128)",
-  out.cacheKeysPerCharacter === 128, String(out.cacheKeysPerCharacter));
+check("sprite cache bounded per character (2x32 front + 2x40 profile = 144)",
+  out.cacheKeysPerCharacter === 144, String(out.cacheKeysPerCharacter));
 check("explicit isometric save migrates to Classic, progress kept",
   out.isoSaveClassic && out.progressKept);
 
@@ -297,10 +398,10 @@ check("save layer forces Classic; setTownView cannot select isometric",
 check("classic idle paints zero frames (idle timer iso-gated, iso off)",
   overworld.includes("isoActiveRef.current && !isFrozen() && tierRef.current < 2")
     && overworld.includes("const isoActive = false;"));
-check("walk frame derives from travelled distance in town + interior",
-  overworld.includes("classicWalkFrameFromDistance(ent.walkDist, TILE)")
+check("walk frame derives from travelled distance + facing (profile cycle)",
+  overworld.includes("classicWalkFrameFromDistance(ent.walkDist, TILE, ent.facing)")
     && readFileSync(join(root, "src/Interior.tsx"), "utf8")
-      .includes("classicWalkFrameFromDistance(w.walkDist, TILE)"));
+      .includes("classicWalkFrameFromDistance(w.walkDist, TILE, w.facing)"));
 
 console.log(failures ? `\n${failures} FAILURES` : "\nALL PASS");
 process.exit(failures ? 1 : 0);

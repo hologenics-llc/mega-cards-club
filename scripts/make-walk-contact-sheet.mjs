@@ -1,5 +1,5 @@
 // Walk-animation contact sheet (Nina): renders the classic
-// 16-frame cycle for sample characters/facings plus an idle
+// cycle (16f front/back, 24f profile east/west) plus an idle
 // breathing/blink strip, as SVG (vector, from the same recording
 // ctx the Quinn guard uses) with a JSON sidecar of primitives
 // for rasterizing to PNG.
@@ -50,16 +50,17 @@ const dress = { skin: "#f2c49b", hair: "#e8e3d3", top: "#c77dff",
   hairStyle: "bun", dress: true };
 const rows = [
   { label: "Ace — down (16f)", appearance: byId("ace"), dir: "down" },
-  { label: "Ace — left (16f)", appearance: byId("ace"), dir: "left" },
+  { label: "Ace — left profile (24f)", appearance: byId("ace"), dir: "left" },
   { label: "Nova — down, long hair", appearance: byId("nova"), dir: "down" },
-  { label: "Skye — left, ponytail", appearance: byId("skye"), dir: "left" },
+  { label: "Skye — left profile, ponytail", appearance: byId("skye"), dir: "left" },
   { label: "Jun — down, glasses", appearance: byId("jun"), dir: "down" },
   { label: "Dress + bun — down", appearance: dress, dir: "down" },
 ];
 const out = { rows: [] };
 for (const row of rows) {
   const cells = [];
-  for (let frame = 1; frame <= 16; frame++) {
+  const maxFrame = (row.dir === "left" || row.dir === "right") ? 24 : 16;
+  for (let frame = 1; frame <= maxFrame; frame++) {
     const { ctx, prims } = recordingCtx();
     drawDuelist(ctx, row.appearance, row.dir, frame);
     cells.push(prims);
@@ -94,7 +95,7 @@ const data = JSON.parse(
 
 const SCALE = 3, CELL_W = 32 * SCALE, CELL_H = 36 * SCALE;
 const LABEL_W = 190, ROW_H = CELL_H + 18;
-const width = LABEL_W + 16 * CELL_W + 12;
+const width = LABEL_W + 24 * CELL_W + 12;
 const height = data.rows.length * ROW_H + 34;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 function primSvg(prim, ox, oy) {
@@ -133,7 +134,7 @@ function primSvg(prim, ox, oy) {
 
 let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
 svg += `<rect width="${width}" height="${height}" fill="#fdf6df"/>`;
-svg += `<text x="12" y="22" font-family="Verdana,sans-serif" font-size="16" font-weight="900" fill="#1b2340">Creatures of Aeldermark — classic 16-frame walk cycle</text>`;
+svg += `<text x="12" y="22" font-family="Verdana,sans-serif" font-size="16" font-weight="900" fill="#1b2340">Creatures of Aeldermark — classic walk cycle — 16f front/back, 24f profile</text>`;
 data.rows.forEach((row, ri) => {
   const oy = 34 + ri * ROW_H;
   svg += `<text x="12" y="${oy + CELL_H / 2}" font-family="Verdana,sans-serif" font-size="12" font-weight="700" fill="#1b2340">${esc(row.label)}</text>`;

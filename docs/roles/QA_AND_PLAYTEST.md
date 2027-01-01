@@ -142,3 +142,10 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   of ground speed despite distance-tied frames — distance
   tying alone does not plant feet; amplitude and stance
   linearity do. Rusty's device retest decides feel/fps.
+- Profile cadence guard (Jan 1 2027): east/west 24 frames /
+  1.5 tiles, stance 40%, stance velocity exactly -ground
+  speed and world position constant sampled across the wrap,
+  arms/bob calmer than front/back, all players draw 24
+  distinct profile poses, cache bound 144/character. Frame
+  derivation must pass facing in town + interior or profile
+  silently falls back to the fast 16f cycle.

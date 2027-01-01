@@ -2547,7 +2547,7 @@ export function Overworld(props: OverworldProps) {
   };
 
   interface StepEnt {
-    px: number; py: number; tx: number; ty: number;
+    px: number; py: number; tx: number; ty: number; facing: Facing;
     moving: boolean; frame: number; step: Step | null; walkDist: number;
   }
   const beginStep = (ent: StepEnt, nx: number, ny: number, dur: number, now: number) => {
@@ -2557,7 +2557,7 @@ export function Overworld(props: OverworldProps) {
     };
     ent.tx = nx; ent.ty = ny;
     ent.moving = true;
-    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE);
+    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE, ent.facing);
   };
   // Advance a step's render position; true when a new sub-frame
   // bucket was crossed (discrete mode paints only then).
@@ -2567,10 +2567,11 @@ export function Overworld(props: OverworldProps) {
     const f = Math.max(0, Math.min(1, (now - step.startAt) / step.dur));
     ent.px = step.fx + (ent.tx - step.fx) * f;
     ent.py = step.fy + (ent.ty - step.fy) * f;
-    // Distance-tied walk frame: two footfalls per tile, 16 frames
-    // per one-tile stride, identical in discrete/smooth modes.
+    // Distance-tied walk frame: front/back two footfalls per
+    // tile (16f), profile 1.5-tile cycle (24f) so east/west
+    // does not read as running in place; same in both modes.
     ent.walkDist = step.baseDist + f * TILE;
-    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE);
+    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE, ent.facing);
     const bucket = f >= 1 ? STEP_BUCKETS - 1 : Math.floor(f * STEP_BUCKETS);
     const changed = bucket !== step.bucket;
     step.bucket = bucket;
@@ -3505,9 +3506,10 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
 // walk-frame at SPRITE_SCALE (128x144), then blitted down to display
 // size on the overlay — crisp, never re-vectored per paint. Keyed
 // by stable id, not a JSON.stringify of the appearance per paint.
-// Classic sprites key on dir + walk frame (1..16), or dir +
-// quantized idle breathing step + blink, so per character the
-// cache holds at most 4 dirs x (16 walk + 16 idle) = 128 entries;
+// Classic sprites key on dir + walk frame (1..16 front/back,
+// 1..24 profile), or dir + quantized idle breathing step +
+// blink, so per character the cache holds at most
+// 2x(16+16) + 2x(24+16) = 144 entries;
 // the whole cache is bounded with oldest-first eviction.
 const spriteCache = new Map<string, HTMLCanvasElement>();
 const SPRITE_CACHE_MAX = 768;

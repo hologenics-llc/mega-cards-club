@@ -17,6 +17,18 @@
 // velocity, ground-locked by construction) and eased through
 // swing with a lift arc. Frame 0 is reserved for idle; walk
 // frames are 1..16.
+//
+// East/west follow-up (Jan 1 2027, Rusty: profile looked
+// "super fast, like running in place" while north/south was
+// fine): at ~4.6 tiles/sec, two footfalls per tile is ~9
+// steps/sec, and profile is where the full leg swing shows.
+// Profile facings now run a 1.5-tile cycle (24 frames at the
+// same 2px/frame density, ~6 steps/sec) with stance shortened
+// to 40% of the cycle. Ground-lock still holds exactly:
+// stance travel +AMP -> -AMP over stance distance
+// stride*0.40, so AMP = stride*0.40/2. The brief double-swing
+// gap reads as the passing moment; arms/bob/sway are calmed
+// so the upper body stops pumping at leg frequency.
 
 export const CLASSIC_WALK_FRAMES = 16;
 export const CLASSIC_TILE_PX = 32;
@@ -36,18 +48,44 @@ export const CLASSIC_FOOT_AMP_GROUND_PX = CLASSIC_STRIDE_PX / 4; // 8
 // interiors land at 82%. Both are far above the old ~27-40%.
 export const CLASSIC_FOOT_AMP_SPRITE_PX = 8.2;
 
+// Profile (east/west) cycle: 1.5 tiles, 24 frames, stance 40%.
+export type ClassicFacing = "down" | "up" | "left" | "right";
+export const CLASSIC_PROFILE_WALK_FRAMES = 24;
+export const CLASSIC_PROFILE_STRIDE_TILES = 1.5;
+export const CLASSIC_PROFILE_STANCE_FRACTION = 0.40;
+export const CLASSIC_PROFILE_FOOT_AMP_GROUND_PX =
+  CLASSIC_TILE_PX * CLASSIC_PROFILE_STRIDE_TILES
+  * CLASSIC_PROFILE_STANCE_FRACTION / 2; // 9.6
+// Same town/interior ground-lock ratios as the front/back amp.
+export const CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX =
+  CLASSIC_FOOT_AMP_SPRITE_PX
+  * CLASSIC_PROFILE_FOOT_AMP_GROUND_PX / CLASSIC_FOOT_AMP_GROUND_PX; // 9.84
+
+export function classicIsProfile(dir: ClassicFacing): boolean {
+  return dir === "left" || dir === "right";
+}
+export function classicWalkFramesFor(dir: ClassicFacing): number {
+  return classicIsProfile(dir)
+    ? CLASSIC_PROFILE_WALK_FRAMES : CLASSIC_WALK_FRAMES;
+}
+
 export function classicWalkFrameFromDistance(
   distPx: number, tilePx: number = CLASSIC_TILE_PX,
+  dir: ClassicFacing = "down",
 ): number {
-  const framePx = tilePx / CLASSIC_WALK_FRAMES;
-  const f = Math.floor(distPx / framePx + 1e-9) % CLASSIC_WALK_FRAMES;
-  return (f < 0 ? f + CLASSIC_WALK_FRAMES : f) + 1; // 1..16
+  const frames = classicWalkFramesFor(dir);
+  const framePx = tilePx / CLASSIC_WALK_FRAMES; // 2px at town scale
+  const f = Math.floor(distPx / framePx + 1e-9) % frames;
+  return (f < 0 ? f + frames : f) + 1; // 1..16 front/back, 1..24 profile
 }
 
 export function classicWalkPhaseFromDistance(
   distPx: number, tilePx: number = CLASSIC_TILE_PX,
+  dir: ClassicFacing = "down",
 ): number {
-  const p = (distPx / tilePx) % 1;
+  const stridePx = tilePx * (classicIsProfile(dir)
+    ? CLASSIC_PROFILE_STRIDE_TILES : 1);
+  const p = (distPx / stridePx) % 1;
   return p < 0 ? p + 1 : p;
 }
 
@@ -78,12 +116,13 @@ export interface ClassicWalkPoseParams {
 // (travel +1 -> -1 LINEARLY, so relative velocity is constant
 // and ground-locked), u in [0.5, 1) is swing (travel eases
 // -1 -> +1 with a lift arc, decelerating into the next plant).
-function footPose(u: number): ClassicFootPose {
+function footPose(u: number, stanceFraction = 0.5): ClassicFootPose {
   const uu = ((u % 1) + 1) % 1;
-  if (uu < 0.5) {
-    return { travel: 1 - 4 * uu, lift: 0, stance: true };
+  if (uu < stanceFraction) {
+    // Linear +1 -> -1 over stance: constant backward velocity.
+    return { travel: 1 - 2 * uu / stanceFraction, lift: 0, stance: true };
   }
-  const s = (uu - 0.5) * 2; // 0..1 through swing
+  const s = (uu - stanceFraction) / (1 - stanceFraction); // swing 0..1
   const ease = s * s * (3 - 2 * s); // smoothstep
   return {
     travel: -1 + 2 * ease,
@@ -92,16 +131,22 @@ function footPose(u: number): ClassicFootPose {
   };
 }
 
-// Pose parameters for a walk frame (1..16; values outside wrap).
-// Frame map: 1 left contact, 5 passing (right foot swinging),
-// 9 right contact, 13 passing (left foot swinging).
-export function classicWalkPoseParams(frame: number): ClassicWalkPoseParams {
-  const f = (((frame - 1) % CLASSIC_WALK_FRAMES) + CLASSIC_WALK_FRAMES)
-    % CLASSIC_WALK_FRAMES;
-  const phase = f / CLASSIC_WALK_FRAMES;
+// Pose parameters for a walk frame (front/back 1..16, profile
+// 1..24; values outside wrap). Frame map front/back: 1 left
+// contact, 5 passing, 9 right contact, 13 passing. Profile:
+// 1 left contact, 7 right passing, 13 right contact, 19 left
+// passing — same contacts, stretched over 1.5 tiles.
+export function classicWalkPoseParams(
+  frame: number, dir: ClassicFacing = "down",
+): ClassicWalkPoseParams {
+  const profile = classicIsProfile(dir);
+  const frames = classicWalkFramesFor(dir);
+  const f = (((frame - 1) % frames) + frames) % frames;
+  const phase = f / frames;
   const t = phase * Math.PI * 2;
-  const footL = footPose(phase);
-  const footR = footPose(phase + 0.5);
+  const stance = profile ? CLASSIC_PROFILE_STANCE_FRACTION : 0.5;
+  const footL = footPose(phase, stance);
+  const footR = footPose(phase + 0.5, stance);
   return {
     phase,
     footL,
@@ -112,13 +157,20 @@ export function classicWalkPoseParams(frame: number): ClassicWalkPoseParams {
     // Arms counter-swing the legs, following the same
     // stance/swing trajectory so hands plant-and-swing with
     // the opposite foot instead of gliding on a cosine.
-    armSwing: (footR.travel - footL.travel) / 2,
+    // Profile arms are calmed to 55% — full counter-pump at
+    // profile read as running in place.
+    armSwing: (footR.travel - footL.travel) / 2 * (profile ? 0.55 : 1),
     // Body lowest at contact, highest at passing, twice a cycle.
-    bobY: -0.55 + 0.35 * (1 - Math.cos(2 * t)) / 2,
-    swayX: 0.7 * Math.sin(t),
-    lean: 0.7 + 0.3 * Math.abs(Math.sin(t)),
+    // Profile bob/sway/lean/hair all calmed with the arms.
+    bobY: profile
+      ? -0.32 + 0.2 * (1 - Math.cos(2 * t)) / 2
+      : -0.55 + 0.35 * (1 - Math.cos(2 * t)) / 2,
+    swayX: (profile ? 0.32 : 0.7) * Math.sin(t),
+    lean: profile
+      ? 0.45 + 0.15 * Math.abs(Math.sin(t))
+      : 0.7 + 0.3 * Math.abs(Math.sin(t)),
     // Hair/hem trail the body sway by ~50 degrees of phase.
-    hairSway: Math.sin(t - 0.9),
+    hairSway: Math.sin(t - 0.9) * (profile ? 0.6 : 1),
   };
 }
 
@@ -171,7 +223,8 @@ export interface ClassicIdleOptions {
 }
 
 // Cache-key fragment for a classic sprite: walk frames key
-// exactly (1..16); idle keys on quantized breath + blink.
+// exactly (1..16 front/back, 1..24 profile — dir is in the
+// key, so ranges never collide); idle keys on breath + blink.
 export function classicSpriteCacheKey(
   dir: string,
   frame: number,
