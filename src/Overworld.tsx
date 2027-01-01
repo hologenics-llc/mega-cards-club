@@ -2567,8 +2567,8 @@ export function Overworld(props: OverworldProps) {
     const f = Math.max(0, Math.min(1, (now - step.startAt) / step.dur));
     ent.px = step.fx + (ent.tx - step.fx) * f;
     ent.py = step.fy + (ent.ty - step.fy) * f;
-    // Distance-tied walk frame: one footfall per tile, 16 frames
-    // per two-tile stride, identical in discrete/smooth modes.
+    // Distance-tied walk frame: two footfalls per tile, 16 frames
+    // per one-tile stride, identical in discrete/smooth modes.
     ent.walkDist = step.baseDist + f * TILE;
     ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE);
     const bucket = f >= 1 ? STEP_BUCKETS - 1 : Math.floor(f * STEP_BUCKETS);

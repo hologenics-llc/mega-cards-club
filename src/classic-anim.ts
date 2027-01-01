@@ -4,23 +4,42 @@
 // pass nowMs). sprites.tsx turns these poses into pixels;
 // Overworld/Interior feed them distance actually travelled.
 //
-// The walk cycle is 16 frames over a two-tile stride (one
-// footfall per tile). It is tied to DISTANCE, not time, so the
-// cadence stays planted at any step duration or paint rate:
-// discrete mode paints 8 sub-frames per tile, smooth mode paints
-// every display frame, and both land on the same frame for the
-// same travelled distance. Frame 0 is reserved for idle;
-// walk frames are 1..16.
+// Ground-lock audit (Jan 1 2027, Rusty: "sliding on the
+// ground"): the old cycle was 16 frames over a TWO-tile stride
+// with a cosine leg swing of 4.4 sprite px. A stance foot must
+// move backward relative to the body at exactly ground speed;
+// cosine swing peaked at ~40% of ground speed (town) and
+// averaged ~27%, so the planted foot skated forward with the
+// body. Front/back facings had no travel-axis foot offset at
+// all. Fix: the cycle is now 16 frames over a ONE-tile stride
+// (two footfalls per tile), and each foot's travel offset is
+// piecewise — LINEAR through stance (constant backward
+// velocity, ground-locked by construction) and eased through
+// swing with a lift arc. Frame 0 is reserved for idle; walk
+// frames are 1..16.
 
 export const CLASSIC_WALK_FRAMES = 16;
 export const CLASSIC_TILE_PX = 32;
-export const CLASSIC_STRIDE_PX = CLASSIC_TILE_PX * 2; // two footfalls
-export const CLASSIC_FRAME_PX = CLASSIC_STRIDE_PX / CLASSIC_WALK_FRAMES; // 4px
+// One full cycle (two footfalls) per tile travelled.
+export const CLASSIC_STRIDE_PX = CLASSIC_TILE_PX;
+export const CLASSIC_FRAME_PX = CLASSIC_STRIDE_PX / CLASSIC_WALK_FRAMES; // 2px
+// Travel amplitude that makes stance velocity exactly
+// -ground speed: stance spans half the stride and the foot
+// travels +AMP -> -AMP linearly, so d(offset)/d(distance) =
+// -2*AMP / (STRIDE/2) = -1 when AMP = STRIDE/4.
+export const CLASSIC_FOOT_AMP_GROUND_PX = CLASSIC_STRIDE_PX / 4; // 8
+// Sprite-space amplitude actually drawn (side view). The town
+// sprite is blitted 30px wide from a 32px box (scale 0.9375),
+// so 8.2 sprite px = 7.69 ground px = 96% of exact ground
+// lock; interiors blit 32px on a 40px tile (exact would need
+// 10 sprite px, a split wider than the chibi legs allow), so
+// interiors land at 82%. Both are far above the old ~27-40%.
+export const CLASSIC_FOOT_AMP_SPRITE_PX = 8.2;
 
 export function classicWalkFrameFromDistance(
   distPx: number, tilePx: number = CLASSIC_TILE_PX,
 ): number {
-  const framePx = (tilePx * 2) / CLASSIC_WALK_FRAMES;
+  const framePx = tilePx / CLASSIC_WALK_FRAMES;
   const f = Math.floor(distPx / framePx + 1e-9) % CLASSIC_WALK_FRAMES;
   return (f < 0 ? f + CLASSIC_WALK_FRAMES : f) + 1; // 1..16
 }
@@ -28,12 +47,22 @@ export function classicWalkFrameFromDistance(
 export function classicWalkPhaseFromDistance(
   distPx: number, tilePx: number = CLASSIC_TILE_PX,
 ): number {
-  const p = (distPx / (tilePx * 2)) % 1;
+  const p = (distPx / tilePx) % 1;
   return p < 0 ? p + 1 : p;
+}
+
+export interface ClassicFootPose {
+  // Travel-axis offset, -1..1 (+1 = fully forward at contact,
+  // -1 = fully back at toe-off). Linear through stance.
+  travel: number;
+  lift: number; // 0..1 swing lift (0 throughout stance)
+  stance: boolean;
 }
 
 export interface ClassicWalkPoseParams {
   phase: number; // 0..1 through the cycle
+  footL: ClassicFootPose;
+  footR: ClassicFootPose;
   legSwing: number; // -1..1, +1 = left leg fully forward (contact)
   kneeL: number; // 0..1 left knee lift (swing-through)
   kneeR: number; // 0..1 right knee lift
@@ -44,26 +73,46 @@ export interface ClassicWalkPoseParams {
   hairSway: number; // -1..1 lagged sway for hair/ponytail/dress hem
 }
 
+// One foot's trajectory. `u` is 0..1 through this foot's own
+// cycle starting at its contact: u in [0, 0.5) is stance
+// (travel +1 -> -1 LINEARLY, so relative velocity is constant
+// and ground-locked), u in [0.5, 1) is swing (travel eases
+// -1 -> +1 with a lift arc, decelerating into the next plant).
+function footPose(u: number): ClassicFootPose {
+  const uu = ((u % 1) + 1) % 1;
+  if (uu < 0.5) {
+    return { travel: 1 - 4 * uu, lift: 0, stance: true };
+  }
+  const s = (uu - 0.5) * 2; // 0..1 through swing
+  const ease = s * s * (3 - 2 * s); // smoothstep
+  return {
+    travel: -1 + 2 * ease,
+    lift: Math.sin(s * Math.PI),
+    stance: false,
+  };
+}
+
 // Pose parameters for a walk frame (1..16; values outside wrap).
-// Frame map: 1 left contact, 3 down, 5 passing (right knee up),
-// 7 up, 9 right contact, 11 down, 13 passing (left knee up),
-// 15 up — with the even frames interpolating between them, so
-// no pose ever jumps more than one 22.5-degree phase step.
+// Frame map: 1 left contact, 5 passing (right foot swinging),
+// 9 right contact, 13 passing (left foot swinging).
 export function classicWalkPoseParams(frame: number): ClassicWalkPoseParams {
   const f = (((frame - 1) % CLASSIC_WALK_FRAMES) + CLASSIC_WALK_FRAMES)
     % CLASSIC_WALK_FRAMES;
-  const t = (f / CLASSIC_WALK_FRAMES) * Math.PI * 2;
-  const legSwing = Math.cos(t);
+  const phase = f / CLASSIC_WALK_FRAMES;
+  const t = phase * Math.PI * 2;
+  const footL = footPose(phase);
+  const footR = footPose(phase + 0.5);
   return {
-    phase: f / CLASSIC_WALK_FRAMES,
-    legSwing,
-    // Left leg swings forward during the second half of the
-    // cycle; its lift peaks at passing (frame 13).
-    kneeL: Math.max(0, Math.sin(t - Math.PI)),
-    kneeR: Math.max(0, Math.sin(t)),
-    // Arms counter-swing with a slight phase lag behind the legs,
-    // which reads as relaxed rather than metronomic.
-    armSwing: -Math.cos(t - 0.35),
+    phase,
+    footL,
+    footR,
+    legSwing: (footL.travel - footR.travel) / 2,
+    kneeL: footL.lift,
+    kneeR: footR.lift,
+    // Arms counter-swing the legs, following the same
+    // stance/swing trajectory so hands plant-and-swing with
+    // the opposite foot instead of gliding on a cosine.
+    armSwing: (footR.travel - footL.travel) / 2,
     // Body lowest at contact, highest at passing, twice a cycle.
     bobY: -0.55 + 0.35 * (1 - Math.cos(2 * t)) / 2,
     swayX: 0.7 * Math.sin(t),

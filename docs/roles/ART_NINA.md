@@ -158,3 +158,12 @@ assignment so parallel work doesn't collide.
   blink (advances on paints only — Classic idle stays 0 frames).
 - Iso toggle is off; Classic is the only view. Blender/iso
   character work is dormant, not deleted.
+- Foot-skate fix (Jan 1 2027): Rusty felt sliding at >40fps.
+  Audit: two-tile stride + cosine swing peaked at ~40% of
+  ground speed, front/back had no travel offset. Now one-tile
+  stride (two footfalls/tile), stance travel linear at
+  -ground speed (ground-locked by construction, Quinn guard
+  asserts stance velocity = -1 and world position constant),
+  swing eased with lift, side amplitude 8.2 sprite px (96%
+  exact town / 82% interior), front/back travel mapped to
+  shoe y + scale, discrete sub-frames 8 -> 12/tile.

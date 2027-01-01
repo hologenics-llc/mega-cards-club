@@ -4,8 +4,11 @@
 // for all characters with more frames.
 //
 // Quinn checks: pose math is continuous over 16 frames, the
-// cycle is distance-tied (one footfall per tile at any paint
-// rate), every player option / hair style / dress / glasses
+// cycle is distance-tied (two footfalls per tile at any paint
+// rate), the stance foot is ground-locked (relative velocity
+// exactly -ground speed, sampled world position constant
+// through stance — the Jan 1 2027 foot-skate regression),
+// every player option / hair style / dress / glasses
 // combination draws idle + all 16 walk frames without throwing
 // and with distinct poses, idle breathing/blink is seeded and
 // cache-bounded, and no UI/save/render path can enter isometric.
@@ -27,7 +30,9 @@ const tmp = mkdtempSync(join(tmpdir(), "mcc-classic-anim-"));
 const entry = join(tmp, "entry.tsx");
 writeFileSync(entry, `
 import {
-  CLASSIC_WALK_FRAMES, CLASSIC_STRIDE_PX, classicWalkFrameFromDistance,
+  CLASSIC_WALK_FRAMES, CLASSIC_STRIDE_PX, CLASSIC_FRAME_PX,
+  CLASSIC_FOOT_AMP_GROUND_PX, CLASSIC_FOOT_AMP_SPRITE_PX,
+  classicWalkFrameFromDistance,
   classicWalkPhaseFromDistance, classicWalkPoseParams,
   classicIdlePoseAt, classicSpriteCacheKey, quantizeClassicIdlePhase,
 } from ${JSON.stringify(join(root, "src/classic-anim.ts"))};
@@ -73,11 +78,14 @@ const out = {};
 out.frames = CLASSIC_WALK_FRAMES;
 out.stride = CLASSIC_STRIDE_PX;
 out.stepBuckets = STEP_BUCKETS;
-out.frameAt = [0, 3.9, 4, 28, 32, 60, 63.9, 64, 128, -4]
+out.frameAt = [0, 1.9, 2, 14, 16, 30, 31.9, 32, 64, -2]
   .map((d) => classicWalkFrameFromDistance(d, 32));
-out.frameAtInterior = [0, 5, 40, 75, 80]
+out.frameAtInterior = [0, 2.5, 20, 37.5, 40]
   .map((d) => classicWalkFrameFromDistance(d, 40));
-out.phaseAt = [0, 16, 32, 64].map((d) => classicWalkPhaseFromDistance(d, 32));
+out.phaseAt = [0, 8, 16, 32].map((d) => classicWalkPhaseFromDistance(d, 32));
+out.framePx = CLASSIC_FRAME_PX;
+out.footAmpGround = CLASSIC_FOOT_AMP_GROUND_PX;
+out.footAmpSprite = CLASSIC_FOOT_AMP_SPRITE_PX;
 const poses = Array.from({ length: 16 }, (_, i) => classicWalkPoseParams(i + 1));
 out.poses = poses;
 out.poseDistinct = new Set(poses.map((p) => JSON.stringify(p))).size;
@@ -85,6 +93,38 @@ out.maxLegDelta = Math.max(...poses.map((p, i) =>
   Math.abs(p.legSwing - poses[(i + 1) % 16].legSwing)));
 out.maxBobDelta = Math.max(...poses.map((p, i) =>
   Math.abs(p.bobY - poses[(i + 1) % 16].bobY)));
+// Ground-lock: for every frame where a foot is in stance and
+// stays in stance next frame, relative velocity in ground px
+// per ground px travelled must be exactly -1 (foot world
+// position constant). Also sample world position directly:
+// body distance + travel*AMP is constant through stance.
+out.stanceVelocities = [];
+out.stanceWorldSpread = 0;
+for (const side of ["footL", "footR"]) {
+  let world0 = null;
+  poses.forEach((p, i) => {
+    const foot = p[side];
+    const next = poses[(i + 1) % 16][side];
+    if (foot.stance) {
+      const world = i * CLASSIC_FRAME_PX
+        + foot.travel * CLASSIC_FOOT_AMP_GROUND_PX;
+      if (world0 === null) world0 = world;
+      out.stanceWorldSpread = Math.max(out.stanceWorldSpread,
+        Math.abs(world - world0));
+      if (next.stance) {
+        out.stanceVelocities.push(
+          (next.travel - foot.travel) * CLASSIC_FOOT_AMP_GROUND_PX
+            / CLASSIC_FRAME_PX);
+      }
+    } else {
+      world0 = null;
+    }
+  });
+}
+out.swingLiftPeak = Math.max(...poses.map((p) =>
+  Math.max(p.footL.lift, p.footR.lift)));
+out.stanceLiftMax = Math.max(...poses.flatMap((p) =>
+  [p.footL, p.footR].filter((f) => f.stance).map((f) => f.lift)));
 
 // Every player option, every facing, idle + 16 walk frames.
 out.draws = 0;
@@ -184,16 +224,28 @@ const out = JSON.parse(
     .trim().split("\n").pop(),
 );
 
-check("walk cycle is 16 frames over a two-tile stride",
-  out.frames === 16 && out.stride === 64);
-check("discrete mode paints 8 sub-frames/tile (every walk frame once per stride)",
-  out.stepBuckets === 8);
-check("frame is distance-tied: 4px/frame, wraps at stride, negative safe",
+check("walk cycle is 16 frames over a one-tile stride (two footfalls/tile)",
+  out.frames === 16 && out.stride === 32 && out.framePx === 2);
+check("discrete mode paints 12 sub-frames/tile (2.7px body jumps)",
+  out.stepBuckets === 12);
+check("frame is distance-tied: 2px/frame, wraps at stride, negative safe",
   JSON.stringify(out.frameAt) === JSON.stringify([1, 1, 2, 8, 9, 16, 16, 1, 1, 16]),
   JSON.stringify(out.frameAt));
-check("interior tile size (40px) keeps one footfall per tile",
+check("interior tile size (40px) keeps two footfalls per tile",
   JSON.stringify(out.frameAtInterior) === JSON.stringify([1, 2, 9, 16, 1]),
   JSON.stringify(out.frameAtInterior));
+check("stance foot ground-locked: relative velocity exactly -ground speed",
+  out.stanceVelocities.length >= 12
+    && out.stanceVelocities.every((v) => Math.abs(v + 1) < 1e-9),
+  JSON.stringify(out.stanceVelocities));
+check("stance foot world position constant through stance (no skate)",
+  out.stanceWorldSpread < 1e-9, String(out.stanceWorldSpread));
+check("swing foot lifts, stance foot never lifts",
+  out.swingLiftPeak === 1 && out.stanceLiftMax === 0);
+check("drawn amplitude near ground-lock (town 96%, interior 82%)",
+  Math.abs(out.footAmpSprite * (30 / 32) / out.footAmpGround - 0.96) < 0.01
+    && Math.abs(out.footAmpSprite / 10 - 0.82) < 0.01,
+  String(out.footAmpSprite));
 check("phase wraps per stride",
   JSON.stringify(out.phaseAt) === JSON.stringify([0, 0.25, 0.5, 0]));
 check("all 16 poses distinct and continuous (no pose jumps)",
@@ -201,6 +253,7 @@ check("all 16 poses distinct and continuous (no pose jumps)",
   `legΔ=${out.maxLegDelta.toFixed(3)} bobΔ=${out.maxBobDelta.toFixed(3)}`);
 check("contact/passing map: leg extremes at 1/9, knee peaks at 5/13, bob 2/cycle",
   out.poses[0].legSwing === 1 && out.poses[8].legSwing === -1
+    && out.poses[0].footL.stance && out.poses[8].footR.stance
     && out.poses[4].kneeR === 1 && out.poses[12].kneeL === 1
     && out.poses[0].bobY < out.poses[4].bobY
     && Math.abs(out.poses[0].bobY - out.poses[8].bobY) < 1e-9);

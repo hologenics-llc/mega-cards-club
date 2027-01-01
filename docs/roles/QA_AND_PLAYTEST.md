@@ -134,3 +134,11 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   cache-bounded (128/character), town+interior frame from
   travelled distance. Contact sheet:
   `scripts/make-walk-contact-sheet.mjs`.
+- Foot-skate guard (Jan 1 2027): stance-foot relative
+  velocity must equal -ground speed exactly in pose math
+  (test-classic-anim), sampled stance world position
+  constant through stance, swing lifts / stance never does.
+  Cosine leg swing over a two-tile stride skated at ~27-40%
+  of ground speed despite distance-tied frames — distance
+  tying alone does not plant feet; amplitude and stance
+  linearity do. Rusty's device retest decides feel/fps.

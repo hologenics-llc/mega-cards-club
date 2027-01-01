@@ -13,7 +13,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { walkPoseParams, type Dir8 } from "./iso-anim";
 import {
-  classicWalkPoseParams, type ClassicIdleOptions,
+  classicWalkPoseParams, CLASSIC_FOOT_AMP_SPRITE_PX,
+  type ClassicIdleOptions,
 } from "./classic-anim";
 import { CARD_MAP } from "./game/cards";
 
@@ -1417,50 +1418,79 @@ export function drawDuelist(
     : idle ? 0.4 * Math.sin(idle.idlePhase * Math.PI * 2 - 0.9) : 0;
   const side = dir === "left";
   const cx = side ? 15 : 16;
-  // Legs + shoes: two-segment limbs. The stance foot plants,
-  // the swing foot lifts through with a bent knee; side view
-  // swings fore/aft along the travel axis, front/back view
-  // alternates foot lift with a slight stance spread.
-  const legSwing = wp?.legSwing ?? 0;
-  const kneeL = wp?.kneeL ?? 0;
-  const kneeR = wp?.kneeR ?? 0;
+  // Legs + shoes: two-segment limbs driven by each foot's
+  // ground-locked trajectory (classic-anim.ts): stance travel
+  // is linear at -ground speed so the planted foot does not
+  // skate; swing eases forward with a lift arc. Side view maps
+  // travel onto x at near-exact amplitude; front/back maps it
+  // onto y (foreshortened, asymmetric so shoes stay in the
+  // 36px box) plus shoe scale for depth.
+  const footL = wp?.footL ?? { travel: 0, lift: 0, stance: true };
+  const footR = wp?.footR ?? { travel: 0, lift: 0, stance: true };
+  const kneeL = footL.lift;
+  const kneeR = footR.lift;
   let shoeLx: number, shoeRx: number, shoeLy: number, shoeRy: number;
+  let shoeLScale = 1, shoeRScale = 1;
   if (side) {
     // Facing left: forward is -x. Left leg forward at contact.
-    shoeLx = cx - legSwing * 4.4 - 0.6;
-    shoeRx = cx + legSwing * 4.4 + 0.6;
+    shoeLx = cx - footL.travel * CLASSIC_FOOT_AMP_SPRITE_PX - 0.6;
+    shoeRx = cx - footR.travel * CLASSIC_FOOT_AMP_SPRITE_PX + 0.6;
     shoeLy = 34.2 - kneeL * 2.3;
     shoeRy = 34.2 - kneeR * 2.3;
     const legColor = a.dress ? a.skin : a.bottom;
     const legW = a.dress ? 3.4 : 4;
-    // Far leg first (shaded), then near leg.
+    // Far leg first (shaded), then near leg. Knee breaks
+    // forward (-x) on the swing leg, stays soft in stance.
     limb(ctx, [[cx + 0.8, 27 + bob * 0.4],
-      [(cx + 0.8 + shoeRx) / 2 - 1 - kneeR * 1.5, 30.4 - kneeR * 1.2],
+      [(cx + 0.8 + shoeRx) / 2 - 0.6 - kneeR * 1.8, 30.4 - kneeR * 1.2],
       [shoeRx + 0.6, shoeRy - 1]], shadeHex(legColor, 0.82), legW);
     limb(ctx, [[cx - 0.8, 27 + bob * 0.4],
-      [(cx - 0.8 + shoeLx) / 2 - 1 - kneeL * 1.5, 30.4 - kneeL * 1.2],
+      [(cx - 0.8 + shoeLx) / 2 - 0.6 - kneeL * 1.8, 30.4 - kneeL * 1.2],
       [shoeLx + 0.6, shoeLy - 1]], legColor, legW);
   } else {
-    shoeLx = 12.6 - Math.abs(legSwing) * 0.5 + sway * 0.3;
-    shoeRx = 19.4 + Math.abs(legSwing) * 0.5 + sway * 0.3;
-    shoeLy = 34.2 - kneeL * 1.9;
-    shoeRy = 34.2 - kneeR * 1.9;
+    const down = dir === "down";
+    const fwd = down ? 1 : -1;
+    // Ahead/behind amplitudes: the shoe box bottom caps how
+    // far a forward foot can drop when facing down (and how
+    // far a trailing foot can drop when facing up).
+    const aheadAmp = down ? 1.1 : 2.7;
+    const behindAmp = down ? 2.7 : 1.1;
+    const travelY = (travel: number) =>
+      fwd * (travel >= 0 ? travel * aheadAmp : travel * behindAmp);
+    shoeLx = 12.6 + sway * 0.3;
+    shoeRx = 19.4 + sway * 0.3;
+    shoeLy = 33.8 + travelY(footL.travel) - kneeL * 1.5;
+    shoeRy = 33.8 + travelY(footR.travel) - kneeR * 1.5;
+    // Forward foot reads nearer (bigger) facing down, farther
+    // (smaller) facing up.
+    shoeLScale = 1 + fwd * footL.travel * 0.09;
+    shoeRScale = 1 + fwd * footR.travel * 0.09;
     const legColor = a.dress ? a.skin : a.bottom;
     const legW = a.dress ? 3.4 : 4;
     const hipY = (a.dress ? 28 : 27) + bob * 0.4;
-    limb(ctx, [[14, hipY],
-      [(14 + shoeLx) / 2 - kneeL * 0.7, 30.6 - kneeL * 1.1],
-      [shoeLx + 0.5, shoeLy - 1]], legColor, legW);
-    limb(ctx, [[18, hipY],
-      [(18 + shoeRx) / 2 + kneeR * 0.7, 30.6 - kneeR * 1.1],
-      [shoeRx - 0.5, shoeRy - 1]], legColor, legW);
+    // Farther foot's leg first so the nearer shoe overlaps it.
+    const legs = [
+      { hipX: 14, shoeX: shoeLx, shoeY: shoeLy, knee: kneeL, out: -1 },
+      { hipX: 18, shoeX: shoeRx, shoeY: shoeRy, knee: kneeR, out: 1 },
+    ].sort((p, q) => p.shoeY - q.shoeY);
+    for (const leg of legs) {
+      limb(ctx, [[leg.hipX, hipY],
+        [(leg.hipX + leg.shoeX) / 2 + leg.out * leg.knee * 0.7,
+          30.6 - leg.knee * 1.1],
+        [leg.shoeX - leg.out * 0.5, leg.shoeY - 1]], legColor, legW);
+    }
   }
-  ell(ctx, shoeRx, shoeRy, 3, 1.6, shadeHex(a.shoes, side ? 0.85 : 1));
-  ell(ctx, shoeLx, shoeLy, 3, 1.6, a.shoes);
-  for (const [shoeX, shoeY] of [[shoeLx, shoeLy], [shoeRx, shoeRy]] as const) {
-    line(ctx, [[shoeX - 2.4, shoeY + 1.05], [shoeX + 2.4, shoeY + 1.05]],
+  const shoes = [
+    { x: shoeLx, y: shoeLy, scale: shoeLScale, color: a.shoes },
+    { x: shoeRx, y: shoeRy, scale: shoeRScale,
+      color: shadeHex(a.shoes, side ? 0.85 : 1) },
+  ].sort((p, q) => (side ? 0 : p.y - q.y));
+  for (const shoe of shoes) {
+    ell(ctx, shoe.x, shoe.y, 3 * shoe.scale, 1.6 * shoe.scale, shoe.color);
+    line(ctx, [[shoe.x - 2.4 * shoe.scale, shoe.y + 1.05 * shoe.scale],
+      [shoe.x + 2.4 * shoe.scale, shoe.y + 1.05 * shoe.scale]],
       shadeHex(a.shoes, 0.6), 0.9);
-    line(ctx, [[shoeX - 0.8, shoeY - 0.9], [shoeX - 0.1, shoeY - 0.3]],
+    line(ctx, [[shoe.x - 0.8, shoe.y - 0.9], [shoe.x - 0.1, shoe.y - 0.3]],
       "#f8f7ee", 0.75);
   }
   if (!a.dress) {

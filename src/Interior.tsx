@@ -521,7 +521,7 @@ export function Interior(props: InteriorProps) {
   };
 
   // ---- step engine (perf round 3, same model as town) ----
-  // Discrete tile stepping in Auto/Lite (4 painted sub-frames per
+  // Discrete tile stepping in Auto/Lite (12 painted sub-frames per
   // step, then stop; no rAF while idle), smooth in Full. Held
   // direction and tap-to-move chain steps by schedule.
   const isFrozen = () => dialogueSyncRef.current || (world.current?.left ?? false);
