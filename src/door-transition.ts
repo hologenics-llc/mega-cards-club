@@ -3,7 +3,7 @@
 // Before: stepping on a door tile instantly swapped screens —
 // the character "teleported" through the door, and in iso view
 // the depth flip at the threshold painted the door OVER the
-// character for a frame (Rusty's Card Center screenshot).
+// character for a frame (Rusty's Album Hall screenshot).
 //
 // Now every building entry/exit is a short choreographed walk:
 //   enter: align to the door front, walk north through the
@@ -14,7 +14,7 @@
 //          threshold crossing would flip depth anyway.
 //   exit:  fade in from black at the threshold, walk south out
 //          to the door front, hand control back.
-//   fadeOnly: dialogue teleports ("To the Lab!") fade in place
+//   fadeOnly: dialogue teleports ("To the hall!") fade in place
 //          instead of walking across town.
 //
 // Pure math, no DOM: Overworld drives it from its tick loop and

@@ -1,6 +1,6 @@
-// Stillfist Sanctuary (City 2) logic harness: ferry travel/return,
+// Warhaven Sanctuary (City 2) logic harness: ferry travel/return,
 // duo-master gating + Open Palm Medal, duelist/master rewards,
-// typed Stillfist Packs, quests, stance-stone secret, new-card
+// typed Warhaven Packs, quests, stance-stone secret, new-card
 // effects, AI-vs-AI with all six Stillfist decks, epoch-2 save compat.
 // Run: node scripts/test-stillfist.mjs
 import { execSync } from "node:child_process";
@@ -88,7 +88,7 @@ for (const [name, deck] of Object.entries(DECKS)) {
       if (!["aelder-0369", "aelder-0370"].includes(pack[8])) { ok = false; detail = `reagent ${pack[8]}`; }
       const chase = pack[9];
       if (!newIds.has(chase) && !goldIds.has(chase)) { ok = false; detail = `chase ${chase}`; }
-      if (cards.cardDef(chase).rarity === "Gilded Hyper Rare" && !goldIds.has(chase)) { ok = false; detail = `gold ${chase}`; }
+      if (cards.cardDef(chase).rarity === "Gilded Chase" && !goldIds.has(chase)) { ok = false; detail = `gold ${chase}`; }
     }
   }
   check("Stillfist packs: Arcane/War new printings only", ok, detail);
@@ -124,11 +124,11 @@ check("ferry locked with Verdant medal only", locked && r.save.medal === true);
 r = await api.recordResult({ opponent: "harborMaster", won: true, resultId: "sf-harbor-master" });
 check("Tidal medal earned", r.save.harborMedal === true);
 let ferry = await api.ferryDeparture({});
-check("ferry sails to Stillfist dock", ferry.ready === true && ferry.save.city === "stillfist" &&
+check("ferry sails to Warhaven dock", ferry.ready === true && ferry.save.city === "stillfist" &&
   ferry.save.stillfistPosX === 14 && ferry.save.stillfistPosY === 17);
 await api.savePosition({ posX: 10, posY: 9, facing: "right", city: "stillfist" });
 let back = await api.returnFerry({});
-check("return ferry free to Tidehaven pier", back.save.city === "harbor" && back.save.harborPosX === 14 && back.save.harborPosY === 16);
+check("return ferry free to Oreholm pier", back.save.city === "harbor" && back.save.harborPosX === 14 && back.save.harborPosY === 16);
 ferry = await api.ferryDeparture({});
 check("ferry back to Stillfist (dock spawn)", ferry.save.city === "stillfist" && ferry.save.stillfistPosX === 14);
 
@@ -138,13 +138,13 @@ check("accept main again idempotent", (await api.acceptQuest({ quest: "main" }))
 check("main claim blocked before masters", (await api.claimQuest({ quest: "main", choice: "aelder-0013" })).claimed === false);
 check("accept tetsu + noa", (await api.acceptQuest({ quest: "tetsu" })).accepted && (await api.acceptQuest({ quest: "noa" })).accepted);
 
-// Duelist/master rewards: coins + Stillfist Pack, medal only after BOTH masters.
-const expectReward = async (opp, coins) => {
+// Duelist/master rewards: tokens + Warhaven Pack, medal only after BOTH masters.
+const expectReward = async (opp, tokens) => {
   const before = (await api.getSave({})).save;
   const res = await api.recordResult({ opponent: opp, won: true, resultId: `sf-${opp}-1` });
-  check(`${opp} reward ${coins} + Stillfist Pack`,
-    res.reward.coinsGranted === coins && res.reward.packGranted === true &&
-    res.save.currency === before.currency + coins &&
+  check(`${opp} reward ${tokens} + Warhaven Pack`,
+    res.reward.coinsGranted === tokens && res.reward.packGranted === true &&
+    res.save.currency === before.currency + tokens &&
     res.save.unopenedStillfistPacks === before.unopenedStillfistPacks + 1 &&
     res.save.unopenedPacks === before.unopenedPacks &&
     res.save.stillfistWins[opp] === 1,
@@ -208,7 +208,7 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
   await api.importSave({ save: boosted, force: true });
   const before = (await api.getSave({})).save;
   const claim = await api.claimQuest({ quest: "noa" });
-  check("noa reward Bell of the Abbey of Mercy x2 + 50 coins", claim.claimed === true &&
+  check("noa reward Bell of the Abbey of Mercy x2 + 50 tokens", claim.claimed === true &&
     claim.save.collection["aelder-0227"] === (before.collection["aelder-0227"] ?? 0) + 2 &&
     claim.save.currency === before.currency + 50);
   check("noa claim once only", (await api.claimQuest({ quest: "noa" })).claimed === false);
@@ -235,12 +235,12 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
 {
   const before = (await api.getSave({})).save;
   const bought = await api.buyPack({ packType: "stillfist" });
-  check("buy Stillfist Pack 60 coins", bought.save.currency === before.currency - 60 &&
+  check("buy Warhaven Pack 60 tokens", bought.save.currency === before.currency - 60 &&
     bought.save.unopenedStillfistPacks === before.unopenedStillfistPacks + 1 &&
     bought.save.unopenedPacks === before.unopenedPacks);
   const opened = await api.openPack({ packType: "stillfist" });
   const newIds = new Set([...cards.STILLFIST_NEW_IDS, ...cards.STILLFIST_GOLD_IDS]);
-  check("open Stillfist Pack contents typed", opened.cards.length === 10 &&
+  check("open Warhaven Pack contents typed", opened.cards.length === 10 &&
     opened.cards.slice(0, 8).every((id) => cards.STILLFIST_NEW_IDS.includes(id)) &&
     ["aelder-0369", "aelder-0370"].includes(opened.cards[8]) &&
     newIds.has(opened.cards[9]) &&
@@ -254,7 +254,7 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
 {
   const cur = (await api.getSave({})).save;
   const pre = { ...cur };
-  for (const k of ["stillfistWins", "stillfistMedal", "stillfistPosX", "stillfistPosY", "stillfistFacing", "unopenedStillfistPacks"]) delete pre[k];
+  for (const k of ["stillfistWins", "stillfistMedal", "medals", "activeTitle", "stillfistPosX", "stillfistPosY", "stillfistFacing", "unopenedStillfistPacks"]) delete pre[k];
   const imported = await api.importSave({ save: pre, force: true });
   check("pre-Stillfist epoch-2 save defaults, progress kept", imported.save.epoch === 2 &&
     imported.save.currency === cur.currency && imported.save.totalWins === cur.totalWins &&

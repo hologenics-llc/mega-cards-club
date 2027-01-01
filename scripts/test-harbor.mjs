@@ -1,4 +1,4 @@
-// Tidehaven logic harness: free district travel, ferry medal gate,
+// Oreholm Harbour logic harness: free district travel, ferry medal gate,
 // epoch-2 save wipe (load / guest adoption / import), gold chase
 // rate, club rewards/cooldown/idempotency, new-card effects,
 // AI-vs-AI with harbor decks, and pre-city save compatibility.
@@ -57,12 +57,12 @@ check("pack roll 10 with harbor possible", (() => {
 
 // ---- Gold chase rate: 1 in 100,000, Ultra stays 30% ----
 check("GOLD_CHASE_RATE is 1/100k", economy.GOLD_CHASE_RATE === 0.00001);
-check("gold sell value still 150", economy.SELL_VALUE["Gilded Hyper Rare"] === 150);
+check("gold sell value still 150", economy.SELL_VALUE["Gilded Chase"] === 150);
 // rng sequence: 9 slot picks, then the chase roll, then the chase pick.
 const chaseRng = (chaseRoll) => { const seq = [...Array(9).fill(0), chaseRoll, 0]; return () => seq.shift() ?? 0; };
 const chaseRarity = (pack) => cards.cardDef(pack[9]).rarity;
 for (const [name, roll] of [["rollPack", cards.rollPack], ["rollPackServer", economy.rollPackServer]]) {
-  check(`${name} gold just below rate`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE / 2))) === "Gilded Hyper Rare");
+  check(`${name} gold just below rate`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE / 2))) === "Gilded Chase");
   check(`${name} no gold at exactly rate (Ultra instead)`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE))) === "Ultra Rare");
   check(`${name} Ultra just below rate+30%`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE + 0.30 - 0.000001))) === "Ultra Rare");
   check(`${name} Rare just above rate+30%`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE + 0.30 + 0.000001))) === "Rare");
@@ -147,7 +147,7 @@ check("district travel back free + harbor pos kept", travel.save?.city === "town
 travel = await api.travelToCity({ city: "harbor" });
 check("walk back to harbor", travel.save?.city === "harbor");
 
-// Win Verdant master -> medal; ferry still needs the Tidal Medal too
+// Win Verdant master -> medal; ferry still needs the Tide Medal too
 let r = await api.recordResult({ opponent: "master", won: true, resultId: "t-master-1" });
 check("verdant master reward 40+pack", r.reward?.coinsGranted === 40 && r.save.medal === true, JSON.stringify(r.reward));
 ferryLocked = false;
@@ -164,15 +164,15 @@ check("cooldown rematch pays 0, win counts", (cooldown.reward?.coinsGranted ?? 0
 r = await api.recordResult({ opponent: "harbor2", won: true, resultId: "t-h2-1" });
 check("Reef reward 25+pack", r.reward?.coinsGranted === 25 && r.save.harbor2Wins === 1);
 r = await api.recordResult({ opponent: "harborMaster", won: true, resultId: "t-hm-1" });
-check("Coralie reward 60+pack + Tidal Medal", r.reward?.coinsGranted === 60 && r.save.harborMedal === true && r.save.harborMasterWins === 1);
+check("Coralie reward 60+pack + Tide Medal", r.reward?.coinsGranted === 60 && r.save.harborMedal === true && r.save.harborMasterWins === 1);
 const ferryRes = await api.ferryDeparture();
 check("ferryDeparture sails to Stillfist with both medals", ferryRes.ready === true && ferryRes.save.city === "stillfist");
-check("returnFerry back to Tidehaven", (await api.returnFerry({})).save.city === "harbor");
+check("returnFerry back to Oreholm Harbour", (await api.returnFerry({})).save.city === "harbor");
 
 // Pre-city save shape (current epoch) loads with defaults
 // (import code path uses same normalize)
 const preCitySave = { ...r.save };
-for (const k of ["harborMemberWins", "harbor1Wins", "harbor2Wins", "harborMasterWins", "harborMedal", "city", "harborPosX", "harborPosY", "harborFacing"]) delete preCitySave[k];
+for (const k of ["harborMemberWins", "harbor1Wins", "harbor2Wins", "harborMasterWins", "harborMedal", "medals", "activeTitle", "city", "harborPosX", "harborPosY", "harborFacing"]) delete preCitySave[k];
 const imported = await api.importSave({ save: preCitySave, force: true });
 check("pre-city current-epoch save imports with defaults", imported.save?.epoch === 2 && imported.save?.city === "town" && imported.save?.harborMedal === false && imported.save?.currency === r.save.currency);
 

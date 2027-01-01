@@ -2,7 +2,7 @@
 // from src/game/cards.ts so sell values and pack rolls are
 // validated/rolled consistently, never trusted from the client.
 // Regenerate when the card pool changes (rarities or new printings).
-// Pool: 372 printings (255 through Emberloft + 117 Ascended
+// Pool: 372 printings (255 through Ashenmere Heights + 117 Ascended
 // Celebrations: 93 artTier + 24 evolution bases).
 
 export const CARD_RARITY: Record<string, string> = {
@@ -176,41 +176,41 @@ export const CARD_RARITY: Record<string, string> = {
   "aelder-0168": "Common",
   "aelder-0169": "Rare",
   "aelder-0170": "Uncommon",
-  "aelder-0171": "Gilded Hyper Rare",
-  "aelder-0172": "Gilded Hyper Rare",
-  "aelder-0173": "Gilded Hyper Rare",
-  "aelder-0174": "Gilded Hyper Rare",
-  "aelder-0175": "Gilded Hyper Rare",
-  "aelder-0176": "Gilded Hyper Rare",
-  "aelder-0177": "Gilded Hyper Rare",
-  "aelder-0178": "Gilded Hyper Rare",
-  "aelder-0179": "Gilded Hyper Rare",
-  "aelder-0180": "Gilded Hyper Rare",
-  "aelder-0181": "Gilded Hyper Rare",
-  "aelder-0182": "Gilded Hyper Rare",
-  "aelder-0183": "Gilded Hyper Rare",
-  "aelder-0184": "Gilded Hyper Rare",
-  "aelder-0185": "Gilded Hyper Rare",
-  "aelder-0186": "Gilded Hyper Rare",
-  "aelder-0187": "Gilded Hyper Rare",
-  "aelder-0188": "Gilded Hyper Rare",
-  "aelder-0189": "Gilded Hyper Rare",
-  "aelder-0190": "Gilded Hyper Rare",
-  "aelder-0191": "Gilded Hyper Rare",
-  "aelder-0192": "Gilded Hyper Rare",
-  "aelder-0193": "Gilded Hyper Rare",
-  "aelder-0194": "Gilded Hyper Rare",
-  "aelder-0195": "Gilded Hyper Rare",
-  "aelder-0196": "Gilded Hyper Rare",
-  "aelder-0197": "Gilded Hyper Rare",
-  "aelder-0198": "Gilded Hyper Rare",
-  "aelder-0199": "Gilded Hyper Rare",
-  "aelder-0200": "Gilded Hyper Rare",
-  "aelder-0201": "Gilded Hyper Rare",
-  "aelder-0202": "Gilded Hyper Rare",
-  "aelder-0203": "Gilded Hyper Rare",
-  "aelder-0204": "Gilded Hyper Rare",
-  "aelder-0205": "Gilded Hyper Rare",
+  "aelder-0171": "Gilded Chase",
+  "aelder-0172": "Gilded Chase",
+  "aelder-0173": "Gilded Chase",
+  "aelder-0174": "Gilded Chase",
+  "aelder-0175": "Gilded Chase",
+  "aelder-0176": "Gilded Chase",
+  "aelder-0177": "Gilded Chase",
+  "aelder-0178": "Gilded Chase",
+  "aelder-0179": "Gilded Chase",
+  "aelder-0180": "Gilded Chase",
+  "aelder-0181": "Gilded Chase",
+  "aelder-0182": "Gilded Chase",
+  "aelder-0183": "Gilded Chase",
+  "aelder-0184": "Gilded Chase",
+  "aelder-0185": "Gilded Chase",
+  "aelder-0186": "Gilded Chase",
+  "aelder-0187": "Gilded Chase",
+  "aelder-0188": "Gilded Chase",
+  "aelder-0189": "Gilded Chase",
+  "aelder-0190": "Gilded Chase",
+  "aelder-0191": "Gilded Chase",
+  "aelder-0192": "Gilded Chase",
+  "aelder-0193": "Gilded Chase",
+  "aelder-0194": "Gilded Chase",
+  "aelder-0195": "Gilded Chase",
+  "aelder-0196": "Gilded Chase",
+  "aelder-0197": "Gilded Chase",
+  "aelder-0198": "Gilded Chase",
+  "aelder-0199": "Gilded Chase",
+  "aelder-0200": "Gilded Chase",
+  "aelder-0201": "Gilded Chase",
+  "aelder-0202": "Gilded Chase",
+  "aelder-0203": "Gilded Chase",
+  "aelder-0204": "Gilded Chase",
+  "aelder-0205": "Gilded Chase",
   "aelder-0206": "Uncommon",
   "aelder-0207": "Rare",
   "aelder-0208": "Rare",
@@ -384,14 +384,14 @@ export const PACK_POOL: Record<string, string[]> = {"Common":["aelder-0001","ael
 
 export const STILLFIST_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0097","aelder-0101","aelder-0104","aelder-0106","aelder-0108","aelder-0111","aelder-0113","aelder-0114","aelder-0116","aelder-0117","aelder-0122","aelder-0123","aelder-0125","aelder-0127","aelder-0128"],"Uncommon":["aelder-0098","aelder-0107","aelder-0109","aelder-0110","aelder-0112","aelder-0119","aelder-0120","aelder-0121","aelder-0124","aelder-0126","aelder-0227","aelder-0231","aelder-0242"],"Rare":["aelder-0099","aelder-0100","aelder-0115","aelder-0118","aelder-0129","aelder-0228"],"Ultra":["aelder-0102","aelder-0103","aelder-0105","aelder-0130","aelder-0131"],"Gold":["aelder-0195","aelder-0196","aelder-0197","aelder-0198","aelder-0199"],"Reagent":["aelder-0369","aelder-0370"]};
 
-// Emberloft Pack: Ember + Mundane-flying new printings in
+// Ashenmere Pack: Ember + Mundane-flying new printings in
 // creature/Duelist slots, Brimstone Ash in the Reagent slot,
 // same odds.
-export const EMBERLOFT_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0135","aelder-0137","aelder-0139","aelder-0140","aelder-0142","aelder-0144","aelder-0146","aelder-0150","aelder-0153","aelder-0155","aelder-0157","aelder-0158","aelder-0160","aelder-0161","aelder-0164","aelder-0165","aelder-0168","aelder-0229"],"Uncommon":["aelder-0136","aelder-0138","aelder-0147","aelder-0159","aelder-0162","aelder-0166","aelder-0167","aelder-0170","aelder-0243","aelder-0237","aelder-0230"],"Rare":["aelder-0133","aelder-0134","aelder-0141","aelder-0149","aelder-0151","aelder-0156","aelder-0163","aelder-0169"],"Ultra":["aelder-0143","aelder-0145","aelder-0148","aelder-0152","aelder-0154"],"Gold":["aelder-0201","aelder-0202","aelder-0203","aelder-0204","aelder-0205"],"Reagent":["aelder-0366"]};
+export const ASHENMERE_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0135","aelder-0137","aelder-0139","aelder-0140","aelder-0142","aelder-0144","aelder-0146","aelder-0150","aelder-0153","aelder-0155","aelder-0157","aelder-0158","aelder-0160","aelder-0161","aelder-0164","aelder-0165","aelder-0168","aelder-0229"],"Uncommon":["aelder-0136","aelder-0138","aelder-0147","aelder-0159","aelder-0162","aelder-0166","aelder-0167","aelder-0170","aelder-0243","aelder-0237","aelder-0230"],"Rare":["aelder-0133","aelder-0134","aelder-0141","aelder-0149","aelder-0151","aelder-0156","aelder-0163","aelder-0169"],"Ultra":["aelder-0143","aelder-0145","aelder-0148","aelder-0152","aelder-0154"],"Gold":["aelder-0201","aelder-0202","aelder-0203","aelder-0204","aelder-0205"],"Reagent":["aelder-0366"]};
 
 export const SELL_VALUE: Record<string, number> = {
-  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Gilded Hyper Rare": 150,
-  // Thirtieth Celebration rarity names (tier value below is authoritative;
+  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Gilded Chase": 150,
+  // Strider's Chronicle rarity names (tier value below is authoritative;
   // these keep rarity-keyed lookups correct if a printing carries one).
   "Celebration Rare": 6, "Illustrated Rare": 15, Classic: 20, "Heritage Collection": 20, SIR: 40,
   "Special Illustrated Rare": 40, Futuristic: 80, "Visionary Rare": 80, RGB: 300, "Prism Rare": 300,
@@ -421,19 +421,19 @@ function rollFromPool(pool: Record<string, string[]>, rng: () => number): string
 export function rollPackServer(rng: () => number = Math.random): string[] {
   return rollFromPool(PACK_POOL, rng);
 }
-// Stillfist Pack: Arcane/War new printings in creature slots,
+// Warhaven Pack: Arcane/War new printings in creature slots,
 // Arcane/War Basic Reagent in the Reagent slot, same odds.
 export function rollStillfistPackServer(rng: () => number = Math.random): string[] {
   return rollFromPool(STILLFIST_PACK_POOL, rng);
 }
 
-// Emberloft Pack roll (see EMBERLOFT_PACK_POOL above).
-export function rollEmberloftPackServer(rng: () => number = Math.random): string[] {
-  return rollFromPool(EMBERLOFT_PACK_POOL, rng);
+// Ashenmere Pack roll (see ASHENMERE_PACK_POOL above).
+export function rollAshenmerePackServer(rng: () => number = Math.random): string[] {
+  return rollFromPool(ASHENMERE_PACK_POOL, rng);
 }
 
-// ---- Thirtieth Celebration pack ----
-// 100 Club Coins, 10 cards, all full-art celebration printings.
+// ---- Strider's Chronicle pack ----
+// 100 Duel Tokens, 10 cards, all full-art celebration printings.
 // Contract with cards.ts: each of the 93 celebration printings carries
 // CardDef.artTier; evolution bases and every other card have NO
 // artTier and stay in the regular pool normally. The pool is built
@@ -518,7 +518,7 @@ export function celebrationPoolComplete(pool: CelebrationPool): boolean {
 export function rollCelebrationPack(pool: CelebrationPool, rng: () => number = Math.random): string[] {
   if (!celebrationPoolComplete(pool)) {
     const missing = ART_TIERS.filter((t) => pool[t].length === 0);
-    throw new Error(`The Thirtieth Celebration pack isn't ready yet (no ${missing.join("/")} printings in the pool). Your pack was not opened.`);
+    throw new Error(`The Strider's Chronicle pack isn't ready yet (no ${missing.join("/")} printings in the pool). Your pack was not opened.`);
   }
   const pack: string[] = [];
   for (const slot of CELEBRATION_PACK_SLOTS) {
@@ -536,7 +536,7 @@ export function rollCelebrationPack(pool: CelebrationPool, rng: () => number = M
   return pack;
 }
 
-// ---- Exclusion: artTier cards come ONLY from Thirtieth Celebration ----
+// ---- Exclusion: artTier cards come ONLY from Strider's Chronicle ----
 // Regular pool built from the live card list with an explicit
 // artTier filter, so new evolution bases (no artTier) join the
 // regular pool normally while celebration printings never can —
@@ -549,14 +549,14 @@ export function buildRegularPackPool(cards: readonly CelebrationCardLike[]): Rec
     Uncommon: by("Uncommon"),
     Rare: by("Rare"),
     Ultra: by("Ultra Rare"),
-    Gold: by("Gilded Hyper Rare"),
+    Gold: by("Gilded Chase"),
     Reagent: regular.filter((c) => c.sub === "Basic Reagent").map((c) => c.id),
   };
 }
 export function rollRegularPackFromCards(cards: readonly CelebrationCardLike[], rng: () => number = Math.random): string[] {
   return rollFromPool(buildRegularPackPool(cards), rng);
 }
-// Strip any artTier ids out of a curated pool (Stillfist/Emberloft
+// Strip any artTier ids out of a curated pool (Stillfist/Ashenmere Heights
 // snapshots) before rolling — explicit filter, belt and braces.
 export function withoutAscendedCards(
   pool: Record<string, string[]>,

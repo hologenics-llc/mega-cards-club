@@ -13,7 +13,7 @@
 // single-player fan game; multiplayer will need a referee.
 
 import {
-  CARD_RARITY, EMBERLOFT_PACK_POOL, CELEBRATION_PACK_PRICE, PACK_PRICE, SELL_VALUE, STILLFIST_PACK_POOL,
+  CARD_RARITY, ASHENMERE_PACK_POOL, CELEBRATION_PACK_PRICE, PACK_PRICE, SELL_VALUE, STILLFIST_PACK_POOL,
   buildCelebrationPool, isCelebrationCard, rollCityPackFromCards,
   rollCelebrationPack, rollRegularPackFromCards, sellValueFor,
 } from "./game/card-economy";
@@ -28,6 +28,49 @@ import { currentCloudSession } from "./supabase";
 // epochWipeNotice so the UI can explain once. Epoch 2 is the
 // districts/ferry rework: pre-epoch saves (no epoch field) wipe.
 export const SAVE_EPOCH = 2;
+
+// Medal ledger (Aeldermark canon, Jan 1 2027): medals are ledger
+// entries with canonical ids + display titles, never physical or
+// tradeable. The legacy booleans (medal/harborMedal/stillfistMedal/
+// emberMedal) stay as the progression-gate fields; normalizeSave
+// derives the ledger from them (and vice versa) idempotently, so
+// old saves keep every medal/title and re-running is a no-op.
+export const MEDAL_DEFS = [
+  { id: "medal-grove", name: "Grove Medal", title: "Friend of the Grove" },
+  { id: "medal-tide", name: "Tide Medal", title: "Voice of the Strait" },
+  { id: "medal-open-palm", name: "Open Palm Medal", title: "Stillfist Adept" },
+  { id: "medal-updraft", name: "Updraft Medal", title: "Rider of the Updraft" },
+] as const;
+export type MedalId = (typeof MEDAL_DEFS)[number]["id"];
+export interface MedalEntry { earnedAt: string; title: string }
+export type MedalLedger = Partial<Record<MedalId, MedalEntry>>;
+
+// Build the ledger from gate booleans + any existing entries.
+// Existing earnedAt is preserved; legacy medals (earned before the
+// ledger existed) get the epoch stamp. Titles are canonical.
+export function medalLedger(
+  earned: Record<MedalId, boolean>,
+  existing: unknown,
+  nowIso: string = new Date().toISOString(),
+): { medals: MedalLedger; activeTitle: string } {
+  const prev = (existing && typeof existing === "object" ? existing : {}) as Record<string, unknown>;
+  const medals: MedalLedger = {};
+  for (const def of MEDAL_DEFS) {
+    const entry = prev[def.id] as { earnedAt?: unknown } | undefined;
+    if (earned[def.id] || entry) {
+      medals[def.id] = {
+        // No entry + no ledger at all = pre-ledger legacy medal:
+        // epoch stamp, stable across repeated normalization.
+        // No entry but a ledger exists = just granted: stamp now.
+        earnedAt: typeof entry?.earnedAt === "string" && entry.earnedAt ? entry.earnedAt
+          : existing && typeof existing === "object" ? nowIso : "1970-01-01T00:00:00.000Z",
+        title: def.title,
+      };
+    }
+  }
+  const titles = MEDAL_DEFS.filter((d) => medals[d.id]).map((d) => d.title);
+  return { medals, activeTitle: titles[titles.length - 1] ?? "" };
+}
 
 export interface Save {
   epoch: number;
@@ -63,7 +106,7 @@ export interface Save {
   emberPosY: number;
   emberFacing: string;
   unopenedEmberloftPacks: number;
-  // Thirtieth Celebration packs (100 coins, shop/My Packs only — never a
+  // Strider's Chronicle packs (100 tokens, shop/My Packs only — never a
   // duel/quest/gift reward). Legacy saves normalize to 0.
   unopenedCelebrationPacks: number;
   // Last pack-open request, for idempotent open retries: a resubmitted
@@ -93,6 +136,10 @@ export interface Save {
   // one-time Classic-default migration, so an explicit toggle
   // to isometric afterwards is respected.
   settings: { townView: "classic" | "isometric"; townViewDefaultVersion: number };
+  // Medal ledger + display title (see MEDAL_DEFS). Derived in
+  // normalizeSave from the gate booleans; never revokes a medal.
+  medals: MedalLedger;
+  activeTitle: string;
 }
 
 export interface CustomArtEntry {
@@ -188,7 +235,21 @@ export function normalizeSave(raw: unknown): Save | null {
       if (typeof v === "number" && Number.isFinite(v)) flags[k] = v;
     }
   }
+  const medalBools: Record<MedalId, boolean> = {
+    "medal-grove": bool(s.medal),
+    "medal-tide": bool(s.harborMedal),
+    "medal-open-palm": bool(s.stillfistMedal),
+    "medal-updraft": bool(s.emberMedal),
+  };
+  const ledger = medalLedger(medalBools, s.medals);
+  // A ledger entry alone also counts as earned (never revoke).
+  const earnedMedal = (id: MedalId) => medalBools[id] || !!ledger.medals[id];
+  const activeTitle = typeof s.activeTitle === "string" &&
+    MEDAL_DEFS.some((d) => d.title === s.activeTitle && ledger.medals[d.id])
+    ? s.activeTitle : ledger.activeTitle;
   return {
+    medals: ledger.medals,
+    activeTitle,
     // Missing/invalid epoch means a pre-epoch save: 0, never upgraded
     // here — loadSave/importSave decide the wipe from this value.
     epoch: Math.max(0, num(s.epoch)),
@@ -205,16 +266,16 @@ export function normalizeSave(raw: unknown): Save | null {
     opponentLosses: countRecord(s.opponentLosses),
     totalLosses: Math.max(0, num(s.totalLosses)),
     forfeitLockouts: countRecord(s.forfeitLockouts),
-    harborMedal: bool(s.harborMedal),
+    harborMedal: earnedMedal("medal-tide"),
     islandWins: countRecord(s.islandWins),
     stillfistWins: countRecord(s.stillfistWins),
-    stillfistMedal: bool(s.stillfistMedal),
+    stillfistMedal: earnedMedal("medal-open-palm"),
     stillfistPosX: num(s.stillfistPosX, 14),
     stillfistPosY: num(s.stillfistPosY, 17),
     stillfistFacing: ["up", "down", "left", "right"].includes(str(s.stillfistFacing)) ? str(s.stillfistFacing) : "up",
     unopenedStillfistPacks: Math.max(0, num(s.unopenedStillfistPacks)),
     emberWins: countRecord(s.emberWins),
-    emberMedal: bool(s.emberMedal),
+    emberMedal: earnedMedal("medal-updraft"),
     emberPosX: num(s.emberPosX, 14),
     emberPosY: num(s.emberPosY, 17),
     emberFacing: ["up", "down", "left", "right"].includes(str(s.emberFacing)) ? str(s.emberFacing) : "up",
@@ -232,7 +293,7 @@ export function normalizeSave(raw: unknown): Save | null {
     harborPosY: num(s.harborPosY, 12),
     harborFacing: ["up", "down", "left", "right"].includes(str(s.harborFacing)) ? str(s.harborFacing) : "down",
     totalWins: num(s.totalWins),
-    medal: bool(s.medal),
+    medal: earnedMedal("medal-grove"),
     packsOpened: num(s.packsOpened),
     currency: num(s.currency),
     unopenedPacks: Math.max(0, num(s.unopenedPacks)),
@@ -264,7 +325,7 @@ export function normalizeSave(raw: unknown): Save | null {
 }
 
 // Old-epoch wipe: fresh story start keeping ONLY the player's
-// identity (character + name). Collection, coins, medals, wins,
+// identity (character + name). Collection, tokens, medals, wins,
 // deck, and presets all clear; custom art lives in IndexedDB and is
 // not touched. epochWipeNotice drives the one-time UI explanation
 // (cleared via acknowledgeEpochWipe).
@@ -377,8 +438,8 @@ function hashResultId(resultId: string): number {
   return (h >>> 0) || 1;
 }
 
-// ---- Thirtieth Celebration exclusion audit ----
-// artTier printings come ONLY from opening a Thirtieth Celebration pack.
+// ---- Strider's Chronicle exclusion audit ----
+// artTier printings come ONLY from opening a Strider's Chronicle pack.
 // Every other grant path below (starter decks, unlock decks, quest
 // rewards, gifts, shop singles, secrets, duel rewards) either grants
 // fixed non-ascended ids or passes through this guard, and every pack
@@ -389,7 +450,7 @@ function assertNotCelebrationGrant(cardIds: Iterable<string>, source: string) {
   for (const id of cardIds) {
     const def = CARD_BY_ID.get(id);
     if (def && isCelebrationCard(def)) {
-      throw new Error(`Thirtieth Celebration cards only come from Thirtieth Celebration packs — ${def.name} can't be granted by ${source}. Nothing was changed.`);
+      throw new Error(`Strider's Chronicle cards only come from Strider's Chronicle packs — ${def.name} can't be granted by ${source}. Nothing was changed.`);
     }
   }
 }
@@ -439,6 +500,8 @@ function storyStartSave(
     facing: "down",
     flags: { ...extraFlags, [STORY_RESET_FLAG]: 1, story: 1 },
     settings: { townView: "classic", townViewDefaultVersion: 1 },
+    medals: {},
+    activeTitle: "",
   };
 }
 
@@ -638,6 +701,8 @@ export const localApi = {
       posX: 4, posY: 13, facing: "down",
       flags: { [STORY_RESET_FLAG]: 1, story: 6 },
       settings: { townView: "classic", townViewDefaultVersion: 1 },
+      medals: {},
+      activeTitle: "",
     };
     return { save: storeSave(save) };
   },
@@ -723,12 +788,12 @@ export const localApi = {
     const flagKey = REWARD_FLAG[args.opponent] as string;
     const now = Date.now();
     const nextRewardAt = flags[flagKey] ?? 0;
-    // Ash Roost secret duel: no coins/pack/cooldown — the first win
+    // Ash Roost secret duel: no tokens/pack/cooldown — the first win
     // grants a guaranteed Ash Phoenix (below), rematches are for honor.
     const paysOut = args.won && args.opponent !== "emberRoost" && now >= nextRewardAt;
     const coinsGranted = paysOut ? (REWARD_COINS[args.opponent] ?? 0) : 0;
     // Cooldown starts only on actual payment, in the same write as
-    // the coins + pack, so the three can never drift apart.
+    // the tokens + pack, so the three can never drift apart.
     if (paysOut) flags[flagKey] = now + REWARD_COOLDOWN_MS;
     if (resultHash !== 0) {
       flags.lastResultHash = resultHash;
@@ -765,8 +830,20 @@ export const localApi = {
       assertNotCelebrationGrant(["aelder-0133"], "a duel reward");
       collection["aelder-0133"] = (collection["aelder-0133"] ?? 0) + 1;
     }
+    const grantedBools: Record<MedalId, boolean> = {
+      "medal-grove": current.medal || (args.won && args.opponent === "master"),
+      "medal-tide": current.harborMedal || (args.won && args.opponent === "harborMaster"),
+      "medal-open-palm": current.stillfistMedal ||
+        ((stillfistWins.stillfistSerene ?? 0) > 0 && (stillfistWins.stillfistKaito ?? 0) > 0),
+      "medal-updraft": current.emberMedal || (args.won && args.opponent === "emberAurelia"),
+    };
+    const grantedLedger = medalLedger(grantedBools, current.medals);
     const save = storeSave({
       ...current,
+      medals: grantedLedger.medals,
+      activeTitle: current.activeTitle &&
+        MEDAL_DEFS.some((d) => d.title === current.activeTitle && grantedLedger.medals[d.id])
+        ? current.activeTitle : grantedLedger.activeTitle,
       flags,
       collection,
       islandWins,
@@ -791,8 +868,8 @@ export const localApi = {
       totalWins: current.totalWins + (args.won ? 1 : 0),
       medal: current.medal || (args.won && args.opponent === "master"),
       currency: current.currency + coinsGranted,
-      // Stillfist duels pay in Stillfist Packs, Emberloft duels in
-      // Emberloft Packs; island duels in regular packs.
+      // Stillfist duels pay in Warhaven Packs, Ashenmere Heights duels in
+      // Ashenmere Packs; island duels in regular packs.
       unopenedPacks: current.unopenedPacks + (paysOut && !isStillfistOpponent(args.opponent) && !isEmberOpponent(args.opponent) ? 1 : 0),
       unopenedStillfistPacks: current.unopenedStillfistPacks + (paysOut && isStillfistOpponent(args.opponent) ? 1 : 0),
       unopenedEmberloftPacks: current.unopenedEmberloftPacks + (paysOut && isEmberOpponent(args.opponent) ? 1 : 0),
@@ -886,26 +963,26 @@ export const localApi = {
     return { ok: true };
   },
 
-  // Card Club Town and Tidehaven are districts of one city now:
+  // Kingsport and Oreholm Harbour are districts of one city now:
   // moving between them is on foot and free both ways, no medal
   // gate. (The gated ferry below is for sailing beyond them.)
   async travelToCity(args: { city: "town" | "harbor" | "stillfist" | "emberloft" }): Promise<{ save: Save }> {
     const current = requireSave();
-    // Emberloft is gated on the Open Palm Medal even via direct travel.
+    // Ashenmere Heights is gated on the Open Palm Medal even via direct travel.
     if (args.city === "emberloft" && !current.stillfistMedal) {
-      throw new Error("The updraft lift only carries Open Palm Medal holders up to Emberloft.");
+      throw new Error("The updraft lift only carries Open Palm Medal holders up to Ashenmere Heights.");
     }
     return { save: storeSave({ ...current, city: args.city }) };
   },
 
-  // Ferry departure beyond Tidehaven to Stillfist Sanctuary (City 2).
+  // Ferry departure beyond Oreholm Harbour to Warhaven Sanctuary (City 2).
   // The captain only sails for a player holding BOTH island medals
-  // (Verdant + Tidal); the gate dialogue lives in the Overworld, this
-  // is the authoritative check behind it. Arrival: Stillfist dock.
+  // (Grove + Tide); the gate dialogue lives in the Overworld, this
+  // is the authoritative check behind it. Arrival: Warhaven dock.
   async ferryDeparture(_args?: Record<string, never>): Promise<{ save: Save; ready: true }> {
     const current = requireSave();
     if (!current.medal || !current.harborMedal) {
-      throw new Error("The ferry captain shakes her head: \"Both club medals before we sail beyond Tidehaven, friend.\"");
+      throw new Error("The ferry captain shakes her head: \"Both club medals before we sail beyond Oreholm Harbour, friend.\"");
     }
     return {
       save: storeSave({ ...current, city: "stillfist", stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up" }),
@@ -913,11 +990,11 @@ export const localApi = {
     };
   },
 
-  // Updraft lift Stillfist → Emberloft (City 3). Captain June only
+  // Updraft lift Stillfist → Ashenmere Heights (City 3). Captain June only
   // runs the lift for Open Palm Medal holders; the gate dialogue
   // lives in the Overworld, this is the authoritative check.
-  // Arrival: Emberloft lift platform at the kiln yards.
-  async emberloftDeparture(_args?: Record<string, never>): Promise<{ save: Save; ready: true }> {
+  // Arrival: Ashenmere Heights lift platform at the kiln yards.
+  async ashenmereDeparture(_args?: Record<string, never>): Promise<{ save: Save; ready: true }> {
     const current = requireSave();
     if (!current.stillfistMedal) {
       throw new Error("Captain June shakes her head: \"Open Palm Medal first — the lift doesn't carry tourists.\"");
@@ -928,15 +1005,15 @@ export const localApi = {
     };
   },
 
-  // Return lift Emberloft → Stillfist dock. Always free.
-  async returnFromEmberloft(_args?: Record<string, never>): Promise<{ save: Save }> {
+  // Return lift Ashenmere Heights → Warhaven dock. Always free.
+  async returnFromAshenmere(_args?: Record<string, never>): Promise<{ save: Save }> {
     const current = requireSave();
     return {
       save: storeSave({ ...current, city: "stillfist", stillfistPosX: 14, stillfistPosY: 17, stillfistFacing: "up" }),
     };
   },
 
-  // Return ferry Stillfist → Tidehaven pier. Always free.
+  // Return ferry Stillfist → Oreholm pier. Always free.
   async returnFerry(_args?: Record<string, never>): Promise<{ save: Save }> {
     const current = requireSave();
     return {
@@ -1001,7 +1078,7 @@ export const localApi = {
       if (arcaneOwned < 10) return { save: current, claimed: false, rewardText: "" };
       grant("aelder-0227", 2);
       currency += 50;
-      rewardText = "Bell of the Abbey of Mercy ×2 + 50 Club Coins";
+      rewardText = "Bell of the Abbey of Mercy ×2 + 50 Duel Tokens";
     } else if (args.quest === "emberMain") {
       // The Cold Column: medal earned, braziers lit, glider repaired.
       const braziers = [1, 2, 3].filter((n) => current.flags[`brazier${n}`]).length;
@@ -1010,7 +1087,7 @@ export const localApi = {
       }
       currency += 60;
       unopenedEmberloftPacks += 1;
-      rewardText = "60 Club Coins + 1 Emberloft Pack";
+      rewardText = "60 Duel Tokens + 1 Ashenmere Pack";
     } else if (args.quest === "glassFeathers") {
       const owns = (id: string) => (current.collection[id] ?? 0) > 0;
       if (!owns("aelder-0163") || !owns("aelder-0166") || !owns("aelder-0156")) {
@@ -1078,7 +1155,7 @@ export const localApi = {
     };
   },
 
-  // ---- Emberloft quest actions ----
+  // ---- Ashenmere Heights quest actions ----
   // Relight a terrace brazier (The Cold Column). Idempotent per brazier.
   async lightBrazier(args: { brazier: number }): Promise<{ save: Save; lit: number }> {
     const current = requireSave();
@@ -1125,7 +1202,7 @@ export const localApi = {
     return { save: storeSave({ ...current, flags }), delivered: deliveredCount(flags), reset: false };
   },
 
-  // Quill's daily one-parcel errand (after Post Haste): 10 coins / 24h.
+  // Quill's daily one-parcel errand (after Post Haste): 10 tokens / 24h.
   async dailyParcel(_args?: Record<string, never>): Promise<{ save: Save; claimed: boolean; nextAt: number }> {
     const current = requireSave();
     const nextAt = current.flags.dailyParcelUntil ?? 0;
@@ -1157,14 +1234,14 @@ export const localApi = {
     };
   },
 
-  // Old Tam sells Ember Pellets (10 coins) after Glass Feathers.
+  // Old Tam sells Ember Pellets (10 tokens) after Glass Feathers.
   async buyEmberPellet(_args?: Record<string, never>): Promise<{ save: Save }> {
     const current = requireSave();
     if ((current.flags.questGlassFeathers ?? 0) !== 2) {
       throw new Error("Old Tam only sells Ember Pellets to duelists who finished Glass Feathers.");
     }
     if (current.currency < 10) {
-      throw new Error(`An Cinder Pellet costs 10 Club Coins — you have ${current.currency}.`);
+      throw new Error(`An Cinder Pellet costs 10 Duel Tokens — you have ${current.currency}.`);
     }
     const collection = { ...current.collection };
     assertNotCelebrationGrant(["aelder-0229"], "a shop single");
@@ -1188,7 +1265,7 @@ export const localApi = {
   },
 
   // Pack types: regular/stillfist/emberloft cost PACK_PRICE (60);
-  // "ascended" is the Thirtieth Celebration pack at CELEBRATION_PACK_PRICE (100),
+  // "ascended" is the Strider's Chronicle pack at CELEBRATION_PACK_PRICE (100),
   // sold in the shops and My Packs only — duel/quest/gift rewards
   // never grant one. requestId makes a retried buy/open idempotent:
   // the same id never charges or opens twice.
@@ -1202,8 +1279,8 @@ export const localApi = {
     const price = ascended ? CELEBRATION_PACK_PRICE : PACK_PRICE;
     if (current.currency < price) {
       throw new Error(ascended
-        ? `A Thirtieth Celebration pack costs ${CELEBRATION_PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`
-        : `A booster pack costs ${PACK_PRICE} Club Coins — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
+        ? `A Strider's Chronicle pack costs ${CELEBRATION_PACK_PRICE} Duel Tokens — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`
+        : `A booster pack costs ${PACK_PRICE} Duel Tokens — you have ${current.currency}. Sell spare copies beyond 4, or win duels.`);
     }
     const stillfist = args.packType === "stillfist";
     const emberloft = args.packType === "emberloft";
@@ -1235,8 +1312,8 @@ export const localApi = {
       : stillfist ? current.unopenedStillfistPacks : current.unopenedPacks;
     if (unopened < 1) {
       throw new Error(ascended
-        ? `No unopened Thirtieth Celebration packs — buy one for ${CELEBRATION_PACK_PRICE} Club Coins in a shop or My Packs.`
-        : "No unopened booster packs — win a duel or buy one for 60 Club Coins.");
+        ? `No unopened Strider's Chronicle packs — buy one for ${CELEBRATION_PACK_PRICE} Duel Tokens in a shop or My Packs.`
+        : "No unopened booster packs — win a duel or buy one for 60 Duel Tokens.");
     }
     // Rolls filter artTier explicitly: regular pool is built from the
     // live card list minus artTier (new bases included), city pools
@@ -1244,7 +1321,7 @@ export const localApi = {
     // celebration printings. A roll that throws (ascended pool not ready)
     // leaves the save — and the unopened pack — untouched.
     const cards = ascended ? rollCelebrationPack(buildCelebrationPool(CARDS))
-      : emberloft ? rollCityPackFromCards(EMBERLOFT_PACK_POOL, CARDS)
+      : emberloft ? rollCityPackFromCards(ASHENMERE_PACK_POOL, CARDS)
       : stillfist ? rollCityPackFromCards(STILLFIST_PACK_POOL, CARDS)
       : rollRegularPackFromCards(CARDS);
     if (!ascended) assertNotCelebrationGrant(cards, "a regular or city pack");
@@ -1280,7 +1357,7 @@ export const localApi = {
       const def = CARD_BY_ID.get(cardId);
       const rarity = def?.rarity ?? CARD_RARITY[cardId];
       if (!rarity) throw new Error(`Unknown card: ${cardId}. Nothing was sold.`);
-      // Thirtieth Celebration printings sell by tier, not rarity.
+      // Strider's Chronicle printings sell by tier, not rarity.
       const unitValue = def ? sellValueFor(def) : (SELL_VALUE[rarity] ?? 0);
       const owned = collection[cardId] ?? 0;
       const keep = Math.max(4, deckCounts[cardId] ?? 0);
@@ -1332,7 +1409,7 @@ export const localApi = {
           Object.values(existing.islandWins).reduce((a, b) => a + b, 0)
       ) {
         throw new Error(
-          "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, coins, and packs here are untouched. Keep playing on this device and it will sync up.",
+          "That cloud save is behind this device's progress (fewer duel wins), so it wasn't restored — your wins, tokens, and packs here are untouched. Keep playing on this device and it will sync up.",
         );
       }
     }

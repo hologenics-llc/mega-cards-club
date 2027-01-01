@@ -12,7 +12,7 @@ shareable without copyrighted assets.
 ## Principles
 - **Original art only.** No official scans, sprites, logos, or TCGplayer
   pulls baked into the game. Generated painterly card illustrations;
-  paraphrased text. Art Studio uploads override per-player, never served
+  paraphrased text. Portrait Studio uploads override per-player, never served
   publicly or shared unless Rusty exports an art pack.
 - **Approved card style:** painterly originals; gold/rainbow chase style
   (etched gold creature on deep prismatic rainbow) for chase printings.
@@ -56,7 +56,7 @@ shareable without copyrighted assets.
 
 ## Current state pointers
 - Art masters: `~/workspace/mega-card-clubs-art/`; variants/manifests
-  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Thirtieth Celebration)
+  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Strider's Chronicle)
 - `src/art.tsx`, `src/default-art.ts`, `src/iso-town.ts`, `src/sprites.tsx`,
   `src/iso-anim.ts`; `scripts/test-art-coverage.mjs`
 - Pool 372 printings, art coverage 372/372 (Dec 29).

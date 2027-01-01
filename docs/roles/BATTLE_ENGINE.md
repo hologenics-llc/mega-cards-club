@@ -48,7 +48,7 @@ explained in-game before the player commits.
 - [ ] Legacy card IDs preserved (`terrakion`=Standing-Stone Warden etc.) —
       never break saves/deck codes
 - [ ] Known simplifications listed (Phantom Dive counters, Ruler's
-      Roar, Blustery Wind, Emberloft set) — don't silently add more
+      Roar, Blustery Wind, Ashenmere Heights set) — don't silently add more
 
 ## Anti-patterns / bugs we've hit
 - Bench damage ignoring Safeguard/Diamond Coat/shields.

@@ -1,5 +1,5 @@
 // Roaming island battlers + Island Circuit quest harness:
-// deck legality/weakness guardrails, per-opponent pack+coins with
+// deck legality/weakness guardrails, per-opponent pack+tokens with
 // 24h cooldown + result idempotency, distinct-win quest progress
 // (pre-accept wins count), Duelist choice claim (exactly once,
 // no default), and AI-vs-AI games finishing with each deck.
@@ -84,7 +84,7 @@ const retry = await api.recordResult({ opponent: "islandSasha", won: true, resul
 check("same resultId idempotent (no double pay)", retry.save.currency === 10 && retry.save.unopenedPacks === 1 &&
   retry.save.islandWins.islandSasha === 1);
 r = await api.recordResult({ opponent: "islandSasha", won: true, resultId: "isl-2" });
-check("cooldown: rematch win counts, no second pack/coins", !r.reward.packGranted && r.reward.coinsGranted === 0 &&
+check("cooldown: rematch win counts, no second pack/tokens", !r.reward.packGranted && r.reward.coinsGranted === 0 &&
   r.save.unopenedPacks === 1 && r.save.islandWins.islandSasha === 2 && r.reward.nextRewardAt > Date.now());
 r = await api.recordResult({ opponent: "islandTess", won: false, resultId: "isl-3" });
 check("loss pays nothing, no win recorded", !r.reward.packGranted && !r.save.islandWins.islandTess);
@@ -119,10 +119,10 @@ c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0207" });
 check("second claim refused (idempotent)", c.claimed === false &&
   (c.save.collection["aelder-0207"] ?? 0) === (collection["aelder-0207"] ?? 0));
 
-// Remaining battlers pay their listed coins.
-for (const [opp, , , coins] of BATTLERS.slice(3)) {
+// Remaining battlers pay their listed tokens.
+for (const [opp, , , tokens] of BATTLERS.slice(3)) {
   r = await api.recordResult({ opponent: opp, won: true, resultId: `isl-${opp}` });
-  check(`${opp} reward pack+${coins}`, r.reward.packGranted && r.reward.coinsGranted === coins &&
+  check(`${opp} reward pack+${tokens}`, r.reward.packGranted && r.reward.coinsGranted === tokens &&
     r.save.islandWins[opp] === 1);
 }
 

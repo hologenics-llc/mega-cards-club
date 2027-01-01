@@ -16,7 +16,7 @@ import {
   updateCloudArtTransform, useArtSourceVersion,
 } from "./supabase";
 
-// Art Studio: the player supplies their own artwork per card printing.
+// Portrait Studio: the player supplies their own artwork per card printing.
 // Nothing official is bundled or fetched — custom art is only what the
 // player uploads here, stored against their own save. Every card ships
 // with built-in generated art (gold chases get gold/rainbow art;
@@ -37,7 +37,7 @@ function siblingsOf(card: CardDef): CardDef[] {
 }
 
 function printingLabel(card: CardDef): string {
-  return card.rarity === "Gilded Hyper Rare" ? `${card.name} (gold chase)` : card.name;
+  return card.rarity === "Gilded Chase" ? `${card.name} (gold chase)` : card.name;
 }
 
 // ---------- Bulk filename matching ----------
@@ -64,7 +64,7 @@ export function matchFilename(filename: string): MatchResult {
   const scored: { card: CardDef; score: number }[] = [];
   for (const card of CARDS) {
     const keys = [normalizeName(card.id), normalizeName(card.name)];
-    if (card.rarity === "Gilded Hyper Rare") keys.push(`${normalizeName(card.name)}gold`);
+    if (card.rarity === "Gilded Chase") keys.push(`${normalizeName(card.name)}gold`);
     let score = 0;
     for (const k of keys) {
       if (!k) continue;
@@ -91,7 +91,7 @@ export function matchFilename(filename: string): MatchResult {
   const sibs = siblingsOf(top.card);
   let defaultTarget: string;
   if (wantsGold) {
-    const gold = sibs.find((c) => c.rarity === "Gilded Hyper Rare");
+    const gold = sibs.find((c) => c.rarity === "Gilded Chase");
     defaultTarget = gold ? gold.id : top.card.id;
   } else if (sibs.length > 1) {
     defaultTarget = `all:${top.card.name}`;
@@ -376,16 +376,16 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
   return (
     <div className="pt-2">
       <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1b2340" }}>
-        <PixelIcon kind="sparkle" size={24} /> Art Studio — Your Own Art
+        <PixelIcon kind="sparkle" size={24} /> Portrait Studio — Your Own Art
       </h1>
       <div className="gbc-box mt-3 p-4">
         <details>
-          <summary className="cursor-pointer text-sm font-black">How Art Studio works (tap to expand)</summary>
+          <summary className="cursor-pointer text-sm font-black">How Portrait Studio works (tap to expand)</summary>
         <p className="mt-2 text-sm leading-relaxed">
           <b>Every card ships with generated artwork</b> — painterly art for creature, Duelists, and
           Reagent (Swiftwind Rune included), etched-gold-on-rainbow art for the gold chases. Upload your
           own artwork for any card and it shows everywhere that card
-          appears: battle, hand, Collection, Deck Lab, booster packs, and the title screen. Your art
+          appears: battle, hand, Collection, Deck Atelier, booster packs, and the title screen. Your art
           always wins: scoped to one printing it overrides only that printing, scoped to all
           printings it covers base + gold. Removing it reverts to the built-in art for that printing
           (gold/rainbow for a gold chase).
@@ -594,8 +594,8 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
                       ✓ Your art{entry.sharedWith > 1 ? ` · shared by ${entry.sharedWith} printings` : " · this printing only"}
                     </span>
                   ) : hasDefaultArt(c.id) ? (
-                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Gilded Hyper Rare" ? "#ffe873" : "#cfe8f7", color: "#1b2340" }}>
-                      {c.rarity === "Gilded Hyper Rare" ? "Built-in gold/rainbow chase art" : "Built-in generated art"}
+                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Gilded Chase" ? "#ffe873" : "#cfe8f7", color: "#1b2340" }}>
+                      {c.rarity === "Gilded Chase" ? "Built-in gold/rainbow chase art" : "Built-in generated art"}
                     </span>
                   ) : (
                     <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#f3e9c8" }}>
@@ -727,7 +727,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
     try {
       const next = await api.removeCustomArt({ cardIds: [card.id] });
       void removeCustomArtFromCloud([card.id]);
-      onDone(`${printingLabel(card)} is back to the built-in ${hasBuiltIn ? (card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase" : "generated") : "fallback"} art.`, next);
+      onDone(`${printingLabel(card)} is back to the built-in ${hasBuiltIn ? (card.rarity === "Gilded Chase" ? "gold/rainbow chase" : "generated") : "fallback"} art.`, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -770,7 +770,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
               </div>
               <p className="mt-1 text-xs font-bold">Drag the image to reposition it.</p>
               {pending && <p className="text-xs font-bold">New image: {pending.width}×{pending.height} · {formatBytes(pending.byteSize)} after resizing</p>}
-              {showingBuiltIn && <p className="text-xs font-bold">This is the built-in {card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase" : "generated"} art. Upload your own to replace it — removing yours later brings this back.</p>}
+              {showingBuiltIn && <p className="text-xs font-bold">This is the built-in {card.rarity === "Gilded Chase" ? "gold/rainbow chase" : "generated"} art. Upload your own to replace it — removing yours later brings this back.</p>}
             </>
           ) : (
             <p className="py-4 text-sm font-bold">
@@ -863,7 +863,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
         {entry && confirmRemove && (
           <div className="mt-2 rounded-lg border-[3px] border-[#9d0208] bg-[#ffe8ec] p-3">
             <p className="text-sm font-black">
-              Remove your art from {printingLabel(card)}? It reverts to the built-in {hasBuiltIn ? (card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase art" : "generated art") : "pixel fallback"}.
+              Remove your art from {printingLabel(card)}? It reverts to the built-in {hasBuiltIn ? (card.rarity === "Gilded Chase" ? "gold/rainbow chase art" : "generated art") : "pixel fallback"}.
               {entry.sharedWith > 1 ? " Other printings sharing this image keep theirs." : ""}
             </p>
             <div className="mt-2 flex gap-2">

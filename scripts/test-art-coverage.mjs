@@ -2,7 +2,7 @@
 // built-in art entry (BUILT_IN_ART_IDS in src/default-art.ts), and
 // every ART_V2_IDS entry (src/supabase.ts) must be a real printing
 // with built-in art. Fails if a future card ships without art —
-// that bug rendered placeholders for all 40 Tidehaven cards.
+// that bug rendered placeholders for all 40 Oreholm Harbour cards.
 // Run: node scripts/test-art-coverage.mjs
 import { execSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";

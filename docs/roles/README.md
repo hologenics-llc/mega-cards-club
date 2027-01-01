@@ -48,7 +48,7 @@ sprites/CDN pipeline, flush face decals.
 
 - Fan-made, no money planned. **Original art only** in the shareable game:
   no official scans/sprites/logos, paraphrased card text, fan disclaimer.
-  Art Studio uploads are per-player overrides, never shared publicly.
+  Portrait Studio uploads are per-player overrides, never shared publicly.
 - Rusty leads design. Short decisions, accept his override/simplification
   immediately, bring options decision-ready. Playtest-notes mode: collect,
   change nothing until he says done.

@@ -1,4 +1,4 @@
-// Isometric 2D prototype math (Card Club Town only).
+// Isometric 2D prototype math (Kingsport only).
 //
 // The town grid, collision, NPC patrols, doors, signs, and exits are
 // exactly the classic ones — this module only projects tile

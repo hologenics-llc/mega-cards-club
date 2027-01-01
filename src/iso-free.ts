@@ -1,4 +1,4 @@
-// Free (continuous) movement for the isometric Card Club Town.
+// Free (continuous) movement for the isometric Kingsport.
 //
 // Classic view keeps discrete tile stepping untouched; this module
 // is only used when the isometric town view is active. Positions

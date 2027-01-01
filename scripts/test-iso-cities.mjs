@@ -256,7 +256,7 @@ out.propUrls = Object.entries(BLENDER_PROPS).map(([kind, m]) => ({ kind, src: m.
 out.fillerUrls = Object.entries(BLENDER_FILLERS).map(([kind, m]) => ({ kind, src: m.src }));
 
 // Exit/entry hardening + harbor redesign audit (Quinn/Rusty
-// Dec 31: Tidehaven walk teleported back to town; entry spawn
+// Dec 31: Oreholm Harbour walk teleported back to town; entry spawn
 // hidden behind the old cottage).
 out.exits = {};
 const key = (x, y) => x + "," + y;
@@ -327,7 +327,7 @@ out.harborLayout = (() => {
     cottageSouth: byDest.cottage.y === 11 && byDest.cottage.doorY === 14,
     lighthouseOffStreet: byDest.lighthouse.y === 10 && byDest.lighthouse.doorY === 14,
     noBuildingOnStreet: D.buildings.every((b) => b.y + b.h <= 7 || b.y >= 10),
-    noDuplicateClubSign: !Object.values(D.signs).some((sg) => sg.title === "Tidal Club"),
+    noDuplicateClubSign: !Object.values(D.signs).some((sg) => sg.title === "Oreholm Tide Club"),
     plazaPath: D.terrain.path.has("14,10") && D.terrain.path.has("5,7"),
     pierWalkable: cityTileWalkable("harbor", 14, 17) && cityTileWalkable("harbor", 15, 19),
     seaBlocked: !cityTileWalkable("harbor", 14, 20) && !cityTileWalkable("harbor", 5, 18),
@@ -403,7 +403,7 @@ const baseProps = {
   harborMedal: false, onTravel: noop, playerName: "Rusty", character: "ace",
   medal: false, memberWins: 0, storyStage: 6, giftClaimed: false,
   miloRewardUntil: 0,
-  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
+  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, tokens: 0 },
   spawn: { x: 14, y: 10, facing: "down" },
   onEnter: noop, onNavigate: noop, onDuelMilo: noop, onClaimGift: noop,
   onSavePosition: noop, onTownViewChange: noop,

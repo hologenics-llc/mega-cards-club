@@ -1,4 +1,4 @@
-// Isometric Card Club Town prototype tests.
+// Isometric Kingsport prototype tests.
 //
 // - Projection/unprojection round-trip for every town tile, and
 //   tap picking (tile center -> same tile) under a real camera.
@@ -707,7 +707,7 @@ out.freeInputDiag = isoScreenInput(["up", "right"]);
   out.freeStopped = !still && isoFreeSpeedScreen(st) === 0 && st.frame === -1 &&
     isoFreePose(st, 5000).frame === -1;
 }
-// Wall sliding along the Verdant Club south face: moving
+// Wall sliding along the Kingsport Grove Club south face: moving
 // screen-up-left into the wall keeps sliding west, never clips in.
 {
   const st = { ...isoFreeSpawn(14, 6, "up"), cx: 14.5, cy: 6.5 };
@@ -1142,7 +1142,7 @@ const baseProps = {
   harborMedal: false, onTravel: noop, playerName: "Rusty", character: "ace",
   medal: false, memberWins: 0, storyStage: 6, giftClaimed: false,
   miloRewardUntil: 0,
-  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
+  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, tokens: 0 },
   spawn: { x: 4, y: 13, facing: "down" },
   onEnter: noop, onNavigate: noop, onDuelMilo: noop, onClaimGift: noop,
   onSavePosition: noop, onTownViewChange: noop,

@@ -1,5 +1,5 @@
-// Emberloft (City 3) logic harness: Open Palm Medal travel gate,
-// sequential club rewards + Updraft Medal, typed Emberloft Packs,
+// Ashenmere Heights (City 3) logic harness: Open Palm Medal travel gate,
+// sequential club rewards + Updraft Medal, typed Ashenmere Packs,
 // no-shared-species duelist decks, quests (Cold Column / Glass
 // Feathers / Post Haste), Ash Roost secret, Zygarde pack-pool fix,
 // new-card effects, AI-vs-AI, epoch-2 save compat.
@@ -37,17 +37,17 @@ const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL
 
 // ---- Pool / decks / species ----
 check("372 printings unique", cards.CARDS.length === 372 && new Set(cards.CARDS.map((c) => c.id)).size === 372);
-check("42 Emberloft printings + 5 golds",
-  cards.EMBERLOFT_NEW_IDS.length === 42 && cards.EMBERLOFT_GOLD_IDS.length === 5 &&
-  new Set(cards.EMBERLOFT_NEW_IDS).size === 42);
+check("42 Ashenmere Heights printings + 5 golds",
+  cards.ASHENMERE_NEW_IDS.length === 42 && cards.ASHENMERE_GOLD_IDS.length === 5 &&
+  new Set(cards.ASHENMERE_NEW_IDS).size === 42);
 {
-  const fire = cards.EMBERLOFT_NEW_IDS.filter((id) => cards.cardDef(id).type === "Ember").length;
-  const colorless = cards.EMBERLOFT_NEW_IDS.filter((id) => cards.cardDef(id).type === "Mundane").length;
-  const duelists = cards.EMBERLOFT_NEW_IDS.filter((id) => cards.cardDef(id).category === "Ally").length;
-  check("Emberloft 24 Fire / 14 Mundane / 4 Duelists", fire === 24 && colorless === 14 && duelists === 4, `${fire}/${colorless}/${duelists}`);
+  const fire = cards.ASHENMERE_NEW_IDS.filter((id) => cards.cardDef(id).type === "Ember").length;
+  const colorless = cards.ASHENMERE_NEW_IDS.filter((id) => cards.cardDef(id).type === "Mundane").length;
+  const duelists = cards.ASHENMERE_NEW_IDS.filter((id) => cards.cardDef(id).category === "Ally").length;
+  check("Ashenmere Heights 24 Fire / 14 Mundane / 4 Duelists", fire === 24 && colorless === 14 && duelists === 4, `${fire}/${colorless}/${duelists}`);
   const rar = {};
-  for (const id of cards.EMBERLOFT_NEW_IDS) rar[cards.cardDef(id).rarity] = (rar[cards.cardDef(id).rarity] ?? 0) + 1;
-  check("Emberloft rarities 18C/11U/8R/5UR",
+  for (const id of cards.ASHENMERE_NEW_IDS) rar[cards.cardDef(id).rarity] = (rar[cards.cardDef(id).rarity] ?? 0) + 1;
+  check("Ashenmere Heights rarities 18C/11U/8R/5UR",
     rar.Common === 18 && rar.Uncommon === 11 && rar.Rare === 8 && rar["Ultra Rare"] === 5, JSON.stringify(rar));
 }
 const DECKS = {
@@ -90,11 +90,11 @@ for (const [name, deck] of Object.entries(DECKS)) {
 
 // ---- Typed pack contents + odds boundaries ----
 {
-  const newIds = new Set(cards.EMBERLOFT_NEW_IDS);
-  const goldIds = new Set(cards.EMBERLOFT_GOLD_IDS);
+  const newIds = new Set(cards.ASHENMERE_NEW_IDS);
+  const goldIds = new Set(cards.ASHENMERE_GOLD_IDS);
   let ok = true, detail = "";
   for (let i = 0; i < 3000 && ok; i++) {
-    for (const roll of [cards.rollEmberloftPack, economy.rollEmberloftPackServer]) {
+    for (const roll of [cards.rollAshenmerePack, economy.rollAshenmerePackServer]) {
       const pack = roll();
       if (pack.length !== 10) { ok = false; detail = "length"; break; }
       for (let slot = 0; slot < 8; slot++) {
@@ -105,20 +105,20 @@ for (const [name, deck] of Object.entries(DECKS)) {
       if (pack[8] !== "aelder-0366") { ok = false; detail = `reagent ${pack[8]}`; }
       const chase = pack[9];
       if (!newIds.has(chase) && !goldIds.has(chase)) { ok = false; detail = `chase ${chase}`; }
-      if (cards.cardDef(chase).rarity === "Gilded Hyper Rare" && !goldIds.has(chase)) { ok = false; detail = `gold ${chase}`; }
+      if (cards.cardDef(chase).rarity === "Gilded Chase" && !goldIds.has(chase)) { ok = false; detail = `gold ${chase}`; }
     }
   }
-  check("Emberloft packs: Fire/Mundane new printings only", ok, detail);
+  check("Ashenmere Heights packs: Fire/Mundane new printings only", ok, detail);
   const chaseRng = (chaseRoll) => { const seq = [...Array(9).fill(0), chaseRoll, 0]; return () => seq.shift() ?? 0; };
-  for (const [name, roll] of [["rollEmberloftPack", cards.rollEmberloftPack], ["rollEmberloftPackServer", economy.rollEmberloftPackServer]]) {
+  for (const [name, roll] of [["rollAshenmerePack", cards.rollAshenmerePack], ["rollAshenmerePackServer", economy.rollAshenmerePackServer]]) {
     const gold = roll(chaseRng(economy.GOLD_CHASE_RATE / 2))[9];
-    check(`${name} gold below rate is Emberloft gold`, goldIds.has(gold), gold);
+    check(`${name} gold below rate is Ashenmere Heights gold`, goldIds.has(gold), gold);
     check(`${name} Ultra at exactly gold rate (0.001%)`, cards.cardDef(roll(chaseRng(economy.GOLD_CHASE_RATE))[9]).rarity === "Ultra Rare");
     check(`${name} Rare above Ultra band`, cards.cardDef(roll(chaseRng(economy.GOLD_CHASE_RATE + 0.30 + 0.000001))[9]).rarity === "Rare");
   }
   check("gold chase rate is 0.001%", economy.GOLD_CHASE_RATE === 0.00001 && economy.PACK_PRICE === 60);
-  check("economy Emberloft pools match client",
-    JSON.stringify(economy.EMBERLOFT_PACK_POOL) === JSON.stringify(cards.EMBERLOFT_PACK_POOL));
+  check("economy Ashenmere Heights pools match client",
+    JSON.stringify(economy.ASHENMERE_PACK_POOL) === JSON.stringify(cards.ASHENMERE_PACK_POOL));
 }
 
 // ---- Save flow: travel gate, rewards, medal, quests, secret ----
@@ -128,13 +128,13 @@ const starter = cards.STARTERS[0];
 const collection = {}; for (const id of starter.deck) collection[id] = (collection[id] ?? 0) + 1;
 collection["aelder-0132"] = 1; // owned pre-fix copy must survive
 let save = (await api.startGame({ starter: starter.key, collection, deck: starter.deck, character: "ace", playerName: "Tester" })).save;
-check("fresh save Emberloft defaults, epoch 2", save.epoch === 2 && save.city === "town" &&
+check("fresh save Ashenmere Heights defaults, epoch 2", save.epoch === 2 && save.city === "town" &&
   save.emberMedal === false && save.unopenedEmberloftPacks === 0 &&
   Object.keys(save.emberWins).length === 0 && save.emberPosX === 14 && save.emberPosY === 17 &&
   save.collection["aelder-0132"] === 1);
 
 let locked = false;
-try { await api.emberloftDeparture({}); } catch { locked = true; }
+try { await api.ashenmereDeparture({}); } catch { locked = true; }
 check("lift locked without Open Palm Medal", locked);
 locked = false;
 try { await api.travelToCity({ city: "emberloft" }); } catch { locked = true; }
@@ -142,16 +142,16 @@ check("travelToCity emberloft gated on Open Palm Medal", locked);
 
 await api.recordResult({ opponent: "stillfistSerene", won: true, resultId: "em-serene" });
 locked = false;
-try { await api.emberloftDeparture({}); } catch { locked = true; }
+try { await api.ashenmereDeparture({}); } catch { locked = true; }
 check("lift locked with one Stillfist master beaten", locked);
 await api.recordResult({ opponent: "stillfistKaito", won: true, resultId: "em-kaito" });
-let lift = await api.emberloftDeparture({});
-check("lift rises to Emberloft with Open Palm Medal", lift.ready === true && lift.save.city === "emberloft" &&
+let lift = await api.ashenmereDeparture({});
+check("lift rises to Ashenmere Heights with Open Palm Medal", lift.ready === true && lift.save.city === "emberloft" &&
   lift.save.emberPosX === 14 && lift.save.emberPosY === 17 && lift.save.stillfistMedal === true);
 await api.savePosition({ posX: 6, posY: 13, facing: "left", city: "emberloft" });
-let down = await api.returnFromEmberloft({});
-check("return lift free to Stillfist dock", down.save.city === "stillfist" && down.save.stillfistPosX === 14);
-lift = await api.emberloftDeparture({});
+let down = await api.returnFromAshenmere({});
+check("return lift free to Warhaven dock", down.save.city === "stillfist" && down.save.stillfistPosX === 14);
+lift = await api.ashenmereDeparture({});
 check("lift back up (dock spawn, per-city position kept in save)",
   lift.save.city === "emberloft" && lift.save.emberPosX === 14);
 
@@ -183,13 +183,13 @@ check("Cinder Pellet sale locked before Glass Feathers", locked);
   check("glider repair still blocked without Pippa/Dario wins", g.repaired === false);
 }
 
-// Club rewards: coins + Emberloft Pack, medal on Aurelia.
-const expectReward = async (opp, coins) => {
+// Club rewards: tokens + Ashenmere Pack, medal on Aurelia.
+const expectReward = async (opp, tokens) => {
   const before = (await api.getSave({})).save;
   const res = await api.recordResult({ opponent: opp, won: true, resultId: `em-${opp}-1` });
-  check(`${opp} reward ${coins} + Emberloft Pack`,
-    res.reward.coinsGranted === coins && res.reward.packGranted === true &&
-    res.save.currency === before.currency + coins &&
+  check(`${opp} reward ${tokens} + Ashenmere Pack`,
+    res.reward.coinsGranted === tokens && res.reward.packGranted === true &&
+    res.save.currency === before.currency + tokens &&
     res.save.unopenedEmberloftPacks === before.unopenedEmberloftPacks + 1 &&
     res.save.unopenedPacks === before.unopenedPacks &&
     res.save.unopenedStillfistPacks === before.unopenedStillfistPacks &&
@@ -201,10 +201,10 @@ await expectReward("emberPippa", 35);
 {
   const before = (await api.getSave({})).save;
   const retry = await api.recordResult({ opponent: "emberPippa", won: true, resultId: "em-emberPippa-1" });
-  check("Emberloft result retry idempotent", retry.save.currency === before.currency &&
+  check("Ashenmere Heights result retry idempotent", retry.save.currency === before.currency &&
     retry.save.unopenedEmberloftPacks === before.unopenedEmberloftPacks && retry.save.emberWins.emberPippa === 1);
   const cooldown = await api.recordResult({ opponent: "emberPippa", won: true, resultId: "em-pippa-2" });
-  check("Emberloft cooldown rematch pays 0, win counts", cooldown.reward.coinsGranted === 0 &&
+  check("Ashenmere Heights cooldown rematch pays 0, win counts", cooldown.reward.coinsGranted === 0 &&
     cooldown.save.emberWins.emberPippa === 2 && cooldown.save.currency === before.currency);
 }
 await expectReward("emberDario", 40);
@@ -219,11 +219,11 @@ check("no Updraft Medal before Aurelia", (await api.getSave({})).save.emberMedal
 const aurelia = await expectReward("emberAurelia", 90);
 check("Updraft Medal after Aurelia", aurelia.save.emberMedal === true);
 
-// Cold Column claim: 60 coins + Emberloft Pack, once.
+// Cold Column claim: 60 tokens + Ashenmere Pack, once.
 {
   const before = (await api.getSave({})).save;
   const claim = await api.claimQuest({ quest: "emberMain" });
-  check("Cold Column reward 60 coins + Emberloft Pack", claim.claimed === true &&
+  check("Cold Column reward 60 tokens + Ashenmere Pack", claim.claimed === true &&
     claim.save.currency === before.currency + 60 &&
     claim.save.unopenedEmberloftPacks === before.unopenedEmberloftPacks + 1);
   check("Cold Column claim once only", (await api.claimQuest({ quest: "emberMain" })).claimed === false);
@@ -240,7 +240,7 @@ check("Updraft Medal after Aurelia", aurelia.save.emberMedal === true);
     claim.save.collection["aelder-0229"] === (before.collection["aelder-0229"] ?? 0) + 2);
   check("Glass Feathers claim once only", (await api.claimQuest({ quest: "glassFeathers" })).claimed === false);
   const bought = await api.buyEmberPellet({});
-  check("Old Tam sells Cinder Pellet for 10 coins after quest",
+  check("Old Tam sells Cinder Pellet for 10 tokens after quest",
     bought.save.currency === claim.save.currency - 10 &&
     bought.save.collection["aelder-0229"] === claim.save.collection["aelder-0229"] + 1);
 }
@@ -266,7 +266,7 @@ check("Updraft Medal after Aurelia", aurelia.save.emberMedal === true);
     claim.save.collection["aelder-0230"] === (before.collection["aelder-0230"] ?? 0) + 1);
   check("Post Haste claim once only", (await api.claimQuest({ quest: "postHaste" })).claimed === false);
   const daily = await api.dailyParcel({});
-  check("daily parcel +10 coins", daily.claimed === true && daily.save.currency === claim.save.currency + 10);
+  check("daily parcel +10 tokens", daily.claimed === true && daily.save.currency === claim.save.currency + 10);
   const daily2 = await api.dailyParcel({});
   check("daily parcel 24h cooldown", daily2.claimed === false && daily2.save.currency === daily.save.currency);
 }
@@ -280,11 +280,11 @@ check("Updraft Medal after Aurelia", aurelia.save.emberMedal === true);
   check("Fenn gift once only", (await api.claimFennGift({})).claimed === false);
 }
 
-// Ash Roost secret: Ash Phoenix once, no coins/pack/cooldown.
+// Ash Roost secret: Ash Phoenix once, no tokens/pack/cooldown.
 {
   const before = (await api.getSave({})).save;
   const win = await api.recordResult({ opponent: "emberRoost", won: true, resultId: "em-roost-1" });
-  check("Ash Roost first win grants Ash Phoenix, no coins/pack",
+  check("Ash Roost first win grants Ash Phoenix, no tokens/pack",
     win.save.collection["aelder-0133"] === (before.collection["aelder-0133"] ?? 0) + 1 &&
     win.reward.coinsGranted === 0 && win.reward.packGranted === false &&
     win.save.currency === before.currency &&
@@ -301,25 +301,25 @@ check("Updraft Medal after Aurelia", aurelia.save.emberMedal === true);
 {
   const before = (await api.getSave({})).save;
   const bought = await api.buyPack({ packType: "emberloft" });
-  check("buy Emberloft Pack 60 coins", bought.save.currency === before.currency - 60 &&
+  check("buy Ashenmere Pack 60 tokens", bought.save.currency === before.currency - 60 &&
     bought.save.unopenedEmberloftPacks === before.unopenedEmberloftPacks + 1 &&
     bought.save.unopenedPacks === before.unopenedPacks);
   const opened = await api.openPack({ packType: "emberloft" });
-  const all = new Set([...cards.EMBERLOFT_NEW_IDS, ...cards.EMBERLOFT_GOLD_IDS]);
-  check("open Emberloft Pack contents typed", opened.cards.length === 10 &&
-    opened.cards.slice(0, 8).every((id) => cards.EMBERLOFT_NEW_IDS.includes(id)) &&
+  const all = new Set([...cards.ASHENMERE_NEW_IDS, ...cards.ASHENMERE_GOLD_IDS]);
+  check("open Ashenmere Pack contents typed", opened.cards.length === 10 &&
+    opened.cards.slice(0, 8).every((id) => cards.ASHENMERE_NEW_IDS.includes(id)) &&
     opened.cards[8] === "aelder-0366" && all.has(opened.cards[9]) &&
     opened.save.unopenedEmberloftPacks === bought.save.unopenedEmberloftPacks - 1,
     opened.cards.join(","));
 }
 
-// Epoch-2 pre-Emberloft save keeps progress (incl. Zygarde), defaults new fields.
+// Epoch-2 pre-Ashenmere Heights save keeps progress (incl. Zygarde), defaults new fields.
 {
   const cur = (await api.getSave({})).save;
   const pre = { ...cur };
-  for (const k of ["emberWins", "emberMedal", "emberPosX", "emberPosY", "emberFacing", "unopenedEmberloftPacks"]) delete pre[k];
+  for (const k of ["emberWins", "emberMedal", "medals", "activeTitle", "emberPosX", "emberPosY", "emberFacing", "unopenedEmberloftPacks"]) delete pre[k];
   const imported = await api.importSave({ save: pre, force: true });
-  check("pre-Emberloft epoch-2 save defaults, progress + Zygarde kept", imported.save.epoch === 2 &&
+  check("pre-Ashenmere Heights epoch-2 save defaults, progress + Zygarde kept", imported.save.epoch === 2 &&
     imported.save.currency === cur.currency && imported.save.totalWins === cur.totalWins &&
     imported.save.emberMedal === false && imported.save.unopenedEmberloftPacks === 0 &&
     Object.keys(imported.save.emberWins).length === 0 &&
@@ -601,7 +601,7 @@ const sleeperDeck = filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder
     engine.retreatCostOf(g, 0, foxKit) === Math.max(0, beforeFire - 1) &&
     engine.retreatCostOf(g, 1, sprite) === beforeArcane);
 }
-// First-turn rules still hold with Emberloft cards.
+// First-turn rules still hold with Ashenmere Heights cards.
 {
   const g = duel(filler(["aelder-0146", "aelder-0146", "aelder-0146", "aelder-0146"]), sleeperDeck);
   setActive(g, 0, "aelder-0146", { reagent: [reagent("aelder-0366")] });
@@ -612,7 +612,7 @@ const sleeperDeck = filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder
     engine.canEvolveNow(g, 0, g.players[0].active, "aelder-0147") === false);
 }
 
-// ---- AI vs AI Emberloft decks ----
+// ---- AI vs AI Ashenmere Heights decks ----
 function aiGame(deckA, deckB, skill = 2) {
   let g = engine.createGame(deckA, deckB, "AI-B", skill);
   const basics = g.players[0].hand.filter((c) => cards.cardDef(c.cardId).sub === "Basic");

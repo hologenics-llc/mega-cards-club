@@ -13,9 +13,9 @@ shortcuts around playing the game.
 - **Coins buy booster packs only.** "I don't want currency to be a cheat
   way." No singles shop, no coin-paid shortcuts.
 - **Sell only copies beyond 4.** Regular: Common 1 / Uncommon 2 /
-  Rare 6 / Ultra 30 / Gold 150. Thirtieth Celebration tiers: Forest Strider 6 /
+  Rare 6 / Ultra 30 / Gold 150. Strider's Chronicle tiers: Forest Strider 6 /
   IR 15 / Classic 20 / SIR 40 / Futuristic 80 / RGB 300.
-- **Pack prices:** regular/city typed packs 60, Thirtieth Celebration 100.
+- **Pack prices:** regular/city typed packs 60, Strider's Chronicle 100.
   Typed city packs contain that city's new printings only.
 - **Win rewards once per opponent per full 24h** (coins + pack),
   idempotent `resultId`, reward message only after confirmation, stale
@@ -28,7 +28,7 @@ shortcuts around playing the game.
   lockout (Rusty's choice). Refresh/close mid-duel = forfeit; backing
   out before seeing hand is free. Anti hand-fishing.
 - **Special-pack exclusivity is absolute:** artTier cards only from
-  Thirtieth Celebration — explicit exclusion from regular/city packs,
+  Strider's Chronicle — explicit exclusion from regular/city packs,
   rewards, quests, shop, secrets, starters; grant guards + leak tests
   (14,000 seeded rolls, zero leaks). Evolution bases go in regular
   packs so full-arts are playable.

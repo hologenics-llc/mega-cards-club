@@ -1,4 +1,4 @@
-// Thirtieth Celebration pack/economy harness: slot odds (seeded Monte
+// Strider's Chronicle pack/economy harness: slot odds (seeded Monte
 // Carlo), slot guarantees, exclusion from every other grant pool,
 // tier sell values, legacy save normalization, buy/open idempotency.
 // Run: node scripts/test-ascended-pack.mjs
@@ -53,7 +53,7 @@ for (const [tier, value] of Object.entries(economy.CELEBRATION_SELL_VALUE)) {
 }
 check("sellValueFor regular rarity untouched",
   economy.sellValueFor({ id: "x", rarity: "Rare" }) === 6 &&
-  economy.sellValueFor({ id: "x", rarity: "Gilded Hyper Rare" }) === 150);
+  economy.sellValueFor({ id: "x", rarity: "Gilded Chase" }) === 150);
 check("slot odds table sums to 1 per slot, 10 slots",
   economy.CELEBRATION_PACK_SLOTS.length === 10 &&
   economy.CELEBRATION_PACK_SLOTS.every((slot) => Math.abs(slot.reduce((a, e) => a + e.rate, 0) - 1) < 1e-9));
@@ -161,17 +161,17 @@ console.log(`INFO artTier printings in CARDS: ${realAscended.length}` +
   const inPool = (pool) => Object.values(pool).flat().filter((id) => realAscendedIds.has(id));
   check("economy static pools contain no artTier ids",
     inPool(economy.PACK_POOL).length === 0 && inPool(economy.STILLFIST_PACK_POOL).length === 0 &&
-    inPool(economy.EMBERLOFT_PACK_POOL).length === 0);
+    inPool(economy.ASHENMERE_PACK_POOL).length === 0);
   check("client cards.ts pools contain no artTier ids",
     inPool(cards.PACK_POOL).length === 0 && inPool(cards.STILLFIST_PACK_POOL).length === 0 &&
-    inPool(cards.EMBERLOFT_PACK_POOL).length === 0,
+    inPool(cards.ASHENMERE_PACK_POOL).length === 0,
     inPool(cards.PACK_POOL).join(","));
   const r = mulberry32(7);
   let leaked = [];
   for (let i = 0; i < 3000; i++) {
     leaked.push(...economy.rollRegularPackFromCards(cards.CARDS, r).filter((id) => realAscendedIds.has(id)));
     leaked.push(...economy.rollCityPackFromCards(economy.STILLFIST_PACK_POOL, cards.CARDS, r).filter((id) => realAscendedIds.has(id)));
-    leaked.push(...economy.rollCityPackFromCards(economy.EMBERLOFT_PACK_POOL, cards.CARDS, r).filter((id) => realAscendedIds.has(id)));
+    leaked.push(...economy.rollCityPackFromCards(economy.ASHENMERE_PACK_POOL, cards.CARDS, r).filter((id) => realAscendedIds.has(id)));
   }
   check("9000 regular/city rolls: no artTier grant", leaked.length === 0, leaked.slice(0, 3).join(","));
   check("starter decks contain no artTier ids",
@@ -216,7 +216,7 @@ console.log(`INFO artTier printings in CARDS: ${realAscended.length}` +
   let save = (await api.startGame({ starter: starter.key, collection, deck: starter.deck, character: "ace", playerName: "Tester" })).save;
   check("fresh save ascended defaults", save.unopenedCelebrationPacks === 0 && save.lastPackOpen === null);
 
-  // Seed coins via import (force), keeping everything else.
+  // Seed tokens via import (force), keeping everything else.
   save = (await api.importSave({ save: { ...save, currency: 250 }, force: true })).save;
 
   let threw = false;
@@ -225,7 +225,7 @@ console.log(`INFO artTier printings in CARDS: ${realAscended.length}` +
     (await api.getSave({})).save.packsOpened === save.packsOpened);
 
   const bought = await api.buyPack({ packType: "ascended", requestId: "ascended-buy-1" });
-  check("buy Ascended pack: -100 coins, +1 unopened, other packs untouched",
+  check("buy Ascended pack: -100 tokens, +1 unopened, other packs untouched",
     bought.save.currency === 150 && bought.save.unopenedCelebrationPacks === 1 &&
     bought.save.unopenedPacks === save.unopenedPacks);
   const rebought = await api.buyPack({ packType: "ascended", requestId: "ascended-buy-1" });
@@ -237,7 +237,7 @@ console.log(`INFO artTier printings in CARDS: ${realAscended.length}` +
   threw = false;
   try { await api.buyPack({ packType: "ascended", requestId: "ascended-buy-3" }); } catch { threw = true; }
   const afterFail = (await api.getSave({})).save;
-  check("buy without 100 coins throws, no charge/pack",
+  check("buy without 100 tokens throws, no charge/pack",
     threw && afterFail.currency === 50 && afterFail.unopenedCelebrationPacks === 2);
 
   if (realAscended.length > 0 && economy.celebrationPoolComplete(economy.buildCelebrationPool(cards.CARDS))) {

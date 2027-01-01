@@ -208,7 +208,7 @@ button:focus-visible, [role="button"]:focus-visible {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .screen-bar-sub { font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Art Studio gearbar sticks below the screen bar. */
+/* Portrait Studio gearbar sticks below the screen bar. */
 .art-gearbar {
   position: sticky;
   top: calc(env(safe-area-inset-top, 0px) + 62px);
@@ -220,7 +220,7 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 
 /* ---- Gold chase pack-opening celebration ----
-   Fires once when a gold Gilded Hyper Rare is revealed: a golden
+   Fires once when a gold Gilded Chase is revealed: a golden
    screen flash, a radiating burst, falling confetti/sparkles, a
    GOLD CHASE banner, and a glowing ring + pop on the gold card.
    Sound-free; every animation runs once and settles (forwards). */

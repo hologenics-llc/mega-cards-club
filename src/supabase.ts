@@ -7,7 +7,7 @@
 //   Cloud sync is additive: any Supabase failure (offline, paused
 //   free-tier project, quota) leaves the game fully playable locally.
 // - Card art loads from the CDN only in the standalone build; a
-//   generated placeholder covers CDN failures and custom Art Studio
+//   generated placeholder covers CDN failures and custom Portrait Studio
 //   uploads override everything.
 // - Only the publishable key lives here — it is public by design and
 //   Row Level Security is the security boundary. No secret/service
@@ -475,7 +475,7 @@ async function restRequest(
 export interface CloudSaveRow {
   state: Record<string, unknown>;
   updatedAt: string;
-  coins: number;
+  tokens: number;
   medals: number;
 }
 
@@ -486,7 +486,7 @@ export async function fetchCloudSave(session: CloudSession): Promise<CloudSaveRo
     const rows = (await res.json()) as { state: Record<string, unknown>; updated_at: string; coins: number; medals: number }[];
     const row = rows[0];
     if (!row) return null;
-    return { state: row.state, updatedAt: row.updated_at, coins: row.coins, medals: row.medals };
+    return { state: row.state, updatedAt: row.updated_at, tokens: row.coins, medals: row.medals };
   } catch {
     return "error";
   }
@@ -495,7 +495,7 @@ export async function fetchCloudSave(session: CloudSession): Promise<CloudSaveRo
 export async function upsertCloudSave(
   session: CloudSession,
   state: Record<string, unknown>,
-  coins: number,
+  tokens: number,
   medals: number,
 ): Promise<string | null> {
   try {
@@ -506,7 +506,7 @@ export async function upsertCloudSave(
         user_id: fresh.userId,
         state,
         save_version: 1,
-        coins,
+        coins: tokens,
         medals,
       }),
     }));
@@ -609,7 +609,7 @@ function base64ToBytes(dataBase64: string): Uint8Array {
   return bytes;
 }
 
-// Fire-and-forget backup of an Art Studio upload. Local storage is
+// Fire-and-forget backup of an Portrait Studio upload. Local storage is
 // already saved before this runs; failures just mean no cloud copy yet
 // (the boot-time reconcile retries missing rows).
 export async function backupCustomArtToCloud(args: {

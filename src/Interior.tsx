@@ -2,8 +2,8 @@
 // story opening happens. The player wakes in the bedroom (plushies in
 // the corner, bed in the middle, TV on a table against the top wall
 // with a game system under it, PC in the corner for deck building,
-// wooden plank floor, stairs a few tiles right of the bed), Mom calls
-// them downstairs, and she sends them to the Professor.
+// wooden plank floor, stairs a few tiles right of the bed), Mother calls
+// them downstairs, and she sends them to Master Aldric.
 //
 // Same control language as the town overworld: arrows/WASD + Enter/Z,
 // on-screen D-pad + A/B, and tap-to-move with BFS pathfinding.
@@ -95,7 +95,7 @@ export interface InteriorProps {
   character: string;
   storyStage: number;
   hasDeck: boolean;
-  // Optional: island medal progress, for Mom's dialogue. The parent
+  // Optional: island medal progress, for Mother's dialogue. The parent
   // can pass save.medal / save.harborMedal; undefined = unknown.
   medal?: boolean;
   harborMedal?: boolean;
@@ -109,10 +109,10 @@ export interface InteriorProps {
 
 export function objectiveFor(stage: number): string {
   switch (stage) {
-    case 1: return "Objective: Go downstairs — Mom is calling!";
-    case 2: return "Objective: Talk to Mom downstairs.";
-    case 3: return "Objective: Visit the Professor at his Lab (west side of town, red roof). Then: two clubs on this island, two medals, and the ferry.";
-    case 5: return "Objective: Choose your starter deck from the Professor — then earn both island medals (Verdant + Tidal) for Captain June's ferry.";
+    case 1: return "Objective: Go downstairs — Mother is calling!";
+    case 2: return "Objective: Talk to Mother downstairs.";
+    case 3: return "Objective: Visit Master Aldric at his hall (west side of town, red roof). Then: two clubs on this island, two medals, and the ferry.";
+    case 5: return "Objective: Choose your starter deck from Master Aldric — then earn both island medals (Grove + Tide) for Captain June's ferry.";
     default: return "";
   }
 }
@@ -196,7 +196,7 @@ export function Interior(props: InteriorProps) {
   };
 
   // Wake-up scene: a beat after loading into the bedroom at story
-  // stage 1, Mom calls from downstairs.
+  // stage 1, Mother calls from downstairs.
   useEffect(() => {
     const w = world.current;
     if (!w || w.wakeDone) return;
@@ -205,10 +205,10 @@ export function Interior(props: InteriorProps) {
     const name = propsRef.current.playerName || "Ally";
     const t = setTimeout(() => {
       openDialogue({
-        speaker: "Mom (downstairs)",
+        speaker: "Mother (downstairs)",
         lines: [
-          "…Morning already? Sunlight, plushies, and that game system blinking at you. Another perfect day in Card Club Town.",
-          `${name}! Breakfast is ready — come downstairs! Today's the day we talk about your journey — two Card Clubs, two medals, one ferry!`,
+          "…Morning already? Sunlight, plushies, and that game system blinking at you. Another perfect day in Kingsport.",
+          `${name}! Breakfast is ready — come downstairs! Today's the day we talk about your journey — two clubs, two medals, one ferry!`,
         ],
         onDone: () => propsRef.current.onAdvanceStory(2),
       });
@@ -219,7 +219,7 @@ export function Interior(props: InteriorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.storyStage]);
 
-  // Mom's dialogue (edit here): opening beats first, then island
+  // Mother's dialogue (edit here): opening beats first, then island
   // advice — two clubs, both medals, ferry — with medal-aware
   // variants when the parent passes medal/harborMedal props.
   const momDialogue = (): Dialogue => {
@@ -227,11 +227,11 @@ export function Interior(props: InteriorProps) {
     const name = p.playerName || "Ally";
     if (p.storyStage <= 2) {
       return {
-        speaker: "Mom", appearance: MOM_APPEARANCE,
+        speaker: "Mother", appearance: MOM_APPEARANCE,
         lines: [
-          `There you are, ${name}! Sit, eat. You've been talking about the Card Clubs all year — well, today's the day your journey begins.`,
-          "Here's the shape of it: two clubs on our island. The Verdant Club here in Card Club Town, and the Tidal Club in Tidehaven, the harbor district east along the main street — you can walk there any time, it's the same island.",
-          "Earn both medals — Master Skyler's Verdant and Master Coralie's Tidal — and Captain June's ferry at the Tidehaven pier will sail you off the island. But first: the Professor, at his Lab on the west side of town. He'll teach you to duel properly and let you pick your first deck.",
+          `There you are, ${name}! Sit, eat. You've been talking about the clubs all year — well, today's the day your journey begins.`,
+          "Here's the shape of it: two clubs on our island. The Kingsport Grove Club here in Kingsport, and the Oreholm Tide Club in Oreholm Harbour, Oreholm Harbour east along the main street — you can walk there any time, it's the same island.",
+          "Earn both medals — Master Skyler's Grove and Master Coralie's Tide — and Captain June's ferry at the Oreholm pier will sail you off the island. But first: Master Aldric, at his hall on the west side of town. He'll teach you to duel properly and let you pick your first deck.",
           "No deck of your own until then, so no dueling Milo in the street on the way! Off you go — and come home and tell me everything.",
         ],
         onDone: () => propsRef.current.onAdvanceStory(3),
@@ -239,27 +239,27 @@ export function Interior(props: InteriorProps) {
     }
     if (p.storyStage < 6) {
       return {
-        speaker: "Mom", appearance: MOM_APPEARANCE,
+        speaker: "Mother", appearance: MOM_APPEARANCE,
         lines: [
-          `The Professor's Lab, ${name} — west side of town, red roof. He'll teach you the game and give you your first deck. The Tidal Club in Tidehaven can wait until you have one.`,
+          `The Master Aldric's Hall, ${name} — west side of town, red roof. He'll teach you the game and give you your first deck. The Oreholm Tide Club in Oreholm Harbour can wait until you have one.`,
           "I'll keep breakfast warm. Duelists duel better fed.",
         ],
       };
     }
     const both = p.medal && p.harborMedal;
     const progress = both
-      ? "Both medals! Verdant AND Tidal. Captain June's ferry at the Tidehaven pier is ready whenever you are — east to the harbor, then south to the pier. Pack a sandwich for the mainland, hm?"
+      ? "Both medals! Grove AND Tide. Captain June's ferry at the Oreholm pier is ready whenever you are — east to the harbour, then south to the pier. Pack a sandwich for the mainland, hm?"
       : p.medal
-        ? "The Verdant Medal looks lovely on you. One to go: the Tidal Club in Tidehaven, east along the main street. Marina and Reef, then Master Coralie — and read the printed Weakness, dear, Water lines fear Storm and Forge."
+        ? "The Grove Medal looks lovely on you. One to go: the Oreholm Tide Club in Oreholm Harbour, east along the main street. Marina and Reef, then Master Coralie — and read the printed Weakness, dear, Tide lines fear Storm and Forge."
         : p.harborMedal
-          ? "The Tidal Medal! Tidehaven must be talking. One to go: Master Skyler at the Verdant Club, north of here. His Wild club is weak to Fire — Weakness doubles damage, remember."
-          : "Two clubs, two medals, remember: Verdant here in town (Fern, then Master Skyler), Tidal in Tidehaven to the east (Marina, Reef, then Master Coralie). Both medals earn you Captain June's ferry at the harbor pier.";
+          ? "The Tide Medal! Oreholm Harbour must be talking. One to go: Master Skyler at the Kingsport Grove Club, north of here. His Wild club is weak to Ember — Weakness doubles damage, remember."
+          : "Two clubs, two medals, remember: Grove here in town (Fern, then Master Skyler), Tide in Oreholm Harbour to the east (Marina, Reef, then Master Coralie). Both medals earn you Captain June's ferry at the harbour pier.";
     return {
-      speaker: "Mom", appearance: MOM_APPEARANCE,
+      speaker: "Mother", appearance: MOM_APPEARANCE,
       lines: [
-        `How's the journey going, ${name}? Your room's just as you left it — PC upstairs if you want to tinker with your deck at home. Exactly 60 cards, complete evolution lines, that's what the Professor always said.`,
+        `How's the journey going, ${name}? Your room's just as you left it — PC upstairs if you want to tinker with your deck at home. Exactly 60 cards, complete evolution lines, that's what Master Aldric always said.`,
         progress,
-        "And mind the coins: packs are 60 at either shop, spare copies beyond 4 sell from your Collection, and duel rewards refresh every 24 hours. Win a pack for your old mom sometime, hm?",
+        "And mind the tokens: packs are 60 at either shop, spare copies beyond 4 sell from your Collection, and duel rewards refresh every 24 hours. Win a pack for your mother sometime, hm?",
       ],
     };
   };
@@ -271,39 +271,39 @@ export function Interior(props: InteriorProps) {
       case "plushies":
         return { speaker: "Plushies", lines: ["A whole corner of plushies, arranged by size and emotional importance. The big one has seen things. Mostly naps."] };
       case "tv":
-        return { speaker: "TV", lines: ["Your TV on its table, game system tucked underneath, controller exactly where you left it. A duelist's journey starts after one more level… no. Mom's calling. Journey first."] };
+        return { speaker: "TV", lines: ["Your TV on its table, game system tucked underneath, controller exactly where you left it. A duelist's journey starts after one more level… no. Mother's calling. Journey first."] };
       case "pc":
         if (p.hasDeck) {
           return {
             speaker: "PC",
             lines: [`${name}'s PC — deck lists, saved presets, and far too many tabs open. Build your deck right here at home?`],
             choices: [
-              { label: "Open Deck Lab", action: () => { closeDialogue(); propsRef.current.onOpenDeckLab(); } },
+              { label: "Open Deck Atelier", action: () => { closeDialogue(); propsRef.current.onOpenDeckLab(); } },
               { label: "Not now", action: closeDialogue },
             ],
           };
         }
-        return { speaker: "PC", lines: ["Your PC. Once the Professor gives you a starter deck, you can build and rebuild it right here at home."] };
+        return { speaker: "PC", lines: ["Your PC. Once Master Aldric gives you a starter deck, you can build and rebuild it right here at home."] };
       case "bed":
-        return { speaker: "Bed", lines: [p.storyStage < 6 ? "Your bed, still warm. No going back to sleep — Mom, the Professor, destiny, in that order." : "Your bed. A quick rest and the town sounds like booster packs again."] };
+        return { speaker: "Bed", lines: [p.storyStage < 6 ? "Your bed, still warm. No going back to sleep — Mother, Master Aldric, destiny, in that order." : "Your bed. A quick rest and the town sounds like booster packs again."] };
       case "bookshelf":
         return { speaker: "Bookshelf", lines: ["Dueling guides, a well-thumbed rulebook, and one book with a gold-foil spine you swear you didn't buy."] };
       case "kitchen":
-        return { speaker: "Kitchen", lines: ["Breakfast smells amazing. Mom's cooking could restore 60 HP, easy."] };
+        return { speaker: "Kitchen", lines: ["Breakfast smells amazing. Mother's cooking could restore 60 HP, easy."] };
       case "fridge":
-        return { speaker: "Fridge", lines: ["Inside: leftovers, juice, and a note in Mom's handwriting — “DUELISTS EAT SunderedFAST.”"] };
+        return { speaker: "Fridge", lines: ["Inside: leftovers, juice, and a note in Mother's handwriting — “DUELISTS EAT SunderedFAST.”"] };
       case "table":
-        return { speaker: "Table", lines: ["The kitchen table. A hundred practice duels happened here, and Mom won at least half of them."] };
+        return { speaker: "Table", lines: ["The kitchen table. A hundred practice duels happened here, and Mother won at least half of them."] };
       case "couch":
         return { speaker: "Couch", lines: ["The good couch. Prime napping real estate, fiercely contested."] };
       case "plant":
         return { speaker: "Plant", lines: ["A very healthy houseplant. Someone in this house has a Wild-type heart."] };
       case "stairsDown":
-        return { speaker: "Stairs", lines: ["Downstairs — kitchen, Mom, and the start of everything."] };
+        return { speaker: "Stairs", lines: ["Downstairs — kitchen, Mother, and the start of everything."] };
       case "stairsUp":
         return { speaker: "Stairs", lines: ["Upstairs — your bedroom, plushies, and PC."] };
       case "doorMat":
-        return { speaker: "Front door", lines: ["Card Club Town is right outside — Verdant Club north, Professor's Lab west, and the main street east walks all the way to Tidehaven and the Tidal Club."] };
+        return { speaker: "Front door", lines: ["Kingsport is right outside — Kingsport Grove Club north, Master Aldric's Hall west, and the main street east walks all the way to Oreholm Harbour and the Oreholm Tide Club."] };
       default:
         return { speaker: o.label, lines: ["Home sweet home."] };
     }
@@ -329,7 +329,7 @@ export function Interior(props: InteriorProps) {
     if (o.kind === "doorMat") {
       if (propsRef.current.storyStage < 3) {
         openDialogue({
-          speaker: "Mom", appearance: MOM_APPEARANCE,
+          speaker: "Mother", appearance: MOM_APPEARANCE,
           lines: ["Not so fast! Talk to me before you run off — today's a big day and I get the first word."],
         });
       } else {
@@ -528,7 +528,7 @@ export function Interior(props: InteriorProps) {
     const fx = w.tx + dx, fy = w.ty + dy;
     const o = objAt(fx, fy);
     const isMom = roomRef.current === "downstairs" && fx === MOM_POS[0] && fy === MOM_POS[1];
-    const text = isMom ? "A: Talk to Mom"
+    const text = isMom ? "A: Talk to Mother"
       : o && !o.walkable ? `A: ${o.label}`
       : o?.kind === "stairsDown" ? "Stairs down — walk on, or press A"
       : o?.kind === "stairsUp" ? "Stairs up — walk on, or press A"
@@ -780,7 +780,7 @@ export function Interior(props: InteriorProps) {
             role="img"
             aria-label={room === "bedroom"
               ? `Your upstairs bedroom: plushies in the corner, bed in the middle, TV and game system against the top wall, PC in the corner, stairs down to the right of the bed. Use arrow keys or the D-pad to walk, A to incrystalct.`
-              : `Downstairs at home: Mom by the kitchen table, stairs up, front door to town. Use arrow keys or the D-pad to walk, A to talk.`}
+              : `Downstairs at home: Mother by the kitchen table, stairs up, front door to town. Use arrow keys or the D-pad to walk, A to talk.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -876,7 +876,7 @@ interface WorldView {
 // Two layers, same model as town. Background: the room (floor,
 // walls, furniture) painted once per room at STATIC_SCALE, blitted
 // at the tier's background scale. Overlay: TV text, animated
-// details (Full only), Mom/player sprites, name tags, shadows —
+// details (Full only), Mother/player sprites, name tags, shadows —
 // from SPRITE_SCALE pre-renders onto a display-resolution canvas,
 // crisp at every tier.
 const STATIC_SCALE = 2;
@@ -941,11 +941,11 @@ function drawRoomForeground(
     ctx.beginPath(); ctx.arc(px + pw - 22 + steam, py + 8, 3.4, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Mom.
+  // Mother.
   if (room === "downstairs") {
     ctx.drawImage(shadowSprite(), MOM_POS[0] * TILE + 7, MOM_POS[1] * TILE + 31, 26, 10);
     ctx.drawImage(spriteFor("mom", MOM_APPEARANCE, "down", 0), MOM_POS[0] * TILE + 4, MOM_POS[1] * TILE - 6, 32, 36);
-    if (!momTagCache) momTagCache = nameTagSprite("Mom", false);
+    if (!momTagCache) momTagCache = nameTagSprite("Mother", false);
     const tw = momTagCache.width / SPRITE_SCALE;
     ctx.drawImage(momTagCache, Math.round(MOM_POS[0] * TILE + 20 - tw / 2), MOM_POS[1] * TILE - 15, tw, 13);
   }

@@ -1,8 +1,8 @@
 // GBC-style walkable overworld.
-// Card Club Town (west district, Verdant Club) and Tidehaven
-// (east harbor district, Tidal Club) are both on the starting island
-// and connected on foot. Captain June's ferry at the Tidehaven pier
-// needs BOTH island medals and sails to Stillfist Sanctuary (City 2,
+// Kingsport (Kingsport, Kingsport Grove Club) and Oreholm Harbour
+// (east Oreholm Harbour, Oreholm Tide Club) are both on the starting island
+// and connected on foot. Captain June's ferry at the Oreholm pier
+// needs BOTH island medals and sails to Warhaven Sanctuary (City 2,
 // Arcane + War), a Zen monastery town across the water; the
 // return ferry is free.
 //
@@ -79,11 +79,11 @@ const VIEW_H = 10;
 const TILE = 32;
 
 const BUILDINGS: Building[] = [
-  { dest: "lab", name: "Professor's Lab", sign: "PROFESSOR'S LAB", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#d93a3a", accent: "#2e9e8b", hint: "Rules, help, and changing your character." },
-  { dest: "club", name: "Verdant Club", sign: "VERDANT CLUB", x: 12, y: 1, w: 7, h: 5, doorX: 15, doorY: 5, wall: "#a8e0a0", roof: "#2d6a4f", accent: "#ffd60a", hint: "Duel Fern and Master Skyler for packs and the Verdant Medal." },
-  { dest: "center", name: "Card Center", sign: "CARD CENTER", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#bfe6f7", roof: "#4361ee", accent: "#ef6aa5", hint: "Collection, Deck Lab, and Art Studio under one roof." },
+  { dest: "lab", name: "Master Aldric's Hall", sign: "ALDRIC'S HALL", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#d93a3a", accent: "#2e9e8b", hint: "Rules, help, and changing your character." },
+  { dest: "club", name: "Kingsport Grove Club", sign: "GROVE CLUB", x: 12, y: 1, w: 7, h: 5, doorX: 15, doorY: 5, wall: "#a8e0a0", roof: "#2d6a4f", accent: "#ffd60a", hint: "Duel Fern and Master Skyler for packs and the Grove Medal." },
+  { dest: "center", name: "Album Hall", sign: "ALBUM HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#bfe6f7", roof: "#4361ee", accent: "#ef6aa5", hint: "Collection, Deck Atelier, and Portrait Studio under one roof." },
   { dest: "house", name: "Your House", sign: "YOUR HOUSE", x: 2, y: 11, w: 5, h: 4, doorX: 4, doorY: 14, wall: "#f7d9a0", roof: "#8a5a33", accent: "#d93a3a", hint: "Your profile, save status, and a place to rest." },
-  { dest: "shop", name: "Card Shop", sign: "CARD SHOP", x: 23, y: 11, w: 5, h: 4, doorX: 25, doorY: 14, wall: "#f7c59f", roof: "#7b2ff7", accent: "#ffd60a", hint: "Buy booster packs with Club Coins; pack odds posted inside." },
+  { dest: "shop", name: "Packwright", sign: "PACKWRIGHT", x: 23, y: 11, w: 5, h: 4, doorX: 25, doorY: 14, wall: "#f7c59f", roof: "#7b2ff7", accent: "#ffd60a", hint: "Buy booster packs with Duel Tokens; pack odds posted inside." },
 ];
 
 export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Facing }> = {
@@ -103,7 +103,7 @@ export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Fa
   roostHall: { x: 25, y: 5, facing: "down" },
 };
 
-// Same dest, different street: the harbor shop sits where the lab is in
+// Same dest, different street: the harbour Packwright sits where the lab is in
 // town, so its door front differs by city.
 export function doorFront(city: CityId, dest: BuildingDest): { x: number; y: number; facing: Facing } {
   if (city === "harbor" && dest === "shop") return { x: 4, y: 5, facing: "down" };
@@ -131,7 +131,7 @@ function buildTerrain() {
   // 2026-12-31 layout overhaul (docs/iso-town-layout-notes.md):
   // north-row landmarks, central plaza, doors south onto aprons/
   // streets, open low foreground, fence border instead of tree wall.
-  addRect(path, 1, 7, 28, 8); // main street -> Tidehaven exit east
+  addRect(path, 1, 7, 28, 8); // main street -> Oreholm Harbour exit east
   addRect(path, 10, 7, 19, 11); // central plaza
   addRect(path, 3, 5, 5, 7); // lab door apron (door x4)
   addRect(path, 13, 6, 17, 7); // club door apron (door x15)
@@ -158,7 +158,7 @@ function buildTerrain() {
   // into dead segments (Quinn walkthrough) — the street now
   // runs continuous x2-27, pond bank and garden open onto it.
   for (let y = 16; y <= 18; y++) fences.add(key(16, y));
-  // Side yards behind the Lab / Card Center are sealed with
+  // Side yards behind the Lab / Album Hall are sealed with
   // hedge props (TOWN_SOLID_PROPS), not a second fence column
   // beside the border fence — parallel fence rows read as a
   // rendering bug (Rusty, Dec 31). Hedges still block, so no
@@ -196,12 +196,12 @@ for (const k of TERRAIN.trees) {
 
 // Standalone signs only for places WITHOUT a facade sign.
 // Building-name signs duplicated the plaque above each door
-// (two signs stacked at the Card Center, Dec 31) and their
+// (two signs stacked at the Album Hall, Dec 31) and their
 // blocked tiles chopped the streets — removed; the facade
 // plaque + building hint dialogue carry that info now.
 const SIGNS: Record<string, { title: string; text: string }> = {
-  "10,6": { title: "Town Sign", text: "CARD CLUB TOWN — North: Lab, Verdant Club, Card Center. Plaza center. West: your house. East: Card Shop and main street to Tidehaven. South: pond and garden." },
-  "27,6": { title: "Harbor Path", text: "EAST TO TIDEHAVEN — follow the main street off the edge of town to the harbor district and its Tidal Club. No ferry, no ticket: it's the same island, just walk. Earn BOTH the Verdant and Tidal Medals, then Captain June's ferry at the Tidehaven pier sails you off the island." },
+  "10,6": { title: "Town Sign", text: "KINGSPORT — North: Master Aldric's Hall, Kingsport Grove Club, Album Hall. Plaza center. West: your house. East: Packwright and main street to Oreholm Harbour. South: pond and garden." },
+  "27,6": { title: "Harbour Path", text: "EAST TO OREHOLM HARBOUR — follow the main street off the edge of town to the Oreholm Harbour and its Oreholm Tide Club. No ferry, no ticket: it's the same island, just walk. Earn BOTH the Grove and Tide Medals, then Captain June's ferry at the Oreholm pier sails you off the island." },
   "13,14": { title: "Pond Sign", text: "CLUB POND — no swimming, no fishing for cards. Finn fishes anyway. The gold ones are in booster packs, Finn." },
 };
 
@@ -213,7 +213,7 @@ interface NpcDef {
 
 const NPCS: NpcDef[] = [
   {
-    id: "professor", name: "Professor",
+    id: "professor", name: "Master Aldric",
     appearance: { skin: "#f6c89f", hair: "#cfd8e3", top: "#fdfdf8", bottom: "#7a5a3a", accent: "#2e9e8b", shoes: "#4a3220", hairStyle: "swept", glasses: true },
     start: [5, 6], facing: "down", patrol: [[3, 6], [4, 6], [5, 6], [4, 6]], pauseMs: 1600,
   },
@@ -254,7 +254,7 @@ const NPCS: NpcDef[] = [
     start: [17, 8], facing: "down", patrol: [[17, 8], [18, 8], [18, 9], [17, 9]], pauseMs: 1800,
   },
   // Roaming island battlers (town): optional street duels, pack +
-  // 10-15 coins once per opponent per 24h. See ISLAND_BATTLERS.
+  // 10-15 tokens once per opponent per 24h. See ISLAND_BATTLERS.
   {
     id: "sasha", name: "Sasha",
     appearance: { skin: "#c98a5e", hair: "#c1121f", top: "#e4572e", bottom: "#3b2f2f", accent: "#ffd60a", shoes: "#4a3220", hairStyle: "long" },
@@ -273,15 +273,15 @@ const NPCS: NpcDef[] = [
 ];
 
 
-// ---- Tidehaven: harbor district (Water), east side of the island ----
+// ---- Oreholm Harbour (Tide), east side of the island ----
 // Same tile engine, different data: sand + boardwalk + dock + sea,
 // palms instead of pines, boats at the pier, a lighthouse east.
 const HARBOR_BUILDINGS: Building[] = [
-  { dest: "shop", name: "Harbor Card Shop", sign: "CARD SHOP", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#2e9fd8", accent: "#ef476f", hint: "Booster packs 60 Club Coins, same as town — the sea air is free." },
-  { dest: "harborClub", name: "Tidal Club", sign: "TIDAL CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#bfe6f7", roof: "#1565c0", accent: "#ffd60a", hint: "Duel Marina, Reef, and Master Coralie for packs and the Tidal Medal." },
-  { dest: "center", name: "Harbor Card Center", sign: "CARD CENTER", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#ef476f", accent: "#2e9fd8", hint: "Collection, Deck Lab, and Art Studio with a sea view." },
+  { dest: "shop", name: "Oreholm Packwright", sign: "PACKWRIGHT", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#2e9fd8", accent: "#ef476f", hint: "Booster packs 60 Duel Tokens, same as town — the sea air is free." },
+  { dest: "harborClub", name: "Oreholm Tide Club", sign: "TIDE CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#bfe6f7", roof: "#1565c0", accent: "#ffd60a", hint: "Duel Marina, Reef, and Master Coralie for packs and the Tide Medal." },
+  { dest: "center", name: "Oreholm Album Hall", sign: "ALBUM HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#ef476f", accent: "#2e9fd8", hint: "Collection, Deck Atelier, and Portrait Studio with a sea view." },
   { dest: "cottage", name: "Fisher's Cottage", sign: "COTTAGE", x: 2, y: 11, w: 5, h: 4, doorX: 4, doorY: 14, wall: "#f7d9a0", roof: "#8a5a33", accent: "#2e9fd8", hint: "Old Salty's cottage. He naps; the gulls keep watch." },
-  { dest: "lighthouse", name: "Tidehaven Lighthouse", sign: "LIGHTHOUSE", x: 23, y: 10, w: 5, h: 5, doorX: 25, doorY: 14, wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a", hint: "The light that guides duelists home. Keeper Pearl loves visitors." },
+  { dest: "lighthouse", name: "Oreholm Lighthouse", sign: "LIGHTHOUSE", x: 23, y: 10, w: 5, h: 5, doorX: 25, doorY: 14, wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a", hint: "The light that guides duelists home. Keeper Pearl loves visitors." },
 ];
 
 function buildHarborTerrain() {
@@ -300,7 +300,7 @@ function buildHarborTerrain() {
   // cottage at (2,9) stood directly south of the west entry
   // spawn (2,7), so its sprite painted over the player on
   // arrival, and the lighthouse at (23,8) sat ON the main
-  // street row. Harbor now mirrors Card Club Town's proven
+  // street row. Harbor now mirrors Kingsport's proven
   // layout: north-row landmarks, central boardwalk plaza,
   // south-row cottage/lighthouse with doors onto the
   // beachfront walk, open low foreground (sand + pier + sea).
@@ -358,10 +358,10 @@ function buildHarborTerrain() {
 const HARBOR_TERRAIN = buildHarborTerrain();
 
 const HARBOR_SIGNS: Record<string, { title: string; text: string }> = {
-  "9,6": { title: "Town Sign", text: "TIDEHAVEN (harbor district) — North: Harbor Card Shop, Tidal Club, Harbor Card Center. Plaza center. South: Fisher's Cottage west, lighthouse east, beachfront walk and the pier. West: boardwalk to Card Club Town. Captain June's ferry off the island sails from the pier (both medals required)." },
-  "2,6": { title: "Town Path", text: "WEST TO CARD CLUB TOWN — follow the boardwalk off the edge of the harbor to the west district and its Verdant Club. Same island, just walk. Earn BOTH the Tidal and Verdant Medals, then Captain June's ferry at this pier sails you off the island." },
-  "12,16": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to Stillfist Sanctuary. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here)." },
-  "27,16": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle across the island." },
+  "9,6": { title: "Town Sign", text: "OREHOLM HARBOUR — North: Oreholm Packwright, Oreholm Tide Club, Oreholm Album Hall. Plaza center. South: Fisher's Cottage west, lighthouse east, beachfront walk and the pier. West: boardwalk to Kingsport. Captain June's ferry off the island sails from the pier (both medals required)." },
+  "2,6": { title: "Town Path", text: "WEST TO KINGSPORT — follow the boardwalk off the edge of the harbour to Kingsport and its Kingsport Grove Club. Same island, just walk. Earn BOTH the Tide and Grove Medals, then Captain June's ferry at this pier sails you off the island." },
+  "12,16": { title: "Pier Sign", text: "OREHOLM PIER — Captain June's ferry to Warhaven Sanctuary. Boarding requires BOTH island medals: Grove (Master Skyler, Kingsport) and Tide (Master Coralie, here)." },
+  "27,16": { title: "Lighthouse Sign", text: "OREHOLM LIGHTHOUSE — keeper Pearl. On clear nights you can see Kingsport's pond sparkle across the island." },
   "6,16": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
 };
 
@@ -412,7 +412,7 @@ const HARBOR_NPCS: NpcDef[] = [
 ];
 
 
-// ---- Stillfist Sanctuary: City 2 (Arcane + War) ----
+// ---- Warhaven Sanctuary: City 2 (Arcane + War) ----
 // Zen monastery town across the water: raked gravel (sand set),
 // reflecting pond, dojo roofs, meditation huts + training yard as
 // blocked props with signs, four stance stones around the pond.
@@ -420,9 +420,9 @@ export const STANCE_STONES: Record<string, number> = {
   "10,10": 1, "18,10": 2, "18,15": 3, "10,15": 4,
 };
 const STILLFIST_BUILDINGS: Building[] = [
-  { dest: "mindMuscle", name: "Mind & Muscle Card Shop", sign: "MIND & MUSCLE", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#b5651d", accent: "#7b2ff7", hint: "Stillfist Packs — Arcane and War printings, 60 Club Coins." },
-  { dest: "stillfistClub", name: "Stillfist Tower", sign: "STILLFIST CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#e6dcff", roof: "#3a0ca3", accent: "#ffd60a", hint: "Two masters guard the Open Palm Medal: Serene (Arcane) and Kaito (War). Both must fall." },
-  { dest: "scrollHall", name: "Scroll Hall", sign: "SCROLL HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#dff6f3", roof: "#4361ee", accent: "#ffd60a", hint: "Collection, Deck Lab, Art Studio, and the quest log under one quiet roof." },
+  { dest: "mindMuscle", name: "Mind & Muscle Packwright", sign: "MIND & MUSCLE", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#b5651d", accent: "#7b2ff7", hint: "Warhaven Packs — Arcane and War printings, 60 Duel Tokens." },
+  { dest: "stillfistClub", name: "Stillfist Tower", sign: "STILLFIST TOWER", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#e6dcff", roof: "#3a0ca3", accent: "#ffd60a", hint: "Two masters guard the Open Palm Medal: Serene (Arcane) and Kaito (War). Both must fall." },
+  { dest: "scrollHall", name: "Lyceum Hall", sign: "LYCEUM HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#dff6f3", roof: "#4361ee", accent: "#ffd60a", hint: "Collection, Deck Atelier, Portrait Studio, and the quest log under one quiet roof." },
 ];
 
 function buildStillfistTerrain() {
@@ -503,14 +503,14 @@ function buildStillfistTerrain() {
 const STILLFIST_TERRAIN = buildStillfistTerrain();
 
 const STILLFIST_SIGNS: Record<string, { title: string; text: string }> = {
-  "18,6": { title: "Stillfist Tower", text: "STILLFIST CLUB — Open Palm Medal. Two masters: Serene (Arcane) and Kaito (War). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
-  "6,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Arcane and War printings only in the creature slots. Odds posted inside." },
-  "27,5": { title: "Scroll Hall", text: "SCROLL HALL — Collection, Deck Lab, Art Studio, and the quest log. Quiet voices, loud decks." },
-  "13,10": { title: "Sanctuary Sign", text: "STILLFIST SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Scroll Hall. Center: the reflecting pond. South: Captain June's return ferry to Tidehaven (free)." },
+  "18,6": { title: "Stillfist Tower", text: "STILLFIST TOWER — Open Palm Medal. Two masters: Serene (Arcane) and Kaito (War). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
+  "6,5": { title: "Mind & Muscle", text: "MIND & MUSCLE PACKWRIGHT — Warhaven Packs, 60 Duel Tokens: Arcane and War printings only in the creature slots. Odds posted inside." },
+  "27,5": { title: "Lyceum Hall", text: "LYCEUM HALL — Collection, Deck Atelier, Portrait Studio, and the quest log. Quiet voices, loud decks." },
+  "13,10": { title: "Sanctuary Sign", text: "WARHAVEN SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Lyceum Hall. Center: the reflecting pond. South: Captain June's return ferry to Oreholm Harbour (free)." },
   "6,14": { title: "Meditation Huts", text: "MEDITATION HUTS — novices sit, breathe, and quietly goldfish their opening hands. Old Monk Tetsu keeps the yard." },
   "22,14": { title: "Training Yard", text: "TRAINING YARD — stance first, strike second. The four stones around the pond remember an older order…" },
   "12,17": { title: "Pond Sign", text: "REFLECTING POND — still water, still mind. The stance stones stand at its four corners." },
-  "12,18": { title: "Ferry Dock", text: "STILLFIST DOCK — Captain June's return ferry to Tidehaven pier. Always free; your medals travel with you." },
+  "12,18": { title: "Ferry Dock", text: "WARHAVEN DOCK — Captain June's return ferry to Oreholm pier. Always free; your medals travel with you." },
 };
 
 const STILLFIST_NPCS: NpcDef[] = [
@@ -552,10 +552,10 @@ const STILLFIST_NPCS: NpcDef[] = [
 ];
 
 
-// ---- Emberloft: City 3 (Fire + Mundane flying) ----
+// ---- Ashenmere Heights: City 3 (Ember + Mundane flying) ----
 // Cliff town in stacked terraces around a permanent thermal
 // updraft: kiln yards + glassworks at the base, market terraces,
-// roost rooftops, and the open-air Updraft Club at the top. The
+// roost rooftops, and the open-air Ashenmere Roost Club at the top. The
 // thermal vent (lava pool) sits center; three terrace braziers
 // (main quest) and the Ash Roost alcove behind the top brazier
 // (post-medal secret) are incrystalctable fence tiles.
@@ -563,13 +563,13 @@ export const BRAZIERS: Record<string, number> = {
   "6,14": 1, "22,14": 2, "11,6": 3,
 };
 export const ASH_ROOST = "10,6";
-const EMBERLOFT_BUILDINGS: Building[] = [
-  { dest: "kilnShop", name: "Kiln & Feather Card Shop", sign: "KILN & FEATHER", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#f7d9a0", roof: "#c1121f", accent: "#f4842c", hint: "Emberloft Packs — Fire and Mundane-flying printings, 60 Club Coins." },
-  { dest: "emberloftClub", name: "Emberloft Updraft Club", sign: "UPDRAFT CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#fdf6df", roof: "#e4572e", accent: "#ffd60a", hint: "Pippa, Dario, and Juno guard the path to Master Aurelia Vane and the Updraft Medal." },
-  { dest: "roostHall", name: "Roost Hall", sign: "ROOST HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#7a3b1d", accent: "#2e86de", hint: "Collection, Deck Lab, Art Studio, and the quest log with the best view in town." },
+const ASHENMERE_BUILDINGS: Building[] = [
+  { dest: "kilnShop", name: "Kiln & Feather", sign: "KILN & FEATHER", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#f7d9a0", roof: "#c1121f", accent: "#f4842c", hint: "Ashenmere Packs — Ember and Mundane-flying printings, 60 Duel Tokens." },
+  { dest: "emberloftClub", name: "Ashenmere Roost Club", sign: "ROOST CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#fdf6df", roof: "#e4572e", accent: "#ffd60a", hint: "Pippa, Dario, and Juno guard the path to Master Aurelia Vane and the Updraft Medal." },
+  { dest: "roostHall", name: "Roost Hall", sign: "ROOST HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#7a3b1d", accent: "#2e86de", hint: "Collection, Deck Atelier, Portrait Studio, and the quest log with the best view in town." },
 ];
 
-function buildEmberloftTerrain() {
+function buildAshenmereTerrain() {
   const path = new Set<string>(); // terrace walkways + switchbacks
   const water = new Set<string>(); // thermal vent + sky below the cliff
   const trees = new Set<string>(); // cliff pines
@@ -634,7 +634,7 @@ function buildEmberloftTerrain() {
     [28, 1], [28, 2], [28, 3], [28, 4], [28, 5],
   ];
   for (const [x, y] of clusters) trees.add(key(x, y));
-  for (const b of EMBERLOFT_BUILDINGS) {
+  for (const b of ASHENMERE_BUILDINGS) {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
       trees.delete(key(x, y)); fences.delete(key(x, y)); flowers.delete(key(x, y)); sand.delete(key(x, y));
     }
@@ -643,20 +643,20 @@ function buildEmberloftTerrain() {
   for (const k of water) { sand.delete(k); trees.delete(k); flowers.delete(k); }
   return { path, water, trees, fences, flowers, sand, dock, props };
 }
-const EMBERLOFT_TERRAIN = buildEmberloftTerrain();
+const ASHENMERE_TERRAIN = buildAshenmereTerrain();
 
-const EMBERLOFT_SIGNS: Record<string, { title: string; text: string }> = {
-  "18,6": { title: "Updraft Club", text: "EMBERLOFT UPDRAFT CLUB — Updraft Medal. Pippa, then Dario, then Captain Juno; Master Aurelia Vane waits at the top of the column. The braziers must burn and your glider must fly before Juno races you." },
-  "6,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Mundane-flying printings only in the creature slots. Odds posted inside." },
-  "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Starling Hawk bends them." },
-  "13,10": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
+const ASHENMERE_SIGNS: Record<string, { title: string; text: string }> = {
+  "18,6": { title: "Ashenmere Roost Club", text: "ASHENMERE ROOST CLUB — Updraft Medal. Pippa, then Dario, then Captain Juno; Master Aurelia Vane waits at the top of the column. The braziers must burn and your glider must fly before Juno races you." },
+  "6,5": { title: "Kiln & Feather", text: "KILN & FEATHER — Ashenmere Packs, 60 Duel Tokens: Ember and Mundane-flying printings only in the creature slots. Odds posted inside." },
+  "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Atelier, Portrait Studio, and the quest log. Mind the perch-rails; the Starling Hawk bends them." },
+  "13,10": { title: "Town Sign", text: "ASHENMERE HEIGHTS — Rise on what burns. North: Ashenmere Roost Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Warhaven (free)." },
   "6,15": { title: "Kiln Yards", text: "KILN YARDS — glassworks and firing kilns keep the thermal column rising. Old Tam blows glass feathers here; the west brazier stands by the lane." },
   "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Kingsport Starling. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
   "12,17": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
-  "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Stillfist Sanctuary. Always free; your medals travel with you." },
+  "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Warhaven Sanctuary. Always free; your medals travel with you." },
 };
 
-const EMBERLOFT_NPCS: NpcDef[] = [
+const ASHENMERE_NPCS: NpcDef[] = [
   {
     id: "oldtam", name: "Old Tam",
     appearance: { skin: "#e8a97e", hair: "#cfd8e3", top: "#5a4632", bottom: "#3b2f2f", accent: "#f4842c", shoes: "#4a3220", hairStyle: "swept" },
@@ -716,30 +716,30 @@ function treeRowsFor(terrain: ReturnType<typeof buildTerrain>) {
 }
 const CITIES: Record<CityId, CityDef> = {
   town: {
-    id: "town", name: "Card Club Town", buildings: BUILDINGS, terrain: TERRAIN, signs: SIGNS, npcs: NPCS,
+    id: "town", name: "Kingsport", buildings: BUILDINGS, terrain: TERRAIN, signs: SIGNS, npcs: NPCS,
     exits: [
-      { x: 28, y: 7, to: "harbor", label: "East to Tidehaven harbor district" },
-      { x: 28, y: 8, to: "harbor", label: "East to Tidehaven harbor district" },
+      { x: 28, y: 7, to: "harbor", label: "East to Oreholm Harbour" },
+      { x: 28, y: 8, to: "harbor", label: "East to Oreholm Harbour" },
     ],
     treeRows: TREE_ROWS,
   },
   harbor: {
-    id: "harbor", name: "Tidehaven", buildings: HARBOR_BUILDINGS, terrain: HARBOR_TERRAIN, signs: HARBOR_SIGNS, npcs: HARBOR_NPCS,
+    id: "harbor", name: "Oreholm Harbour", buildings: HARBOR_BUILDINGS, terrain: HARBOR_TERRAIN, signs: HARBOR_SIGNS, npcs: HARBOR_NPCS,
     exits: [
-      { x: 1, y: 7, to: "town", label: "West to Card Club Town" },
-      { x: 1, y: 8, to: "town", label: "West to Card Club Town" },
+      { x: 1, y: 7, to: "town", label: "West to Kingsport" },
+      { x: 1, y: 8, to: "town", label: "West to Kingsport" },
     ],
     treeRows: treeRowsFor(HARBOR_TERRAIN),
   },
   stillfist: {
-    id: "stillfist", name: "Stillfist Sanctuary", buildings: STILLFIST_BUILDINGS, terrain: STILLFIST_TERRAIN,
+    id: "stillfist", name: "Warhaven Sanctuary", buildings: STILLFIST_BUILDINGS, terrain: STILLFIST_TERRAIN,
     signs: STILLFIST_SIGNS, npcs: STILLFIST_NPCS, exits: [],
     treeRows: treeRowsFor(STILLFIST_TERRAIN),
   },
   emberloft: {
-    id: "emberloft", name: "Emberloft", buildings: EMBERLOFT_BUILDINGS, terrain: EMBERLOFT_TERRAIN,
-    signs: EMBERLOFT_SIGNS, npcs: EMBERLOFT_NPCS, exits: [],
-    treeRows: treeRowsFor(EMBERLOFT_TERRAIN),
+    id: "emberloft", name: "Ashenmere Heights", buildings: ASHENMERE_BUILDINGS, terrain: ASHENMERE_TERRAIN,
+    signs: ASHENMERE_SIGNS, npcs: ASHENMERE_NPCS, exits: [],
+    treeRows: treeRowsFor(ASHENMERE_TERRAIN),
   },
 };
 
@@ -762,7 +762,7 @@ const exitAt = (x: number, y: number): DistrictExit | undefined =>
   activeCity.exits.find((e) => e.x === x && e.y === y);
 
 // District entry/exit hardening (Quinn/Rusty, Dec 31): walking
-// Tidehaven teleported Rusty back to Card Club Town. Root
+// Oreholm Harbour teleported Rusty back to Kingsport. Root
 // causes: (1) exit tiles were ordinary walkable tiles, so
 // tap-to-move BFS happily routed THROUGH them (west street ->
 // cottage path crossed (1,7)) and free-movement center-entry
@@ -780,7 +780,7 @@ const exitAt = (x: number, y: number): DistrictExit | undefined =>
 export const DISTRICT_ENTRY_X: Record<string, number> = {
   harbor: 5, // open boardwalk, clear of shop/cottage sprites
   // Town entry stays x27: x24-26 on the east street sit behind
-  // the Card Shop's east corner sprite (Quinn depth audit).
+  // the Packwright's east corner sprite (Quinn depth audit).
   // Adjacency to the exit is safe now: exits start unarmed on
   // arrival and only fire on an outer-third push after the
   // player has been >2.5 tiles away (or explicit exit tap).
@@ -852,7 +852,7 @@ export function findDistrictPath(
   return null;
 }
 
-// Tile walkability for Card Club Town ignoring NPC occupancy —
+// Tile walkability for Kingsport ignoring NPC occupancy —
 // exported so the iso prototype's parity test can prove the iso
 // view walks exactly the classic grid (same doors/signs/exits).
 export function cityTileWalkable(city: CityId, x: number, y: number): boolean {
@@ -949,8 +949,8 @@ export interface OverworldProps {
   onTravel: (city: CityId) => void;
   onFerryDeparture?: () => void;
   onReturnFerry?: () => void;
-  onEmberloftDeparture?: () => void;
-  onReturnFromEmberloft?: () => void;
+  onAshenmereDeparture?: () => void;
+  onReturnFromAshenmere?: () => void;
   onAcceptQuest?: (quest: QuestId) => Promise<string>;
   onClaimQuest?: (quest: QuestId, choice?: QuestChoice) => Promise<string>;
   onTouchStanceStone?: (stone: number) => Promise<string>;
@@ -964,12 +964,13 @@ export interface OverworldProps {
   playerName: string;
   character: string;
   medal: boolean;
+  activeTitle?: string;
   memberWins: number;
-  // Story stage: <6 means no deck yet (bedroom/Mom/Professor opening);
+  // Story stage: <6 means no deck yet (bedroom/Mother/Master Aldric opening);
   // duels, gifts, and deck screens wait for the starter pick.
   storyStage: number;
   giftClaimed: boolean;
-  // When Milo's win reward (pack + 5 coins) pays again; rematches are
+  // When Milo's win reward (pack + 5 tokens) pays again; rematches are
   // always playable, only the reward waits out the 24 hours.
   miloRewardUntil: number;
   // Roaming island battlers: per-opponent reward-ready timestamps,
@@ -980,7 +981,7 @@ export interface OverworldProps {
   opponentLosses?: Record<string, number>;
   miloWins?: number;
   onDuelIslandNpc?: (opponent: IslandOpponentId) => void;
-  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; unopenedEmberloftPacks?: number; coins: number };
+  stats: { wins: number; cards: number; unique: number; packs: number; unopenedPacks: number; unopenedStillfistPacks?: number; unopenedEmberloftPacks?: number; tokens: number };
   spawn: { x: number; y: number; facing: Facing };
   onEnter: (dest: BuildingDest) => void;
   onNavigate: (dest: MenuDest) => void;
@@ -1006,7 +1007,7 @@ const EMPTY_TILES: ReadonlySet<string> = new Set();
 
 // Themed blocked-tile props per city for the iso painter (the
 // classic renderer paints these in drawHarborProps /
-// drawStillfistProps / drawEmberloftProps). Tiles are already
+// drawStillfistProps / drawAshenmereProps). Tiles are already
 // blocked in terrain; this is paint only.
 function isoCityProps(p: OverworldProps): IsoScene["cityProps"] {
   if (p.city === "harbor") {
@@ -1267,11 +1268,11 @@ export function Overworld(props: OverworldProps) {
   // economy, deckbuilding, battle rules, locations. Shared facts
   // live in the constants right below so a price/odds change is a
   // one-line edit; per-NPC coin rewards are written inline.
-  // Journey shape every NPC should agree on: Verdant + Tidal Clubs
+  // Journey shape every NPC should agree on: Grove + Oreholm Tide Clubs
   // are both on this island (walk east/west between districts);
-  // Captain June's ferry at the Tidehaven pier needs BOTH medals.
+  // Captain June's ferry at the Oreholm pier needs BOTH medals.
   const GOLD_ODDS = "0.001%"; // gold/rainbow chase in a pack's last slot
-  const PACK_PRICE = 60; // Club Coins per booster pack, both shops
+  const PACK_PRICE = 60; // Duel Tokens per booster pack, both shops
   const questAction = async (
     run: () => Promise<string> | undefined, speaker: string, appearance?: Appearance,
   ) => {
@@ -1290,39 +1291,39 @@ export function Overworld(props: OverworldProps) {
     // Which medal(s) the ferry still needs, phrased for dialogue.
     const missingMedals = bothMedals ? ""
       : !p.medal && !p.harborMedal
-        ? "both island medals — the Verdant Medal from Master Skyler in Card Club Town, and the Tidal Medal from Master Coralie here in Tidehaven"
+        ? "both island medals — the Grove Medal from Master Skyler in Kingsport, and the Tide Medal from Master Coralie here in Oreholm Harbour"
         : !p.medal
-          ? "the Verdant Medal — Master Skyler guards it at the Verdant Club in Card Club Town, west on foot"
-          : "the Tidal Medal — Master Coralie guards it at the Tidal Club, just north of this pier";
+          ? "the Grove Medal — Master Skyler guards it at the Kingsport Grove Club in Kingsport, west on foot"
+          : "the Tide Medal — Master Coralie guards it at the Oreholm Tide Club, just north of this pier";
     // Roaming island battlers: one shared dialogue shape, per-NPC
-    // type lesson. Reward = pack + coins, once per opponent / 24h.
+    // type lesson. Reward = pack + tokens, once per opponent / 24h.
     const ISLAND_BATTLERS: Record<string, {
-      opponent: IslandOpponentId; coins: number; intro: string; lesson: string;
+      opponent: IslandOpponentId; tokens: number; intro: string; lesson: string;
     }> = {
-      sasha: { opponent: "islandSasha", coins: 10,
-        intro: `Sasha, pond-side Fire duelist. Fern's Wild club walling you out? That's what I'm here for — beat my Ember deck, take a booster pack + 10 Club Coins, and learn the matchup on the way.`,
-        lesson: "Fire hits Wild for double — Weakness is printed on every card. And when Grove Sprite's Petal Ward shields Fern's Bench, don't splash the Bench: Captain Rowan's Orders Grove Sprite itself to the Active Spot and Knock it Out there. The Curtain only protects Benched creature." },
-      tess: { opponent: "islandTess", coins: 12,
-        intro: `Tess, Storm lane. I duel anyone passing the Card Center — pack + 12 Club Coins if you win, once a day.`,
-        lesson: "Storm is the Tidal Club answer: Elder Alligator and Ascended Gazer are weak to it, so one good hit lands for double. Forest Strider's Random Spark can also poke a Benched creature — small damage, right target, big Prize swing." },
-      hollis: { opponent: "islandHollis", coins: 10,
-        intro: `Hollis. Birds, Slumbering Hill Bear, and no type loyalty — Mundane attacks run on any Reagent. Pack + 10 Club Coins says you can't outlast the flock.`,
+      sasha: { opponent: "islandSasha", tokens: 10,
+        intro: `Sasha, pond-side Ember duelist. Fern's Wild club walling you out? That's what I'm here for — beat my Ember deck, take a booster pack + 10 Duel Tokens, and learn the matchup on the way.`,
+        lesson: "Ember hits Wild for double — Weakness is printed on every card. And when Grove Sprite's Petal Ward shields Fern's Bench, don't splash the Bench: Captain Rowan's Orders Grove Sprite itself to the Active Spot and Knock it Out there. The Curtain only protects Benched creature." },
+      tess: { opponent: "islandTess", tokens: 12,
+        intro: `Tess, Storm lane. I duel anyone passing the Album Hall — pack + 12 Duel Tokens if you win, once a day.`,
+        lesson: "Storm is the Oreholm Tide Club answer: Elder Alligator and Ascended Gazer are weak to it, so one good hit lands for double. Forest Strider's Random Spark can also poke a Benched creature — small damage, right target, big Prize swing." },
+      hollis: { opponent: "islandHollis", tokens: 10,
+        intro: `Hollis. Birds, Slumbering Hill Bear, and no type loyalty — Mundane attacks run on any Reagent. Pack + 10 Duel Tokens says you can't outlast the flock.`,
         lesson: "Retreat math wins street duels: retreating costs Reagent off your Active, so Recall Rune and Dockside Lifeboard save a damaged attacker for free. And a 1-Prize creature trading into a 2-Prize Alpha is a good trade even when yours falls." },
-      sable: { opponent: "islandSable", coins: 15,
-        intro: `Sable. Grave deck, beachfront office. Pack + 15 Club Coins — the best street pay on the island, because Hell Hound doesn't do charity.`,
+      sable: { opponent: "islandSable", tokens: 15,
+        intro: `Sable. Grave deck, beachfront office. Pack + 15 Duel Tokens — the best street pay on the island, because Hell Hound doesn't do charity.`,
         lesson: "Grave hits Arcane for double — remember that when a Arcane club ever walls you. Wild is my deck's fear: Reef Shark Pup, Dread Dock Crab, and Hell Hound are all weak to it. Every deck has a printed Weakness; read it before you build." },
-      opal: { opponent: "islandOpal", coins: 12,
-        intro: `Opal, Arcane duelist by the lighthouse lane. Pack + 12 Club Coins if your deck can think as fast as mine draws.`,
+      opal: { opponent: "islandOpal", tokens: 12,
+        intro: `Opal, Arcane duelist by the lighthouse lane. Pack + 12 Duel Tokens if your deck can think as fast as mine draws.`,
         lesson: "Arcane hits War for double, and Strider-Shrouded Imp's Shroud Guard stops Alpha creature cold — attack it with a regular creature or don't attack it at all. Pixie Handmaiden's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
-      kade: { opponent: "islandKade", coins: 15,
-        intro: `Kade. War deck, beachfront dojo, no roof required. Pack + 15 Club Coins — earn them standing up.`,
+      kade: { opponent: "islandKade", tokens: 15,
+        intro: `Kade. War deck, beachfront dojo, no roof required. Pack + 15 Duel Tokens — earn them standing up.`,
         lesson: "War hits Grave and Mundane for double — Reef's Deep Shark and Hell Hound hate seeing me. Pit Grapple-Master even drags a Benched creature forward when it evolves: gust effects like Captain Rowan's Orders pick your target instead of accepting theirs." },
     };
     const battler = ISLAND_BATTLERS[npc.def.id];
     if (battler) {
       if (p.storyStage < 6) {
         return { speaker: npc.def.name, appearance: npc.def.appearance, lines: [
-          `No deck yet, ${name}? Professor's Lab in Card Club Town first — starter deck, then street duels. I'll be here.`,
+          `No deck yet, ${name}? Master Aldric's Hall in Kingsport first — starter deck, then street duels. I'll be here.`,
           battler.lesson,
         ] };
       }
@@ -1337,10 +1338,10 @@ export function Overworld(props: OverworldProps) {
         .filter((o) => (p.islandWins?.[o] ?? 0) > 0).length;
       const questLine = questState === 1
         ? wins > 0
-          ? `Island Circuit: you've beaten me already — ${distinct} of 3 distinct battlers down. Milo by the Card Shop keeps the list; the other five of us are spread across town and harbor.`
-          : `Island Circuit: beat me and that's one of your 3 distinct battlers (${distinct} of 3 so far). Milo by the Card Shop pays out in Duelist cards.`
+          ? `Island Circuit: you've beaten me already — ${distinct} of 3 distinct battlers down. Milo by the Packwright keeps the list; the other five of us are spread across town and harbor.`
+          : `Island Circuit: beat me and that's one of your 3 distinct battlers (${distinct} of 3 so far). Milo by the Packwright pays out in Duelist cards.`
         : questState === 0
-          ? "Milo by the Card Shop runs the Island Circuit — beat any 3 of us six roaming battlers and choose a Duelist card: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
+          ? "Milo by the Packwright runs the Island Circuit — beat any 3 of us six roaming battlers and choose a Duelist card: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
           : "";
       if (remainMs > 0) {
         const mins = Math.ceil(remainMs / 60000);
@@ -1348,7 +1349,7 @@ export function Overworld(props: OverworldProps) {
           : `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`;
         return {
           speaker: npc.def.name, appearance: npc.def.appearance,
-          lines: [`Rematch? Always, ${name}. The pack + ${battler.coins} coins reward pays again in about ${wait} — once per opponent per 24 hours, same as the clubs. The win still counts.`,
+          lines: [`Rematch? Always, ${name}. The pack + ${battler.tokens} tokens reward pays again in about ${wait} — once per opponent per 24 hours, same as the clubs. The win still counts.`,
                   ...(recordLine ? [recordLine] : []),
                   battler.lesson,
                   ...(questLine ? [questLine] : [])],
@@ -1360,7 +1361,7 @@ export function Overworld(props: OverworldProps) {
       }
       return {
         speaker: npc.def.name, appearance: npc.def.appearance,
-        lines: [wins > 0 ? `Back for more, ${name}? Pack + ${battler.coins} Club Coins on the line again — reward's refreshed.` : battler.intro,
+        lines: [wins > 0 ? `Back for more, ${name}? Pack + ${battler.tokens} Duel Tokens on the line again — reward's refreshed.` : battler.intro,
                 ...(recordLine ? [recordLine] : []),
                 battler.lesson,
                 ...(questLine ? [questLine] : [])],
@@ -1374,38 +1375,38 @@ export function Overworld(props: OverworldProps) {
       case "professor":
         if (p.storyStage < 6) {
           return {
-            speaker: "Professor", appearance: npc.def.appearance,
-            lines: [`Ah, ${name}! Your mother said you'd be along. Come into the Lab — I'll teach you how to duel, coin toss and Prize cards included, and then you'll pick your first deck.`,
-                    "The shape of your journey: two Card Clubs on this island — Verdant here in town, Tidal over in Tidehaven harbor district, a walk east. Earn both medals and Captain June's ferry sails you off the island."],
+            speaker: "Master Aldric", appearance: npc.def.appearance,
+            lines: [`Ah, ${name}! Your mother said you'd be along. Come into my hall — I'll teach you how to duel, coin toss and Prize cards included, and then you'll pick your first deck.`,
+                    "The shape of your journey: two clubs on this island — Grove here in town, Tide over in Oreholm Harbour, a walk east. Earn both medals and Captain June's ferry sails you off the island."],
             choices: [
-              { label: "To the Lab!", action: () => { closeDialogue(); enterBuilding("lab"); } },
+              { label: "To the hall!", action: () => { closeDialogue(); enterBuilding("lab"); } },
               { label: "One moment", action: closeDialogue },
             ],
           };
         }
         return {
-          speaker: "Professor", appearance: npc.def.appearance,
+          speaker: "Master Aldric", appearance: npc.def.appearance,
           lines: bothMedals
-            ? [`${name}! Both island medals — Verdant and Tidal. Captain June's ferry at the Tidehaven pier is yours to board whenever you're ready.`,
+            ? [`${name}! Both island medals — Grove and Tide. Captain June's ferry at the Oreholm pier is yours to board whenever you're ready.`,
                "Before you sail: a 60-card deck lives or dies on its evolution lines. Every Stage 2 wants its Basic and Stage 1 in the deck in real numbers, and enough Basic Reagent to attack every turn — but not so much that Reagent is all you draw.",
-               "And do visit the Card Center. A medalist's deck deserves the Art Studio treatment."]
+               "And do visit the Album Hall. A medalist's deck deserves the Portrait Studio treatment."]
             : p.medal
-              ? [`${name}! The Verdant Medal suits you. One to go: the Tidal Club in Tidehaven — walk the main street east, no ferry needed, it's the same island. Marina and Reef first, then Master Coralie.`,
-                 "Study the printed Weakness before you build: Coralie's Elder Alligator line folds to Storm, Marina's White Witch of the Strait to Forge. Weakness doubles damage — the right attacker ends duels a turn early.",
+              ? [`${name}! The Grove Medal suits you. One to go: the Oreholm Tide Club in Oreholm Harbour — walk the main street east, no ferry needed, it's the same island. Marina and Reef first, then Master Coralie.`,
+                 "Study the printed Weakness before you build: Coralie's Elder Alligator line folds to Storm, Marina's White Witch of the Oreholm Strait to Forge. Weakness doubles damage — the right attacker ends duels a turn early.",
                  "Captain Rowan's Orders is still your friend: drag their half-built evolution up front and Knock it Out before it grows."]
               : p.harborMedal
-                ? [`${name}! The Tidal Medal already — Tidehaven must be talking. One to go: Master Skyler, upstairs in the Verdant Club just north of here.`,
-                   "Skyler's club is Wild, and Wild is weak to Fire: a Fire attacker hits for double. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side — so Captain Rowan's Orders the creature they least want Active.",
+                ? [`${name}! The Tide Medal already — Oreholm Harbour must be talking. One to go: Master Skyler, upstairs in the Kingsport Grove Club just north of here.`,
+                   "Skyler's club is Wild, and Wild is weak to Ember: a Ember attacker hits for double. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side — so Captain Rowan's Orders the creature they least want Active.",
                    "Remember the first-turn rules cut both ways: the first player can't attack or play a Patron on turn one, and nobody evolves on their own first turn."]
                 : p.memberWins > 0
-                  ? [`Fern tells me you duel well, ${name}. Master Skyler guards the Verdant Medal upstairs in the Verdant Club — and Tidehaven's Tidal Club, a walk east, holds the other island medal. You need both before Captain June's ferry sails.`,
-                     "Wild is weak to Fire, so bring Fire if you have it. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side. Captain Rowan's Orders is your friend.",
+                  ? [`Fern tells me you duel well, ${name}. Master Skyler guards the Grove Medal upstairs in the Kingsport Grove Club — and Oreholm Harbour's Oreholm Tide Club, a walk east, holds the other island medal. You need both before Captain June's ferry sails.`,
+                     "Wild is weak to Ember, so bring Ember if you have it. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side. Captain Rowan's Orders is your friend.",
                      "Deck check before a Master: exactly 60 cards, complete evolution lines, and a Bench plan — one attacker with no backup is one Knock Out from losing."]
-                  : [`Ah, ${name}! Welcome to Card Club Town. Two clubs share this island: the Verdant Club, the big green building north of here, and the Tidal Club in Tidehaven, east along the main street.`,
-                     "Duel Fern first — wins earn a booster pack + Club Coins into your Packs, once per duelist per 24 hours. Milo by the Card Shop duels too. My Lab (west) has the rules if you need them.",
-                     "Earn both medals — Skyler's Verdant and Coralie's Tidal — and Captain June's ferry at the Tidehaven pier takes you off the island."],
+                  : [`Ah, ${name}! Welcome to Kingsport. Two clubs share this island: the Kingsport Grove Club, the big green building north of here, and the Oreholm Tide Club in Oreholm Harbour, east along the main street.`,
+                     "Duel Fern first — wins earn a booster pack + Duel Tokens into your Packs, once per duelist per 24 hours. Milo by the Packwright duels too. My hall (west) has the rules if you need them.",
+                     "Earn both medals — Skyler's Grove and Coralie's Tide — and Captain June's ferry at the Oreholm pier takes you off the island."],
           choices: [
-            { label: "Visit the Lab", action: () => { closeDialogue(); enterBuilding("lab"); } },
+            { label: "Visit the hall", action: () => { closeDialogue(); enterBuilding("lab"); } },
             { label: "Just chatting", action: closeDialogue },
           ],
         };
@@ -1413,8 +1414,8 @@ export function Overworld(props: OverworldProps) {
         if (p.storyStage < 6) {
           return {
             speaker: "Milo", appearance: npc.def.appearance,
-            lines: [`Yo, ${name}! No deck yet, huh? Professor's Lab, west side — he teaches you the game and hands you your first 60. Then come duel me for a pack!`,
-                    "Heads-up for later: I run Wild, and Wild is weak to Fire. If your starter is the Greater Dragon one, I'm in trouble and I know it."],
+            lines: [`Yo, ${name}! No deck yet, huh? Master Aldric's Hall, west side — he teaches you the game and hands you your first 60. Then come duel me for a pack!`,
+                    "Heads-up for later: I run Wild, and Wild is weak to Ember. If your starter is the Greater Dragon one, I'm in trouble and I know it."],
           };
         }
         const remain = p.miloRewardUntil - Date.now();
@@ -1422,10 +1423,10 @@ export function Overworld(props: OverworldProps) {
           ? `Our record: you ${p.miloWins ?? 0}W–${p.opponentLosses?.milo ?? 0}L against me. Bragging rights are forever.`
           : "";
         const miloTip = bothMedals
-          ? "Both medals, huh? Ferry's waiting at the Tidehaven pier. One last Milo tip: Prize math wins games — a regular creature is 1 Prize, an Alpha is 2, an Ascended Alpha is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
+          ? "Both medals, huh? Ferry's waiting at the Oreholm pier. One last Milo tip: Prize math wins games — a regular creature is 1 Prize, an Alpha is 2, an Ascended Alpha is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
           : p.medal
-            ? "Verdant Medal! Tidal Club's east in Tidehaven — Marina, Reef, then Coralie. Their Water lines fear Storm and Forge, printed right on the cards. Check Weakness before you build."
-            : "I run a Wild deck — Sapflow moves Reagent around, so don't count on one big hit slowing me down. Fire hits my Wild for double, though. Weakness is no joke.";
+            ? "Grove Medal! Oreholm Tide Club's east in Oreholm Harbour — Marina, Reef, then Coralie. Their Tide lines fear Storm and Forge, printed right on the cards. Check Weakness before you build."
+            : "I run a Wild deck — Sapflow moves Reagent around, so don't count on one big hit slowing me down. Ember hits my Wild for double, though. Weakness is no joke.";
         // Island Circuit quest: Milo keeps the list of the six
         // roaming battlers; beat 3 distinct, choose one Duelist.
         const circuitState = p.questFlags?.questIslandCircuit ?? 0;
@@ -1436,8 +1437,8 @@ export function Overworld(props: OverworldProps) {
           : circuitState === 1 && circuitDistinct >= 3
             ? `Island Circuit: ${circuitDistinct} distinct battlers beaten — that's the three! Pick your Duelist, champ: Captain Rowan's Orders drags a Benched creature Active (hello, Grove Sprite), Quartermaster Blythe searches a creature + Item, Tamsin, Bard of the Blue Boar redraws both hands by Prize count, Summoning Crystal finds any creature for 2 discards.`
             : circuitState === 1
-              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Storm, plaza east), Hollis (Mundane, plaza west) here in town; Sable (Grave), Opal (Arcane), Kade (War) over in Tidehaven. Wins you already had count.`
-              : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Tidehaven. Pack + 10-15 coins each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Duelist: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal.";
+              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Ember, pond path), Tess (Storm, plaza east), Hollis (Mundane, plaza west) here in town; Sable (Grave), Opal (Arcane), Kade (War) over in Oreholm Harbour. Wins you already had count.`
+              : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Oreholm Harbour. Pack + 10-15 tokens each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Duelist: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal.";
         const circuitChoices: { label: string; action: () => void }[] =
           circuitState === 0
             ? [{ label: "Accept: Island Circuit", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("islandCircuit"), "Milo", npc.def.appearance); } }]
@@ -1458,7 +1459,7 @@ export function Overworld(props: OverworldProps) {
             : `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`;
           return {
             speaker: "Milo", appearance: npc.def.appearance,
-            lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
+            lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 tokens reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
                     ...(miloRecord ? [miloRecord] : []),
                     miloTip,
                     "Retreat tip while you wait: retreating costs Reagent off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Recall Rune cards and free-retreat Abilities are gold.",
@@ -1472,10 +1473,10 @@ export function Overworld(props: OverworldProps) {
         }
         return {
           speaker: "Milo", appearance: npc.def.appearance,
-          lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Club Coins land in your Packs — same deal as the clubs, no medal on the line, reward once per 24 hours.`,
+          lines: [`Yo, ${name}! I'm Milo, town duelist. Beat me and a booster pack + 5 Duel Tokens land in your Packs — same deal as the clubs, no medal on the line, reward once per 24 hours.`,
                   ...(miloRecord ? [miloRecord] : []),
                   miloTip,
-                  `Coins buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`,
+                  `Tokens buy packs at the shop — ${PACK_PRICE} each — and spare copies beyond 4 sell from your Collection. Duel, sell spares, rip packs, repeat. That's the island economy.`,
                   circuitLine],
           choices: [
             { label: "Duel Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
@@ -1488,14 +1489,14 @@ export function Overworld(props: OverworldProps) {
         if (p.storyStage < 6) {
           return {
             speaker: "Granny Bea", appearance: npc.def.appearance,
-            lines: [`Oh, a new duelist! ${name}, is it? Off to the Professor first, dear — once you've picked your starter deck, come back and Granny has a welcome pack for you.`,
-                    "Two clubs on this island, you know — Verdant here, Tidal in Tidehaven to the east. Both medals, then the ferry. Your mother must be so proud."],
+            lines: [`Oh, a new duelist! ${name}, is it? Off to Master Aldric first, dear — once you've picked your starter deck, come back and Granny has a welcome pack for you.`,
+                    "Two clubs on this island, you know — Grove here, Tide in Oreholm Harbour to the east. Both medals, then the ferry. Your mother must be so proud."],
           };
         }
         if (!p.giftClaimed) {
           return {
             speaker: "Granny Bea", appearance: npc.def.appearance,
-            lines: [`Oh, a new duelist! ${name}, is it? I used to run the Card Shop, dear.`,
+            lines: [`Oh, a new duelist! ${name}, is it? I used to run the Packwright, dear.`,
                     "Here — a welcome pack from my stash, straight into your Packs. Open it when you're ready. The last slot hides an Ultra Rare… and the gold ones? " + GOLD_ODDS + ", dear. Extremely rare. A girl can dream."],
             choices: [
               { label: "Accept the pack", action: () => { closeDialogue(); savePos(true); propsRef.current.onClaimGift(); } },
@@ -1506,19 +1507,19 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Granny Bea", appearance: npc.def.appearance,
           lines: [bothMedals
-                    ? `Both medals, ${name}! Captain June's ferry at the Tidehaven pier is waiting. The pond flowers bloom best right after a good pull — and right before a big journey.`
+                    ? `Both medals, ${name}! Captain June's ferry at the Oreholm pier is waiting. The pond flowers bloom best right after a good pull — and right before a big journey.`
                     : `How's that pack treating you, ${name}? The pond flowers bloom best right after a good pull.`,
-                  `Shopkeeper's wisdom, free: spare copies beyond 4 sell from your Collection — Common 1, Uncommon 2, Rare 6, Ultra Rare 30, Gilded Chase 150 coins — and packs cost ${PACK_PRICE}. Never sell your fourth copy; a deck may want all four.`,
-                  "And try the Art Studio in the Card Center, dear. Your own art on your own cards. My old shop never sold anything that pretty."],
+                  `Shopkeeper's wisdom, free: spare copies beyond 4 sell from your Collection — Common 1, Uncommon 2, Rare 6, Ultra Rare 30, Gilded Chase 150 tokens — and packs cost ${PACK_PRICE}. Never sell your fourth copy; a deck may want all four.`,
+                  "And try the Portrait Studio in the Album Hall, dear. Your own art on your own cards. My old shop never sold anything that pretty."],
         };
       case "pip":
         return {
           speaker: "Pip", appearance: npc.def.appearance,
           lines: [p.storyStage < 6
-                    ? "I run the main street every day! Cardio AND card-io! You're new — Professor's Lab, west, red roof. Deck first, then duels!"
+                    ? "I run the main street every day! Cardio AND card-io! You're new — Master Aldric's Hall, west, red roof. Deck first, then duels!"
                     : bothMedals
-                      ? "I run the main street every day! Cardio AND card-io! Both medals?! Race you to the Tidehaven pier — ferry's that way, east then south!"
-                      : "I run the main street every day! Cardio AND card-io! East end of this street walks straight to Tidehaven, by the way. Two clubs, one island!",
+                      ? "I run the main street every day! Cardio AND card-io! Both medals?! Race you to the Oreholm pier — ferry's that way, east then south!"
+                      : "I run the main street every day! Cardio AND card-io! East end of this street walks straight to Oreholm Harbour, by the way. Two clubs, one island!",
                   "Tip from a pro: Abilities first, attack last — attacking ends your turn. The red ★ buttons above your hand are the good stuff.",
                   "Turn-one rules, memorized at full sprint: first player can't attack or play a Patron, and NOBODY evolves on their own first turn. Plan your setup turn, don't waste it!"],
         };
@@ -1528,30 +1529,30 @@ export function Overworld(props: OverworldProps) {
           lines: ["Shh. The gold ones bite at dawn. Etched gold, rainbow water…",
                   `…Fine, Bea says they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. One in a hundred thousand packs, give or take. A fisher can dream, but a fisher should also budget.`,
                   p.medal && !p.harborMedal
-                    ? "Verdant Medal, eh? Tidehaven's east. Their Tide creature — check the printed Weakness: Storm for the Elder Alligator line, Forge for White Witch. Fish where the fish are weak."
+                    ? "Grove Medal, eh? Oreholm Harbour's east. Their Tide creature — check the printed Weakness: Storm for the Elder Alligator line, Forge for White Witch. Fish where the fish are weak."
                     : "Real tip, free of charge: attach Reagent every turn, even to your Bench. The turn your Active falls is the wrong turn to start charging its replacement."],
         };
       case "cora":
         return {
           speaker: "Cora", appearance: npc.def.appearance,
-          lines: [`${name}, right? Cora. I collect deck codes — the Deck Lab in the Card Center can copy yours as text and import a friend's.`,
+          lines: [`${name}, right? Cora. I collect deck codes — the Deck Atelier in the Album Hall can copy yours as text and import a friend's.`,
                   "Deckbuilding rule I swear by: exactly 60 cards, complete evolution lines (Basic, Stage 1, Stage 2 — no orphans), and enough copies of your key cards that you actually draw them. One-ofs are wishes, not plans.",
                   bothMedals
-                    ? "Both medals! Before the ferry, put your own art on your medal deck in the Art Studio. Sail in style."
-                    : "And the Art Studio next door? Your own art on every card. There's a Card Center in Tidehaven too, same gears, sea view. My binder has never looked better."],
+                    ? "Both medals! Before the ferry, put your own art on your medal deck in the Portrait Studio. Sail in style."
+                    : "And the Portrait Studio next door? Your own art on every card. There's a Album Hall in Oreholm Harbour too, same gears, sea view. My binder has never looked better."],
         };
       case "captain-town": {
         // Town June is the harbor guide now — the ferry itself (and
-        // its both-medals gate) is at the Tidehaven pier.
+        // its both-medals gate) is at the Oreholm pier.
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
           lines: [bothMedals
-                    ? `Ahoy, ${name}! Both island medals — Verdant AND Tidal. My ferry at the Tidehaven pier is ready when you are: east along the main street to the harbor district, then south to the pier.`
-                    : `Ahoy, ${name}! Captain June. My ferry sails from the Tidehaven pier — east along the main street, same island, just walk. No ticket for the harbor district; the clubs there are open to you.`,
+                    ? `Ahoy, ${name}! Both island medals — Grove AND Tide. My ferry at the Oreholm pier is ready when you are: east along the main street to the Oreholm Harbour, then south to the pier.`
+                    : `Ahoy, ${name}! Captain June. My ferry sails from the Oreholm pier — east along the main street, same island, just walk. No ticket for the Oreholm Harbour; the clubs there are open to you.`,
                   bothMedals
-                    ? "Stillfist Sanctuary across the water — Arcane and War, two masters, one Open Palm Medal. Come find me at the pier when you are ready to sail."
+                    ? "Warhaven Sanctuary across the water — Arcane and War, two masters, one Open Palm Medal. Come find me at the pier when you are ready to sail."
                     : `The ferry off the island is the one with rules: it needs ${missingMedals}. Earn ${!p.medal && !p.harborMedal ? "both" : "that one"}, then come see me at the pier and we'll talk tides.`,
-                  "Harbor directions, free: Tidal Club north, Card Shop and Card Center on the boardwalk, lighthouse east, my pier south. Mind the gulls; they judge everyone's deck."],
+                  "Harbor directions, free: Oreholm Tide Club north, Packwright and Album Hall on the boardwalk, lighthouse east, my pier south. Mind the gulls; they judge everyone's deck."],
         };
       }
       case "captain": {
@@ -1561,7 +1562,7 @@ export function Overworld(props: OverworldProps) {
             speaker: "Captain June", appearance: npc.def.appearance,
             lines: [`Ahoy, ${name}! Captain June, ferry to the mainland. This pier is where the island journey ends — and the next one begins.`,
                     `But we don't sail yet: boarding needs ${missingMedals}.`,
-                    "The island's yours to walk meanwhile — west along the boardwalk is Card Club Town, Tidal Club's just north of here. Win your medal" + (!p.medal && !p.harborMedal ? "s" : "") + ", then come back and we'll cast off."],
+                    "The island's yours to walk meanwhile — west along the boardwalk is Kingsport, Oreholm Tide Club's just north of here. Win your medal" + (!p.medal && !p.harborMedal ? "s" : "") + ", then come back and we'll cast off."],
             choices: [
               { label: "Back to the clubs", action: closeDialogue },
             ],
@@ -1569,8 +1570,8 @@ export function Overworld(props: OverworldProps) {
         }
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
-          lines: [`Tidal AND Verdant Medal holder on my pier! ${name}, the whole island's talking about your duels with Skyler and Coralie.`,
-                  "The ferry's fueled, the tide's right, and Stillfist Sanctuary waits across the water — a Zen monastery town, Arcane and War, two masters guarding one Open Palm Medal. Ready to sail?"],
+          lines: [`Tide AND Grove Medal holder on my pier! ${name}, the whole island's talking about your duels with Skyler and Coralie.`,
+                  "The ferry's fueled, the tide's right, and Warhaven Sanctuary waits across the water — a Zen monastery town, Arcane and War, two masters guarding one Open Palm Medal. Ready to sail?"],
           choices: [
             { label: "Sail to Stillfist!", action: () => { closeDialogue(); savePos(true); propsRef.current.onFerryDeparture?.(); } },
             { label: "Not yet", action: closeDialogue },
@@ -1581,30 +1582,30 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Old Salty", appearance: npc.def.appearance,
           lines: [p.storyStage < 6
-                    ? "No deck? Professor's Lab in Card Club Town, west along the boardwalk. I dueled in the Tidal Club before your starter was a Basic, kiddo — but even I started with a deck."
+                    ? "No deck? Master Aldric's Hall in Kingsport, west along the boardwalk. I dueled in the Oreholm Tide Club before your starter was a Basic, kiddo — but even I started with a deck."
                     : p.harborMedal
-                      ? "Tidal Medal! Coralie doesn't hand those out for pretty sleeves. " + (p.medal ? "And the Verdant too — ferry's yours, kiddo. Sail proud." : "Verdant Club's west in Card Club Town. Skyler's Wild fears Fire; take the hint.")
-                      : "I dueled in the Tidal Club before your starter was a Basic, kiddo. Marina, then Reef, then Master Coralie — in that order, or Coralie won't see you.",
+                      ? "Tide Medal! Coralie doesn't hand those out for pretty sleeves. " + (p.medal ? "And the Grove too — ferry's yours, kiddo. Sail proud." : "Kingsport Grove Club's west in Kingsport. Skyler's Wild fears Ember; take the hint.")
+                      : "I dueled in the Oreholm Tide Club before your starter was a Basic, kiddo. Marina, then Reef, then Master Coralie — in that order, or Coralie won't see you.",
                   "Tip: Tide decks love a full Bench. Captain Rowan's Orders their engine, not their attacker — drag up the half-built evolution and sink it before it grows.",
                   "And read the printed Weakness, always: Elder Alligator's line folds to Storm, White Witch to Forge, Deep Shark to Wild. Half this harbor has a type it fears."],
         };
       case "pearl":
         return {
           speaker: "Pearl", appearance: npc.def.appearance,
-          lines: [`${name}, right? I keep the lighthouse. ${p.harborMedal ? "Tidal Medal holder — the light saw your duel with Coralie. " : ""}Coralie's Elder Alligator hits for 200 — and 200 MORE if your Active already has damage on it. A scratched Active is a sunk Active: heal it, retreat it, or sacrifice something cheap.`,
+          lines: [`${name}, right? I keep the lighthouse. ${p.harborMedal ? "Tide Medal holder — the light saw your duel with Coralie. " : ""}Coralie's Elder Alligator hits for 200 — and 200 MORE if your Active already has damage on it. A scratched Active is a sunk Active: heal it, retreat it, or sacrifice something cheap.`,
                   "Set up two attackers, not one — evolution lines take turns to grow, and nobody evolves on their first turn. Bench the Basic early, evolve on schedule.",
-                  "Win rewards here pay once per opponent per 24 hours, same as town: Marina 20, Reef 25, Coralie 60 coins, plus a pack each. The lighthouse view's free; climb up sometime."],
+                  "Win rewards here pay once per opponent per 24 hours, same as town: Marina 20, Reef 25, Coralie 60 tokens, plus a pack each. The lighthouse view's free; climb up sometime."],
         };
       case "cove":
         return {
           speaker: "Cove", appearance: npc.def.appearance,
           lines: [p.storyStage < 6
-                    ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! No deck yet? Professor's in Card Club Town — west, keep running!"
+                    ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! No deck yet? Master Aldric's in Kingsport — west, keep running!"
                     : bothMedals
                       ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! Both medals — the pier's south, Captain June's waiting, GO GO GO!"
-                      : "I run the boardwalk every day! Cardio AND card-io, harbor edition! West end walks to Card Club Town; lighthouse is southeast on the beachfront. Two clubs, one island, zero excuses!",
-                  `Economy at sprint speed: packs ${PACK_PRICE} coins at either shop, spare copies beyond 4 sell from your Collection, duel rewards refresh every 24 hours. Duel, sell, rip, repeat!`,
-                  "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Water, obviously — and yes, I put my own art on it in the Art Studio."],
+                      : "I run the boardwalk every day! Cardio AND card-io, harbor edition! West end walks to Kingsport; lighthouse is southeast on the beachfront. Two clubs, one island, zero excuses!",
+                  `Economy at sprint speed: packs ${PACK_PRICE} tokens at either shop, spare copies beyond 4 sell from your Collection, duel rewards refresh every 24 hours. Duel, sell, rip, repeat!`,
+                  "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Tide, obviously — and yes, I put my own art on it in the Portrait Studio."],
         };
       case "bram":
         return {
@@ -1612,8 +1613,8 @@ export function Overworld(props: OverworldProps) {
           lines: ["Shh. The gold ones bite at high tide. Etched gold, rainbow sea…",
                   `…Fine, they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. Finn at the town pond dreams the same dream. We have a support group.`,
                   p.harborMedal && !p.medal
-                    ? "Tidal Medal, eh? Verdant's west in Card Club Town. Wild club — Fire hits it for double. Then Captain June's ferry is yours."
-                    : `Sensible money tip: sell spare copies beyond 4 in your Collection, buy packs at ${PACK_PRICE} coins — same price at the harbor shop and the town shop. The sea air here is free, though.`],
+                    ? "Tide Medal, eh? Grove's west in Kingsport. Wild club — Ember hits it for double. Then Captain June's ferry is yours."
+                    : `Sensible money tip: sell spare copies beyond 4 in your Collection, buy packs at ${PACK_PRICE} tokens — same price at the harbour Packwright and the town Packwright. The sea air here is free, though.`],
         };
       case "abbess": {
         const q = p.questFlags?.questMain ?? 0;
@@ -1636,7 +1637,7 @@ export function Overworld(props: OverworldProps) {
           "Wren and Pell guard Serene's path; Bram and Aya guard Kaito's. Beat both duelists on a path, then its master. The medal needs both masters."] };
         return {
           speaker: "Abbess Lian", appearance: npc.def.appearance,
-          lines: [`Welcome to Stillfist Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Arcane mind and the War body.`,
+          lines: [`Welcome to Warhaven Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Arcane mind and the War body.`,
                   "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Pixie Courtier or Ser of Courage."],
           choices: [
             { label: "Accept: Two Palms, One Medal", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("main"), "Abbess Lian", npc.def.appearance); } },
@@ -1669,21 +1670,21 @@ export function Overworld(props: OverworldProps) {
       case "noa": {
         const q = p.questFlags?.questNoa ?? 0;
         const owned = p.arcaneOwned ?? 0;
-        if (q === 2) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: ["Your Arcane shelf in the Scroll Hall binder is a thing of beauty. The archive thanks you."] };
+        if (q === 2) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: ["Your Arcane shelf in the Lyceum Hall binder is a thing of beauty. The archive thanks you."] };
         if (q === 1 && owned >= 10) return {
           speaker: "Scribe Noa", appearance: npc.def.appearance,
-          lines: [`${owned} different Arcane printings! The archive is complete — for now.`, "Your reward: two Meditation Bells and 50 Club Coins. A bell heals 30 and clears Special Conditions."],
+          lines: [`${owned} different Arcane printings! The archive is complete — for now.`, "Your reward: two Meditation Bells and 50 Duel Tokens. A bell heals 30 and clears Special Conditions."],
           choices: [
             { label: "Claim reward", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: [
-          `Arcane printings owned: ${owned} of 10 different ones. Stillfist Packs at Mind & Muscle are Arcane and War only — the fastest shelf-filler in town.`,
+          `Arcane printings owned: ${owned} of 10 different ones. Warhaven Packs at Mind & Muscle are Arcane and War only — the fastest shelf-filler in town.`,
           "Duplicates do not count; the archive wants variety."] };
         return {
           speaker: "Scribe Noa", appearance: npc.def.appearance,
-          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Arcane printing a duelist can own — own 10 different Arcane cards and I will reward you: Bell of the Abbey of Mercy ×2 and 50 Club Coins.",
-                  "Stillfist Packs help; so do the club duelists' reward packs."],
+          lines: ["Scribe Noa, Lyceum Hall archive. I am cataloguing every Arcane printing a duelist can own — own 10 different Arcane cards and I will reward you: Bell of the Abbey of Mercy ×2 and 50 Duel Tokens.",
+                  "Warhaven Packs help; so do the club duelists' reward packs."],
           choices: [
             { label: "Accept Noa's catalogue", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
@@ -1699,18 +1700,18 @@ export function Overworld(props: OverworldProps) {
           `Gold chases are ${GOLD_ODDS} in the last slot — if you pull one, I will ring this bell until the pond ripples. The stance stones? Four corners, old order. I say nothing more.`] };
       case "oro":
         return { speaker: "Merchant Oro", appearance: npc.def.appearance, lines: [
-          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Arcane and War printings only, plus the new Duelists: Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, Abbey of Mercy Garden.`,
-          "Coins buy packs and only packs, same as the island. Sell spare copies beyond 4 in your Collection. Oro guarantees it."] };
+          `Mind & Muscle, best prices on the mainland — Warhaven Packs ${PACK_PRICE} tokens, Arcane and War printings only, plus the new Duelists: Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, Abbey of Mercy Garden.`,
+          "Tokens buy packs and only packs, same as the island. Sell spare copies beyond 4 in your Collection. Oro guarantees it."] };
       case "captain-stillfist":
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
-          lines: [`${name}! Stillfist suits you. The return ferry to Tidehaven is free whenever you want it — medals, packs, and all.`,
+          lines: [`${name}! Stillfist suits you. The return ferry to Oreholm Harbour is free whenever you want it — medals, packs, and all.`,
                   p.stillfistMedal
-                    ? "Open Palm Medalist on my dock. And see that column of hot air past the ridge? Emberloft, cliff town, Fire and flying types. My updraft lift carries medal holders up — say the word."
+                    ? "Open Palm Medalist on my dock. And see that column of hot air past the ridge? Ashenmere Heights, cliff town, Ember and flying types. My updraft lift carries medal holders up — say the word."
                     : "Two masters up in that tower, remember. Both of them. Then the Open Palm Medal — and then, if the rumors of a cliff town past the ridge are true, my lift goes higher."],
           choices: [
-            ...(p.stillfistMedal ? [{ label: "Ride the lift to Emberloft!", action: () => { closeDialogue(); savePos(true); propsRef.current.onEmberloftDeparture?.(); } }] : []),
-            { label: "Sail back to Tidehaven", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFerry?.(); } },
+            ...(p.stillfistMedal ? [{ label: "Ride the lift to Ashenmere Heights!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshenmereDeparture?.(); } }] : []),
+            { label: "Sail back to Oreholm Harbour", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFerry?.(); } },
             { label: "Stay a while", action: closeDialogue },
           ] };
       case "oldtam": {
@@ -1719,22 +1720,22 @@ export function Overworld(props: OverworldProps) {
         if (q === 2) return {
           speaker: "Old Tam", appearance: npc.def.appearance,
           lines: ["Three glass feathers on my shelf, catching the kiln light. Finest work of my life, and I owe it to your birds.",
-                  "Ember Pellets, 10 coins apiece — heal 40 and clear Special Conditions. For you, always in stock."],
+                  "Ember Pellets, 10 tokens apiece — heal 40 and clear Special Conditions. For you, always in stock."],
           choices: [
-            { label: "Buy Cinder Pellet (10 coins)", action: () => { void questAction(() => propsRef.current.onBuyEmberPellet?.(), "Old Tam", npc.def.appearance); } },
+            { label: "Buy Cinder Pellet (10 tokens)", action: () => { void questAction(() => propsRef.current.onBuyEmberPellet?.(), "Old Tam", npc.def.appearance); } },
             { label: "Just admiring", action: closeDialogue },
           ] };
         if (q === 1 && owned >= 3) return {
           speaker: "Old Tam", appearance: npc.def.appearance,
           lines: ["Starling Hawk, Eagle of Courage, Flame Falcon — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
-                  "Take two Ember Pellets and a glass feather keepsake. And from now on, my shop sells Ember Pellets to you for 10 coins."],
+                  "Take two Ember Pellets and a glass feather keepsake. And from now on, my shop sells Ember Pellets to you for 10 tokens."],
           choices: [
             { label: "Claim Cinder Pellet ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Old Tam", appearance: npc.def.appearance, lines: [
           `Feathers copied so far: ${owned} of 3. I need to see a Starling Hawk, a Eagle of Courage, and a Flame Falcon in your collection — any printing.`,
-          "Emberloft Packs at Kiln & Feather are Fire and flying printings only. The birds you need all fly out of those."] };
+          "Ashenmere Packs at Kiln & Feather are Ember and flying printings only. The birds you need all fly out of those."] };
         return {
           speaker: "Old Tam", appearance: npc.def.appearance,
           lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Starling Hawk, a Eagle of Courage, and a Flame Falcon — any printing — and let me study their feathers.",
@@ -1769,7 +1770,7 @@ export function Overworld(props: OverworldProps) {
         const choices: { label: string; action: () => void }[] = [];
         if (parcel) choices.push({ label: "Deliver Quill's parcel", action: () => { void questAction(() => propsRef.current.onDeliverParcel?.("Bell"), "Sister Bell", npc.def.appearance); } });
         if ((flags.questEmberMain ?? 0) === 0) choices.push({ label: "Accept: The Cold Column", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("emberMain"), "Sister Bell", npc.def.appearance); } });
-        if ((flags.questEmberMain ?? 0) === 1 && p.emberMedal && braziers >= 3 && flags.gliderRepaired) choices.push({ label: "Claim: 60 coins + Emberloft Pack", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("emberMain"), "Sister Bell", npc.def.appearance); } });
+        if ((flags.questEmberMain ?? 0) === 1 && p.emberMedal && braziers >= 3 && flags.gliderRepaired) choices.push({ label: "Claim: 60 tokens + Ashenmere Pack", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("emberMain"), "Sister Bell", npc.def.appearance); } });
         choices.push({ label: "Amen", action: closeDialogue });
         return {
           speaker: "Sister Bell", appearance: npc.def.appearance,
@@ -1791,7 +1792,7 @@ export function Overworld(props: OverworldProps) {
           lines: [flags.fennGift
                     ? "I raced the updraft to the top terrace today. The updraft won. Again. My kite sends its regards."
                     : "Race you to the top terrace! …You win, you always win. Here — a Harpy Feather Talisman I found by the roosts. +20 HP and retreat for 1 less. Loser's gift, winner's gear.",
-                  "Thermals of the Ash Roost Grounds makes Fire and Mundane retreat for 1 less, too. Stack them and everything flies for free!"],
+                  "Thermals of the Ash Roost Grounds makes Ember and Mundane retreat for 1 less, too. Stack them and everything flies for free!"],
           choices };
       }
       case "quill": {
@@ -1804,17 +1805,17 @@ export function Overworld(props: OverworldProps) {
           return {
             speaker: "Postmaster Quill", appearance: npc.def.appearance,
             lines: [ready
-                      ? "My Hearth Imp rearranged the mail again — one parcel, needs running up the terraces. 10 coins, same as always?"
+                      ? "My Hearth Imp rearranged the mail again — one parcel, needs running up the terraces. 10 tokens, same as always?"
                       : "Post's sorted for today. Come back tomorrow — there is always one more parcel."],
             choices: ready ? [
-              { label: "Run the parcel (10 coins)", action: () => { void questAction(() => propsRef.current.onDailyParcel?.(), "Postmaster Quill", npc.def.appearance); } },
+              { label: "Run the parcel (10 tokens)", action: () => { void questAction(() => propsRef.current.onDailyParcel?.(), "Postmaster Quill", npc.def.appearance); } },
               { label: "Not today", action: closeDialogue },
             ] : [{ label: "Tomorrow, then", action: closeDialogue }] };
         }
         if (q === 1 && delivered >= 3) return {
           speaker: "Postmaster Quill", appearance: npc.def.appearance,
           lines: ["Three parcels, three rooftops, before the wind shifted. The Kingsport Starling are jealous and the Hearth Imp is pretending it helped.",
-                  "Your pay: Forge-Tender's Stoke — pull 2 Basic Reagent back from your discard. And there's a daily one-parcel errand here whenever you want 10 coins."],
+                  "Your pay: Forge-Tender's Stoke — pull 2 Basic Reagent back from your discard. And there's a daily one-parcel errand here whenever you want 10 tokens."],
           choices: [
             { label: "Claim Forge-Tender's Stoke", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
@@ -1834,14 +1835,14 @@ export function Overworld(props: OverworldProps) {
       case "captain-ember":
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
-          lines: [`${name}! Emberloft suits you — mind the thermal, it has opinions. The lift down to Stillfist is free whenever you want it.`,
-                  p.emberMedal ? "Updraft Medalist on my platform. Verdant, Tidal, Open Palm, Updraft — four medals. The sky's the limit, licrystallly." : "Pippa, Dario, Juno, then Aurelia at the top of the column. Braziers lit and glider mended before Juno races you, remember."],
+          lines: [`${name}! Ashenmere Heights suits you — mind the thermal, it has opinions. The lift down to Warhaven is free whenever you want it.`,
+                  p.emberMedal ? "Updraft Medalist on my platform. Grove, Tide, Open Palm, Updraft — four medals. The sky's the limit, licrystallly." : "Pippa, Dario, Juno, then Aurelia at the top of the column. Braziers lit and glider mended before Juno races you, remember."],
           choices: [
-            { label: "Ride the lift to Stillfist", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFromEmberloft?.(); } },
+            { label: "Ride the lift to Warhaven", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFromAshenmere?.(); } },
             { label: "Stay a while", action: closeDialogue },
           ] };
       default:
-        return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel! Two clubs on this island, you know — Verdant west, Tidal east."] };
+        return { speaker: npc.def.name, appearance: npc.def.appearance, lines: ["Nice day for a duel! Two clubs on this island, you know — Grove west, Tide east."] };
     }
   };
 
@@ -1988,7 +1989,7 @@ export function Overworld(props: OverworldProps) {
         openDialogue({
           speaker: "Ash Roost",
           lines: [done
-            ? "The alcove is quiet now — the best lookout in Emberloft. But a great shadow still circles the column at dawn. Duel the roost again?"
+            ? "The alcove is quiet now — the best lookout in Ashenmere Heights. But a great shadow still circles the column at dawn. Duel the roost again?"
             : "Heat shimmers off the stone. A wild Ash Phoenix roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
           choices: [
             { label: "Challenge the roost!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshRoost?.(); } },
@@ -3079,11 +3080,11 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Arcane + War" : p.city === "emberloft" ? "Fire + flying" : "west district"}</span></h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Oreholm Harbour" : p.city === "stillfist" ? "Warhaven Sanctuary" : p.city === "emberloft" ? "Ashenmere Heights" : "Kingsport"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "Oreholm Harbour" : p.city === "stillfist" ? "Arcane + War" : p.city === "emberloft" ? "Ember + flying" : "Kingsport"}</span></h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
               <DuelistSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
-              {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}
+              {p.playerName}{p.medal ? " · Grove Medal" : ""}{p.harborMedal ? " · Tide Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
               aria-label="Open quick menu" onClick={() => setMenuOpen(true)}>☰ Menu</button>
@@ -3093,30 +3094,30 @@ export function Overworld(props: OverworldProps) {
           style={{ background: "linear-gradient(180deg,#fff3b0,#ffe873)" }}>
           {p.city === "emberloft"
             ? p.emberMedal
-              ? "Objective: Updraft Medal won! Rematch the club for Emberloft Packs, finish town quests, peer behind the top brazier… or ride Captain June's free lift back to Stillfist."
-              : "Objective: Updraft Club — Pippa, then Dario, relight the 3 terrace braziers, Wicket mends your glider, then Juno and Master Aurelia. Sister Bell has the quest."
+              ? "Objective: Updraft Medal won! Rematch the club for Ashenmere Packs, finish town quests, peer behind the top brazier… or ride Captain June's free lift back to Warhaven."
+              : "Objective: Ashenmere Roost Club — Pippa, then Dario, relight the 3 terrace braziers, Wicket mends your glider, then Juno and Master Aurelia. Sister Bell has the quest."
             : p.city === "stillfist"
             ? p.stillfistMedal
-              ? "Objective: Open Palm Medal won! Captain June's updraft lift at the dock now carries you to Emberloft — or take her free ferry back to Tidehaven."
-              : "Objective: Stillfist Club — beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Both masters for the Open Palm Medal. Abbess Lian has the quest."
+              ? "Objective: Open Palm Medal won! Captain June's updraft lift at the dock now carries you to Ashenmere Heights — or take her free ferry back to Oreholm Harbour."
+              : "Objective: Stillfist Tower — beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Both masters for the Open Palm Medal. Abbess Lian has the quest."
             : p.storyStage < 6
-            ? "Objective: Visit the Professor at his Lab (west side of town, red roof) — tutorial duel, then your starter deck. Then: two clubs on this island, two medals, and the ferry."
+            ? "Objective: Visit Master Aldric at his hall (west side of town, red roof) — tutorial duel, then your starter deck. Then: two clubs on this island, two medals, and the ferry."
             : p.medal && p.harborMedal
-              ? "Objective: Both island medals won! Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary."
+              ? "Objective: Both island medals won! Captain June's ferry at the Oreholm pier sails to Warhaven Sanctuary."
               : !p.medal && !p.harborMedal
-                ? "Objective: Earn both island medals — Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, Tidehaven, east on foot) — then take Captain June's ferry at the harbor pier."
+                ? "Objective: Earn both island medals — Grove (Master Skyler, Kingsport) and Tide (Master Coralie, Oreholm Harbour, east on foot) — then take Captain June's ferry at the harbour pier."
                 : !p.medal
-                  ? "Objective: Tidal Medal won! Now the Verdant Medal — Master Skyler in Card Club Town (west on foot) — then Captain June's ferry at the Tidehaven pier."
-                  : "Objective: Verdant Medal won! Now the Tidal Medal — Master Coralie in Tidehaven (east on foot) — then Captain June's ferry at the harbor pier."}
+                  ? "Objective: Tide Medal won! Now the Grove Medal — Master Skyler in Kingsport (west on foot) — then Captain June's ferry at the Oreholm pier."
+                  : "Objective: Grove Medal won! Now the Tide Medal — Master Coralie in Oreholm Harbour (east on foot) — then Captain June's ferry at the harbour pier."}
         </div>
         <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-black">
           <span className="gbc-box px-2 py-0.5">{p.stats.wins} wins</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.cards} cards ({p.stats.unique} unique)</span>
-          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}{(p.stats.unopenedEmberloftPacks ?? 0) > 0 ? ` (${p.stats.unopenedEmberloftPacks} Emberloft)` : ""}</span>
-          <span className="gbc-box px-2 py-0.5">{p.stats.coins} Club Coins</span>
+          <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}{(p.stats.unopenedEmberloftPacks ?? 0) > 0 ? ` (${p.stats.unopenedEmberloftPacks} Ashenmere Heights)` : ""}</span>
+          <span className="gbc-box px-2 py-0.5">{p.stats.tokens} Duel Tokens</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
-              title="Paints per second. Classic town steps tile-to-tile (Game Boy style): about 19 paints/sec while walking, 0 when idle. Isometric town repaints about 7/sec when idle so characters can breathe and blink (0 in Lite) — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at the Professor's Lab."><span ref={fpsRef}>idle · 0 fps</span></span>
-          <span className="gbc-box px-2 py-0.5">{p.city === "emberloft" ? (p.emberMedal ? "Updraft Medal won!" : "Rise on what burns — Updraft Club") : p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won — lift to Emberloft!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Professor first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Tidehaven pier!" : p.city === "harbor" ? (p.harborMedal ? "Tidal Medal won — Verdant Club is west" : "Duel Marina & Reef at the Tidal Club") : p.medal ? "Verdant Medal won — Tidal Club is east in Tidehaven" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Verdant Club"}</span>
+              title="Paints per second. Classic town steps tile-to-tile (tile-step style): about 19 paints/sec while walking, 0 when idle. Isometric town repaints about 7/sec when idle so characters can breathe and blink (0 in Lite) — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at Master Aldric's Hall."><span ref={fpsRef}>idle · 0 fps</span></span>
+          <span className="gbc-box px-2 py-0.5">{p.city === "emberloft" ? (p.emberMedal ? "Updraft Medal won!" : "Rise on what burns — Ashenmere Roost Club") : p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won — lift to Ashenmere Heights!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Master Aldric first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Oreholm pier!" : p.city === "harbor" ? (p.harborMedal ? "Tide Medal won — Kingsport Grove Club is west" : "Duel Marina & Reef at the Oreholm Tide Club") : p.medal ? "Grove Medal won — Oreholm Tide Club is east in Oreholm Harbour" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Kingsport Grove Club"}</span>
         </div>
 
         <div className="relative mx-auto mt-2" style={{ maxWidth: 680 }}>
@@ -3137,7 +3138,7 @@ export function Overworld(props: OverworldProps) {
           <canvas
             ref={fgCanvasRef}
             role="img"
-            aria-label={`${p.city === "harbor" ? "Tidehaven harbor district" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft cliff town" : "Card Club Town west district"} overworld. ${p.city === "harbor" ? "The boardwalk path west leads to Card Club Town; Captain June's ferry at the pier needs both island medals and sails to Stillfist Sanctuary." : p.city === "stillfist" ? "Stillfist Tower north, Mind and Muscle west, Scroll Hall east, reflecting pond center, return ferry south." : p.city === "emberloft" ? "Updraft Club north, Kiln and Feather west, Roost Hall east, thermal vent center, lift platform south." : "The main street east leads to Tidehaven and the Tidal Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
+            aria-label={`${p.city === "harbor" ? "Oreholm Harbour" : p.city === "stillfist" ? "Warhaven Sanctuary" : p.city === "emberloft" ? "Ashenmere Heights cliff town" : "Kingsport Kingsport"} overworld. ${p.city === "harbor" ? "The boardwalk path west leads to Kingsport; Captain June's ferry at the pier needs both island medals and sails to Warhaven Sanctuary." : p.city === "stillfist" ? "Stillfist Tower north, Mind and Muscle west, Lyceum Hall east, reflecting pond center, return ferry south." : p.city === "emberloft" ? "Ashenmere Roost Club north, Kiln and Feather west, Roost Hall east, thermal vent center, lift platform south." : "The main street east leads to Oreholm Harbour and the Oreholm Tide Club."} ${p.playerName} is exploring. Use arrow keys or the D-pad to walk, A to talk and enter doors.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
             style={{
@@ -3194,17 +3195,17 @@ export function Overworld(props: OverworldProps) {
                   <DuelistSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
-                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}` : ""}</div>
+                    <div className="text-[11px] font-black">{characterById(p.character).name}{p.activeTitle ? ` · ${p.activeTitle}` : ""}{p.medal ? " · Grove Medal" : ""}{p.harborMedal ? " · Tide Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Oreholm Harbour" : p.city === "stillfist" ? "Warhaven Sanctuary" : p.city === "emberloft" ? "Ashenmere Heights" : "Kingsport"}` : ""}</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-1.5">
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("collection")}>Collection{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("deck")}>Deck Lab{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.coins} coins{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("deck")}>Deck Atelier{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("packs")}>My Packs · {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.tokens} tokens{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("quests")}>Quest Log{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Art Studio</button>
-                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Card Shop · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
-                  <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Lab</button>
+                  <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Portrait Studio</button>
+                  <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Packwright · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
+                  <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Aldric's Hall</button>
                   {p.onTownViewChange && (
                     <button type="button" className="gbc-btn" aria-pressed={isoActive}
                       onClick={() => p.onTownViewChange?.(isoActive ? "classic" : "isometric")}>
@@ -3215,7 +3216,7 @@ export function Overworld(props: OverworldProps) {
                 </div>
                 <p className="mt-2 text-[11px] font-bold leading-snug">
                   Save: {p.stats.wins} wins · {p.stats.cards} cards · {p.stats.packs} packs opened ·{" "}
-                  {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.coins} coins. Progress saves itself — position too.
+                  {p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened · {p.stats.tokens} tokens. Progress saves itself — position too.
                 </p>
               </div>
             </div>
@@ -3263,14 +3264,14 @@ export function Overworld(props: OverworldProps) {
       </div>
       <p className="mt-2 text-center text-xs font-bold text-white/85">
         {p.city === "emberloft"
-          ? "Walk into a door to enter. Updraft Club north (Pippa, Dario, Juno, then Master Aurelia), Kiln & Feather west for Emberloft Packs, Roost Hall east, and Captain June's free lift at the south platform."
+          ? "Walk into a door to enter. Ashenmere Roost Club north (Pippa, Dario, Juno, then Master Aurelia), Kiln & Feather west for Ashenmere Packs, Roost Hall east, and Captain June's free lift at the south platform."
           : p.city === "stillfist"
-          ? "Walk into a door to enter. Stillfist Tower north (two masters, one Open Palm Medal), Mind & Muscle west for Stillfist Packs, Scroll Hall east, and Captain June's free return ferry at the south dock."
+          ? "Walk into a door to enter. Stillfist Tower north (two masters, one Open Palm Medal), Mind & Muscle west for Warhaven Packs, Lyceum Hall east, and Captain June's free return ferry at the south dock."
           : p.city === "harbor"
-          ? "Walk into a door to enter. The Tidal Club is north, the boardwalk west walks back to Card Club Town, and Captain June's ferry at the pier sails to Stillfist Sanctuary with both island medals."
+          ? "Walk into a door to enter. The Oreholm Tide Club is north, the boardwalk west walks back to Kingsport, and Captain June's ferry at the pier sails to Warhaven Sanctuary with both island medals."
           : p.storyStage < 6
-            ? "Your house is southwest if you need Mom or your PC. The Professor's Lab is northwest — red roof."
-            : "Walk into a door to enter. The main street east walks to Tidehaven and the Tidal Club; Milo by the Card Shop duels for a pack + coins, and Granny Bea by the pond has a welcome gift."}
+            ? "Your house is southwest if you need Mother or your PC. The Master Aldric's Hall is northwest — red roof."
+            : "Walk into a door to enter. The main street east walks to Oreholm Harbour and the Oreholm Tide Club; Milo by the Packwright duels for a pack + tokens, and Granny Bea by the pond has a welcome gift."}
       </p>
     </div>
   );
@@ -3478,7 +3479,7 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
   }
   if (city.id === "harbor") drawHarborProps(ctx);
   if (city.id === "stillfist") drawStillfistProps(ctx);
-  if (city.id === "emberloft") drawEmberloftProps(ctx, emberMedal);
+  if (city.id === "emberloft") drawAshenmereProps(ctx, emberMedal);
   for (const b of city.buildings) {
     drawBuilding(ctx, b, b.dest === "harborClub" ? harborMedal : b.dest === "stillfistClub" ? stillfistMedal : b.dest === "emberloftClub" ? emberMedal : medal);
   }
@@ -3660,7 +3661,7 @@ let currentProps: OverworldProps = {
   city: "town", harborMedal: false, onTravel: () => {},
   playerName: "Ally", character: "ace", medal: false, memberWins: 0,
   giftClaimed: false, miloRewardUntil: 0, storyStage: 6,
-  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
+  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, tokens: 0 },
   spawn: { x: 4, y: 13, facing: "down" },
   onEnter: () => {}, onNavigate: () => {}, onDuelMilo: () => {},
   onClaimGift: () => {}, onSavePosition: () => {},
@@ -4029,9 +4030,9 @@ function drawStillfistProps(ctx: CanvasRenderingContext2D) {
 }
 
 
-// Emberloft props: kilns, perch rails, terrace braziers (flame
+// Ashenmere Heights props: kilns, perch rails, terrace braziers (flame
 // grows when lit), the Ash Roost alcove, and the wind-sock post.
-function drawEmberloftProps(ctx: CanvasRenderingContext2D, emberMedal: boolean) {
+function drawAshenmereProps(ctx: CanvasRenderingContext2D, emberMedal: boolean) {
   const box = (x: number, y: number, w: number, h: number, fill: string) => {
     ctx.fillStyle = fill; ctx.strokeStyle = "#1b2340"; ctx.lineWidth = 1.8;
     ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
@@ -4222,8 +4223,8 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, medal: boolean
   ctx.fillRect(dx + 3, dy + TILE - 3, 26, 5);
   ctx.strokeRect(dx + 3, dy + TILE - 3, 26, 5);
   if (b.dest === "club" || b.dest === "harborClub" || b.dest === "stillfistClub" || b.dest === "emberloftClub") {
-    // Leaf (Verdant) / wave (Tidal) / open palm (Stillfist) /
-    // rising flame (Emberloft) emblem.
+    // Leaf (Grove) / wave (Tide) / open palm (Stillfist) /
+    // rising flame (Ashenmere Heights) emblem.
     if (b.dest === "emberloftClub") {
       ctx.fillStyle = "#ffd60a";
       ctx.beginPath();

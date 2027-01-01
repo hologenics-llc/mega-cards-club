@@ -52,16 +52,16 @@ interface PendingPack {
   ownedBefore: Record<string, number>;
 }
 
-// ---- Economy: Club Coins + pack inventory ----
-// Sell values by rarity; a booster pack costs 60 coins and coins buy
+// ---- Economy: Duel Tokens + pack inventory ----
+// Sell values by rarity; a booster pack costs 60 tokens and tokens buy
 // nothing else. Only copies beyond 4 owned of a printing can be sold
 // (and never copies the active deck uses — Basic Reagent decks run
 // more than 4). The server re-validates every sale/buy/open.
 const PACK_PRICE = 60;
 const packPrice = (t: PackType) => (t === "ascended" ? CELEBRATION_PACK_PRICE : PACK_PRICE);
 const packDisplayName = (t: PackType) =>
-  t === "ascended" ? "Thirtieth Celebration Pack" : t === "stillfist" ? "Stillfist Pack"
-  : t === "emberloft" ? "Emberloft Pack" : "Booster pack";
+  t === "ascended" ? "Strider's Chronicle Pack" : t === "stillfist" ? "Warhaven Pack"
+  : t === "emberloft" ? "Ashenmere Pack" : "Booster pack";
 const totalUnopened = (save: Save): number =>
   save.unopenedPacks + save.unopenedStillfistPacks +
   save.unopenedEmberloftPacks + save.unopenedCelebrationPacks;
@@ -72,10 +72,10 @@ const tierLabelOf = (d: CardDef) => {
   return t ? ART_TIER_LABEL[t] : "";
 };
 const rarityLabelOf = (d: CardDef) => tierLabelOf(d) || d.rarity;
-const MEGA_SELL_LINE = "Thirtieth Celebration spares sell by tier: Forest Strider Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
+const MEGA_SELL_LINE = "Strider's Chronicle spares sell by tier: Forest Strider Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
 const MEGA_ODDS_LINE = "Slot 1 is always a Forest Strider Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
 // Gold chase odds: the chase slot is an Ultra Rare, except for this
-// extremely rare gold/rainbow Gilded Hyper Rare printing.
+// extremely rare gold/rainbow Gilded Chase printing.
 const GOLD_ODDS = "0.001%";
 const GOLD_ODDS_LONG = "0.001% — extremely rare, about 1 in 100,000 packs";
 // Save epoch: saves from before the island rebuild (epoch < 2, or no
@@ -84,8 +84,8 @@ const GOLD_ODDS_LONG = "0.001% — extremely rare, about 1 in 100,000 packs";
 const CURRENT_EPOCH = 2;
 const EPOCH_WIPE_NOTICE =
   "The island has been rebuilt — fresh start! Your character, name, and custom card art were kept, " +
-  "but your collection, deck, coins, and medals start over. Earn the Verdant Medal in Card Club Town, " +
-  "walk to the Tidehaven harbor district for the Tidal Medal, and Captain June's ferry will begin your journey.";
+  "but your collection, deck, tokens, and medals start over. Earn the Grove Medal in Kingsport, " +
+  "walk to the Oreholm Harbour for the Tide Medal, and Captain June's ferry will begin your journey.";
 function epochOf(state: unknown): number {
   const epoch = (state as { epoch?: unknown } | null | undefined)?.epoch;
   return typeof epoch === "number" && Number.isFinite(epoch) ? epoch : 0;
@@ -113,7 +113,7 @@ const REWARD_FLAG: Record<DuelOpponentKey, string> = {
 };
 const isStillfistOpponent = (o: string) => o.startsWith("stillfist");
 const isEmberOpponent = (o: string) => o.startsWith("ember") && o !== "emberRoost";
-const packLabel = (o: string) => isStillfistOpponent(o) ? "Stillfist Pack" : isEmberOpponent(o) ? "Emberloft Pack" : "booster pack";
+const packLabel = (o: string) => isStillfistOpponent(o) ? "Warhaven Pack" : isEmberOpponent(o) ? "Ashenmere Pack" : "booster pack";
 // All printed Ability names on a card (multi-Ability printings carry
 // extras in `abilities`).
 const abilityNamesOf = (d: CardDef): string[] =>
@@ -235,144 +235,144 @@ const OPPONENTS: Record<OpponentKey, {
 }> = {
   member: {
     name: "Fern", title: "Club Member", deck: MEMBER_DECK, skill: 1, npc: "fern", spriteType: "Wild",
-    pre: "Welcome to the Verdant Club! Elder Reaper's Sapflow, Grove Warden's Dance of the Grove, Grove Sprite's Petal Ward — my garden runs on Abilities. Think you can keep up?",
-    win: "Wow, you really know the current format. Your booster pack and Club Coins are in your Packs — and the Club Master is waiting upstairs!",
+    pre: "Welcome to the Kingsport Grove Club! Elder Reaper's Sapflow, Grove Warden's Dance of the Grove, Grove Sprite's Petal Ward — my garden runs on Abilities. Think you can keep up?",
+    win: "Wow, you really know the current format. Your booster pack and Duel Tokens are in your Packs — and the Club Master is waiting upstairs!",
     lose: "Heh, the garden wins this round. Tweak your deck and try again!",
   },
   master: {
     name: "Master Skyler", title: "Club Master", deck: MASTER_DECK, skill: 2, npc: "skyler", spriteType: "Mundane",
-    pre: "So you beat Fern. I guard the Verdant Medal with Skeletal Dragon's Ruler's Roar, Harpy Queen's Quick Search, and Scarlet Sky Wyrm Alpha's Skyliner. Show me a real duel!",
-    win: "Incredible… the Verdant Medal is yours. Your pack and coins are waiting in your Packs — you earned every card in it.",
+    pre: "So you beat Fern. I guard the Grove Medal with Skeletal Dragon's Ruler's Roar, Harpy Queen's Quick Search, and Scarlet Sky Wyrm Alpha's Skyliner. Show me a real duel!",
+    win: "Incredible… the Grove Medal is yours. Your pack and tokens are waiting in your Packs — you earned every card in it.",
     lose: "The sky is unforgiving. Come back when your deck is ready.",
   },
   milo: {
     name: "Milo", title: "Town Duelist", deck: MEMBER_DECK, skill: 1, npc: "milo", spriteType: "Wild",
-    pre: "Town rules: winner takes a booster pack and Club Coins! My Wild deck, your best 60. Let's go!",
-    win: "Oof, you got me. Pack and coins are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
+    pre: "Town rules: winner takes a booster pack and Duel Tokens! My Wild deck, your best 60. Let's go!",
+    win: "Oof, you got me. Pack and tokens are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
     lose: "Ha! Town champ stays champ. Tweak that deck and come back any time.",
   },
   islandSasha: {
-    name: "Sasha", title: "Roaming Battler · Fire", deck: ISLAND_SASHA_DECK, skill: 1, npc: "sasha", spriteType: "Ember",
-    pre: "Pond-side Ember deck, no Ascended, no mercy for Wild. Drake, Foxfire Kit, Lava Lizard — beat me and the pack + 10 coins are yours.",
-    win: "Burned fair and square. Pack and coins are in your Packs — now go show Fern what Fire does to Wild.",
-    lose: "Too hot to handle. Bring Water, or bring a plan for the Bench — Grove Sprite hates being dragged Active.",
+    name: "Sasha", title: "Roaming Battler · Ember", deck: ISLAND_SASHA_DECK, skill: 1, npc: "sasha", spriteType: "Ember",
+    pre: "Pond-side Ember deck, no Ascended, no mercy for Wild. Drake, Foxfire Kit, Lava Lizard — beat me and the pack + 10 tokens are yours.",
+    win: "Burned fair and square. Pack and tokens are in your Packs — now go show Fern what Ember does to Wild.",
+    lose: "Too hot to handle. Bring Tide, or bring a plan for the Bench — Grove Sprite hates being dragged Active.",
   },
   islandTess: {
     name: "Tess", title: "Roaming Battler · Storm", deck: ISLAND_TESS_DECK, skill: 1, npc: "tess", spriteType: "Storm",
-    pre: "Storm lane, best lane. Forest Strider pokes the Bench, Frenzied Strider drops the thunder. Pack + 12 coins if you can ground me.",
-    win: "Short-circuited. Pack and coins in your Packs — the Tidal Club fears this exact type, you know.",
+    pre: "Storm lane, best lane. Forest Strider pokes the Bench, Frenzied Strider drops the thunder. Pack + 12 tokens if you can ground me.",
+    win: "Short-circuited. Pack and tokens in your Packs — the Oreholm Tide Club fears this exact type, you know.",
     lose: "Zapped. War hits Storm for double, if you're shopping for answers.",
   },
   islandHollis: {
     name: "Hollis", title: "Roaming Battler · Mundane", deck: ISLAND_HOLLIS_DECK, skill: 1, npc: "hollis", spriteType: "Mundane",
-    pre: "Birds, a Slumbering Hill Bear, and Reagent of every color. Mundane runs on anything — pack + 10 coins says the flock outlasts you.",
-    win: "The flock scatters. Pack and coins are yours — retreat math, learned the fun way.",
+    pre: "Birds, a Slumbering Hill Bear, and Reagent of every color. Mundane runs on anything — pack + 10 tokens says the flock outlasts you.",
+    win: "The flock scatters. Pack and tokens are yours — retreat math, learned the fun way.",
     lose: "Outlasted. Recall Rune cards and cheap retreats beat a wall that never stays put.",
   },
   islandSable: {
     name: "Sable", title: "Roaming Battler · Grave", deck: ISLAND_SABLE_DECK, skill: 1, npc: "sable", spriteType: "Grave",
-    pre: "Grave on the beachfront. Shade, Reef Shark Pup, and one Hell Hound with expensive tastes. Pack + 15 coins — best street pay on the island.",
-    win: "Even the dark pays its debts. Pack and coins in your Packs.",
+    pre: "Grave on the beachfront. Shade, Reef Shark Pup, and one Hell Hound with expensive tastes. Pack + 15 tokens — best street pay on the island.",
+    win: "Even the dark pays its debts. Pack and tokens in your Packs.",
     lose: "The beach keeps its secrets. Wild hits my whole deck for double — try that next time.",
   },
   islandOpal: {
     name: "Opal", title: "Roaming Battler · Arcane", deck: ISLAND_OPAL_DECK, skill: 1, npc: "opal", spriteType: "Arcane",
-    pre: "Arcane by the lighthouse lane. Pixie Handmaiden draws, Strider-Shrouded Imp refuses Alpha, Soul Barge explodes politely. Pack + 12 coins.",
-    win: "Out-thought. Pack and coins are in your Packs — Grave is my type's fear, for the record.",
+    pre: "Arcane by the lighthouse lane. Pixie Handmaiden draws, Strider-Shrouded Imp refuses Alpha, Soul Barge explodes politely. Pack + 12 tokens.",
+    win: "Out-thought. Pack and tokens are in your Packs — Grave is my type's fear, for the record.",
     lose: "The mind wanders, the duel slips. Attack Strider-Shrouded Imp with a regular creature, not an Alpha.",
   },
   islandKade: {
     name: "Kade", title: "Roaming Battler · War", deck: ISLAND_KADE_DECK, skill: 1, npc: "kade", spriteType: "War",
-    pre: "Beachfront dojo, War deck, Pit Grapple-Master drags your Bench forward. Pack + 15 coins — earn them standing up.",
-    win: "Clean stance, clean win. Pack and coins are yours.",
+    pre: "Beachfront dojo, War deck, Pit Grapple-Master drags your Bench forward. Pack + 15 tokens — earn them standing up.",
+    win: "Clean stance, clean win. Pack and tokens are yours.",
     lose: "Footing first. Arcane hits War for double — Opal down the lane will happily demonstrate.",
   },
   harbor1: {
     name: "Marina", title: "Club Member", deck: HARBOR_MEMBER1_DECK, skill: 1, npc: "marina", spriteType: "Tide",
-    pre: "Welcome to the Tidal Club! My White Witch of the Strait counts every card in your hand — Resentful Refrain does 50 for each one. Hoard cards and freeze. Show me your sea legs!",
-    win: "The tide turns for you today. Pack and coins are in your Packs — Reef is waiting!",
+    pre: "Welcome to the Oreholm Tide Club! My White Witch of the Oreholm Strait counts every card in your hand — Resentful Refrain does 50 for each one. Hoard cards and freeze. Show me your sea legs!",
+    win: "The tide turns for you today. Pack and tokens are in your Packs — Reef is waiting!",
     lose: "Washed out! Dry off, tweak that deck, and come back.",
   },
   harbor2: {
     name: "Reef", title: "Club Member", deck: HARBOR_MEMBER2_DECK, skill: 2, npc: "reef", spriteType: "Grave",
     pre: "Marina sent you? Good. I guard the deep end with Deep Shark. Chip it and Hungry Jaws bites back for 270 — knock it out clean or leave it alone.",
-    win: "Deep water suits you. Pack and coins in your Packs — Coralie awaits!",
+    win: "Deep water suits you. Pack and tokens in your Packs — Coralie awaits!",
     lose: "The reef claims another. Watch the rocks and try again.",
   },
   harborMaster: {
     name: "Master Coralie", title: "Club Master", deck: HARBOR_MASTER_DECK, skill: 2, npc: "coralie", spriteType: "Tide",
-    pre: "So the Verdant Medalist walked the harbor road to Tidehaven. I guard the Tidal Medal with Elder Alligator — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
-    win: "Magnificent… the Tidal Medal is yours. Pack and coins are waiting in your Packs.",
+    pre: "So the Grove Medalist walked the harbour road to Oreholm Harbour. I guard the Tide Medal with Elder Alligator — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
+    win: "Magnificent… the Tide Medal is yours. Pack and tokens are waiting in your Packs.",
     lose: "The tide always returns. So will you — when your deck is ready.",
   },
   stillfistWren: {
     name: "Novice Wren", title: "Serene's Path · Duelist", deck: STILLFIST_WREN_DECK, skill: 1, npc: "wren", spriteType: "Arcane",
     pre: "Novice Wren, first step on Master Serene's path. Lyceum Sage Ape reads the bench like a scroll — Sage's Command grows with every Ascended Alpha sitting behind it. Breathe in. Duel.",
-    win: "The first palm opens a little. Stillfist Pack and coins are in your Packs — Archivist Pell is next on Serene's path.",
+    win: "The first palm opens a little. Warhaven Pack and tokens are in your Packs — Archivist Pell is next on Serene's path.",
     lose: "Still mind, still hand. Sit with your deck a while and try again.",
   },
   stillfistPell: {
     name: "Archivist Pell", title: "Serene's Path · Duelist", deck: STILLFIST_PELL_DECK, skill: 2, npc: "pell", spriteType: "Arcane",
     pre: "Archivist Pell. My Archmage of Runemere counts the cards in your hand and places damage counters for every one — Powerful Hand. Hoard nothing. Show me an empty, ready mind.",
-    win: "Catalogued: a duelist ready for Master Serene. Pack and coins in your Packs — the tower's Arcane master awaits.",
+    win: "Catalogued: a duelist ready for Master Serene. Pack and tokens in your Packs — the tower's Arcane master awaits.",
     lose: "Filed under 'not yet'. Trim your hand, or trim my Archmage of Runemere first.",
   },
   stillfistBram: {
     name: "Stonebreaker Bram", title: "Kaito's Path · Duelist", deck: STILLFIST_BRAM_DECK, skill: 1, npc: "bram", spriteType: "War",
-    pre: "Stonebreaker Bram! Elder Salt Golem's salt aura makes every War hit heavier, and Elder Coal Golem only swings once the discard is full of Fire. Stand still and get buried.",
-    win: "Ha! Stone breaks, duelist doesn't. Stillfist Pack and coins are yours — Swiftfoot Aya is next on Kaito's path.",
+    pre: "Stonebreaker Bram! Elder Salt Golem's salt aura makes every War hit heavier, and Elder Coal Golem only swings once the discard is full of Ember. Stand still and get buried.",
+    win: "Ha! Stone breaks, duelist doesn't. Warhaven Pack and tokens are yours — Swiftfoot Aya is next on Kaito's path.",
     lose: "The mountain wins. Bring a bigger hammer — or hit Elder Salt Golem first.",
   },
   stillfistAya: {
     name: "Swiftfoot Aya", title: "Kaito's Path · Duelist", deck: STILLFIST_AYA_DECK, skill: 2, npc: "aya", spriteType: "War",
     pre: "Swiftfoot Aya. Kicker of the Dueling Pit kicks the whole board and spins away, Boxer of the Dueling Pit punches harder the second time. Catch me if your deck can.",
-    win: "Fast feet, faster duelist. Pack and coins in your Packs — Master Kaito is waiting.",
+    win: "Fast feet, faster duelist. Pack and tokens in your Packs — Master Kaito is waiting.",
     lose: "Too slow! Watch the switch — Twister Kick never stays to be hit back.",
   },
   stillfistSerene: {
     name: "Master Serene", title: "Stillfist Master · Arcane", deck: STILLFIST_SERENE_DECK, skill: 2, npc: "serene", spriteType: "Arcane",
     pre: "I am Serene, one of two masters of Stillfist. Pixie Queen turns damage counters into Reagent, and Soul Barge punishes every card you hoard. Defeat me — and Kaito — for the Open Palm Medal.",
-    win: "One palm opens. Your Stillfist Pack and coins are in your Packs. Kaito's fist is the other half of the medal.",
+    win: "One palm opens. Your Warhaven Pack and tokens are in your Packs. Kaito's fist is the other half of the medal.",
     lose: "The mind wanders, the duel is lost. Return when your thoughts are in order.",
   },
   stillfistKaito: {
     name: "Master Kaito", title: "Stillfist Master · War", deck: STILLFIST_KAITO_DECK, skill: 2, npc: "kaito", spriteType: "War",
     pre: "Master Kaito. Ser of Courage sets up from the Bench, Pit Grapple-Master drags your engine forward, Waystone Idol and Sunstone Idol keep the Reagent flowing. Beat Serene too, or the Open Palm Medal stays shut.",
-    win: "Clean stance, clean win. Pack and coins are yours. Serene's mind is the other half of the medal.",
+    win: "Clean stance, clean win. Pack and tokens are yours. Serene's mind is the other half of the medal.",
     lose: "Your footing broke first. Plant it, rebuild, come back.",
   },
   emberPippa: {
-    name: "Pippa Larkspur", title: "Updraft Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Mundane",
+    name: "Pippa Larkspur", title: "Ashenmere Roost Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Mundane",
     pre: "Pippa Larkspur, Kingsport Starling post, fastest wings on the lower terraces! My whole deck flies — Starling Hawk, Eagle of Courage, Flame Falcon. Catch the mail if you can!",
-    win: "Delivered! Emberloft Pack and coins are in your Packs — Dario's kilns are next. Mind the heat down there!",
+    win: "Delivered! Ashenmere Pack and tokens are in your Packs — Dario's kilns are next. Mind the heat down there!",
     lose: "Return to sender! Shuffle up and try the route again.",
   },
   emberDario: {
-    name: "Dario Flint", title: "Updraft Club · Kiln-Keeper", deck: EMBER_DARIO_DECK, skill: 2, npc: "dario", spriteType: "Ember",
+    name: "Dario Flint", title: "Ashenmere Roost Club · Kiln-Keeper", deck: EMBER_DARIO_DECK, skill: 2, npc: "dario", spriteType: "Ember",
     pre: "Dario Flint. I keep the kilns, and the kilns keep me. Ember Boar Lord and Lava Beast — slow fire, patient fire. The column's been cold, duelist. Let's see if you're warm.",
-    win: "Good firing. Pack and coins are yours — Captain Juno rides the thermals above the roosts. She won't go easy.",
+    win: "Good firing. Pack and tokens are yours — Captain Juno rides the thermals above the roosts. She won't go easy.",
     lose: "Cracked in the kiln. Come back with a deck that can take the heat.",
   },
   emberJuno: {
-    name: "Captain Juno Reyes", title: "Updraft Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Mundane",
+    name: "Captain Juno Reyes", title: "Ashenmere Roost Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Mundane",
     pre: "Captain Juno Reyes, sky-racer. Flame Falcon, Eagle of Courage, Library Night Owl reading your Duelists like weather. The glider's fixed and the braziers burn — now show me you can climb.",
-    win: "Clean line, no wasted altitude. Pack and coins in your Packs — Master Aurelia waits at the top of the column.",
+    win: "Clean line, no wasted altitude. Pack and tokens in your Packs — Master Aurelia waits at the top of the column.",
     lose: "You flew straight into my thermal. Watch the wind, then come back.",
   },
   emberAurelia: {
-    name: "Master Aurelia Vane", title: "Updraft Master · Fire", deck: EMBER_AURELIA_DECK, skill: 3, npc: "aurelia", spriteType: "Ember",
+    name: "Master Aurelia Vane", title: "Roost Master · Ember", deck: EMBER_AURELIA_DECK, skill: 3, npc: "aurelia", spriteType: "Ember",
     pre: "Aurelia Vane. I raced the sky before I kept this club, and White Wyrm still flies my colors. Phoenix Dancer Alpha and Magma Elemental pace the burn — I test whether you can pace yours. Rise on what burns, challenger.",
-    win: "Steady climb, clean landing. The Updraft Medal is yours — warm to the touch, as it should be. Pack and coins are in your Packs.",
+    win: "Steady climb, clean landing. The Updraft Medal is yours — warm to the touch, as it should be. Pack and tokens are in your Packs.",
     lose: "You burned too fast and stalled. Pace the fire, then climb again.",
   },
   emberRoost: {
     name: "The Ash Roost", title: "Secret Roost Duel", deck: EMBER_ROOST_DECK, skill: 3, npc: "aurelia", spriteType: "Ember",
-    pre: "Behind the top brazier, the alcove breathes heat. A Ash Phoenix roosts in the ash, wings folded like banked coals — and it does not intend to move. No pack, no coins: win, and the Ash Phoenix is yours.",
+    pre: "Behind the top brazier, the alcove breathes heat. A Ash Phoenix roosts in the ash, wings folded like banked coals — and it does not intend to move. No pack, no tokens: win, and the Ash Phoenix is yours.",
     win: "The Ash Phoenix rises, circles the column once, and settles on your arm. A guaranteed Ash Phoenix card is in your Collection — the alcove is just a lookout now.",
     lose: "The roost keeps its fire. The Ash Phoenix watches you go, unbothered.",
   },
   professor: {
-    name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Wild",
+    name: "Master Aldric", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Wild",
     pre: "A loaner deck for you, a gentle Wild deck for me. We'll learn by dueling: coin toss first, then setup, Reagent, evolving, attacking — and Prize cards. Ready?",
     win: "Splendid! You Knocked Out my creature and took Prize cards into your hand like a natural. Now — your very own starter deck.",
     lose: "No shame in that — every duelist starts somewhere. Shall we run it back, or skip ahead to your starter deck?",
@@ -408,7 +408,7 @@ export function App() {
   const [opponent, setOpponent] = useState<OpponentKey>("member");
   const [pendingPack, setPendingPack] = useState<PendingPack | null>(null);
   // Result of recording the last duel, shown on the game-over panel:
-  // whether the pack+coins paid out or the 24h reward cooldown applies.
+  // whether the pack+tokens paid out or the 24h reward cooldown applies.
   const [lastReward, setLastReward] = useState<{ packGranted: boolean; coinsGranted: number; nextRewardAt: number } | null>(null);
   // Set when recording a duel result fails after retries; the battle
   // panel shows it with a retry button instead of promising a pack
@@ -425,7 +425,7 @@ export function App() {
   const epochWipeAckRef = useRef(false);
   const recordedRef = useRef(false);
   // Character select flow: "new" (before starter), "existing" (one-time
-  // pick for saves that predate it), "edit" (change later at the Lab/house).
+  // pick for saves that predate it), "edit" (change later at Master Aldric's Hall/house).
   const [characterMode, setCharacterMode] = useState<"new" | "existing" | "edit">("new");
   const [characterReturn, setCharacterReturn] = useState<Screen>("hub");
   const [pendingIdentity, setPendingIdentity] = useState<{ character: string; playerName: string } | null>(null);
@@ -455,13 +455,13 @@ export function App() {
   });
   // One-time reset of pre-story saves into the bedroom opening. Keeps
   // character/name/presets/custom art; deck and collection wait for
-  // the Professor's starter pick.
+  // Master Aldric's starter pick.
   const resetForStory = useMutation({
     mutationFn: () => api.resetForStory({}),
     onSuccess: (res) => {
       invalidate();
       if (res.reset) {
-        setNotice("A new journey begins! Your old deck is set aside — wake up, talk to Mom, and earn your starter deck from the Professor. Your character, presets, and custom art are kept.");
+        setNotice("A new journey begins! Your old deck is set aside — wake up, talk to Mother, and earn your starter deck from Master Aldric. Your character, presets, and custom art are kept.");
       }
     },
     onError: (e) => setNotice(`Couldn't reset for the new opening: ${String(e)}`),
@@ -505,7 +505,7 @@ export function App() {
     onSuccess: (_res, args) => {
       invalidate();
       const starter = STARTERS.find((st) => st.key === args.starter);
-      setNotice(`The ${starter?.name ?? "starter deck"} is yours! Free roam: duel Fern at the Verdant Club, Milo by the shop, and don't forget Granny Bea's welcome pack by the pond. Won packs land in My Packs — open them to strengthen your deck. Earn the Verdant Medal here, then walk to the Tidehaven harbor district for the Tidal Medal — both medals before Captain June’s ferry begins your journey.`);
+      setNotice(`The ${starter?.name ?? "starter deck"} is yours! Free roam: duel Fern at the Kingsport Grove Club, Milo by the shop, and don't forget Granny Bea's welcome pack by the pond. Won packs land in My Packs — open them to strengthen your deck. Earn the Grove Medal here, then walk to the Oreholm Harbour for the Tide Medal — both medals before Captain June’s ferry begins your journey.`);
       setSpawnOverride(DOOR_FRONT.lab);
       setScreen("hub");
     },
@@ -520,7 +520,7 @@ export function App() {
     mutationFn: () => api.unlockPreset1({ deck: PRESET_DECK_1 }),
     onSuccess: () => {
       invalidate();
-      setNotice("New deck unlocked: Serpentfolk Matriarch (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
+      setNotice("New deck unlocked: Serpentfolk Matriarch (Tide)! Load it in the Deck Atelier — your current deck is untouched. Add your own art for it in the Portrait Studio.");
     },
     onError: (e) => setNotice(`Couldn't unlock the Lizardman Shaman deck: ${String(e)}`),
   });
@@ -536,7 +536,7 @@ export function App() {
     mutationFn: () => api.unlockPreset2({ deck: PRESET_DECK_2 }),
     onSuccess: () => {
       invalidate();
-      setNotice("Fists of the Current preview unlocked: Ser of Courage, Forge-Blessed (Forge) + the “Seeker of Courage” preset deck in the Deck Lab — your current deck is untouched.");
+      setNotice("Champions of Aeldermark preview unlocked: Ser of Courage, Forge-Blessed (Forge) + the “Seeker of Courage” preset deck in the Deck Atelier — your current deck is untouched.");
     },
     onError: (e) => setNotice(`Couldn't unlock the Ser of Courage, Forge-Blessed preview: ${String(e)}`),
   });
@@ -580,10 +580,10 @@ export function App() {
       invalidate();
       setSpawnOverride(null);
       setNotice(res.save.city === "harbor"
-        ? "Welcome to Tidehaven, the harbor district of our starting island! The Tidal Club is the big blue roof north — Marina and Reef duel first. Card Club Town is a walk back whenever you like."
+        ? "Welcome to Oreholm Harbour, the Oreholm Harbour of our starting island! The Oreholm Tide Club is the big blue roof north — Marina and Reef duel first. Kingsport is a walk back whenever you like."
         : res.save.city === "emberloft"
-          ? "Welcome to Emberloft! Kilns below, roosts above, the Updraft Club at the top of the terraces. Captain June's lift back down to Stillfist is free."
-          : "Back in Card Club Town. Tidehaven's harbor district is just a walk away — no ferry needed. Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary once you hold both island medals.");
+          ? "Welcome to Ashenmere Heights! Kilns below, roosts above, the Ashenmere Roost Club at the top of the terraces. Captain June's lift back down to Stillfist is free."
+          : "Back in Kingsport. Oreholm Harbour's Oreholm Harbour is just a walk away — no ferry needed. Captain June's ferry at the Oreholm pier sails to Warhaven Sanctuary once you hold both island medals.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
@@ -598,7 +598,7 @@ export function App() {
     onSuccess: (res) => {
       setSaveCache(res.save);
       setSpawnOverride({ x: 14, y: 17, facing: "up" });
-      setNotice("Welcome to Stillfist Sanctuary! Stillfist Tower north — two masters, one Open Palm Medal. Abbess Lian by the tower has your quest; Captain June's return ferry is free.");
+      setNotice("Welcome to Warhaven Sanctuary! Stillfist Tower north — two masters, one Open Palm Medal. Abbess Lian by the tower has your quest; Captain June's return ferry is free.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
@@ -608,27 +608,27 @@ export function App() {
     onSuccess: (res) => {
       setSaveCache(res.save);
       setSpawnOverride({ x: 14, y: 16, facing: "up" });
-      setNotice("Back at the Tidehaven pier. Stillfist Sanctuary is a ferry ride away whenever you want it.");
+      setNotice("Back at the Oreholm pier. Warhaven Sanctuary is a ferry ride away whenever you want it.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
-  const emberloftDeparture = useMutation({
-    mutationFn: () => api.emberloftDeparture({}),
+  const ashenmereDeparture = useMutation({
+    mutationFn: () => api.ashenmereDeparture({}),
     onSuccess: (res) => {
       setSaveCache(res.save);
       setSpawnOverride({ x: 14, y: 17, facing: "up" });
-      setNotice("Welcome to Emberloft, the cliff town on the thermal! The Updraft Club crowns the terraces — Pippa, Dario, and Juno guard the path to Master Aurelia Vane. Sister Bell by the club plaza has your quest; Captain June's lift back down is free.");
+      setNotice("Welcome to Ashenmere Heights, the cliff town on the thermal! The Ashenmere Roost Club crowns the terraces — Pippa, Dario, and Juno guard the path to Master Aurelia Vane. Sister Bell by the club plaza has your quest; Captain June's lift back down is free.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
-  const returnFromEmberloft = useMutation({
-    mutationFn: () => api.returnFromEmberloft({}),
+  const returnFromAshenmere = useMutation({
+    mutationFn: () => api.returnFromAshenmere({}),
     onSuccess: (res) => {
       setSaveCache(res.save);
       setSpawnOverride({ x: 14, y: 17, facing: "up" });
-      setNotice("Back at the Stillfist dock. Emberloft is a lift ride away whenever the column calls.");
+      setNotice("Back at the Warhaven dock. Ashenmere Heights is a lift ride away whenever the column calls.");
       setScreen("hub");
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
@@ -644,7 +644,7 @@ export function App() {
     const res = await api.repairGlider({});
     setSaveCache(res.save);
     return res.repaired
-      ? "Wicket splices the last spar and the glider flexes true. The way up to Captain Juno is open — duel her at the Updraft Club."
+      ? "Wicket splices the last spar and the glider flexes true. The way up to Captain Juno is open — duel her at the Ashenmere Roost Club."
       : "Wicket shakes his head: the glider needs the column warm (all 3 braziers lit) and proof you can climb (beat Pippa and Dario at the club) before he'll trust it to the wind.";
   };
   const deliverParcel = async (recipient: "Wicket" | "Bell" | "Fenn"): Promise<string> => {
@@ -659,7 +659,7 @@ export function App() {
     const res = await api.dailyParcel({});
     setSaveCache(res.save);
     return res.claimed
-      ? "One parcel, one rooftop, done. +10 Club Coins — Quill will have another tomorrow."
+      ? "One parcel, one rooftop, done. +10 Duel Tokens — Quill will have another tomorrow."
       : `No parcel today — Quill's next errand pays again ${formatWait(res.nextAt)}.`;
   };
   const claimFennGift = async (): Promise<string> => {
@@ -672,14 +672,14 @@ export function App() {
   const buyEmberPellet = async (): Promise<string> => {
     const res = await api.buyEmberPellet({});
     setSaveCache(res.save);
-    return `Cinder Pellet bought for 10 Club Coins (balance ${res.save.currency}) — it's in your Collection.`;
+    return `Cinder Pellet bought for 10 Duel Tokens (balance ${res.save.currency}) — it's in your Collection.`;
   };
   const acceptQuest = async (quest: QuestId): Promise<string> => {
     const res = await api.acceptQuest({ quest });
     setSaveCache(res.save);
     if (!res.accepted) return "That quest is already in your log — check the Quest Log in the quick menu.";
     return quest === "islandCircuit"
-      ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Card Club Town; Sable, Opal, Kade in Tidehaven (wins you already had count) — then return to Milo or the Quest Log to choose Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
+      ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Kingsport; Sable, Opal, Kade in Oreholm Harbour (wins you already had count) — then return to Milo or the Quest Log to choose Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
       : quest === "main"
       ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Pixie Courtier or Ser of Courage."
       : quest === "tetsu"
@@ -689,7 +689,7 @@ export function App() {
           : quest === "emberMain"
             ? "Quest accepted: The Cold Column. Beat Pippa and Dario, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia for the Updraft Medal."
             : quest === "glassFeathers"
-              ? "Quest accepted: Glass Feathers. Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
+              ? "Quest accepted: Glass Feathers. Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) — Ashenmere Packs at Kiln & Feather are where they fly."
               : "Quest accepted: Post Haste. Deliver Quill's 3 parcels to Wicket, Sister Bell, and Fenn within 10 minutes, before the wind shifts.";
   };
   const claimQuest = async (quest: QuestId, choice?: QuestChoice): Promise<string> => {
@@ -743,8 +743,8 @@ export function App() {
       setLastReward(res.reward);
       if (screenRef.current !== "battle" && args.won) {
         setNotice(res.reward.packGranted
-          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${totalUnopened(res.save)} unopened) · +${res.reward.coinsGranted} Club Coins (balance ${res.save.currency}).`
-          : `Your earlier duel win was recorded. The pack + coins reward pays again ${formatWait(res.reward.nextRewardAt)}.`);
+          ? `Your earlier duel win was recorded: ${packLabel(args.opponent)} added to My Packs (${totalUnopened(res.save)} unopened) · +${res.reward.coinsGranted} Duel Tokens (balance ${res.save.currency}).`
+          : `Your earlier duel win was recorded. The pack + tokens reward pays again ${formatWait(res.reward.nextRewardAt)}.`);
       }
     },
     onError: (e) => {
@@ -752,7 +752,7 @@ export function App() {
       // the panel's retry button) with the same resultId.
       setRewardError(
         `That duel result couldn't be recorded yet (${e instanceof Error ? e.message : String(e)}). ` +
-        "No pack or coins have been granted yet — tap Retry, or come back later and it will record itself.",
+        "No pack or tokens have been granted yet — tap Retry, or come back later and it will record itself.",
       );
     },
   });
@@ -792,7 +792,7 @@ export function App() {
       localStorage.setItem("mcc-fern-repair-seen", "1");
     } catch { return; }
     setNotice(
-      "We found your missing Fern reward: her win is now recorded, +15 Club Coins and a booster pack are in My Packs, and Master Skyler is unlocked upstairs. Sorry about that!",
+      "We found your missing Fern reward: her win is now recorded, +15 Duel Tokens and a booster pack are in My Packs, and Master Skyler is unlocked upstairs. Sorry about that!",
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [save?.flags.fernRewardRepairV1]);
@@ -803,7 +803,7 @@ export function App() {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : old);
       invalidate();
-      setNotice(`${packDisplayName(packType)} bought for ${packPrice(packType)} Club Coins — it's in your Packs below.`);
+      setNotice(`${packDisplayName(packType)} bought for ${packPrice(packType)} Duel Tokens — it's in your Packs below.`);
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
@@ -830,7 +830,7 @@ export function App() {
       queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
         old ? { ...old, save: res.save } : old);
       invalidate();
-      setNotice(`Sold ${res.cardsSold} spare card${res.cardsSold === 1 ? "" : "s"} for ${res.coinsGained} Club Coins. Balance: ${res.save.currency}.`);
+      setNotice(`Sold ${res.cardsSold} spare card${res.cardsSold === 1 ? "" : "s"} for ${res.coinsGained} Duel Tokens. Balance: ${res.save.currency}.`);
     },
     onError: (e) => setNotice(String(e instanceof Error ? e.message : e)),
   });
@@ -845,7 +845,7 @@ export function App() {
 
   const startDuel = (opp: DuelOpponentKey, origin: "club" | "harborClub" | "stillfistClub" | "emberloftClub" | "town" = "club") => {
     if (!save || save.deck.length !== 60) {
-      setNotice("You don't have a deck yet — visit the Professor at his Lab first.");
+      setNotice("You don't have a deck yet — visit Master Aldric at his hall first.");
       return;
     }
     if (isLockedOut(save, opp)) {
@@ -871,7 +871,7 @@ export function App() {
     setScreen("battle");
   };
 
-  // Professor tutorial: stacked loaner decks, scripted coin toss
+  // Master Aldric tutorial: stacked loaner decks, scripted coin toss
   // (YOU go first, so turn one teaches the first-player restrictions
   // live: draw, but no attack / Patron / evolution), guided tips
   // in the battle screen. No pack, no recorded result — finishing
@@ -908,17 +908,17 @@ export function App() {
   const confirmCharacter = (character: string, playerName: string) => {
     if (characterMode === "new") {
       setPendingIdentity({ character, playerName });
-      // Wake up in the bedroom; the deck comes from the Professor.
+      // Wake up in the bedroom; the deck comes from Master Aldric.
       beginStory.mutate({ character, playerName });
       return;
     }
     setCharacter.mutate({ character, playerName });
     if (characterMode === "existing") {
       if (storyStage < 6) {
-        setNotice(`Welcome to Card Club Town, ${playerName}! Time to wake up — Mom's calling.`);
+        setNotice(`Welcome to Kingsport, ${playerName}! Time to wake up — Mother's calling.`);
         goHome("bedroom", "bed");
       } else {
-        setNotice(`Welcome to Card Club Town, ${playerName}! Your collection, deck, and progress are right where you left them.`);
+        setNotice(`Welcome to Kingsport, ${playerName}! Your collection, deck, and progress are right where you left them.`);
         setSpawnOverride(null);
         setScreen("hub");
       }
@@ -999,7 +999,7 @@ export function App() {
   // Record the result exactly once when a duel ends. The result is
   // persisted locally first, so a failed/lost request retries with the
   // same resultId instead of vanishing; the server grants the pack
-  // (into the Packs inventory) + coins atomically, subject to the 24h
+  // (into the Packs inventory) + tokens atomically, subject to the 24h
   // per-opponent reward cooldown, and the panel only promises a pack
   // after that confirmation returns.
   useEffect(() => {
@@ -1027,28 +1027,28 @@ export function App() {
 
   // Sticky Back bar + Esc/X: every menu screen backs out the same
   // way its bottom button does, without scrolling to find it.
-  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : save?.city === "stillfist" ? "Stillfist Sanctuary · Arcane + War" : save?.city === "emberloft" ? "Emberloft · Fire + flying" : "Card Club Town · starting island";
+  const cityName = save?.city === "harbor" ? "Oreholm Harbour · starting island" : save?.city === "stillfist" ? "Warhaven Sanctuary · Arcane + War" : save?.city === "emberloft" ? "Ashenmere Heights · Ember + flying" : "Kingsport · starting island";
   const screenBar: { title: string; sub?: string; back: () => void } | null = (() => {
     switch (screen) {
       case "collection": return { title: "Collection", back: () => setScreen("hub") };
-      case "deck": return { title: "Deck Lab", back: () => { if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); } };
-      case "art": return { title: "Art Studio", sub: "Your own art", back: () => setScreen(save ? "hub" : "title") };
+      case "deck": return { title: "Deck Atelier", back: () => { if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); } };
+      case "art": return { title: "Portrait Studio", sub: "Your own art", back: () => setScreen(save ? "hub" : "title") };
       case "packs": return { title: "My Packs", back: () => setScreen(packsReturn) };
       case "quests": return { title: "Quest Log", back: () => setScreen("hub") };
-      case "shop": return { title: save?.city === "harbor" ? "Harbor Card Shop" : "Card Shop", back: () => { if (save) setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); } };
-      case "mindMuscle": return { title: "Mind & Muscle Card Shop", sub: "Stillfist Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); } };
-      case "scrollHall": return { title: "Scroll Hall", sub: "Stillfist Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.scrollHall); setScreen("hub"); } };
-      case "stillfistClub": return { title: "Stillfist Club", sub: "Open Palm Medal · two masters", back: () => { setSpawnOverride(DOOR_FRONT.stillfistClub); setScreen("hub"); } };
-      case "emberloftClub": return { title: "Updraft Club", sub: "Emberloft · Updraft Medal", back: () => { setSpawnOverride(DOOR_FRONT.emberloftClub); setScreen("hub"); } };
-      case "kilnShop": return { title: "Kiln & Feather Card Shop", sub: "Emberloft", back: () => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); } };
-      case "roostHall": return { title: "Roost Hall", sub: "Emberloft", back: () => { setSpawnOverride(DOOR_FRONT.roostHall); setScreen("hub"); } };
+      case "shop": return { title: save?.city === "harbor" ? "Oreholm Packwright" : "Packwright", back: () => { if (save) setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); } };
+      case "mindMuscle": return { title: "Mind & Muscle Packwright", sub: "Warhaven Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); } };
+      case "scrollHall": return { title: "Lyceum Hall", sub: "Warhaven Sanctuary", back: () => { setSpawnOverride(DOOR_FRONT.scrollHall); setScreen("hub"); } };
+      case "stillfistClub": return { title: "Stillfist Tower", sub: "Open Palm Medal · two masters", back: () => { setSpawnOverride(DOOR_FRONT.stillfistClub); setScreen("hub"); } };
+      case "emberloftClub": return { title: "Ashenmere Roost Club", sub: "Ashenmere Heights · Updraft Medal", back: () => { setSpawnOverride(DOOR_FRONT.emberloftClub); setScreen("hub"); } };
+      case "kilnShop": return { title: "Kiln & Feather", sub: "Ashenmere Heights", back: () => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); } };
+      case "roostHall": return { title: "Roost Hall", sub: "Ashenmere Heights", back: () => { setSpawnOverride(DOOR_FRONT.roostHall); setScreen("hub"); } };
       case "help": return { title: "Help", back: () => setScreen(save ? "hub" : "title") };
-      case "club": return { title: "Verdant Club", back: () => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); } };
-      case "harborClub": return { title: "Tidal Club", sub: "Tidehaven harbor district", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
-      case "center": return { title: save?.city === "harbor" ? "Harbor Card Center" : "Card Center", back: () => { setSpawnOverride(DOOR_FRONT.center); setScreen("hub"); } };
-      case "lab": return { title: "Professor's Lab", back: () => { setSpawnOverride(DOOR_FRONT.lab); setScreen("hub"); } };
+      case "club": return { title: "Kingsport Grove Club", back: () => { setSpawnOverride(DOOR_FRONT.club); setScreen("hub"); } };
+      case "harborClub": return { title: "Oreholm Tide Club", sub: "Oreholm Harbour", back: () => { setSpawnOverride(DOOR_FRONT.harborClub); setScreen("hub"); } };
+      case "center": return { title: save?.city === "harbor" ? "Oreholm Album Hall" : "Album Hall", back: () => { setSpawnOverride(DOOR_FRONT.center); setScreen("hub"); } };
+      case "lab": return { title: "Master Aldric's Hall", back: () => { setSpawnOverride(DOOR_FRONT.lab); setScreen("hub"); } };
       case "house": return { title: "Your House", back: () => goHome("downstairs", "door") };
-      case "lighthouse": return { title: "Tidehaven Lighthouse", back: () => { setSpawnOverride(DOOR_FRONT.lighthouse); setScreen("hub"); } };
+      case "lighthouse": return { title: "Oreholm Lighthouse", back: () => { setSpawnOverride(DOOR_FRONT.lighthouse); setScreen("hub"); } };
       case "cottage": return { title: "Fisher's Cottage", back: () => { setSpawnOverride(DOOR_FRONT.cottage); setScreen("hub"); } };
       case "character": return { title: "Your Character", back: () => setScreen(characterMode === "new" ? "title" : characterMode === "edit" ? characterReturn : "hub") };
       default: return null; // title/hub/home/battle/booster/starter own their flow
@@ -1160,6 +1160,7 @@ export function App() {
             key={save.city}
             city={save.city === "harbor" ? "harbor" : save.city === "stillfist" ? "stillfist" : save.city === "emberloft" ? "emberloft" : "town"}
             harborMedal={save.harborMedal}
+            activeTitle={save.activeTitle}
             stillfistMedal={save.stillfistMedal}
             stillfistWins={save.stillfistWins}
             emberMedal={save.emberMedal}
@@ -1170,8 +1171,8 @@ export function App() {
             onTravel={(city) => travel.mutate(city)}
             onFerryDeparture={() => ferryDeparture.mutate()}
             onReturnFerry={() => returnFerry.mutate()}
-            onEmberloftDeparture={() => emberloftDeparture.mutate()}
-            onReturnFromEmberloft={() => returnFromEmberloft.mutate()}
+            onAshenmereDeparture={() => ashenmereDeparture.mutate()}
+            onReturnFromAshenmere={() => returnFromAshenmere.mutate()}
             onLightBrazier={lightBrazier}
             onRepairGlider={repairGlider}
             onDeliverParcel={deliverParcel}
@@ -1212,7 +1213,7 @@ export function App() {
               unopenedPacks: save.unopenedPacks,
               unopenedStillfistPacks: save.unopenedStillfistPacks,
               unopenedEmberloftPacks: save.unopenedEmberloftPacks,
-              coins: save.currency,
+              tokens: save.currency,
             }}
             spawn={spawnOverride ?? (save.city === "harbor"
               ? { x: save.harborPosX, y: save.harborPosY, facing: (["up", "down", "left", "right"].includes(save.harborFacing) ? save.harborFacing : "down") as Facing }
@@ -1229,7 +1230,7 @@ export function App() {
                 return;
               }
               if (storyStage < 6) {
-                setNotice("No deck yet — the Professor at his Lab (west, red roof) teaches you first, then you pick a starter deck.");
+                setNotice("No deck yet — Master Aldric at his hall (west, red roof) teaches you first, then you pick a starter deck.");
                 setScreen("hub");
                 return;
               }
@@ -1286,7 +1287,7 @@ export function App() {
             onBack={() => { setSpawnOverride(DOOR_FRONT.scrollHall); setScreen("hub"); }} />
         )}
         {screen === "emberloftClub" && save && (
-          <EmberloftClubScreen save={save} onDuel={(o) => startDuel(o, "emberloftClub")}
+          <AshenmereClubScreen save={save} onDuel={(o) => startDuel(o, "emberloftClub")}
             onPacks={() => { setPacksReturn("emberloftClub"); setScreen("packs"); }}
             onBack={() => { setSpawnOverride(DOOR_FRONT.emberloftClub); setScreen("hub"); }} />
         )}
@@ -1419,7 +1420,7 @@ export function App() {
       {confirmNew && (
         <Modal title="Start over?" onClose={() => setConfirmNew(false)}>
           <p className="text-sm leading-relaxed">
-            Starting a new game erases your collection, deck, club wins, medal, and character, and restarts the story: wake up in your bedroom, talk to Mom, learn from the Professor, then pick a starter deck. This can't be undone. Your custom card art in the Art Studio is kept.
+            Starting a new game erases your collection, deck, club wins, medal, and character, and restarts the story: wake up in your bedroom, talk to Mother, learn from Master Aldric, then pick a starter deck. This can't be undone. Your custom card art in the Portrait Studio is kept.
           </p>
           <div className="mt-4 flex gap-2">
             <button type="button" className="gbc-btn gbc-btn-danger flex-1" onClick={() => { setConfirmNew(false); setCharacterMode("new"); setPendingIdentity(null); setScreen("character"); }}>
@@ -1486,7 +1487,7 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       setConflict(null);
       onNotice(res.save.flags.epochWipeNotice
         ? EPOCH_WIPE_NOTICE
-        : "Cloud save restored on this device — collection, deck, coins, and progress are as you left them.");
+        : "Cloud save restored on this device — collection, deck, tokens, and progress are as you left them.");
     } catch (e) {
       onNotice(e instanceof Error ? e.message : "Couldn't restore the cloud save — this device's save is untouched.");
     } finally {
@@ -1682,12 +1683,12 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       <div className="mt-3 grid gap-2 text-sm font-bold">
         <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
           ☁ Cloud — {cloudState.playerName || "Ally"}, updated {cloudWhen}
-          <div className="font-normal">{cloudCards} cards · {conflict.cloud.coins} Club Coins · {cloudState.totalWins ?? 0} duel wins{cloudState.medal ? " · Verdant Medal" : ""}</div>
+          <div className="font-normal">{cloudCards} cards · {conflict.cloud.tokens} Duel Tokens · {cloudState.totalWins ?? 0} duel wins{cloudState.medal ? " · Grove Medal" : ""}</div>
         </div>
         {save && (
           <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
             This device — {save.playerName || "Ally"}
-            <div className="font-normal">{localCards} cards · {save.currency} Club Coins · {save.totalWins} duel wins{save.medal ? " · Verdant Medal" : ""}</div>
+            <div className="font-normal">{localCards} cards · {save.currency} Duel Tokens · {save.totalWins} duel wins{save.medal ? " · Grove Medal" : ""}</div>
           </div>
         )}
       </div>
@@ -1765,7 +1766,7 @@ function SaveTransferSection() {
       void queryClient.invalidateQueries({ queryKey: ["save"] });
       setMessage(res.save.flags.epochWipeNotice
         ? `${EPOCH_WIPE_NOTICE} (Imported as ${res.save.playerName || "Ally"}.)`
-        : `Save imported: ${res.save.playerName || "Ally"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Club Coins. Head back to town to continue.`);
+        : `Save imported: ${res.save.playerName || "Ally"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Duel Tokens. Head back to town to continue.`);
       setImportText("");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "That save code couldn't be imported — nothing was changed.");
@@ -1776,9 +1777,9 @@ function SaveTransferSection() {
       <h3 className="gbc-title text-xs">Move your save (export / import code)</h3>
       <p className="mt-2 text-sm leading-relaxed">
         Export a code here and import it in the other build or browser to move
-        your collection, deck, coins, and progress. Importing replaces this
+        your collection, deck, tokens, and progress. Importing replaces this
         device's save — export first if you want a backup. Custom art moves
-        via the cloud backup or an Art Studio art pack, not this code.
+        via the cloud backup or an Portrait Studio art pack, not this code.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="gbc-btn" disabled={busy} onClick={() => void exportCode()}>
@@ -1807,7 +1808,7 @@ function SaveTransferSection() {
   );
 }
 
-// Cloud status + optional email upgrade, shown in Help (Professor's Lab).
+// Cloud status + optional email upgrade, shown in Help (Master Aldric's Hall).
 function CloudSaveSection() {
   const status = useCloudStatus();
   const authNotice = useCloudAuthNotice();
@@ -2187,7 +2188,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         </h1>
         <div className="gbc-title relative mt-1 text-sm tracking-widest" style={{ color: "#1b2340" }}>Trading Card Game</div>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
-          The Trading Card Game adventure: wake up at home, learn from the Professor, pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper — then walk Card Club Town and duel with today's Ascension Rising Alpha creature.
+          The Trading Card Game adventure: wake up at home, learn from Master Aldric, pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper — then walk Kingsport and duel with today's Ascension Rising Alpha creature.
         </p>
         <div className="relative mt-3 grid grid-cols-3 items-end justify-center gap-1 sm:gap-2">
           {STARTERS.map((s, i) => {
@@ -2222,15 +2223,15 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
               ▶ Continue{save.playerName ? ` as ${save.playerName}` : ""}
               {(save.flags.story ?? 6) < 6
                 ? ` — ${objectiveFor(save.flags.story ?? 1).replace("Objective: ", "")}`
-                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Verdant Medal</>}{save.harborMedal && <><PixelIcon kind="medal" size={22} /> Tidal Medal</>}{save.stillfistMedal && <><PixelIcon kind="medal" size={22} /> Open Palm Medal</>}{save.emberMedal && <><PixelIcon kind="medal" size={22} /> Updraft Medal</>}{save.emberMedal
-                    ? " — the column is warm and Emberloft is yours"
+                : <> — {save.totalWins} win{save.totalWins === 1 ? "" : "s"}{save.medal && <><PixelIcon kind="medal" size={22} /> Grove Medal</>}{save.harborMedal && <><PixelIcon kind="medal" size={22} /> Tide Medal</>}{save.stillfistMedal && <><PixelIcon kind="medal" size={22} /> Open Palm Medal</>}{save.emberMedal && <><PixelIcon kind="medal" size={22} /> Updraft Medal</>}{save.emberMedal
+                    ? " — the column is warm and Ashenmere Heights is yours"
                     : save.stillfistMedal
-                      ? " — Captain June's lift at the Stillfist dock rises to Emberloft"
+                      ? " — Captain June's lift at the Warhaven dock rises to Ashenmere Heights"
                       : save.medal && save.harborMedal
-                        ? " — both island medals! Captain June's ferry sails to Stillfist Sanctuary"
+                        ? " — both island medals! Captain June's ferry sails to Warhaven Sanctuary"
                         : save.medal
-                          ? " — walk to the Tidehaven harbor district for the Tidal Medal"
-                          : " — earn the Verdant Medal, then walk to Tidehaven for the Tidal Medal"}</>}
+                          ? " — walk to the Oreholm Harbour for the Tide Medal"
+                          : " — earn the Grove Medal, then walk to Oreholm Harbour for the Tide Medal"}</>}
             </span>
           </button>
         )}
@@ -2240,7 +2241,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         <button type="button" className="gbc-btn" onClick={onHelp}>How to Play</button>
       </div>
       <p className="mt-4 text-center text-xs font-bold text-white/85">
-        Unofficial fan prototype. Every card ships with generated art — creature, Duelists, and Reagent, gold chases in gold/rainbow — and every card can take your own art in the Art Studio. No official card scans or sprites are bundled.
+        Unofficial fan prototype. Every card ships with generated art — creature, Duelists, and Reagent, gold chases in gold/rainbow — and every card can take your own art in the Portrait Studio. No official card scans or sprites are bundled.
       </p>
     </div>
   );
@@ -2254,7 +2255,7 @@ function StarterScreen({ onChoose, busy, onBack, playerName, character }: {
   const starter = STARTERS.find((s) => s.key === picked);
   return (
     <div className="pt-2">
-      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Ally"} — your very own deck. Three starter decks, the Kanto trio: Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
+      <DialogueBox speaker="Master Aldric" npc="professor" text={`Now, ${playerName || "Ally"} — your very own deck. Three starter decks, the Kingsport starter trio: Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Atelier, or at the PC in your bedroom.`} />
       {character && (
         <div className="mt-3 flex items-center gap-2">
           <DuelistSprite character={character} size={40} label="Your duelist" />
@@ -2311,12 +2312,12 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
   const displayName = name.trim() || character.name;
   return (
     <div className="pt-2">
-      <DialogueBox speaker="Professor" npc="professor" text={
+      <DialogueBox speaker="Master Aldric" npc="professor" text={
         mode === "existing"
-          ? "Ah, there you are! A new journey is starting — bedroom, Mom, my tutorial, then your starter deck. First: who are you, exactly? Pick your duelist and name."
+          ? "Ah, there you are! A new journey is starting — bedroom, Mother, my tutorial, then your starter deck. First: who are you, exactly? Pick your duelist and name."
           : mode === "edit"
-            ? "The Lab mirror! New look, new name, same duelist. Your progress doesn't move an inch."
-            : "Welcome to Card Club Town! First things first: who are you? Pick your duelist and tell me your name — then you'll wake up at home, talk to your mom, and come see me for a tutorial duel and your starter deck."
+            ? "The hall mirror! New look, new name, same duelist. Your progress doesn't move an inch."
+            : "Welcome to Kingsport! First things first: who are you? Pick your duelist and tell me your name — then you'll wake up at home, talk to your mom, and come see me for a tutorial duel and your starter deck."
       } />
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CHARACTERS.map((c) => (
@@ -2357,7 +2358,7 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
           />
         </div>
         <p className="mt-2 text-sm font-bold">
-          “Hi, I'm {displayName}! {character.tagline}” — you can change both later at the Professor's Lab.
+          “Hi, I'm {displayName}! {character.tagline}” — you can change both later at Master Aldric's Hall.
         </p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -2382,7 +2383,7 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
 
 // ---------------- Building interiors ----------------
 
-// ---------------- Professor's Lab (tutorial intro) ----------------
+// ---------------- Master Aldric's Hall (tutorial intro) ----------------
 
 function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
   save: Save;
@@ -2396,10 +2397,10 @@ function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="flask" size={26} /> Professor's Lab
+          <PixelIcon kind="flask" size={26} /> Master Aldric's Hall
         </h1>
         <div className="mt-4">
-          <DialogueBox speaker="Professor" npc="professor"
+          <DialogueBox speaker="Master Aldric" npc="professor"
             text={`${name}! Your mother said today was the day. Before I hand you a deck of your own, let me teach you how a duel actually works — we'll learn by playing. I'll lend you a simple Ember deck; you bring the enthusiasm.`} />
         </div>
         <div className="gbc-box mt-3 p-4">
@@ -2450,8 +2451,8 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
           <div className="min-w-[200px] flex-1">
             <div className="gbc-title text-base">{save.playerName || "Ally"}</div>
             <div className="text-sm font-bold">
-              {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Professor first!" : "Custom deck")}
-              {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}{save.emberMedal ? " · Updraft Medal holder" : ""}
+              {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Master Aldric first!" : "Custom deck")}
+              {save.activeTitle ? ` · ${save.activeTitle}` : ""}{save.medal ? " · Grove Medal holder" : ""}{save.harborMedal ? " · Tide Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}{save.emberMedal ? " · Updraft Medal holder" : ""}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1 text-[13px] font-black">
               <span>{save.totalWins}W–{save.totalLosses}L duels</span>
@@ -2464,9 +2465,9 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>vs Marina: {recordVs(save, "harbor1")}</span>
               <span>vs Reef: {recordVs(save, "harbor2")}</span>
               <span>vs Coralie: {recordVs(save, "harborMaster")}</span>
-              <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : save.city === "emberloft" ? "Currently in Emberloft" : "Currently in Card Club Town (starting island)"}</span>
-              <span>{save.currency} Club Coins</span>
-              <span>{totalUnopened(save)} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedCelebrationPacks} Thirtieth Celebration)</span>
+              <span>{save.city === "harbor" ? "Currently in Oreholm Harbour (starting island)" : save.city === "stillfist" ? "Currently in Warhaven Sanctuary" : save.city === "emberloft" ? "Currently in Ashenmere Heights" : "Currently in Kingsport (starting island)"}</span>
+              <span>{save.currency} Duel Tokens</span>
+              <span>{totalUnopened(save)} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Ashenmere Heights · {save.unopenedCelebrationPacks} Strider's Chronicle)</span>
             </div>
           </div>
         </div>
@@ -2489,7 +2490,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
           <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setRested(true)}>Rest a while</button>
           <button type="button" className="gbc-btn" onClick={onEditCharacter}>Change character / name</button>
           <div className="flex gap-2">
-            <button type="button" className="gbc-btn flex-1" onClick={() => go("deck")}>Deck Lab</button>
+            <button type="button" className="gbc-btn flex-1" onClick={() => go("deck")}>Deck Atelier</button>
             <button type="button" className="gbc-btn flex-1" onClick={() => go("collection")}>Collection</button>
           </div>
         </div>
@@ -2504,36 +2505,36 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
   onBuyPack: () => void; onBuyAscendedPack: () => void; buyBusy: boolean; onBack: () => void;
 }) {
   const unopened = emberloft ? save.unopenedEmberloftPacks : stillfist ? save.unopenedStillfistPacks : save.unopenedPacks;
-  const packName = emberloft ? "Emberloft Pack" : stillfist ? "Stillfist Pack" : "Booster pack";
+  const packName = emberloft ? "Ashenmere Pack" : stillfist ? "Warhaven Pack" : "Booster pack";
   const miloRewardAt = rewardReadyAt(save, "milo");
   const miloRewardReady = Date.now() >= miloRewardAt;
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="pack" size={26} /> {emberloft ? "Kiln & Feather Card Shop" : stillfist ? "Mind & Muscle Card Shop" : "Card Shop"}
+          <PixelIcon kind="pack" size={26} /> {emberloft ? "Kiln & Feather" : stillfist ? "Mind & Muscle Packwright" : "Packwright"}
         </h1>
         <div className="mt-3">
           {emberloft ? (
-            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Ally"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Mundane-flying printings only in the creature slots, plus the Emberloft Duelists. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Ally"}! Ashenmere Packs are ${PACK_PRICE} Duel Tokens — Ember and Mundane-flying printings only in the creature slots, plus the Ashenmere Duelists. Tokens come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Strider's Chronicle packs too, 100 tokens, below. You have ${unopened} unopened Ashenmere Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : stillfist ? (
-            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Ally"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Arcane and War printings only in the creature slots, plus the sanctuary Duelists. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Ally"}! Warhaven Packs are ${PACK_PRICE} Duel Tokens — Arcane and War printings only in the creature slots, plus the sanctuary Duelists. Tokens come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Strider's Chronicle packs too, 100 tokens, below. You have ${unopened} unopened Warhaven Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : (
-            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Ally"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
+            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Ally"}! Booster packs are ${PACK_PRICE} Duel Tokens — tokens come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy — Strider's Chronicle packs too, 100 tokens, below. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
           )}
         </div>
         <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="coin" size={20} /> {save.currency} Club Coins</div>
+            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="coin" size={20} /> {save.currency} Duel Tokens</div>
             <p className="mt-1 text-sm font-bold">
-              {packName}: {PACK_PRICE} coins · Unopened: {unopened}
-              {save.currency < PACK_PRICE ? ` · ${PACK_PRICE - save.currency} more coins to buy one` : ""}
+              {packName}: {PACK_PRICE} tokens · Unopened: {unopened}
+              {save.currency < PACK_PRICE ? ` · ${PACK_PRICE - save.currency} more tokens to buy one` : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < PACK_PRICE || buyBusy}
-              aria-label={`Buy a ${packName.toLowerCase()} for ${PACK_PRICE} Club Coins`} onClick={onBuyPack}>
-              Buy {emberloft || stillfist ? packName : "pack"} · {PACK_PRICE} coins
+              aria-label={`Buy a ${packName.toLowerCase()} for ${PACK_PRICE} Duel Tokens`} onClick={onBuyPack}>
+              Buy {emberloft || stillfist ? packName : "pack"} · {PACK_PRICE} tokens
             </button>
             <button type="button" className="gbc-btn" onClick={onPacks}>
               My Packs ({totalUnopened(save)} unopened)
@@ -2542,21 +2543,21 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
         </div>
         <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Thirtieth Celebration Pack</div>
+            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Strider's Chronicle Pack</div>
             <p className="mt-1 max-w-md text-sm font-bold">
               10 full-art celebration cards, a guaranteed Forest Strider Rare in slot 1, and an RGB Imp Prince chase in slot 10.
               These printings come only from this pack — never from duel rewards, quests, or other packs.
-              {" "}{CELEBRATION_PACK_PRICE} coins · Unopened: {save.unopenedCelebrationPacks}
-              {save.currency < CELEBRATION_PACK_PRICE ? ` · ${CELEBRATION_PACK_PRICE - save.currency} more coins to buy one` : ""}
+              {" "}{CELEBRATION_PACK_PRICE} tokens · Unopened: {save.unopenedCelebrationPacks}
+              {save.currency < CELEBRATION_PACK_PRICE ? ` · ${CELEBRATION_PACK_PRICE - save.currency} more tokens to buy one` : ""}
             </p>
           </div>
           <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < CELEBRATION_PACK_PRICE || buyBusy}
-            aria-label={`Buy a Thirtieth Celebration Pack for ${CELEBRATION_PACK_PRICE} Club Coins`} onClick={onBuyAscendedPack}>
-            Buy Thirtieth Celebration · {CELEBRATION_PACK_PRICE} coins
+            aria-label={`Buy a Strider's Chronicle Pack for ${CELEBRATION_PACK_PRICE} Duel Tokens`} onClick={onBuyAscendedPack}>
+            Buy Strider's Chronicle · {CELEBRATION_PACK_PRICE} tokens
           </button>
         </div>
         <div className="gbc-box mt-3 p-4">
-          <h2 className="gbc-title text-sm">Thirtieth Celebration odds (10 cards)</h2>
+          <h2 className="gbc-title text-sm">Strider's Chronicle odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             <li>{MEGA_ODDS_LINE}</li>
             <li>{MEGA_SELL_LINE}</li>
@@ -2566,20 +2567,20 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
           <h2 className="gbc-title text-sm">{packName} odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             {emberloft ? (<>
-              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Brimstone Ash, and a chase slot. creature slots are Fire and Mundane-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Duelist slots include Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost.</li>
-              <li>The chase slot is an Emberloft Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare (5 Emberloft golds: Hell Cat Alpha, Lava Beast, Ember Boar Lord, Phoenix Alpha, Salamander Queen). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
-              <li>Emberloft duels pay in Emberloft Packs: Pippa 35 coins, Dario 40, Juno 45, Master Aurelia 90 — once per opponent per 24 hours, rematches still count as wins.</li>
+              <li>Every Ashenmere Pack: 5 Commons, 3 Uncommons, 1 Brimstone Ash, and a chase slot. creature slots are Ember and Mundane-flying printings from Ashenmere Heights only — 42 new printings, no repeats from the earlier towns. Duelist slots include Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost.</li>
+              <li>The chase slot is an Ashenmere Heights Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Chase (5 Ashenmere Heights golds: Hell Cat Alpha, Lava Beast, Ember Boar Lord, Phoenix Alpha, Salamander Queen). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Ashenmere Heights duels pay in Ashenmere Packs: Pippa 35 tokens, Dario 40, Juno 45, Master Aurelia 90 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : stillfist ? (<>
-              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Arcane or War Reagent, and a chase slot. creature slots are Arcane/War printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Duelist slots include Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden.</li>
-              <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
-              <li>Stillfist duels pay in Stillfist Packs: Wren 25 coins, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 — once per opponent per 24 hours, rematches still count as wins.</li>
+              <li>Every Warhaven Pack: 5 Commons, 3 Uncommons, 1 Basic Arcane or War Reagent, and a chase slot. creature slots are Arcane/War printings from Warhaven Sanctuary only — 44 printings, no repeats from the island towns. Duelist slots include Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden.</li>
+              <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Chase. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Stillfist duels pay in Warhaven Packs: Wren 25 tokens, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : (<>
               <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — creature, Duelists, Gears, Groundss, and Reagent.</li>
-              <li>The last slot is the chase slot: an Ultra Rare Ascension Rising Alpha — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
-              <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
+              <li>The last slot is the chase slot: an Ultra Rare Ascension Rising Alpha — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Chase printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Win rewards (pack + tokens) pay once per opponent per 24 hours: Milo 5 tokens, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
             </>)}
             <li>35 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
-            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150. {MEGA_SELL_LINE}</li>
+            <li>Duplicates beyond 4 copies sell for tokens: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150. {MEGA_SELL_LINE}</li>
           </ul>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -2594,14 +2595,14 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
           ) : (
             <button type="button" className="gbc-btn gbc-btn-primary" onClick={onDuelMilo}>
               {miloRewardReady
-                ? `Duel Milo — win a pack + ${REWARD_COINS.milo} coins`
+                ? `Duel Milo — win a pack + ${REWARD_COINS.milo} tokens`
                 : `Duel Milo (reward back ${formatWait(miloRewardAt)})`}
             </button>
           )}
           <button type="button" className="gbc-btn" onClick={onCollection}>Browse my collection</button>
         </div>
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {emberloft ? "Emberloft" : stillfist ? "Stillfist Sanctuary" : "town"}</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {emberloft ? "Ashenmere Heights" : stillfist ? "Warhaven Sanctuary" : "town"}</button>
     </div>
   );
 }
@@ -2631,8 +2632,8 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           {openBusy ? "Opening…" : n < 1 ? "No packs to open" : `Open a ${title} (${n} unopened)`}
         </button>
         <button type="button" className="gbc-btn" disabled={save.currency < packPrice(packType) || buyBusy}
-          aria-label={`Buy a ${title} for ${packPrice(packType)} Club Coins`} onClick={() => onBuyPack(packType)}>
-          Buy a {title} · {packPrice(packType)} coins{save.currency < packPrice(packType) ? ` (need ${packPrice(packType) - save.currency} more)` : ""}
+          aria-label={`Buy a ${title} for ${packPrice(packType)} Duel Tokens`} onClick={() => onBuyPack(packType)}>
+          Buy a {title} · {packPrice(packType)} tokens{save.currency < packPrice(packType) ? ` (need ${packPrice(packType) - save.currency} more)` : ""}
         </button>
       </div>
     </div>
@@ -2645,16 +2646,16 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Every pack you win, get gifted, or buy lands here unopened — open them whenever you're ready.
-          {" "}{save.packsOpened} opened so far · {save.currency} Club Coins · booster packs {PACK_PRICE} coins, Thirtieth Celebration {CELEBRATION_PACK_PRICE}.
+          {" "}{save.packsOpened} opened so far · {save.currency} Duel Tokens · booster packs {PACK_PRICE} tokens, Strider's Chronicle {CELEBRATION_PACK_PRICE}.
         </p>
         <div className="mx-auto mt-4 grid max-w-2xl gap-3 sm:grid-cols-2">
           {card("regular", save.unopenedPacks, "booster pack",
             `Full-pool mix. The last slot can hide an Ultra Rare — or an extremely rare gold chase (${GOLD_ODDS_LONG})!`)}
-          {card("stillfist", save.unopenedStillfistPacks, "Stillfist Pack",
+          {card("stillfist", save.unopenedStillfistPacks, "Warhaven Pack",
             `Arcane/War printings only, plus sanctuary Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
-          {card("emberloft", save.unopenedEmberloftPacks, "Emberloft Pack",
-            `Fire and Mundane-flying printings only, plus Emberloft Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
-          {card("ascended", save.unopenedCelebrationPacks, "Thirtieth Celebration Pack",
+          {card("emberloft", save.unopenedEmberloftPacks, "Ashenmere Pack",
+            `Ember and Mundane-flying printings only, plus Ashenmere Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
+          {card("ascended", save.unopenedCelebrationPacks, "Strider's Chronicle Pack",
             "10 full-art celebration cards: a guaranteed Forest Strider Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Imp Prince (0.5%). Only from this pack — never a duel reward.")}
         </div>
         <div className="mx-auto mt-3 grid max-w-2xl gap-2">
@@ -2663,14 +2664,14 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           </button>
         </div>
         <div className="gbc-box mx-auto mt-3 max-w-2xl p-3 text-[13px] font-bold leading-relaxed">
-          <span className="gbc-title block text-xs">How coins work</span>
+          <span className="gbc-title block text-xs">How tokens work</span>
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
-          Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Strider 6, Illustration Rare 15,
-          Classic 20, SIR 40, Futuristic 80, RGB 300), and win duels for a pack + coins — Milo 5, Fern 15,
+          Ultra Rare 30 · Gilded Chase 150; Strider's Chronicle by tier — Forest Strider 6, Illustration Rare 15,
+          Classic 20, SIR 40, Futuristic 80, RGB 300), and win duels for a pack + tokens — Milo 5, Fern 15,
           Skyler 40, Marina 20, Reef 25, Coralie 60, Wren 25, Pell 30, Bram 25, Aya 30,
           Serene 70, Kaito 70, Pippa 35, Dario 40, Juno 45, Aurelia 90, once per opponent
-          per 24 hours. Stillfist duels pay Stillfist Packs; Emberloft duels pay Emberloft Packs.
-          Coins buy booster packs ({PACK_PRICE}) and Thirtieth Celebration packs ({CELEBRATION_PACK_PRICE}) — Old Tam's Ember Pellets aside, once you've earned them.
+          per 24 hours. Stillfist duels pay Warhaven Packs; Ashenmere Heights duels pay Ashenmere Packs.
+          Tokens buy booster packs ({PACK_PRICE}) and Strider's Chronicle packs ({CELEBRATION_PACK_PRICE}) — Old Tam's Ember Pellets aside, once you've earned them.
         </div>
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
@@ -2685,9 +2686,9 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
-        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{roostHall ? "Roost Hall" : scrollHall ? "Scroll Hall" : "Card Center"}</h1>
+        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{roostHall ? "Roost Hall" : scrollHall ? "Lyceum Hall" : "Album Hall"}</h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          {roostHall ? `Feathers on the floor, thermals at the windows, ${save.playerName || "Ally"} — the Roost Hall keeps your binder, deck, art, and quest log.` : scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Ally"} — the Scroll Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Ally"} — three counters, one roof.`}
+          {roostHall ? `Feathers on the floor, thermals at the windows, ${save.playerName || "Ally"} — the Roost Hall keeps your binder, deck, art, and quest log.` : scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Ally"} — the Lyceum Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Ally"} — three counters, one roof.`}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="gbc-box p-3 text-center">
@@ -2698,25 +2699,25 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           </div>
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="cards" size={34} /></div>
-            <div className="gbc-title mt-1 text-sm">Deck Lab</div>
+            <div className="gbc-title mt-1 text-sm">Deck Atelier</div>
             <p className="text-xs font-bold">Edit your 60, presets &amp; deck codes</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("deck")}>Build deck</button>
           </div>
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="pack" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">My Packs</div>
-            <p className="text-xs font-bold">{totalUnopened(save)} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedCelebrationPacks} Thirtieth Celebration) · {save.currency} Club Coins</p>
+            <p className="text-xs font-bold">{totalUnopened(save)} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Ashenmere Heights · {save.unopenedCelebrationPacks} Strider's Chronicle) · {save.currency} Duel Tokens</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("packs")}>Open packs</button>
           </div>
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="book" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">Quest Log</div>
-            <p className="text-xs font-bold">Island, Sanctuary &amp; Emberloft quests</p>
+            <p className="text-xs font-bold">Island, Sanctuary &amp; Ashenmere Heights quests</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("quests")}>Open quest log</button>
           </div>
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="sparkle" size={34} /></div>
-            <div className="gbc-title mt-1 text-sm">Art Studio</div>
+            <div className="gbc-title mt-1 text-sm">Portrait Studio</div>
             <p className="text-xs font-bold">Your own art on any card printing</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("art")}>Make art</button>
           </div>
@@ -2725,14 +2726,14 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff6f3" }}>
             <CreatureArt cardId="aelder-0003" size={64} />
             <div className="min-w-[200px] flex-1">
-              <div className="gbc-title text-sm">Fists of the Current preview: Ser of Courage, Forge-Blessed</div>
+              <div className="gbc-title text-sm">Champions of Aeldermark preview: Ser of Courage, Forge-Blessed</div>
               <p className="text-sm font-bold">
                 Seeker of Courage fetches a Patron every turn from the Active Spot, and Dancing Fist hits
-                Alpha creature for 240. Load the “Seeker of Courage” preset in the Deck Lab — your active deck
+                Alpha creature for 240. Load the “Seeker of Courage” preset in the Deck Atelier — your active deck
                 stays as-is until you save.
               </p>
             </div>
-            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Lab</button>
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Atelier</button>
           </div>
         )}
         {save.presets["Ascended Lizardman Shaman"] && (save.collection["aelder-0052"] ?? 0) > 0 && (
@@ -2741,15 +2742,15 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
             <div className="min-w-[200px] flex-1">
               <div className="gbc-title text-sm">Mortal Shuriken Deck</div>
               <p className="text-sm font-bold">
-                Serpentfolk Matriarch + Ascended Gazer. Load the preset in the Deck Lab and save to make
+                Serpentfolk Matriarch + Ascended Gazer. Load the preset in the Deck Atelier and save to make
                 it your active deck.
               </p>
             </div>
-            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Lab</button>
+            <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Atelier</button>
           </div>
         )}
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {roostHall ? "Emberloft" : scrollHall ? "Stillfist Sanctuary" : "town"}</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Exit to {roostHall ? "Ashenmere Heights" : scrollHall ? "Warhaven Sanctuary" : "town"}</button>
     </div>
   );
 }
@@ -2781,41 +2782,41 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
       return `You forfeited our last duel, ${name} — club rules. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Use the time to fix that deck.`;
     if (!tidal) {
       if (key === "master") {
-        if (save.medal) return `The medal holder returns! ${name}, my win reward (pack + ${REWARD_COINS.master} coins) pays again ${rewardText("master")}. The sky never gets boring.`;
-        if (!masterUnlocked) return "Fern first, challenger. Beat my Club Member and the Verdant Medal duel is yours to attempt.";
+        if (save.medal) return `The medal holder returns! ${name}, my win reward (pack + ${REWARD_COINS.master} tokens) pays again ${rewardText("master")}. The sky never gets boring.`;
+        if (!masterUnlocked) return "Fern first, challenger. Beat my Club Member and the Grove Medal duel is yours to attempt.";
         return OPPONENTS.master.pre;
       }
-      if (save.memberWins > 0) return `Back for more, ${name}? Skyler's unlocked upstairs if you want the medal — and my win reward (pack + ${REWARD_COINS.member} coins) pays again ${rewardText("member")}.`;
+      if (save.memberWins > 0) return `Back for more, ${name}? Skyler's unlocked upstairs if you want the medal — and my win reward (pack + ${REWARD_COINS.member} tokens) pays again ${rewardText("member")}.`;
       return OPPONENTS.member.pre;
     }
     if (key === "harborMaster") {
-      if (save.harborMedal) return `Tidal Medalist ${name}! The harbor still talks about that duel. My win reward (pack + ${REWARD_COINS.harborMaster} coins) pays again ${rewardText("harborMaster")}. Rematch whenever the tide suits you.`;
-      if (!masterUnlocked) return "Marina and Reef first, challenger. Beat both my Club Members and the Tidal Medal duel is yours to attempt.";
+      if (save.harborMedal) return `Tide Medalist ${name}! The harbor still talks about that duel. My win reward (pack + ${REWARD_COINS.harborMaster} tokens) pays again ${rewardText("harborMaster")}. Rematch whenever the tide suits you.`;
+      if (!masterUnlocked) return "Marina and Reef first, challenger. Beat both my Club Members and the Tide Medal duel is yours to attempt.";
       return OPPONENTS.harborMaster.pre;
     }
     if (key === "harbor1" && save.harbor1Wins > 0)
-      return `Back for more, ${name}? ${save.harbor2Wins > 0 ? "Master Coralie is waiting — the Tidal Medal is within reach!" : "Reef guards the deep end next."} My win reward (pack + ${REWARD_COINS.harbor1} coins) pays again ${rewardText("harbor1")}.`;
+      return `Back for more, ${name}? ${save.harbor2Wins > 0 ? "Master Coralie is waiting — the Tide Medal is within reach!" : "Reef guards the deep end next."} My win reward (pack + ${REWARD_COINS.harbor1} tokens) pays again ${rewardText("harbor1")}.`;
     if (key === "harbor2" && save.harbor2Wins > 0)
-      return `You swim in deep water now, ${name}. ${masterUnlocked ? "Coralie awaits — go take that Tidal Medal!" : "Beat Marina too and Coralie will face you."} My win reward (pack + ${REWARD_COINS.harbor2} coins) pays again ${rewardText("harbor2")}.`;
+      return `You swim in deep water now, ${name}. ${masterUnlocked ? "Coralie awaits — go take that Tide Medal!" : "Beat Marina too and Coralie will face you."} My win reward (pack + ${REWARD_COINS.harbor2} tokens) pays again ${rewardText("harbor2")}.`;
     return OPPONENTS[key].pre;
   };
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind={tidal ? "wave" : "leaf"} size={26} /> {tidal ? "Tidal Club" : "Verdant Club"}
+          <PixelIcon kind={tidal ? "wave" : "leaf"} size={26} /> {tidal ? "Oreholm Tide Club" : "Kingsport Grove Club"}
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          Win a duel, earn a booster pack + Club Coins into your Packs (once per opponent per 24 hours).
+          Win a duel, earn a booster pack + Duel Tokens into your Packs (once per opponent per 24 hours).
           {tidal
-            ? " Beat Marina and Reef, then Master Coralie for the Tidal Medal. Hold both island medals and Captain June's ferry at the pier begins your journey to Stillfist Sanctuary."
-            : " Beat the Master for the Verdant Medal, then walk to the Tidehaven harbor district for the Tidal Medal — both are on this starting island."}
+            ? " Beat Marina and Reef, then Master Coralie for the Tide Medal. Hold both island medals and Captain June's ferry at the pier begins your journey to Warhaven Sanctuary."
+            : " Beat the Master for the Grove Medal, then walk to the Oreholm Harbour for the Tide Medal — both are on this starting island."}
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
-          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Duel Tokens</span>
           {medalWon && (
             <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
-              <PixelIcon kind="medal" size={15} /> {tidal ? "Tidal Medal" : "Verdant Medal"} won
+              <PixelIcon kind="medal" size={15} /> {tidal ? "Tide Medal" : "Grove Medal"} won
             </span>
           )}
           <button type="button" className="gbc-btn" style={{ padding: "3px 12px", minHeight: 36 }} onClick={onPacks}>
@@ -2841,7 +2842,7 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
                     <div className="text-xs font-bold">Your record vs them: {wins}W–{lossesVs(save, key)}L</div>
                     <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                       {rewardReady
-                        ? `Win reward ready: pack + ${REWARD_COINS[key]} coins`
+                        ? `Win reward ready: pack + ${REWARD_COINS[key]} tokens`
                         : `Next win reward ${formatWait(rewardAt)} (rematch any time)`}
                     </div>
                   </div>
@@ -2875,7 +2876,7 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
           text={talkText(talking)} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
-        ← Exit to {tidal ? "Tidehaven" : "town"}
+        ← Exit to {tidal ? "Oreholm Harbour" : "town"}
       </button>
     </div>
   );
@@ -2899,17 +2900,17 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
       return `You forfeited our last duel, ${name}. The sanctuary does not chase — no rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Breathe. Rebuild. Return.`;
     if (key === "stillfistSerene") {
       if (wins(key) > 0) return save.stillfistMedal
-        ? `Open Palm Medalist ${name}. My win reward (Stillfist Pack + ${REWARD_COINS.stillfistSerene} coins) pays again ${rewardText(key)}. The mind stays sharp by dueling.`
+        ? `Open Palm Medalist ${name}. My win reward (Warhaven Pack + ${REWARD_COINS.stillfistSerene} tokens) pays again ${rewardText(key)}. The mind stays sharp by dueling.`
         : `One palm is open, ${name}. Kaito remains — Bram and Aya guard his path. My reward pays again ${rewardText(key)} if you want a rematch.`;
       if (!sereneUnlocked) return "Wren and Pell first, challenger. Walk my path in order, then face the mind at its end.";
     }
     if (key === "stillfistKaito") {
       if (wins(key) > 0) return save.stillfistMedal
-        ? `Open Palm Medalist ${name}! My win reward (Stillfist Pack + ${REWARD_COINS.stillfistKaito} coins) pays again ${rewardText(key)}. Rematch whenever your stance feels rusty.`
+        ? `Open Palm Medalist ${name}! My win reward (Warhaven Pack + ${REWARD_COINS.stillfistKaito} tokens) pays again ${rewardText(key)}. Rematch whenever your stance feels rusty.`
         : `One palm is open, ${name}. Serene remains — Wren and Pell guard her path. My reward pays again ${rewardText(key)} for a rematch.`;
       if (!kaitoUnlocked) return "Bram and Aya first. Break stone, catch speed — then try the fist at the end of the path.";
     }
-    if (wins(key) > 0) return `Back for more, ${name}? My win reward (Stillfist Pack + ${REWARD_COINS[key]} coins) pays again ${rewardText(key)}. Rematches always count as wins.`;
+    if (wins(key) > 0) return `Back for more, ${name}? My win reward (Warhaven Pack + ${REWARD_COINS[key]} tokens) pays again ${rewardText(key)}. Rematches always count as wins.`;
     return OPPONENTS[key].pre;
   };
   const section = (title: string, keys: DuelOpponentKey[]) => (
@@ -2933,7 +2934,7 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
                   <div className="text-xs font-bold">Your record vs them: {recordVs(save, key)}</div>
                   <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                     {rewardReady
-                      ? `Win reward ready: Stillfist Pack + ${REWARD_COINS[key]} coins`
+                      ? `Win reward ready: Warhaven Pack + ${REWARD_COINS[key]} tokens`
                       : `Next win reward ${formatWait(rewardAt)} (rematch any time)`}
                   </div>
                 </div>
@@ -2967,15 +2968,15 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="star" size={26} /> Stillfist Club
+          <PixelIcon kind="star" size={26} /> Stillfist Tower
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Two masters guard the Open Palm Medal — Master Serene (Arcane) and Master Kaito (War),
           and BOTH must fall. Beat both duelists on a path to unlock its master.
-          Wins pay a Stillfist Pack + Club Coins, once per opponent per 24 hours.
+          Wins pay a Warhaven Pack + Duel Tokens, once per opponent per 24 hours.
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
-          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Duel Tokens</span>
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
             <PixelIcon kind="medal" size={15} /> Serene {wins("stillfistSerene") > 0 ? "defeated" : "undefeated"} · Kaito {wins("stillfistKaito") > 0 ? "defeated" : "undefeated"}
           </span>
@@ -2996,13 +2997,13 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
           text={talkText(talking)} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
-        ← Exit to Stillfist Sanctuary
+        ← Exit to Warhaven Sanctuary
       </button>
     </div>
   );
 }
 
-function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
+function AshenmereClubScreen({ save, onDuel, onPacks, onBack }: {
   save: Save; onDuel: (o: DuelOpponentKey) => void; onPacks: () => void; onBack: () => void;
 }) {
   const wins = (k: DuelOpponentKey) => save.emberWins[k] ?? 0;
@@ -3028,14 +3029,14 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
     if (isLockedOut(save, key))
       return `You forfeited our last duel, ${name} — the thermals don't carry quitters back up. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}.`;
     if (key === "emberAurelia") {
-      if (save.emberMedal) return `Updraft Medalist ${name}. My win reward (Emberloft Pack + ${REWARD_COINS.emberAurelia} coins) pays again ${rewardText(key)}. The column is warm, and something old stirs behind the top brazier…`;
+      if (save.emberMedal) return `Updraft Medalist ${name}. My win reward (Ashenmere Pack + ${REWARD_COINS.emberAurelia} tokens) pays again ${rewardText(key)}. The column is warm, and something old stirs behind the top brazier…`;
       if (!aureliaUnlocked) return "Juno first, challenger. The climb is the test — Pippa, Dario, the braziers, the glider, then my ace. Then me.";
     }
     if (key === "emberJuno" && !junoUnlocked && wins(key) === 0)
       return `Not yet, ${name}. Pippa and Dario first, the three braziers relit, Wicket's glider mended — then we race. Sister Bell keeps the list.`;
     if (key === "emberDario" && !darioUnlocked && wins(key) === 0)
       return "Pippa first. The post-runner checks every climber before my kilns do.";
-    if (wins(key) > 0) return `Back for more, ${name}? My win reward (Emberloft Pack + ${REWARD_COINS[key]} coins) pays again ${rewardText(key)}. Rematches always count as wins.`;
+    if (wins(key) > 0) return `Back for more, ${name}? My win reward (Ashenmere Pack + ${REWARD_COINS[key]} tokens) pays again ${rewardText(key)}. Rematches always count as wins.`;
     return OPPONENTS[key].pre;
   };
   const keys: DuelOpponentKey[] = ["emberPippa", "emberDario", "emberJuno", "emberAurelia"];
@@ -3043,16 +3044,16 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
     <div className="pt-2">
       <div className="gbc-screen p-4">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-center text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="star" size={26} /> Updraft Club
+          <PixelIcon kind="star" size={26} /> Ashenmere Roost Club
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           One climb, four duels: Pippa the post-runner, Dario of the kilns, Captain Juno the
           sky-racer, then Master Aurelia Vane and her White Wyrm for the Updraft Medal.
           The column went cold — relight the 3 terrace braziers and get Wicket's glider repaired
-          before Juno will duel. Wins pay an Emberloft Pack + Club Coins, once per opponent per 24 hours.
+          before Juno will duel. Wins pay an Ashenmere Pack + Duel Tokens, once per opponent per 24 hours.
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
-          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Club Coins</span>
+          <span className="gbc-box inline-flex items-center gap-1 px-2 py-1"><PixelIcon kind="coin" size={15} /> {save.currency} Duel Tokens</span>
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
             <PixelIcon kind="medal" size={15} /> Braziers {braziers}/3 · Glider {glider ? "repaired" : "broken"}
           </span>
@@ -3083,7 +3084,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
                     <div className="text-xs font-bold">Your record vs them: {recordVs(save, key)}</div>
                     <div className="text-xs font-black" style={{ color: rewardReady ? "#1e6b34" : "#7a5b00" }}>
                       {rewardReady
-                        ? `Win reward ready: Emberloft Pack + ${REWARD_COINS[key]} coins`
+                        ? `Win reward ready: Ashenmere Pack + ${REWARD_COINS[key]} tokens`
                         : `Next win reward ${formatWait(rewardAt)} (rematch any time)`}
                     </div>
                   </div>
@@ -3113,7 +3114,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
           text={talkText(talking)} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>
-        ← Exit to Emberloft
+        ← Exit to Ashenmere Heights
       </button>
     </div>
   );
@@ -3148,8 +3149,8 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
     state: number; complete: boolean; reward: string;
   }[] = [
     {
-      id: "islandCircuit", title: "Island Circuit", giver: "Milo, by the Card Shop in Card Club Town",
-      desc: "Defeat 3 distinct roaming island battlers: Sasha (Fire), Tess (Storm), and Hollis (Mundane) in Card Club Town; Sable (Grave), Opal (Arcane), and Kade (War) in Tidehaven. Each also pays a pack + 10-15 coins once per 24 hours. Wins earned before accepting count.",
+      id: "islandCircuit", title: "Island Circuit", giver: "Milo, by the Packwright in Kingsport",
+      desc: "Defeat 3 distinct roaming island battlers: Sasha (Ember), Tess (Storm), and Hollis (Mundane) in Kingsport; Sable (Grave), Opal (Arcane), and Kade (War) in Oreholm Harbour. Each also pays a pack + 10-15 tokens once per 24 hours. Wins earned before accepting count.",
       progress: `${Math.min(3, circuitDistinct)} of 3 distinct battlers beaten (${circuitDistinct} of 6 total)`,
       state: save.flags.questIslandCircuit ?? 0, complete: circuitDistinct >= 3,
       reward: "Choice of ONE Duelist: Captain Rowan's Orders OR Quartermaster Blythe OR Tamsin, Bard of the Blue Boar OR Summoning Crystal",
@@ -3169,34 +3170,34 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
       reward: "Sash of Second Wind ×2",
     },
     {
-      id: "noa", title: "The Arcane Catalogue", giver: "Scribe Noa, Scroll Hall",
-      desc: "Own 10 different Arcane printings (duplicates don't count). Stillfist Packs help.",
+      id: "noa", title: "The Arcane Catalogue", giver: "Scribe Noa, Lyceum Hall",
+      desc: "Own 10 different Arcane printings (duplicates don't count). Warhaven Packs help.",
       progress: `${arcaneOwned} of 10 different Arcane printings owned`,
       state: save.flags.questNoa ?? 0, complete: arcaneOwned >= 10,
-      reward: "Bell of the Abbey of Mercy ×2 + 50 Club Coins",
+      reward: "Bell of the Abbey of Mercy ×2 + 50 Duel Tokens",
     },
     {
-      id: "emberMain", title: "The Cold Column", giver: "Sister Bell, Emberloft club plaza",
-      desc: "Warm the column: beat Pippa and Dario at the Updraft Club, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia Vane for the Updraft Medal.",
+      id: "emberMain", title: "The Cold Column", giver: "Sister Bell, Ashenmere Heights club plaza",
+      desc: "Warm the column: beat Pippa and Dario at the Ashenmere Roost Club, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia Vane for the Updraft Medal.",
       progress: `Pippa ${(save.emberWins.emberPippa ?? 0) > 0 ? "beaten" : "unbeaten"} · Dario ${(save.emberWins.emberDario ?? 0) > 0 ? "beaten" : "unbeaten"} · Braziers ${braziers}/3 · Glider ${glider ? "repaired" : "broken"} · Juno ${(save.emberWins.emberJuno ?? 0) > 0 ? "beaten" : "unbeaten"}${save.emberMedal ? " · Updraft Medal won" : ""}`,
       state: save.flags.questEmberMain ?? 0, complete: save.emberMedal && braziers >= 3 && glider,
-      reward: "60 Club Coins + 1 Emberloft Pack",
+      reward: "60 Duel Tokens + 1 Ashenmere Pack",
     },
     {
-      id: "glassFeathers", title: "Glass Feathers", giver: "Old Tam, Emberloft market terrace",
-      desc: "Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
+      id: "glassFeathers", title: "Glass Feathers", giver: "Old Tam, Ashenmere Heights market terrace",
+      desc: "Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) so Old Tam can blow glass feathers from their likeness. Ashenmere Packs at Kiln & Feather are where they fly.",
       progress: `${feathers} of 3 birds owned (Starling Hawk · Eagle of Courage · Flame Falcon)`,
       state: save.flags.questGlassFeathers ?? 0, complete: feathers >= 3,
       reward: "Cinder Pellet ×2 + glass feather keepsake (Tam then sells Ember Pellets)",
     },
     {
-      id: "postHaste", title: "Post Haste", giver: "Postmaster Quill, Emberloft roost hall",
+      id: "postHaste", title: "Post Haste", giver: "Postmaster Quill, Ashenmere Heights roost hall",
       desc: "Deliver 3 parcels — to Wicket, Sister Bell, and Fenn — within 10 minutes of accepting, before the wind shifts. Late? The run simply restarts with a fresh window.",
       progress: (save.flags.questPostHaste ?? 0) === 1
         ? `${parcels} of 3 parcels delivered · ${parcelMins} min before the wind shifts`
         : `${parcels} of 3 parcels delivered`,
       state: save.flags.questPostHaste ?? 0, complete: parcels >= 3,
-      reward: "Forge-Tender's Stoke ×1 (then a daily one-parcel errand for 10 coins)",
+      reward: "Forge-Tender's Stoke ×1 (then a daily one-parcel errand for 10 tokens)",
     },
   ];
   return (
@@ -3206,7 +3207,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
           <PixelIcon kind="book" size={26} /> Quest Log
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          Island, Sanctuary, and Emberloft quests. Accept here or from the quest-giver in town; rewards grant exactly once.
+          Island, Sanctuary, and Ashenmere Heights quests. Accept here or from the quest-giver in town; rewards grant exactly once.
         </p>
         {message && (
           <p className="gbc-box mx-auto mt-3 max-w-2xl px-3 py-2 text-sm font-black" role="status">{message}</p>
@@ -3267,33 +3268,33 @@ function LighthouseScreen({ save, onBack }: { save: Save; onBack: () => void }) 
     <div className="pt-2">
       <div className="gbc-screen p-4 text-center">
         <h1 className="gbc-title flex items-center justify-center gap-2 text-xl" style={{ color: "#1b2340" }}>
-          <PixelIcon kind="wave" size={26} /> Tidehaven Lighthouse
+          <PixelIcon kind="wave" size={26} /> Oreholm Lighthouse
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
           From the gallery you can see the whole harbor — the pier, the boats,
-          and across the starting island, the rooftops of Card Club Town.
+          and across the starting island, the rooftops of Kingsport.
           {save.harborMedal
-            ? " The lamp keeper has polished a little brass plaque by the door: it has your name on it, Tidal Medalist."
-            : " The Tidal Club's wave banner snaps in the sea breeze below."}
+            ? " The lamp keeper has polished a little brass plaque by the door: it has your name on it, Tide Medalist."
+            : " The Oreholm Tide Club's wave banner snaps in the sea breeze below."}
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
-            <PixelIcon kind="medal" size={15} /> Verdant Medal {save.medal ? "won" : "—"}
+            <PixelIcon kind="medal" size={15} /> Grove Medal {save.medal ? "won" : "—"}
           </span>
           <span className="gbc-box inline-flex items-center gap-1 px-2 py-1">
-            <PixelIcon kind="medal" size={15} /> Tidal Medal {save.harborMedal ? "won" : "—"}
+            <PixelIcon kind="medal" size={15} /> Tide Medal {save.harborMedal ? "won" : "—"}
           </span>
         </div>
       </div>
       <div className="mt-3">
         <DialogueBox speaker="Pearl" npc="pearl"
           text={save.harborMedal && save.medal
-            ? `Both island medals, ${save.playerName || "Ally"}! I keep the lamp lit for duelists like you. Captain June's ferry at the pier begins your journey to Stillfist Sanctuary whenever you're ready.`
+            ? `Both island medals, ${save.playerName || "Ally"}! I keep the lamp lit for duelists like you. Captain June's ferry at the pier begins your journey to Warhaven Sanctuary whenever you're ready.`
             : save.harborMedal
-              ? `Tidal Medalist ${save.playerName || "Ally"}! One more: the Verdant Medal in Card Club Town, a walk from here. Captain June's ferry begins the journey once you hold both medals.`
-              : "Mind the stairs! Best view in Tidehaven. Marina pays 20 coins, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tidal Medal is Coralie's to guard."} />
+              ? `Tide Medalist ${save.playerName || "Ally"}! One more: the Grove Medal in Kingsport, a walk from here. Captain June's ferry begins the journey once you hold both medals.`
+              : "Mind the stairs! Best view in Oreholm Harbour. Marina pays 20 tokens, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tide Medal is Coralie's to guard."} />
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Oreholm Harbour</button>
     </div>
   );
 }
@@ -3307,16 +3308,16 @@ function CottageScreen({ save, onBack }: { save: Save; onBack: () => void }) {
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
           Nets dry by the stove, a kettle sings, and somebody has left a
-          booster pack wrapper on the table — Tidehaven runs on duels and tea.
+          booster pack wrapper on the table — Oreholm Harbour runs on duels and tea.
         </p>
       </div>
       <div className="mt-3">
         <DialogueBox speaker="Old Salty" npc="pearl"
           text={save.harborMedal
-            ? `Well now, Tidal Medalist ${save.playerName || "Ally"} in my cottage! Sit, sit. Coralie's Elder Alligator hasn't looked that surprised in years.`
+            ? `Well now, Tide Medalist ${save.playerName || "Ally"} in my cottage! Sit, sit. Coralie's Elder Alligator hasn't looked that surprised in years.`
             : "Mind the nets, youngster. Club tip from an old fisher: Marina punishes a full hand, Reef's shark bites harder hurt, and Coralie's Elder Alligator crunches anything already scratched. Now shoo, the kettle's on."} />
       </div>
-      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
+      <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Oreholm Harbour</button>
     </div>
   );
 }
@@ -3330,13 +3331,13 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
   const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
   const allFlipped = flipped.every(Boolean);
   // Chase celebration: fires exactly once per pack-opening view, the
-  // first time a chase card is revealed — a gold Gilded Hyper Rare, or
-  // a Thirtieth Celebration Futuristic Rare / RGB — by tap or Flip all,
+  // first time a chase card is revealed — a gold Gilded Chase, or
+  // a Strider's Chronicle Futuristic Rare / RGB — by tap or Flip all,
   // and never re-triggers on later flips/re-renders.
   const isChase = (id: string) => {
     const d = cardDef(id);
     const tier = artTierOf(d);
-    return d.rarity === "Gilded Hyper Rare" || tier === "Prism" || tier === "Visionary";
+    return d.rarity === "Gilded Chase" || tier === "Prism" || tier === "Visionary";
   };
   const chaseLabel = (id: string) => {
     const tier = artTierOf(cardDef(id));
@@ -3392,9 +3393,9 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         <h1 className="gbc-title mt-1 text-xl" style={{ color: "#1b2340" }}>{pack.source}!</h1>
         <p className="text-sm font-bold" style={{ color: "#26330a" }}>
           {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
-          {pack.source === "Thirtieth Celebration Pack"
+          {pack.source === "Strider's Chronicle Pack"
             ? " Slot 1 was your guaranteed Forest Strider Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Imp Prince!"
-            : ` The last slot can hide an Ultra Rare — or an extremely rare gold Gilded Hyper Rare (${GOLD_ODDS_LONG})!`}
+            : ` The last slot can hide an Ultra Rare — or an extremely rare gold Gilded Chase (${GOLD_ODDS_LONG})!`}
         </p>
         <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
           ✓ Added to your collection{newCount > 0 ? ` · ${newCount} new printing${newCount === 1 ? "" : "s"}!` : " · all duplicates — deck-building fuel!"}
@@ -3403,7 +3404,7 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
           <p className="gold-chase-banner gbc-title mx-auto mt-3 max-w-md px-3 py-2 text-base" role="status" aria-live="polite" aria-atomic="true">
             ★ {revealedGold.map((id) => `${chaseLabel(id)} ${cardDef(id).name}`).join(" + ")} — {revealedGold.map((id) => rarityLabelOf(cardDef(id))).join(" + ")}!
             <span className="block text-xs">{revealedGold.some((id) => artTierOf(cardDef(id)) === "Prism")
-              ? "An RGB pull — about 1 in 200 Thirtieth Celebration packs!"
+              ? "An RGB pull — about 1 in 200 Strider's Chronicle packs!"
               : revealedGold.some((id) => artTierOf(cardDef(id)) === "Visionary")
                 ? "A Futuristic Rare chase-slot pull!"
                 : `A ${GOLD_ODDS} pull — about 1 in 100,000 packs!`}</span>
@@ -3615,10 +3616,10 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     : "";
   const oppInfo = OPPONENTS[opponent];
   const forfeitPenalty = tutorial
-    ? "You'll leave the tutorial duel. You can restart it or skip to your starter deck from the Lab. No penalty."
+    ? "You'll leave the tutorial duel. You can restart it or skip to your starter deck from the hall. No penalty."
     : CLUB_OPPONENTS.has(opponent)
-      ? `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record, and ${oppInfo.name} won't rematch you for 1 hour (club forfeit lockout). This applies even during setup — you've seen your opening hand. Your collection, coins, and packs stay as they are.`
-      : `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record. No lockout — you can rematch any time. Your collection, coins, and packs stay as they are.`;
+      ? `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record, and ${oppInfo.name} won't rematch you for 1 hour (club forfeit lockout). This applies even during setup — you've seen your opening hand. Your collection, tokens, and packs stay as they are.`
+      : `Forfeiting counts as a LOSS vs ${oppInfo.name} on your record. No lockout — you can rematch any time. Your collection, tokens, and packs stay as they are.`;
 
   // AI driver: step the opponent (or its promotion) on a timer.
   useEffect(() => {
@@ -4185,7 +4186,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         if (hasFire) {
           ask({
             title: `${ab.name}: attach Ember Reagent to…`,
-            options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Fire" }],
+            options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Ember" }],
             onPick: ([k]) => stepStorm({ targetUid: k }),
           });
         } else stepStorm({});
@@ -4447,7 +4448,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           <div className="gbc-box mx-auto mt-2 max-w-lg p-3 text-left text-[13px] font-bold leading-relaxed">
             {tutorial ? (
               <>
-                <span className="gbc-title block text-xs">Professor's lesson — setup</span>
+                <span className="gbc-title block text-xs">Master Aldric's lesson — setup</span>
                 The coin toss decided who goes first: heads, so YOU go first. Going first
                 has a price — on your first turn you draw as usual, but you can't attack
                 or play a Patron, and neither of us can evolve on our own first turn
@@ -4648,7 +4649,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         </div>
       )}
 
-      {/* Professor tutorial tips, in-flow at the right moments */}
+      {/* Master Aldric tutorial tips, in-flow at the right moments */}
       {tutorial && game.phase !== "over" && (() => {
         const tip = (() => {
           if (game.phase === "main" && me.prizes.length === 6 && opp.prizes.length === 6 && !dismissedTips.includes("prizes")) {
@@ -4666,7 +4667,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           if (myTurn && game.turnCount === 3 && !dismissedTips.includes("secondTurn")) {
             return {
               id: "secondTurn",
-              text: "Your second turn — now everything unlocks. Evolve Drake into Dragon, attach another Reagent, and attack: Steady Firebreathing does 40, and Corpser Sprout is Wild, weak to Fire, so Weakness doubles it to 80. That's a Knock Out… and a Prize card!",
+              text: "Your second turn — now everything unlocks. Evolve Drake into Dragon, attach another Reagent, and attack: Steady Firebreathing does 40, and Corpser Sprout is Wild, weak to Ember, so Weakness doubles it to 80. That's a Knock Out… and a Prize card!",
             };
           }
           // Only once evolving is actually legal — never on either
@@ -4689,11 +4690,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         if (!tip) return null;
         return (
           <div className="mt-2">
-            <DialogueBox speaker="Professor" npc="professor" text={tip.text} />
+            <DialogueBox speaker="Master Aldric" npc="professor" text={tip.text} />
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full"
-              aria-label="Got it, Professor"
+              aria-label="Got it, Master Aldric"
               onClick={() => setDismissedTips((d) => [...d, tip.id])}>
-              Got it, Professor!
+              Got it, Master Aldric!
             </button>
           </div>
         );
@@ -4793,7 +4794,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                     <>
                       <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
                         <PixelIcon kind="pack" size={20} />
-                        {packLabel(opponent) === "booster pack" ? "Booster pack" : packLabel(opponent)} added to your Packs ({unopenedPacks} unopened) · +{lastReward.coinsGranted} Club Coins
+                        {packLabel(opponent) === "booster pack" ? "Booster pack" : packLabel(opponent)} added to your Packs ({unopenedPacks} unopened) · +{lastReward.coinsGranted} Duel Tokens
                       </span>
                       <button type="button" className="gbc-btn gbc-btn-primary text-base" onClick={onOpenPacks}>
                         <span className="inline-flex items-center gap-2"><PixelIcon kind="pack" size={20} /> Open packs</span>
@@ -4803,13 +4804,13 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                   {game.winner === 0 && lastReward && !lastReward.packGranted && opponent === "emberRoost" && (
                     <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
                       <PixelIcon kind="star" size={20} />
-                      The Ash Roost is quiet. Rematches are for honor — no pack, no coins.
+                      The Ash Roost is quiet. Rematches are for honor — no pack, no tokens.
                     </span>
                   )}
                   {game.winner === 0 && lastReward && !lastReward.packGranted && opponent !== "emberRoost" && (
                     <span className="gbc-box inline-flex items-center gap-2 px-3 py-2 text-sm font-black" role="status">
                       <PixelIcon kind="coin" size={20} />
-                      Win counted! The pack + coins reward pays again {formatWait(lastReward.nextRewardAt)} (once per opponent per 24 hours).
+                      Win counted! The pack + tokens reward pays again {formatWait(lastReward.nextRewardAt)} (once per opponent per 24 hours).
                     </span>
                   )}
                   {game.winner === 0 && !lastReward && !rewardError && (
@@ -5153,9 +5154,9 @@ function useCardFilters(save: Save) {
     if (category !== "All" && d.category !== category) return false;
     if (type !== "All" && d.type !== type) return false;
     if (rarity !== "All" && d.rarity !== rarity) return false;
-    if (artTier === "Thirtieth Celebration" && !artTierOf(d)) return false;
+    if (artTier === "Strider's Chronicle" && !artTierOf(d)) return false;
     if (artTier === "Regular pool" && artTierOf(d)) return false;
-    if (artTier !== "All" && artTier !== "Thirtieth Celebration" && artTier !== "Regular pool" &&
+    if (artTier !== "All" && artTier !== "Strider's Chronicle" && artTier !== "Regular pool" &&
         artTierOf(d) !== (artTier as ArtTier)) return false;
     if (query && !`${d.name} ${d.ability?.name ?? ""} ${d.setLabel} ${d.type ?? ""} ${tierLabelOf(d)}`.toLowerCase().includes(query.toLowerCase())) return false;
     return true;
@@ -5189,11 +5190,11 @@ function useCardFilters(save: Save) {
         </select>
       </label>
       <label className="text-xs font-black">
-        Thirtieth Celebration tier
-        <select aria-label="Filter by Thirtieth Celebration tier" value={artTier} onChange={(e) => setArtTier(e.target.value)}
+        Strider's Chronicle tier
+        <select aria-label="Filter by Strider's Chronicle tier" value={artTier} onChange={(e) => setArtTier(e.target.value)}
           className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
           <option value="All">All printings</option>
-          <option value="Thirtieth Celebration">Thirtieth Celebration only</option>
+          <option value="Strider's Chronicle">Strider's Chronicle only</option>
           <option value="Regular pool">Regular pool only</option>
           {ART_TIERS.map((t) => <option key={t} value={t}>{ART_TIER_LABEL[t]}</option>)}
         </select>
@@ -5240,24 +5241,24 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
       <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-3">
         <div>
           <div className="gbc-title flex items-center gap-2 text-sm">
-            <PixelIcon kind="coin" size={20} /> {save.currency} Club Coins
+            <PixelIcon kind="coin" size={20} /> {save.currency} Duel Tokens
           </div>
           <p className="mt-1 text-[13px] font-bold">
             Sell copies beyond 4 of a printing (your deck's copies are always kept):
             Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150. {MEGA_SELL_LINE}
-            Coins buy booster packs ({PACK_PRICE}) and Thirtieth Celebration packs ({CELEBRATION_PACK_PRICE}).
+            Tokens buy booster packs ({PACK_PRICE}) and Strider's Chronicle packs ({CELEBRATION_PACK_PRICE}).
           </p>
           <p className="text-[13px] font-black" role="status">
             {extrasCards > 0
-              ? `${extrasCards} spare card${extrasCards === 1 ? "" : "s"} sellable for ${extrasValue} coins.`
-              : "No spare copies beyond 4 to sell yet — win packs and duplicates become coins."}
+              ? `${extrasCards} spare card${extrasCards === 1 ? "" : "s"} sellable for ${extrasValue} tokens.`
+              : "No spare copies beyond 4 to sell yet — win packs and duplicates become tokens."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="gbc-btn gbc-btn-primary" disabled={extrasCards === 0 || sellBusy}
-            aria-label={`Sell all ${extrasCards} spare cards for ${extrasValue} Club Coins`}
+            aria-label={`Sell all ${extrasCards} spare cards for ${extrasValue} Duel Tokens`}
             onClick={() => setConfirmSellAll(true)}>
-            Sell all extras · {extrasValue} coins
+            Sell all extras · {extrasValue} tokens
           </button>
           <button type="button" className="gbc-btn" onClick={onPacks}>
             My Packs ({totalUnopened(save)} unopened)
@@ -5265,7 +5266,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
         </div>
       </div>
       <button type="button" className="gbc-btn gbc-btn-primary mt-3 w-full" onClick={onArt}>
-        <span className="inline-flex items-center gap-2"><PixelIcon kind="sparkle" size={18} /> Art Studio — add your own card art</span>
+        <span className="inline-flex items-center gap-2"><PixelIcon kind="sparkle" size={18} /> Portrait Studio — add your own card art</span>
       </button>
       <div className="mt-3">{controls}</div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
@@ -5274,13 +5275,13 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
           const sellable = sellableCount(save, d.id);
           return (
             <button key={d.id} type="button"
-              aria-label={`${d.name}, ${rarityLabelOf(d)}, owned ${owned}${sellable ? `, ${sellable} sellable for ${sellable * sellValueFor(d)} coins` : ""}`}
+              aria-label={`${d.name}, ${rarityLabelOf(d)}, owned ${owned}${sellable ? `, ${sellable} sellable for ${sellable * sellValueFor(d)} tokens` : ""}`}
               onClick={() => { setDetail(d.id); setSellCount(Math.max(1, sellable)); }}
               style={{ padding: 0, background: "transparent", border: "none", cursor: "pointer", opacity: owned ? 1 : 0.45, filter: owned ? "none" : "grayscale(.7)" }}>
               <CardFace cardId={d.id} compact owned={owned} />
               {sellable > 0 && (
                 <span className="mt-0.5 block text-[11px] font-black" style={{ color: "#ffe873" }}>
-                  {sellable} spare · sells for {sellable * sellValueFor(d)} coins
+                  {sellable} spare · sells for {sellable * sellValueFor(d)} tokens
                 </span>
               )}
             </button>
@@ -5313,7 +5314,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
                     style={{ padding: "6px 14px" }} disabled={sellCount <= 1}
                     onClick={() => setSellCount((n) => Math.max(1, n - 1))}>−</button>
                   <span className="min-w-[120px] text-center font-black" role="status">
-                    Sell {Math.min(sellCount, detailSellable)} for {Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} coins
+                    Sell {Math.min(sellCount, detailSellable)} for {Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} tokens
                   </span>
                   <button type="button" className="gbc-btn" aria-label="Sell one more"
                     style={{ padding: "6px 14px" }} disabled={sellCount >= detailSellable}
@@ -5325,7 +5326,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
                     onSell([{ cardId: detail, count: Math.min(sellCount, detailSellable) }]);
                     setDetail(null);
                   }}>
-                  Sell {Math.min(sellCount, detailSellable)} × {detailDef.name} · +{Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} coins
+                  Sell {Math.min(sellCount, detailSellable)} × {detailDef.name} · +{Math.min(sellCount, detailSellable) * sellValueFor(detailDef)} tokens
                 </button>
               </>
             )}
@@ -5336,12 +5337,12 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
         <Modal title="Sell all spare cards?" onClose={() => setConfirmSellAll(false)}>
           <p className="text-sm font-bold">
             Sell {extrasCards} spare card{extrasCards === 1 ? "" : "s"} (every copy beyond 4 of a
-            printing, deck copies kept) for {extrasValue} Club Coins? Your balance would become{" "}
+            printing, deck copies kept) for {extrasValue} Duel Tokens? Your balance would become{" "}
             {save.currency + extrasValue}. This can't be undone.
           </p>
           <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-[13px] font-bold">
             {extras.map(({ d, n }) => (
-              <li key={d.id}>{n} × {d.name} ({rarityLabelOf(d)}) — {n * sellValueFor(d)} coins</li>
+              <li key={d.id}>{n} × {d.name} ({rarityLabelOf(d)}) — {n * sellValueFor(d)} tokens</li>
             ))}
           </ul>
           <div className="mt-4 flex gap-2">
@@ -5350,7 +5351,7 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
                 onSell(extras.map(({ d, n }) => ({ cardId: d.id, count: n })));
                 setConfirmSellAll(false);
               }}>
-              Sell all · +{extrasValue} coins
+              Sell all · +{extrasValue} tokens
             </button>
             <button type="button" className="gbc-btn flex-1" onClick={() => setConfirmSellAll(false)}>Keep my cards</button>
           </div>
@@ -5388,7 +5389,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
   const problems: string[] = [];
   if (deck.length !== 60) problems.push(`Deck has ${deck.length}/60 cards.`);
   if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic creature.");
-  // Copy limits incl. Thirtieth Celebration exceptions (Shining 1,
+  // Copy limits incl. Strider's Chronicle exceptions (Shining 1,
   // Legend halves 2, Forest Strider printings 4 each) — single source of
   // truth in cards.ts, shared with deck-code import.
   problems.push(...validateDeckCounts(deck));
@@ -5459,7 +5460,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
               onClick={() => { onSavePreset("My deck", deck); setCodeMsg("Saved the current editor deck as the “My deck” preset."); }}>
               Save editor as “My deck” preset
             </button>
-            <button type="button" className="gbc-btn" onClick={onArt}><span className="inline-flex items-center gap-1.5"><PixelIcon kind="sparkle" size={17} /> Art Studio — your own art</span></button>
+            <button type="button" className="gbc-btn" onClick={onArt}><span className="inline-flex items-center gap-1.5"><PixelIcon kind="sparkle" size={17} /> Portrait Studio — your own art</span></button>
           </div>
         </div>
         <div className="mt-3 border-t-[3px] border-dashed border-[#1a1c2c] pt-3">
@@ -5567,31 +5568,31 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
   const pickQuality = (q: QualityPref) => { setQuality(q); setQualityPref(q); };
   const sections: [string, string[]][] = [
     ["Walking around town", [
-      "Card Club Town is walkable, Game Boy style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Lab, My Packs, Art Studio, Card Shop, Help) so walking is never mandatory for deck chores.",
-      "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and incrystalcts on arrival.",
-      "Buildings: Verdant Club (Fern & Master Skyler), Professor's Lab (tutorial, this help + character change), Card Center (Collection / Deck Lab / My Packs / Art Studio), Card Shop (buy packs, pack odds), and your house — walk inside: downstairs with Mom, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
-      "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (White Witch of the Strait) pays 20 coins, Reef (Deep Shark) 25, and Master Coralie (Elder Alligator) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
-      "Leaving the island: Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary — but only once you hold BOTH island medals, Verdant and Tidal. The return ferry is free, and your position in each town is remembered separately.",
-      "Stillfist Sanctuary (City 2) is a Arcane + War Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Arcane) and Kaito (War) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Arcane printings) — track them in the Quest Log (quick menu or Scroll Hall).",
-      "Emberloft (City 3) is a Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Courage, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
-      "Townsfolk: Milo by the Card Shop duels for a pack + coins and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Tidehaven) duel for a pack + 10-15 coins each once per 24 hours; Granny Bea in the plaza has a one-time welcome pack.",
-      "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
-      "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
+      "Kingsport is walkable, tile-step style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Atelier, My Packs, Portrait Studio, Packwright, Help) so walking is never mandatory for deck chores.",
+      "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and interacts on arrival.",
+      "Buildings: Kingsport Grove Club (Fern & Master Skyler), Master Aldric's Hall (tutorial, this help + character change), Album Hall (Collection / Deck Atelier / My Packs / Portrait Studio), Packwright (buy packs, pack odds), and your house — walk inside: downstairs with Mother, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
+      "One starting island, two districts: the Grove Club is in Kingsport and the Tide Club is in Oreholm Harbour, the harbour district — both on the island where your journey starts. Walk between town and the harbour district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tide Club is Tide family: Marina (White Witch of the Oreholm Strait) pays 20 tokens, Reef (Deep Shark) 25, and Master Coralie (Elder Alligator) 60 + the Tide Medal — beat both members before Coralie will duel. Oreholm Harbour also has its own Packwright, Album Hall, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
+      "Leaving the island: Captain June's ferry at the Oreholm pier sails to Warhaven Sanctuary — but only once you hold BOTH island medals, Grove and Tide. The return ferry is free, and your position in each town is remembered separately.",
+      "Warhaven Sanctuary (City 2) is an Arcane + War Zen monastery town: Stillfist Tower club, Mind & Muscle Packwright (Warhaven Packs), Lyceum Hall (Collection / Deck Atelier / Portrait Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Arcane) and Kaito (War) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Arcane printings) — track them in the Quest Log (quick menu or Lyceum Hall).",
+      "Ashenmere Heights (City 3) is an Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Roost Club at the top. Captain June's updraft lift at the Warhaven dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 tokens), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Ashenmere Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Courage, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
+      "Townsfolk: Milo by the Packwright duels for a pack + tokens and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Oreholm Harbour) duel for a pack + 10-15 tokens each once per 24 hours; Granny Bea in the plaza has a one-time welcome pack.",
+      "Your character and name can be changed any time here at Aldric's Hall or at your house — progress is never touched.",
+      "Smoothest play: town movement steps tile-to-tile — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Atelier, and packs.",
     ]],
     ["The adventure", [
-      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Reagent, evolving, Weakness, Prize cards). After that you pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every duelist and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club duelists/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Gilded Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Arcane/War printings, 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases), and 117 Thirtieth Celebration printings.",
-      "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
-      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Reagent; Thirtieth Celebration exceptions: Radiant Grove Sprite 1 per deck, each Legend half 2, and the Forest Strider printings 4 per printing).",
-      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Strider Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Thirtieth Celebration packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Arcane/War printings only in the creature slots, plus Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden. Emberloft Packs (Kiln & Feather) hold Fire and Mundane-flying printings only, plus Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
-      "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
-      "Fists of the Current preview: Deep Sea Serpent (the Tide starter) and Ser of Courage, Forge-Blessed (Forge, expected Feb 2027) arrive ahead of the set; Ser of Courage, Forge-Blessed is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Seeker of Courage — Ser of Courage, Forge-Blessed” preset stays in your Deck Lab.",
+      "Your journey starts at home: wake up in your bedroom, talk to Mother downstairs, then visit Master Aldric for a tutorial duel (coin toss, setup, Reagent, evolving, Weakness, Prize cards). After that you pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. Starters are fairly weak on purpose; booster packs strengthen them.",
+      "Win a duel and a 10-card booster pack + Duel Tokens land in your Packs inventory (Milo 5 tokens, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every duelist and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club duelists/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Gilded Chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Oreholm Tide lines, the Kingsport starter trio, 44 Warhaven Arcane/War printings, 47 Ashenmere Ember/flying printings (42 new cards plus their 5 gold chases), and 117 Strider's Chronicle printings.",
+      "The island journey: earn the Grove Medal at the Grove Club in Kingsport, walk to Oreholm Harbour, and earn the Tide Medal at the Tide Club. With both medals, Captain June's ferry sails to Warhaven Sanctuary, where two masters guard the Open Palm Medal. Warhaven wins pay Warhaven Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 tokens). With the Open Palm Medal, Captain June's lift rises to Ashenmere Heights, where Master Aurelia Vane guards the Updraft Medal. Ashenmere wins pay Ashenmere Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 tokens).",
+      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Atelier (max 4 copies per card name, except Basic Reagent; Strider's Chronicle exceptions: Radiant Grove Sprite 1 per deck, each Legend half 2, and the Forest Strider printings 4 per printing).",
+      "Duel Tokens: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150; Strider's Chronicle by tier — Forest Strider Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Tokens buy packs — booster packs at 60 tokens and Strider's Chronicle packs at 100, in My Packs or the shops. Warhaven Packs (Mind & Muscle) hold Arcane/War printings only in the creature slots, plus Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden. Ashenmere Packs (Kiln & Feather) hold Ember and Mundane-flying printings only, plus Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost. The one exception to tokens-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 tokens.",
+      "Deck presets and shareable deck codes live in the Deck Atelier: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
+      "Champions of Aeldermark preview: Deep Sea Serpent (the Tide starter) and Ser of Courage, Forge-Blessed (Forge, expected Feb 2027) arrive ahead of the set; Ser of Courage, Forge-Blessed is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Seeker of Courage — Ser of Courage, Forge-Blessed” preset stays in your Deck Atelier.",
     ]],
-    ["Thirtieth Celebration pack", [
-      "A 100-coin, 10-card pack of full-art celebration printings, sold in every card shop and in My Packs. It is never a duel, quest, or gift reward, and its printings never appear in regular, Stillfist, or Emberloft packs, starter decks, or shop singles — this pack is the only source. Evolution bases for celebration cards live in the regular pool like any other card.",
+    ["Strider's Chronicle pack", [
+      "A 100-token, 10-card pack of full-art Strider's Chronicle printings, sold at every Packwright and in My Packs. It is never a duel, quest, or gift reward, and its printings never appear in regular, Warhaven, or Ashenmere packs, starter decks, or shop singles — this pack is the only source. Evolution bases for Strider's Chronicle cards live in the regular pool like any other card.",
       `Odds: ${MEGA_ODDS_LINE}`,
-      "Tiers: Forest Strider Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Imp Prince chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Thirtieth Celebration tier to browse them.",
-      "Adaptations note: celebration cards span 30 years of printings, so some are adapted to modern rules — old mechanics with no modern equivalent are reworded, and a few cards are simplified. The card text shown in your Collection and Deck Lab is the ruling for this game; where it differs from the original printing, the in-game text wins.",
+      "Tiers: Forest Strider Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Imp Prince chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Atelier by Strider's Chronicle tier to browse them.",
+      "Adaptations note: Strider's Chronicle cards span many eras of printings, so some are adapted to modern rules — old mechanics with no modern equivalent are reworded, and a few cards are simplified. The card text shown in your Collection and Deck Atelier is the ruling for this game; where it differs from the original printing, the in-game text wins.",
     ]],
     ["Duel basics (modern rules)", [
       "60-card decks, 7-card opening hands. No Basic creature? Mulligan — your opponent draws an extra card.",
@@ -5609,7 +5610,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
     ["Abilities (★)", [
       "Every creature is aligned to a real current printing, Ability included — some Ascension Rising Alpha (Ser of Courage, Pixie Queen, Greater Dragon X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
       "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Arcane Embrace, Excited Turbo, Sapflow).",
-      "Passive Abilities are always on: Shroud Guard, Petal Ward, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Crystal rule (no Bench damage). The battle log calls out when they apply. White Harbor Seal's Wash Out moves Tide Reagent from your Bench to your Active as often as you like, and Bombard Shrimp's Fall Back to Reload attaches up to 2 Basic Water from hand when it switches to the Bench.",
+      "Passive Abilities are always on: Shroud Guard, Petal Ward, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Crystal rule (no Bench damage). The battle log calls out when they apply. White Harbor Seal's Wash Out moves Tide Reagent from your Bench to your Active as often as you like, and Bombard Shrimp's Fall Back to Reload attaches up to 2 Basic Tide from hand when it switches to the Bench.",
       "Triggered Abilities fire on events: Heave-Ho Catcher when Pit Grapple-Master evolves, Ruler's Roar when Skeletal Dragon hits the Bench, Electrical Grounding when your creature is Knocked Out, and One-Eyed Tom, Alley Alpha's Last-Ditch Catch searches a Patron when it lands on the Bench.",
       "Serpentfolk Matriarch's Mortal Shuriken works from the Active Spot: discard a Spring Water from hand to place 6 damage counters on any opposing creature — counters ignore Shroud Guard, Petal Ward, and the Crystal rule. Oreholm Strait Shallows then swaps it out for Ascended Gazer's Jetting Blow.",
       "Ser of Courage, Forge-Blessed's Seeker of Courage also works from the Active Spot: once per turn, search your deck for the exact Patron you need. Its Dancing Fist does 120, or 240 against a Alpha creature — Captain Rowan's Orders drags one up for the KO.",
@@ -5625,24 +5626,24 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Command Dive puts all 6 counters on 1 Benched creature, Ruler's Roar always takes the Reagent it finds, and Prize/mulligan draws are automatic.",
       "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Reagent from the end of the stack. Searches always let you choose the card(s) — Call for Family, Stablehand's Mash, Soul Vessel, recovery from the discard pile, all of them. Deck searches commit like the real game: you confirm (and pay any discard cost) before looking, and once you look at your deck you cannot cancel as if the card was never played — you may take fewer cards than the max, or none at all (fail to find), then your deck shuffles. Optional searches can be declined before you look.",
       "Choosing a creature (Captain Rowan's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Reagent, Special Conditions, and Gear. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
-      "Card art: every creature ships with generated default artwork, and the 35 gold chase printings (every Ascended Alpha plus the other Alpha chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Duelists and Reagent have generated art too.",
+      "Card art: every creature ships with generated default artwork, and the 35 gold chase printings (every Ascended Alpha plus the other Alpha chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Portrait Studio (from town, Collection, or Deck Atelier) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Duelists and Reagent have generated art too.",
     ]],
     ["About this fan project", [
       "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The creature Company. creature and creature character names are trademarks of Nintendo.",
-      "No official card scans, illustrations, sprites, or logos are bundled with this game. The built-in art is original work made for this game (generated illustrations for every card, gold/rainbow art for the gold chases); card artwork beyond that is whatever you upload yourself in the Art Studio — only upload art you made or have permission to use. Card text is paraphrased in our own words; mechanics follow the real printings named on each card.",
+      "No official card scans, illustrations, sprites, or logos are bundled with this game. The built-in art is original work made for this game (generated illustrations for every card, gold/rainbow art for the gold chases); card artwork beyond that is whatever you upload yourself in the Portrait Studio — only upload art you made or have permission to use. Card text is paraphrased in our own words; mechanics follow the real printings named on each card.",
       "Your custom art is stored with your own save only. It is not included when you share the game, other players never see it, and it only leaves your save if you export an art pack and send that file yourself. Starting a new game keeps your art.",
       "Built to be shared: stable card IDs, deck codes, and serializable game state lay the foundation for a future multiplayer mode. When you share this game, each player gets their own save, collection, and deck — nobody can overwrite yours.",
     ]],
   ];
   return (
     <div className="pt-2">
-      <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>Professor's Lab — How to Play</h1>
+      <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>Master Aldric's Hall — How to Play</h1>
       {save && onEditCharacter && (
         <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3">
           <DuelistSprite character={save.character || "ace"} size={48} label="Your duelist" />
           <div className="min-w-[180px] flex-1">
             <div className="gbc-title text-sm">{save.playerName || "Ally"} · {characterById(save.character || "ace").name}</div>
-            <p className="text-sm font-bold">Want a new look or name? The Lab's mirror is right here — your collection, deck, and medal stay put.</p>
+            <p className="text-sm font-bold">Want a new look or name? The hall mirror is right here — your collection, deck, and medal stay put.</p>
           </div>
           <button type="button" className="gbc-btn gbc-btn-primary" onClick={onEditCharacter}>Change character</button>
         </div>
@@ -5653,8 +5654,8 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
           <h2 className="gbc-title text-sm">Town view — Classic (default)</h2>
           <p className="mt-2 text-sm leading-relaxed">
             Classic 2D is the default view for every city. Isometric is
-            still available here if you want it: Card Club Town, Tidehaven,
-            Stillfist, and Emberloft can render as a top-down isometric
+            still available here if you want it: Kingsport, Oreholm Harbour,
+            Warhaven Sanctuary, and Ashenmere Heights can render as a top-down isometric
             town (diamond tiles, buildings
             with roofs, walk behind trees and houses). Same towns, same save,
             same doors and people — only the view changes; interiors and
@@ -5677,7 +5678,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       <section className="gbc-box mt-3 p-4" aria-label="Town render quality">
         <h2 className="gbc-title text-sm">Town render quality</h2>
         <p className="mt-2 text-sm leading-relaxed">
-          Movement steps tile-to-tile, Game Boy style: a step paints a few sub-frames,
+          Movement steps tile-to-tile, tile-step style: a step paints a few sub-frames,
           then the town rests at zero frames until someone moves. Auto starts with a
           sharp background and steps its resolution down only if paints run expensive
           on this device (the town chip shows “lite” when it has) — characters, name
@@ -5722,6 +5723,6 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
 // building fails CI instead of white-screening players.
 export {
   LabScreen, HouseScreen, ShopScreen, ClubScreen, StillfistClubScreen,
-  EmberloftClubScreen, CenterScreen, LighthouseScreen, CottageScreen,
+  AshenmereClubScreen, CenterScreen, LighthouseScreen, CottageScreen,
   PacksScreen, QuestLogScreen, totalUnopened,
 };

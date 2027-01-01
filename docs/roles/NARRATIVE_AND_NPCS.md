@@ -19,17 +19,17 @@ teaching now, his voice pass later. Never overwrite his script.
   medal/progress-aware and cooldown/quest-aware.
 - **Tutorial teaches legal play:** coin toss, setup, Reagent, evolving,
   Weakness, KOs, Prizes — and first-turn restrictions correctly.
-  Professor/Mom/signs teach both-medals-before-ferry explicitly.
+  Master Aldric/Mother/signs teach both-medals-before-ferry explicitly.
 - **Quest structure per city:** main quest + 2 side quests + secret.
   Rewards once, idempotent, progress visible in Quest Log. Choice
   rewards when players' needs differ.
-- **Characters:** player Ace/Nova/Rowan/Skye/Jun + name; Mom, Professor,
+- **Characters:** player Ace/Nova/Rowan/Skye/Jun + name; Mother, Master Aldric,
   Milo, Granny Bea, Captain June; club members/masters with distinct
-  decks and mottos (Emberloft: "Rise on what burns").
+  decks and mottos (Ashenmere Heights: "Rise on what burns").
 - **Visibility is narrative:** NPCs placed where seen (plaza/paths),
   name tags readable, patrols purposeful — coordinate with Level
   Designer on placement.
-- Story opening locked: wake in bedroom, Mom downstairs, Professor
+- Story opening locked: wake in bedroom, Mother downstairs, Master Aldric
   tutorial duel, starter pick (Kanto trio), free roam.
 
 ## Checklist
@@ -47,5 +47,12 @@ teaching now, his voice pass later. Never overwrite his script.
 ## Current state pointers
 - Dialogue/quest data in `src/App.tsx`, `src/Overworld.tsx`,
   `src/Interior.tsx`; quest state in save (`local-api.ts`)
-- Cities: Verdant/Tidal (island), Stillfist duo masters Serene/Kaito,
-  Emberloft Aurelia Vane. Target 9–10 clubs.
+- Cities: Grove/Tide (island), Warhaven Stillfist Tower duo masters Serene/Kaito,
+  Ashenmere Heights Aurelia Vane. Target 9–10 clubs.
+
+## Aeldermark canon names (Jan 1, 2027)
+- Master Aldric (was Professor), Mother (was Mom); NPC names
+  otherwise unchanged. Currency Duel Tokens; medals Grove/Tide/
+  Open Palm/Updraft with titles Friend of the Grove, Voice of
+  the Strait, Stillfist Adept, Rider of the Updraft. Help text
+  rewritten in package; keep dialogue/help in sync with it.

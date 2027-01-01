@@ -21,16 +21,16 @@ assignment so parallel work doesn't collide.
 
 ## Asset ownership protocol
 - **One asset per builder at a time.** Claim it by name before starting
-  ("Lila has the Card Center"); no two builders edit the same asset,
+  ("Lila has the Album Hall"); no two builders edit the same asset,
   script, or render folder concurrently.
 - **Shared spec so assets match:** same palette family (saturated
   storybook, cream plaster / timber / stone, per-building accent),
   same proportions (walls dominate, roof as cap; chibi characters),
   same camera (below), same lighting/shadow softness, same sprite
-  scale/anchor conventions. Copy the Card Shop prototype's settings
+  scale/anchor conventions. Copy the Packwright prototype's settings
   before inventing new ones.
 - **Aria reviews consistency** before integration: side-by-side against
-  approved assets (mockup vibe, Card Shop render, existing town) —
+  approved assets (mockup vibe, Packwright render, existing town) —
   palette, proportions, sign readability, door visibility.
 - **Quinn walkthrough after integration** (see QA_AND_PLAYTEST.md):
   reachability, door approach/depth, occlusion, fps tiers. An asset
@@ -64,7 +64,7 @@ assignment so parallel work doesn't collide.
 ## Principles (Aria's, verbatim in spirit)
 - **Original art only.** No official scans, sprites, logos, or TCGplayer
   pulls baked into the game. Generated painterly card illustrations;
-  paraphrased text. Art Studio uploads override per-player, never served
+  paraphrased text. Portrait Studio uploads override per-player, never served
   publicly or shared unless Rusty exports an art pack.
 - **Approved card style:** painterly originals; gold/rainbow chase style
   (etched gold Creature on deep prismatic rainbow) for chase printings.
@@ -94,7 +94,7 @@ assignment so parallel work doesn't collide.
 ## Checklist
 - [ ] Asset claimed by name; no parallel edits to the same asset
 - [ ] Shared palette/proportion/camera/lighting spec followed; matches
-      Card Shop prototype settings unless Aria approves a change
+      Packwright prototype settings unless Aria approves a change
 - [ ] Identity/form check each piece (species, Ascended traits, fingers)
 - [ ] Sign readable at sprite size; door visible, in wall plane, clear apron
 - [ ] Render settings tuned (Cycles CPU, low samples + denoiser);
@@ -124,11 +124,11 @@ assignment so parallel work doesn't collide.
 ## Current state pointers
 - Art Director: [ART_DIRECTOR.md](ART_DIRECTOR.md) — Aria reviews all
   art-team output for consistency.
-- Blender: `~/workspace/gears/blender/` (4.2.3); Card Shop prototype
+- Blender: `~/workspace/gears/blender/` (4.2.3); Packwright prototype
   `~/workspace/mega-card-clubs-blender/card-shop/` (script, .blend,
   renders, README with tuned Cycles settings).
 - Art masters: `~/workspace/mega-card-clubs-art/`; variants/manifests
-  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Thirtieth Celebration)
+  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Strider's Chronicle)
 - `src/art.tsx`, `src/default-art.ts`, `src/iso-town.ts`, `src/sprites.tsx`,
   `src/iso-anim.ts`; `scripts/test-art-coverage.mjs`
 - Pool 372 printings, art coverage 372/372 (Dec 29).

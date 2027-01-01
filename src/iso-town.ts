@@ -1,5 +1,5 @@
-// Isometric renderer for all four cities (Card Club Town,
-// Tidehaven harbor, Stillfist Sanctuary, Emberloft).
+// Isometric renderer for all four cities (Kingsport,
+// Oreholm Harbour, Warhaven Sanctuary, Ashenmere Heights).
 //
 // Reads the exact same city data as the classic renderer (terrain
 // sets, buildings, signs, NPC positions) and paints it as 2:1
@@ -104,7 +104,7 @@ export interface TownSolidProp {
   street?: boolean;
 }
 
-// Every visually solid Card Club Town prop, in one registry.
+// Every visually solid Kingsport prop, in one registry.
 // Lena's placement rule (Quinn walkthrough, Dec 31): solid props
 // NEVER sit on path/street/plaza/apron tiles or in a lane — a
 // lamp on the south street + mailbox/crate in the west lane
@@ -133,18 +133,18 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "bench", x: 11, y: 6, fx: 11.5, fy: 6.5, flip: 1, street: true },
   { kind: "bench", x: 16, y: 14, fx: 16.5, fy: 14.5, flip: -1, street: true },
   { kind: "bench", x: 21, y: 17, fx: 21.5, fy: 17.5, flip: -1, street: true },
-  // Professor's Lab base props.
+  // Master Aldric's Hall base props.
   { kind: "crate", x: 2, y: 5, fx: 2.55, fy: 5.44 },
   { kind: "barrel", x: 6, y: 5, fx: 6.45, fy: 5.44 },
   { kind: "bench", x: 7, y: 4, fx: 7.44, fy: 4.45, flip: -1 },
   { kind: "pot", x: 7, y: 1, fx: 7.44, fy: 1.6 },
-  // Verdant Club base props.
+  // Kingsport Grove Club base props.
   { kind: "hedge", x: 12, y: 6, fx: 12.55, fy: 6.44 },
   { kind: "bench", x: 20, y: 5, fx: 20.5, fy: 5.44, flip: 1, street: true },
   { kind: "bench", x: 21, y: 5, fx: 21.5, fy: 5.44, flip: 1, street: true },
   { kind: "pot", x: 19, y: 5, fx: 19.44, fy: 5.45 },
   { kind: "hedge", x: 19, y: 1, fx: 19.44, fy: 1.6 },
-  // Card Center base props.
+  // Album Hall base props.
   { kind: "bench", x: 23, y: 5, fx: 23.78, fy: 5.44, flip: 1 },
   { kind: "crate", x: 28, y: 4, fx: 28.44, fy: 4.45 },
   { kind: "barrel", x: 28, y: 1, fx: 28.44, fy: 1.6 },
@@ -152,7 +152,7 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "bench", x: 1, y: 15, fx: 1.5, fy: 15.44, flip: 1, street: true },
   { kind: "mailbox", x: 8, y: 13, fx: 8.5, fy: 13.45, street: true },
   { kind: "crate", x: 8, y: 11, fx: 8.5, fy: 11.5, street: true },
-  // Card Shop base props. The pack stand sits east of the shop
+  // Packwright base props. The pack stand sits east of the shop
   // (not on the shop sign tile, door apron, or Milo's patrol).
   { kind: "packStand", x: 28, y: 13, fx: 28.5, fy: 13.5 },
   { kind: "crate", x: 28, y: 16, fx: 28.44, fy: 16.5, street: true },
@@ -160,7 +160,7 @@ export const TOWN_SOLID_PROPS: readonly TownSolidProp[] = [
   { kind: "barrel", x: 27, y: 10, fx: 27.5, fy: 10.5, street: true },
   { kind: "hangingSign", x: 28, y: 15, fx: 28.32, fy: 15.1 },
   // Side-yard hedges sealing the pockets west of the Lab and
-  // east of the Card Center (formerly a second fence column
+  // east of the Album Hall (formerly a second fence column
   // beside the border — parallel rows, Dec 31).
   { kind: "hedge", x: 1, y: 1, fx: 1.5, fy: 1.5, street: true },
   { kind: "hedge", x: 1, y: 2, fx: 1.5, fy: 2.5, street: true },
@@ -1208,7 +1208,7 @@ function drawLavaTile(ctx: CanvasRenderingContext2D, variant: number) {
 }
 
 function drawSkyTile(ctx: CanvasRenderingContext2D, variant: number) {
-  // Emberloft south edge: open sky below the cliff (the water
+  // Ashenmere Heights south edge: open sky below the cliff (the water
   // set there is "sky below", not a lake). Cloud puffs on blue.
   const rand = rng(9000 + variant * 19);
   diamondPath(ctx, TILE_AX, TILE_AY);
@@ -1622,7 +1622,7 @@ interface BuildingStyle {
   wreath: boolean;
   // Saturated door-leaf color: the single most findable element
   // on the facade, color-coded per building like the mockup
-  // (blue Card Center doors, green Verdant, red shop).
+  // (blue Album Hall doors, green Grove, red shop).
   door: string;
   canopyHalf: number; // porch canopy half-width in screen px
   // Iso-only storybook palette/material (classic renderer keeps
@@ -2606,7 +2606,7 @@ function drawIsoBuilding(
           const bp = swBase(b.x + 0.78);
           drawBenchProp(ctx, bp[0], bp[1], 1);
         }
-        // No east pot: that tile is the Card Center sign.
+        // No east pot: that tile is the Album Hall sign.
         if (clearSENear) drawCrate(ctx, seNear[0], seNear[1], 0.95);
         drawBarrel(ctx, seFar[0], seFar[1], 0.95);
         break;
@@ -3022,7 +3022,7 @@ function drawPalmSprite(ctx: CanvasRenderingContext2D, lite: boolean) {
 
 // Themed blocked-tile props (scene.cityProps): canvas painters
 // mirroring the classic drawHarborProps/drawStillfistProps/
-// drawEmberloftProps, depth-sorted at their tile. Meditation
+// drawAshenmereProps, depth-sorted at their tile. Meditation
 // huts prefer the Blender filler sprite.
 function drawCityProp(
   ctx: CanvasRenderingContext2D, prop: IsoCityProp,

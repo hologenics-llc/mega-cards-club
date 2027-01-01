@@ -23,7 +23,7 @@ teach progression through space, and never hide doors, NPCs, or exits.
   plaza to every entrance, NPCs on plaza/paths where name tags read.
 - **Spacing:** ≥2 open tiles between buildings, 2-tile streets.
 - **Border = short fence/hedge, not tree wall.** Interior trees sparse
-  (Card Club Town: 8), only gaps/corners, never south of doors/NPCs.
+  (Kingsport: 8), only gaps/corners, never south of doors/NPCs.
   Lushness from low decor: flowers, bushes, lamps, benches, fountain.
 - **Solid props block movement** (fountain walk-through bug, Dec 31):
   audit statues/benches/lamps/signs in both free-move collision and
@@ -53,11 +53,11 @@ teach progression through space, and never hide doors, NPCs, or exits.
   creature-city; seasonal decor is a future toggle, not default.
 
 ## Current state pointers
-- `docs/iso-town-layout-notes.md` — layout research + Card Club Town plan
+- `docs/iso-town-layout-notes.md` — layout research + Kingsport plan
 - `src/Overworld.tsx`, `src/iso.ts`, `src/iso-town.ts`, `src/iso-free.ts`
 - `scripts/test-iso-town.mjs` — projection, depth, walkability, layout guards
-- Towns live: Card Club Town + Tidehaven (tutorial island), Stillfist
-  (City 2), Emberloft (City 3). Target 9–10 clubs; Rusty prompts cities.
+- Towns live: Kingsport + Oreholm Harbour (tutorial island), Warhaven Sanctuary
+  (City 2, Stillfist Tower club), Ashenmere Heights (City 3). Target 9–10 clubs; Rusty prompts cities.
 
 ## Quinn walkthrough lessons (Dec 31, house route sealed)
 - **Solid props never on path/street/plaza/apron tiles.** Lamps,
@@ -72,7 +72,7 @@ teach progression through space, and never hide doors, NPCs, or exits.
   clear their full length.
 - **One sign per building:** the facade plaque above the door.
   Standalone building-name signs duplicate it (stacked signs at
-  Card Center) and their blocked tiles chop streets. Standalone
+  Album Hall) and their blocked tiles chop streets. Standalone
   signs are for places without a facade (town, harbor path, pond).
 - **No unreachable walkable pockets.** Side yards behind buildings
   get fenced, or opened — never stranded grass.
@@ -115,7 +115,7 @@ teach progression through space, and never hide doors, NPCs, or exits.
   stillfist/emberloft side yards sealed with pines (x1/x28,
   y1-5). Classic parity: same tiles paint in both views.
 
-## Tidehaven redesign + exit hardening (Dec 31, Rusty bug)
+## Oreholm Harbour redesign + exit hardening (Dec 31, Rusty bug)
 - **Entry spawn is a sightline, not just a tile.** Old harbor
   entry (2,7) sat directly north of the cottage (2,9): cottage
   sprite painted over the player on arrival. Audit entry/fallback/
@@ -151,3 +151,10 @@ teach progression through space, and never hide doors, NPCs, or exits.
 - Lena classic audit: all four cities, door fronts south of
   doors with 3-wide aprons, ferry/lift arrivals open,
   Captain June reachable, no unreachable pockets.
+
+## Aeldermark canon names (Jan 1, 2027)
+- Kingsport (Grove Club), Oreholm Harbour (Tide Club), Warhaven
+  Sanctuary (Stillfist Tower), Ashenmere Heights (Roost Club).
+  Buildings: Master Aldric's Hall, Album Hall, Packwright,
+  Lyceum Hall, Roost Hall. Layouts/gates unchanged by rename;
+  internal city ids (town/harbor/stillfist/emberloft) stay for saves.

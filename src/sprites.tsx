@@ -1084,7 +1084,7 @@ function drawNpc(ctx: Ctx, kind: NpcKind) {
     dot(ctx, 16, 19, 1.7, "#ffffff");
   }
   if (kind === "pippa" || kind === "dario" || kind === "juno") {
-    poly(ctx, [[11, 22], [21, 22], [21, 25], [11, 25]], p.accent, null); // Emberloft sash
+    poly(ctx, [[11, 22], [21, 22], [21, 25], [11, 25]], p.accent, null); // Ashenmere Heights sash
     dot(ctx, 16, 19, 1.7, "#ffffff");
   }
   if (kind === "aurelia") {

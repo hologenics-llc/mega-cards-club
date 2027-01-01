@@ -59,7 +59,7 @@ const out = { cities: {}, ssr: {} };
 const SPAWN = { town: [14, 10], harbor: [14, 10], stillfist: [14, 17], emberloft: [14, 17] };
 // Ferry/lift arrival tiles written by local-api transitions.
 const ARRIVALS = {
-  harbor: [[14, 16]],           // return ferry -> Tidehaven pier
+  harbor: [[14, 16]],           // return ferry -> Oreholm pier
   stillfist: [[14, 17]],        // ferry departure + return lift
   emberloft: [[14, 17]],        // updraft lift
   town: [],
@@ -207,7 +207,7 @@ const baseProps = {
   harborMedal: false, onTravel: noop, playerName: "Rusty", character: "ace",
   medal: false, memberWins: 0, storyStage: 6, giftClaimed: false,
   miloRewardUntil: 0,
-  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
+  stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, tokens: 0 },
   spawn: { x: 14, y: 10, facing: "down" },
   onEnter: noop, onNavigate: noop, onDuelMilo: noop, onClaimGift: noop,
   onSavePosition: noop, onTownViewChange: noop,

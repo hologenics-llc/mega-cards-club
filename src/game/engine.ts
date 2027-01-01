@@ -22,7 +22,7 @@ export interface InPlay {
   punchBonusUntilTurn: number; // Boxer of the Dueling Pit Excited Punch: +60 if used again by this turn
   attackDebuff?: number; // Hell Cat Alpha Ferocious Bellow: this creature's attacks do this much less
   attackDebuffUntilTurn?: number;
-  // Thirtieth Celebration state (optional so older saves/tests still load)
+  // Strider's Chronicle state (optional so older saves/tests still load)
   crystalType?: Family; // Silver Roc of the Strait Crystal Type, until end of turn
   crystalUntilTurn?: number;
   weaknessOverride?: Family; // Forest Strider 18 Overwriting Bolt
@@ -41,7 +41,7 @@ export interface PlayerState {
   deck: Inst[]; hand: Inst[]; discard: Inst[]; prizes: Inst[];
   active: InPlay | null; bench: InPlay[];
   patronUsed: boolean; reagentAttached: boolean; retreated: boolean;
-  lostZone?: Inst[]; // Thirtieth Celebration: Lich / Legend zone (never returns)
+  lostZone?: Inst[]; // Strider's Chronicle: Lich / Legend zone (never returns)
   waterBonusUntilTurn?: number; // Mistress of the Harbor (adapted): +20 Tide attacks this turn
 }
 export interface Game {
@@ -163,7 +163,7 @@ function log(g: Game, msg: string) {
 
 function makePlayer(name: string, deckIds: string[], stacked = false): PlayerState {
   return {
-    // Stacked decks (Professor tutorial) keep their authored order,
+    // Stacked decks (Master Aldric tutorial) keep their authored order,
     // top card first; normal duels shuffle.
     name, deck: (stacked ? deckIds : shuffle(deckIds)).map(inst),
     hand: [], discard: [], prizes: [],
@@ -935,7 +935,7 @@ function onEvolveTriggers(g: Game, pi: number, target: InPlay, choice: Choice = 
     if (attached === 0) log(g, `${nameOf(target)}'s Energized Steps found no Basic Reagent in the top 4.`);
   } else if (ab.effect.kind === "seekerOfBrightThings") {
     // Printed text requires a Crystal creature in play; dropped in-game
-    // (no Crystal line in Emberloft) so the Ability is live — see the
+    // (no Crystal line in Ashenmere Heights) so the Ability is live — see the
     // card text in cards.ts. Player picks via choice.cardIds (an
     // explicit empty list declines); the AI takes its best Duelists.
     const isDuelist = (d: CardDef) => d.category === "Ally";
@@ -1633,7 +1633,7 @@ function abilityUsableFor(g: Game, pi: number, ip: InPlay, ab: Ability): boolean
       // and only while a Patron remains in the deck.
       return p.active?.uid === ip.uid &&
         p.deck.some((c) => cardDef(c.cardId).category === "Ally" && cardDef(c.cardId).sub === "Patron");
-    // Emberloft (City 3)
+    // Ashenmere Heights (City 3)
     case "fireReading":
       return p.hand.some((c) => isBasicReagentOf(c, "Ember")) &&
         p.deck.length > 0 && p.hand.length <= ab.effect.n;
@@ -1649,7 +1649,7 @@ function abilityUsableFor(g: Game, pi: number, ip: InPlay, ab: Ability): boolean
           const d = cardDef(c.cardId);
           return d.category === "Creature" && defTypes(d).includes("Mundane") && (d.hp ?? 0) <= 100;
         });
-    // Thirtieth Celebration
+    // Strider's Chronicle
     case "birdFlapping": {
       const eff = ab.effect;
       return eff.allies.every((name) => allInPlay(p).some((x) => nameOf(x) === name)) &&
@@ -1881,7 +1881,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       searchDeck(g, pi, isPatron, { cardId: pick ?? SEARCH_FAIL }, "hand", true);
       break;
     }
-    // Emberloft (City 3)
+    // Ashenmere Heights (City 3)
     case "fireReading": {
       const pickUid = (choice.discardUids ?? []).find((u) =>
         p.hand.some((c) => c.uid === u && isBasicReagentOf(c, "Ember")));
@@ -1944,7 +1944,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       }
       break;
     }
-    // Thirtieth Celebration
+    // Strider's Chronicle
     case "birdFlapping": {
       const reagentType = ab.effect.reagent;
       const idx = p.hand.findIndex((c) => isBasicReagentOf(c, reagentType));
@@ -2261,7 +2261,7 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
       case "pitJab":
         if (g.turnCount <= p.active.punchBonusUntilTurn) dmg += 60;
         break;
-      // Emberloft (City 3)
+      // Ashenmere Heights (City 3)
       case "discardHandReagentGate":
         if (p.hand.filter((c) => isBasicReagentOf(c, e.reagent)).length < e.n) return 0;
         break;
@@ -2288,7 +2288,7 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
       case "prizeCountGate":
         if (!e.counts.includes((g.players[1 - pi] as PlayerState).prizes.length)) return 0;
         break;
-      // Thirtieth Celebration
+      // Strider's Chronicle
       case "scalePerPrizesTaken": dmg += e.per * (6 - p.prizes.length); break;
       case "scalePerPrizesRemaining": dmg += e.per * p.prizes.length; break;
       case "damageAnyPerSelfCounter": dmg += e.per * Math.floor(p.active.damage / 10); break;
@@ -2724,7 +2724,7 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
           }
         });
         break;
-      // Emberloft (City 3)
+      // Ashenmere Heights (City 3)
       case "discardHandReagentGate": {
         const inHand = p.hand.filter((c) => isBasicReagentOf(c, e.reagent));
         if (inHand.length < e.n) {
@@ -2800,7 +2800,7 @@ export function doAttack(g0: Game, pi: number, attackIndex: number, choice: Choi
         }
         break;
       }
-      // Thirtieth Celebration damage scaling
+      // Strider's Chronicle damage scaling
       case "scalePerPrizesTaken": {
         const taken = 6 - p.prizes.length;
         damage += e.per * taken;
@@ -3347,7 +3347,7 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
         g.grounds = null;
       }
       break;
-    // Emberloft (City 3)
+    // Ashenmere Heights (City 3)
     case "moveBenchDamageToActive": {
       const source = (choice.targetUid ? p.bench.find((b) => b.uid === choice.targetUid) : undefined) ??
         [...p.bench].sort((a, b) => b.damage - a.damage)[0];
@@ -3376,7 +3376,7 @@ function applyAttackEffect(g: Game, pi: number, attacker: InPlay, attack: Attack
         }
       }
       break;
-    // Thirtieth Celebration deferred effects
+    // Strider's Chronicle deferred effects
     case "damageAnyPerSelfCounter": {
       const amount = e.per * Math.floor(attacker.damage / 10);
       const target = (choice.targetUid ? findInPlay(opp, choice.targetUid) : undefined) ??
@@ -3837,7 +3837,7 @@ function finishEndTurn(g: Game) {
       log(g, `${nameOf(a)} recovered from Paralysis.`);
     }
   }
-  // Expire turn-scoped Thirtieth Celebration state.
+  // Expire turn-scoped Strider's Chronicle state.
   for (const q of g.players) {
     for (const ip of allInPlay(q)) {
       if (ip.crystalType && (ip.crystalUntilTurn ?? 0) <= g.turnCount) ip.crystalType = undefined;
@@ -4131,7 +4131,7 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay, abIn?: Ability): Choic
       const target = targets[0];
       return target ? { targetUid: target.uid } : null;
     }
-    // Emberloft (City 3)
+    // Ashenmere Heights (City 3)
     case "fireReading":
       return p.hand.length <= 5 ? {} : null;
     case "goldenPhoenixFlame": {
@@ -4157,7 +4157,7 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay, abIn?: Ability): Choic
       }
       return picks.length > 0 ? { cardIds: picks } : null;
     }
-    // Thirtieth Celebration
+    // Strider's Chronicle
     case "birdFlapping":
     case "birthOfStars":
       return {};

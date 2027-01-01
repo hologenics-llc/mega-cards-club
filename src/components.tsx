@@ -9,7 +9,7 @@ export { InkPortrait, hasInkArt, SpritePortrait, hasSpriteArt, PixelIcon, NpcSpr
 export type { NpcKind };
 
 // creature artwork: the player's own uploaded art when they have set it
-// (Art Studio), otherwise the built-in generated default for that exact
+// (Portrait Studio), otherwise the built-in generated default for that exact
 // printing (gold/rainbow art for gold chases, painterly art otherwise).
 // Pixel sprites remain only as a last-resort fallback.
 export function CreatureArt({ cardId, size = 64, backdrop = true }: { cardId: string; size?: number; backdrop?: boolean }) {
@@ -42,7 +42,7 @@ export function CreatureArt({ cardId, size = 64, backdrop = true }: { cardId: st
   }
   if (hasSpriteArt(cardId)) return <SpritePortrait cardId={cardId} size={size} backdrop={backdrop} label={`${d.name} pixel sprite`} />;
   if (hasInkArt(cardId)) return <InkPortrait cardId={cardId} size={size} />;
-  return <PixelSprite seed={d.name} type={d.type} size={size} gold={d.rarity === "Gilded Hyper Rare"} />;
+  return <PixelSprite seed={d.name} type={d.type} size={size} gold={d.rarity === "Gilded Chase"} />;
 }
 
 // Original pixel-art-style sprite: a mirrored seeded pattern in the card's
@@ -123,7 +123,7 @@ export function ReagentPip({ type, size = 18 }: { type: Family; size?: number })
 
 export function rarityColor(rarity: CardDef["rarity"]): string {
   switch (rarity) {
-    case "Gilded Hyper Rare": return "#e8b90f";
+    case "Gilded Chase": return "#e8b90f";
     case "Ultra Rare": return "#c77dff";
     case "Rare": return "#ffd60a";
     case "Uncommon": return "#c0c8d0";
@@ -142,14 +142,14 @@ export function CardFace({ cardId, owned, inDeck, compact = false }: {
   // Supabase CDN only; generated placeholder if it fails.
   const builtIn = custom ? undefined : compact ? defaultThumbFor(cardId) : defaultArtFor(cardId);
   const cloud = builtIn ? cloudArtUrl(cardId, compact ? "thumb" : "full") : undefined;
-  const gold = d.rarity === "Gilded Hyper Rare";
+  const gold = d.rarity === "Gilded Chase";
   const frame = gold ? "linear-gradient(160deg,#ffe873,#e8b90f 45%,#fff3b0 70%,#c9930a)"
     : d.category === "Ally" ? "#e8e3d3"
     : d.category === "Reagent" ? TYPE_COLORS[d.type ?? "Mundane"]
     : (d.type ? TYPE_COLORS[d.type] : "#ccc");
   // Header type scale: long names / long single words step down a
   // size so normal word wrapping (never mid-word breaks) fits narrow
-  // tiles (74px Deck Lab thumb) and stays readable.
+  // tiles (74px Deck Atelier thumb) and stays readable.
   const longestWord = Math.max(...d.name.split(/\s+/).map((w) => w.length));
   const nameFontSize = compact
     ? longestWord >= 12 ? 8.5 : d.name.length > 18 ? 9.5 : d.name.length > 14 ? 10 : 11

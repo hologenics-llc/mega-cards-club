@@ -42,7 +42,7 @@ until Rusty explicitly changes them:
 
 1. **Original art only** — agrees in spirit, different reason: MCC is a
    shareable fan game (no official scans/sprites/logos/TCGplayer pulls,
-   paraphrased text, Art Studio uploads per-player only). The pack's
+   paraphrased text, Portrait Studio uploads per-player only). The pack's
    "never copy source-creature silhouettes / reject anything that looks like the
    temp import" is a Aeldermark reskin rule; MCC creatures are
    creature-themed originals and Ascended-form accuracy is required.

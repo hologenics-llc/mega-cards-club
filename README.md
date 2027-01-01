@@ -3,10 +3,10 @@
 **Trading Card Game**
 
 A fan-made creature card adventure with modern rules: walkable
-Card Club Town, story opening with a Professor tutorial duel, starter decks
+Kingsport, story opening with a Master Aldric tutorial duel, starter decks
 (Serpentfolk Matriarch / White Wyrm / Ser of Courage), club duels,
-booster packs, a Club Coins economy, deck building with shareable deck
-codes, and an Art Studio for uploading your own card art.
+booster packs, a Duel Tokens economy, deck building with shareable deck
+codes, and an Portrait Studio for uploading your own card art.
 
 Unofficial fan project, not affiliated with or endorsed by Nintendo,
 Creatures, GAME FREAK, or The creature Company. No official card scans,
@@ -70,11 +70,11 @@ workflow can also be run manually from the Actions tab.
 The 162 built-in illustrations (768px full + 320px thumbs, WebP) live in
 the public Supabase Storage bucket `card-art`
 (`v1/full/<slug>.webp` + `v1/thumb/<slug>.webp` for the original 117,
-`v2/full/<slug>.webp` + `v2/thumb/<slug>.webp` for the 40 Tidehaven
+`v2/full/<slug>.webp` + `v2/thumb/<slug>.webp` for the 40 Oreholm Harbour
 printings, `v3/...` for the 5 starters-v2 printings), with the manifest in
 `supabase/art-manifest.json` and the `card_art` table. If the CDN is
 unreachable, cards render a generated placeholder and the game stays
-playable; Art Studio uploads always override built-in art and are stored
+playable; Portrait Studio uploads always override built-in art and are stored
 per-player (IndexedDB + private cloud backup), never shared.
 
 ## Saves & accounts

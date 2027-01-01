@@ -3,7 +3,7 @@
 // (768px full + 320px thumb WebP) and load from the CDN. There are
 // no bundled copies in this build — if the CDN is unreachable the
 // card renders a generated placeholder (see ArtImage) and the game
-// stays fully playable; custom Art Studio uploads always override.
+// stays fully playable; custom Portrait Studio uploads always override.
 //
 // The card-id list below is baked in so "has built-in art" checks
 // work before/without the manifest fetch; supabase.ts still fetches
@@ -35,7 +35,7 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "aelder-0238", "aelder-0239", "aelder-0240", "aelder-0241", "aelder-0361", "aelder-0362",
   "aelder-0363", "aelder-0365", "aelder-0366", "aelder-0367", "aelder-0368", "aelder-0369",
   "aelder-0370", "aelder-0371", "aelder-0372",
-  // Tidehaven (City #2) — art under v2/ paths (see ART_V2_IDS in supabase.ts).
+  // Oreholm Harbour (City #2) — art under v2/ paths (see ART_V2_IDS in supabase.ts).
   "aelder-0065", "aelder-0066", "aelder-0067", "aelder-0068", "aelder-0069", "aelder-0070",
   "aelder-0071", "aelder-0072", "aelder-0073", "aelder-0074", "aelder-0075", "aelder-0076",
   "aelder-0077", "aelder-0078", "aelder-0079", "aelder-0080", "aelder-0081", "aelder-0082",
@@ -45,7 +45,7 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "aelder-0190", "aelder-0191", "aelder-0192", "aelder-0193",
   // Starters v2 — art under v3/ paths (see ART_V3_IDS in supabase.ts).
   "aelder-0021", "aelder-0194", "aelder-0062", "aelder-0063", "aelder-0064",
-  // Stillfist Sanctuary (City 2) — art under v4/ paths (see ART_V4_IDS).
+  // Warhaven Sanctuary (City 2) — art under v4/ paths (see ART_V4_IDS).
   "aelder-0097", "aelder-0098", "aelder-0099", "aelder-0100", "aelder-0101", "aelder-0102",
   "aelder-0103", "aelder-0104", "aelder-0105", "aelder-0106", "aelder-0107", "aelder-0108",
   "aelder-0109", "aelder-0110", "aelder-0111", "aelder-0112", "aelder-0113", "aelder-0114",
@@ -54,7 +54,7 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "aelder-0127", "aelder-0128", "aelder-0129", "aelder-0130", "aelder-0131", "aelder-0132",
   "aelder-0227", "aelder-0228", "aelder-0231", "aelder-0242", "aelder-0195", "aelder-0196",
   "aelder-0197", "aelder-0198", "aelder-0199", "aelder-0200",
-  // Emberloft (City 3) — art under v5/ paths (see ART_V5_IDS).
+  // Ashenmere Heights (City 3) — art under v5/ paths (see ART_V5_IDS).
   // Titan (+ gold) also moved to v5 for its art redo.
   "aelder-0133", "aelder-0134", "aelder-0135", "aelder-0136", "aelder-0137", "aelder-0138",
   "aelder-0139", "aelder-0140", "aelder-0141", "aelder-0142", "aelder-0143", "aelder-0144",
@@ -67,7 +67,7 @@ export const BUILT_IN_ART_IDS = new Set<string>([
   "aelder-0237", "aelder-0230", "aelder-0229",
   "aelder-0201", "aelder-0202", "aelder-0203",
   "aelder-0204", "aelder-0205",
-  // Thirtieth Celebration — art under v6/ paths (see ART_V6_IDS).
+  // Strider's Chronicle — art under v6/ paths (see ART_V6_IDS).
   "aelder-0244", "aelder-0245", "aelder-0246", "aelder-0247", "aelder-0248", "aelder-0249",
   "aelder-0250", "aelder-0251", "aelder-0252", "aelder-0253", "aelder-0254", "aelder-0255",
   "aelder-0256", "aelder-0257", "aelder-0258", "aelder-0259", "aelder-0260", "aelder-0261",

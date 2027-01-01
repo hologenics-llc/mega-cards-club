@@ -99,7 +99,7 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   iso all cities. Caught sealed side yards + signs on paths
   on first run; Lena fixed, re-walk clean.
 
-## Exit/spawn walkthrough guard (Dec 31, Tidehaven teleport)
+## Exit/spawn walkthrough guard (Dec 31, Oreholm Harbour teleport)
 - Reproduce first: exit tiles walkable => BFS routed through
   them; center-entry trigger fired on graze; entry 1 tile from
   exit. Guard in test-iso-cities: entry visibility depth audit,

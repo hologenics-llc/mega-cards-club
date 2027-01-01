@@ -1,6 +1,6 @@
 // Building-interior render smoke test.
 //
-// Regression: Thirtieth Celebration shipped `totalUnopened` as an
+// Regression: Strider's Chronicle shipped `totalUnopened` as an
 // infinitely self-recursive helper, so every building screen that
 // renders the unopened-pack count (shop, clubs, center, house)
 // stack-overflowed to a white screen. Typecheck and the logic
@@ -52,7 +52,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import {
   LabScreen, HouseScreen, ShopScreen, ClubScreen, StillfistClubScreen,
-  EmberloftClubScreen, CenterScreen, LighthouseScreen, CottageScreen,
+  AshenmereClubScreen, CenterScreen, LighthouseScreen, CottageScreen,
   PacksScreen, QuestLogScreen, totalUnopened,
 } from ${JSON.stringify(join(root, "src/App.tsx"))};
 import { Interior } from ${JSON.stringify(join(root, "src/Interior.tsx"))};
@@ -101,20 +101,20 @@ render("home Interior (bedroom)", <Interior playerName="Rusty" character="ace" s
 render("home Interior (downstairs)", <Interior playerName="Rusty" character="ace" storyStage={6}
   medal harborMedal hasDeck initialRoom="downstairs" spawn="door"
   onAdvanceStory={noop} onExitTown={noop} onOpenDeckLab={noop} onOpenProfile={noop} />);
-render("Professor Lab", <LabScreen save={save} onStartTutorial={noop} onSkipTutorial={noop} onHelp={noop} onBack={noop} />);
+render("Master Aldric Lab", <LabScreen save={save} onStartTutorial={noop} onSkipTutorial={noop} onHelp={noop} onBack={noop} />);
 render("House profile", <HouseScreen save={save} go={noop} onEditCharacter={noop} onBack={noop} />);
-render("Card Shop", <ShopScreen save={save} onDuelMilo={noop} onCollection={noop} onPacks={noop}
+render("Packwright", <ShopScreen save={save} onDuelMilo={noop} onCollection={noop} onPacks={noop}
   onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
 render("Mind & Muscle Shop", <ShopScreen save={save} stillfist onDuelMilo={noop} onCollection={noop} onPacks={noop}
   onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
 render("Kiln & Feather Shop", <ShopScreen save={save} emberloft onDuelMilo={noop} onCollection={noop} onPacks={noop}
   onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
-render("Verdant Club", <ClubScreen save={save} club="verdant" onDuel={noop} onPacks={noop} onBack={noop} />);
-render("Tidal Club", <ClubScreen save={save} club="tidal" onDuel={noop} onPacks={noop} onBack={noop} />);
-render("Stillfist Club", <StillfistClubScreen save={save} onDuel={noop} onPacks={noop} onBack={noop} />);
-render("Emberloft Club", <EmberloftClubScreen save={save} onDuel={noop} onPacks={noop} onBack={noop} />);
-render("Card Center", <CenterScreen save={save} go={noop} onBack={noop} />);
-render("Scroll Hall", <CenterScreen save={save} scrollHall go={noop} onBack={noop} />);
+render("Kingsport Grove Club", <ClubScreen save={save} club="verdant" onDuel={noop} onPacks={noop} onBack={noop} />);
+render("Oreholm Tide Club", <ClubScreen save={save} club="tidal" onDuel={noop} onPacks={noop} onBack={noop} />);
+render("Stillfist Tower", <StillfistClubScreen save={save} onDuel={noop} onPacks={noop} onBack={noop} />);
+render("Ashenmere Heights Club", <AshenmereClubScreen save={save} onDuel={noop} onPacks={noop} onBack={noop} />);
+render("Album Hall", <CenterScreen save={save} go={noop} onBack={noop} />);
+render("Lyceum Hall", <CenterScreen save={save} scrollHall go={noop} onBack={noop} />);
 render("Roost Hall", <CenterScreen save={save} roostHall go={noop} onBack={noop} />);
 render("Lighthouse", <LighthouseScreen save={save} onBack={noop} />);
 render("Fisher Cottage", <CottageScreen save={save} onBack={noop} />);

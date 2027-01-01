@@ -1,4 +1,4 @@
-// Thirtieth Celebration cards + engine (2026-12-29).
+// Strider's Chronicle cards + engine (2026-12-29).
 // 93 artTier printings (18 IR / 10 SIR / 2 FUR / 30 Classic /
 // 30 Forest Strider / 3 RGB), evolution bases in the regular pool, Legend
 // two-card, Sundered/Ascendant inheritance, Lost Zone, GX/Legendary flags, dual
@@ -26,7 +26,7 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 const logHas = (g, s) => g.log.some((l) => l.includes(s));
 
-// Deterministic coins: queue of Math.random values (coin = <0.5 heads).
+// Deterministic tokens: queue of Math.random values (coin = <0.5 heads).
 const realRandom = Math.random;
 let coinQueue = [];
 Math.random = () => (coinQueue.length ? coinQueue.shift() : 0.25);
@@ -413,7 +413,7 @@ const LUM = Array(8).fill("aelder-0362");
     g2.players[0].deck[g2.players[0].deck.length - 1].cardId === "aelder-0216");
 }
 
-// ---------- Every Thirtieth Celebration card resolves without crashing ----------
+// ---------- Every Strider's Chronicle card resolves without crashing ----------
 {
   let crashed = [];
   for (const def of CARDS.filter((c) => c.artTier && c.category === "Creature")) {
@@ -449,7 +449,7 @@ const LUM = Array(8).fill("aelder-0362");
       }
     } catch (e) { crashed.push(`${def.id} ability: ${e.message}`); }
   }
-  check("every Thirtieth Celebration attack/Ability resolves (no crash, no silent throw)",
+  check("every Strider's Chronicle attack/Ability resolves (no crash, no silent throw)",
     crashed.length === 0, crashed.slice(0, 5).join("; "));
 }
 
@@ -484,10 +484,10 @@ const LUM = Array(8).fill("aelder-0362");
       g = engine.endTurn(g, 0);
     }
   }
-  check("AI plays a full game with Thirtieth Celebration cards without crashing",
+  check("AI plays a full game with Strider's Chronicle cards without crashing",
     steps < 400, `steps=${steps} phase=${g.phase} turn=${g.turnCount}`);
 }
 
 Math.random = realRandom;
-console.log(failures === 0 ? "\nAll Thirtieth Celebration checks passed." : `\n${failures} FAILURES`);
+console.log(failures === 0 ? "\nAll Strider's Chronicle checks passed." : `\n${failures} FAILURES`);
 process.exit(failures ? 1 : 0);

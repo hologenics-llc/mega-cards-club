@@ -139,7 +139,7 @@ export const BLENDER_WINTER_BUILDINGS: Record<string, BlenderBuildingSprite> = {
   shop: winter("card-shop", 419),
 };
 
-// Every city's buildings by dest. Harbor's Card Center reuses
+// Every city's buildings by dest. Harbor's Album Hall reuses
 // the town card-center sprite (same building, sea view).
 // meditation-hut / emberloft-glassworks are filler props, not
 // door buildings — see BLENDER_FILLERS below.
@@ -204,7 +204,7 @@ export function blenderDoorCrossfade(openAmount: number): number {
 // Stillfist meditation huts sit on the two 2x2 hut blocks
 // (tiles 2-3 and 4-5, y14-15). Drawn modestly (84px wide) so
 // the east hut never covers the Meditation Huts sign at (6,14)
-// and Tetsu's patrol stays readable. Emberloft glassworks is
+// and Tetsu's patrol stays readable. Ashenmere Heights glassworks is
 // deliberately NOT placed: at any readable size its sprite
 // covers the west brazier (6,14), the Kiln Yards sign (6,15),
 // and Old Tam's market patrol — Lena occlusion rule wins; the
