@@ -3,7 +3,7 @@
 //  - Per-opponent losses mirror wins; resultId idempotent.
 //  - Once a deck search is committed (cost paid / confirm), taking
 //    no card = fail to find: card/Ability/attack still spent,
-//    Supporter consumed, deck shuffles, log says took no card.
+//    Patron consumed, deck shuffles, log says took no card.
 //    SEARCH_FAIL never auto-substitutes a card (AI undefined does).
 //  - Optional searches decline BEFORE looking ("__skip").
 //  - Forfeit: loss always; club opponents lock 1 hour, roaming/Milo
@@ -46,7 +46,7 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
 {
   const starter = cards.STARTERS[0].deck;
   const collection = {}; for (const id of starter) collection[id] = (collection[id] ?? 0) + 1;
-  let save = (await api.startGame({ starter: "blastoise", collection, deck: starter, character: "ace", playerName: "Tester" })).save;
+  let save = (await api.startGame({ starter: "aelder-0064", collection, deck: starter, character: "ace", playerName: "Tester" })).save;
   check("fresh save losses/lockouts empty",
     Object.keys(save.opponentLosses).length === 0 && save.totalLosses === 0 &&
     Object.keys(save.forfeitLockouts).length === 0 && save.miloWins === 0);
@@ -90,7 +90,7 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   check("totalLosses sums all", r.save.totalLosses === 2 + 1 + 6 + 3, `total=${r.save.totalLosses}`);
 
   // Legacy save: no losses/lockouts fields -> defaults; junk sanitized.
-  const legacy = localApiModule.normalizeSave({ epoch: 2, starter: "blastoise", flags: { story: 6 } });
+  const legacy = localApiModule.normalizeSave({ epoch: 2, starter: "aelder-0064", flags: { story: 6 } });
   check("legacy save losses/lockouts default",
     !!legacy && Object.keys(legacy.opponentLosses).length === 0 && legacy.totalLosses === 0 &&
     Object.keys(legacy.forfeitLockouts).length === 0 && legacy.miloWins === 0);
@@ -105,7 +105,7 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   // Stale cloud import cannot revert losses/lockout.
   let threw = false;
   try {
-    await api.importSave({ save: { ...legacy, epoch: 2, playerName: "Tester", starter: "blastoise" } });
+    await api.importSave({ save: { ...legacy, epoch: 2, playerName: "Tester", starter: "aelder-0064" } });
   } catch { threw = true; }
   check("stale import (fewer losses) refused", threw);
   const after = (await api.getSave({})).save;
@@ -113,12 +113,12 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
 }
 
 // ---------- Committed searches (engine) ----------
-const filler = (ids, energy = "water-energy") => { const d = [...ids]; while (d.length < 60) d.push(energy); return d.slice(0, 60); };
-const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], energy: [], tool: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0, punchBonusUntilTurn: 0 });
+const filler = (ids, reagent = "aelder-0367") => { const d = [...ids]; while (d.length < 60) d.push(reagent); return d.slice(0, 60); };
+const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], reagent: [], gear: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0, punchBonusUntilTurn: 0 });
 let uidN = 0;
 const inst = (cardId) => ({ uid: `t${++uidN}`, cardId });
-function board({ active = "snorlax", bench = [], hand = [], deck = [], oppActive = "snorlax" } = {}) {
-  let g = engine.createGame(filler(["squirtle", "squirtle", "squirtle", "squirtle"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]), "AI", 2, { firstPlayer: 0 });
+function board({ active = "aelder-0061", bench = [], hand = [], deck = [], oppActive = "aelder-0061" } = {}) {
+  let g = engine.createGame(filler(["aelder-0062", "aelder-0062", "aelder-0062", "aelder-0062"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]), "AI", 2, { firstPlayer: 0 });
   const basics = g.players[0].hand.filter((c) => cards.cardDef(c.cardId).sub === "Basic");
   g = engine.confirmSetup(g, basics[0].uid, []);
   g.turnCount = 5; g.turn = 0; g.phase = "main";
@@ -129,177 +129,177 @@ function board({ active = "snorlax", bench = [], hand = [], deck = [], oppActive
   g.players[0].hand = hand.map(inst);
   g.players[0].deck = deck.map(inst);
   g.players[0].discard = [];
-  g.players[0].supporterUsed = false;
+  g.players[0].patronUsed = false;
   return g;
 }
 const handIds = (g) => g.players[0].hand.map((c) => c.cardId);
 const discardIds = (g) => g.players[0].discard.map((c) => c.cardId);
 const deckIds = (g) => g.players[0].deck.map((c) => c.cardId);
 const sorted = (a) => [...a].sort().join(",");
-const DECK20 = ["bulbasaur", "ivysaur", "charmander", "charmeleon", "squirtle", "wartortle",
-  "pikachu", "eevee", "dunsparce", "boss-orders", "iono", "arven", "ultra-ball", "nest-ball",
-  "grass-energy", "fire-energy", "water-energy", "lightning-energy", "psychic-energy", "fighting-energy"];
+const DECK20 = ["aelder-0028", "aelder-0029", "aelder-0018", "aelder-0019", "aelder-0062", "aelder-0063",
+  "aelder-0043", "aelder-0045", "aelder-0038", "aelder-0208", "aelder-0207", "aelder-0209", "aelder-0212", "aelder-0213",
+  "aelder-0365", "aelder-0366", "aelder-0367", "aelder-0368", "aelder-0369", "aelder-0370"];
 
-// Ultra Ball fail: cost + card spent, nothing taken, deck shuffled.
+// Summoning Crystal fail: cost + card spent, nothing taken, deck shuffled.
 {
-  let g = board({ hand: ["ultra-ball", "potion", "switch", "snorlax"], deck: DECK20 });
+  let g = board({ hand: ["aelder-0212", "aelder-0217", "aelder-0216", "aelder-0061"], deck: DECK20 });
   const ultra = g.players[0].hand[0];
   const discards = [g.players[0].hand[1].uid, g.players[0].hand[2].uid];
-  g = engine.playTrainer(g, 0, ultra.uid, { cardId: FAIL, discardUids: discards });
-  check("Ultra Ball fail: card + 2 discards spent",
-    sorted(discardIds(g)) === sorted(["ultra-ball", "potion", "switch"]) &&
-    sorted(handIds(g)) === "snorlax", JSON.stringify(handIds(g)));
-  check("Ultra Ball fail: deck intact + shuffled + logged",
+  g = engine.playAlly(g, 0, ultra.uid, { cardId: FAIL, discardUids: discards });
+  check("Summoning Crystal fail: card + 2 discards spent",
+    sorted(discardIds(g)) === sorted(["aelder-0212", "aelder-0217", "aelder-0216"]) &&
+    sorted(handIds(g)) === "aelder-0061", JSON.stringify(handIds(g)));
+  check("Summoning Crystal fail: deck intact + shuffled + logged",
     sorted(deckIds(g)) === sorted(DECK20) && deckIds(g).join() !== DECK20.join() &&
-    logHas(g, "played Ultra Ball") && logHas(g, "took no card"));
+    logHas(g, "played Summoning Crystal") && logHas(g, "took no card"));
 }
-// Dawn / Arven fail: Supporter consumed.
-for (const sup of ["dawn", "arven", "masters-lesson"]) {
-  let g = board({ hand: [sup, "snorlax"], deck: DECK20 });
+// Master Aldric / Quartermaster Blythe fail: Patron consumed.
+for (const sup of ["aelder-0211", "aelder-0209", "aelder-0228"]) {
+  let g = board({ hand: [sup, "aelder-0061"], deck: DECK20 });
   const card = g.players[0].hand[0];
-  g = engine.playTrainer(g, 0, card.uid, sup === "masters-lesson" ? { cardIds: [] } : { cardId: FAIL });
-  check(`${sup} fail: Supporter spent, nothing taken`,
-    g.players[0].supporterUsed === true && discardIds(g).includes(sup) &&
-    sorted(handIds(g)) === "snorlax" && logHas(g, "took no card"));
+  g = engine.playAlly(g, 0, card.uid, sup === "aelder-0228" ? { cardIds: [] } : { cardId: FAIL });
+  check(`${sup} fail: Patron spent, nothing taken`,
+    g.players[0].patronUsed === true && discardIds(g).includes(sup) &&
+    sorted(handIds(g)) === "aelder-0061" && logHas(g, "took no card"));
 }
-// Nest Ball / Poké Pad fail.
-for (const item of ["nest-ball", "poke-pad"]) {
-  let g = board({ hand: [item, "snorlax"], deck: DECK20 });
-  g = engine.playTrainer(g, 0, g.players[0].hand[0].uid, { cardId: FAIL });
+// Herdsman's Call / Adventurers' Guild Roster fail.
+for (const item of ["aelder-0213", "aelder-0222"]) {
+  let g = board({ hand: [item, "aelder-0061"], deck: DECK20 });
+  g = engine.playAlly(g, 0, g.players[0].hand[0].uid, { cardId: FAIL });
   check(`${item} fail: spent, Bench/hand unchanged`,
     discardIds(g).includes(item) && g.players[0].bench.length === 0 &&
-    sorted(handIds(g)) === "snorlax" && logHas(g, "took no card"));
+    sorted(handIds(g)) === "aelder-0061" && logHas(g, "took no card"));
 }
-// Poffin / Earthen Vessel take-none.
+// Stablehand's Mash / Soul Vessel take-none.
 {
-  let g = board({ hand: ["buddy-poffin", "snorlax"], deck: DECK20 });
-  g = engine.playTrainer(g, 0, g.players[0].hand[0].uid, { cardIds: [] });
-  check("Poffin take-none: spent, no Bench",
-    discardIds(g).includes("buddy-poffin") && g.players[0].bench.length === 0);
-  g = board({ hand: ["earthen-vessel", "potion", "snorlax"], deck: DECK20 });
-  g = engine.playTrainer(g, 0, g.players[0].hand[0].uid,
+  let g = board({ hand: ["aelder-0214", "aelder-0061"], deck: DECK20 });
+  g = engine.playAlly(g, 0, g.players[0].hand[0].uid, { cardIds: [] });
+  check("Stablehand's Mash take-none: spent, no Bench",
+    discardIds(g).includes("aelder-0214") && g.players[0].bench.length === 0);
+  g = board({ hand: ["aelder-0220", "aelder-0217", "aelder-0061"], deck: DECK20 });
+  g = engine.playAlly(g, 0, g.players[0].hand[0].uid,
     { cardIds: [], discardUids: [g.players[0].hand[1].uid] });
-  check("Earthen Vessel take-none: cost paid, nothing taken",
-    sorted(discardIds(g)) === sorted(["earthen-vessel", "potion"]) &&
-    sorted(handIds(g)) === "snorlax" && logHas(g, "took no card"));
+  check("Soul Vessel take-none: cost paid, nothing taken",
+    sorted(discardIds(g)) === sorted(["aelder-0220", "aelder-0217"]) &&
+    sorted(handIds(g)) === "aelder-0061" && logHas(g, "took no card"));
   // Take fewer than max still works.
-  g = board({ hand: ["earthen-vessel", "potion"], deck: DECK20 });
-  g = engine.playTrainer(g, 0, g.players[0].hand[0].uid,
-    { cardIds: ["grass-energy"], discardUids: [g.players[0].hand[1].uid] });
-  check("Earthen Vessel take 1 of 2", sorted(handIds(g)) === "grass-energy");
+  g = board({ hand: ["aelder-0220", "aelder-0217"], deck: DECK20 });
+  g = engine.playAlly(g, 0, g.players[0].hand[0].uid,
+    { cardIds: ["aelder-0365"], discardUids: [g.players[0].hand[1].uid] });
+  check("Soul Vessel take 1 of 2", sorted(handIds(g)) === "aelder-0365");
 }
 // AI / no explicit choice still auto-searches (undefined != FAIL).
 {
-  let g = board({ hand: ["dawn"], deck: DECK20 });
-  g = engine.playTrainer(g, 0, g.players[0].hand[0].uid, {});
-  check("AI Dawn auto-picks Evolution", handIds(g).length === 1 &&
-    cards.cardDef(handIds(g)[0]).sub !== "Basic" && cards.cardDef(handIds(g)[0]).category === "Pokemon",
+  let g = board({ hand: ["aelder-0211"], deck: DECK20 });
+  g = engine.playAlly(g, 0, g.players[0].hand[0].uid, {});
+  check("AI Master Aldric auto-picks Evolution", handIds(g).length === 1 &&
+    cards.cardDef(handIds(g)[0]).sub !== "Basic" && cards.cardDef(handIds(g)[0]).category === "Creature",
     JSON.stringify(handIds(g)));
 }
-// Abilities: Quick Search / Aura Seeker / Fan Call fail = used.
+// Abilities: Keen Search / Seeker of Virtue / Hearth Call fail = used.
 {
-  let g = board({ active: "pidgeot-ex", hand: ["snorlax"], deck: DECK20 });
+  let g = board({ active: "aelder-0042", hand: ["aelder-0061"], deck: DECK20 });
   g = engine.useAbility(g, 0, "me-active", { cardId: FAIL });
-  check("Quick Search fail: Ability used, nothing taken",
+  check("Keen Search fail: Ability used, nothing taken",
     g.players[0].active.abilityUsedTurn === 5 &&
-    g.usedAbilityNames[0].includes("Quick Search") &&
-    sorted(handIds(g)) === "snorlax" && logHas(g, "took no card"));
-  g = board({ active: "mega-lucario-z-ex", hand: ["snorlax"], deck: DECK20 });
+    g.usedAbilityNames[0].includes("Keen Search") &&
+    sorted(handIds(g)) === "aelder-0061" && logHas(g, "took no card"));
+  g = board({ active: "aelder-0003", hand: ["aelder-0061"], deck: DECK20 });
   g = engine.useAbility(g, 0, "me-active", { cardId: FAIL });
-  check("Aura Seeker fail: Ability used, Supporter stays in deck",
-    g.players[0].active.abilityUsedTurn === 5 && deckIds(g).includes("boss-orders") &&
-    sorted(handIds(g)) === "snorlax");
-  g = board({ active: "fan-rotom", hand: ["snorlax"], deck: DECK20 });
+  check("Seeker of Virtue fail: Ability used, Patron stays in deck",
+    g.players[0].active.abilityUsedTurn === 5 && deckIds(g).includes("aelder-0208") &&
+    sorted(handIds(g)) === "aelder-0061");
+  g = board({ active: "aelder-0164", hand: ["aelder-0061"], deck: DECK20 });
   g.turnCount = 1;
   g = engine.useAbility(g, 0, "me-active", { cardIds: [] });
-  check("Fan Call take-none: used, nothing taken",
-    g.usedAbilityNames[0].includes("Fan Call") && sorted(handIds(g)) === "snorlax" &&
-    logHas(g, "Fan Call and took no card"));
+  check("Hearth Call take-none: used, nothing taken",
+    g.usedAbilityNames[0].includes("Hearth Call") && sorted(handIds(g)) === "aelder-0061" &&
+    logHas(g, "Hearth Call and took no card"));
   // Recon Directive: committed look takes exactly 1, other to bottom.
-  g = board({ active: "drakloak", hand: [], deck: ["boss-orders", "iono", "snorlax"] });
-  g = engine.useAbility(g, 0, "me-active", { cardId: "iono" });
+  g = board({ active: "aelder-0059", hand: [], deck: ["aelder-0208", "aelder-0207", "aelder-0061"] });
+  g = engine.useAbility(g, 0, "me-active", { cardId: "aelder-0207" });
   check("Recon Directive takes chosen, other bottomed",
-    sorted(handIds(g)) === "iono" && deckIds(g)[deckIds(g).length - 1] === "boss-orders");
+    sorted(handIds(g)) === "aelder-0207" && deckIds(g)[deckIds(g).length - 1] === "aelder-0208");
 }
-// Stadium search fail = stadium use spent.
+// Grounds search fail = grounds use spent.
 {
-  let g = board({ hand: ["snorlax"], deck: DECK20 });
-  g.stadium = { inst: inst("artazon"), owner: 0, usedBy: [false, false] };
-  g = engine.useStadium(g, 0, { cardId: FAIL });
-  check("Artazon fail: stadium use spent, no Bench",
-    g.stadium.usedBy[0] === true && g.players[0].bench.length === 0 &&
+  let g = board({ hand: ["aelder-0061"], deck: DECK20 });
+  g.grounds = { inst: inst("aelder-0238"), owner: 0, usedBy: [false, false] };
+  g = engine.useGrounds(g, 0, { cardId: FAIL });
+  check("East Forest Grove fail: grounds use spent, no Bench",
+    g.grounds.usedBy[0] === true && g.players[0].bench.length === 0 &&
     logHas(g, "took no card"));
 }
-// Attacks: Call for Family take-none; Shinobi skip vs fail; Quick Gift fail.
+// Attacks: Call of the Shoal take-none; Shinobi skip vs fail; Postman's Gift fail.
 {
-  let g = board({ active: "mantine", hand: [], deck: DECK20 });
-  g.players[0].active.energy.push(inst("water-energy"));
-  const idx = cards.cardDef("mantine").attacks.findIndex((a) => a.name === "Call for Family");
+  let g = board({ active: "aelder-0055", hand: [], deck: DECK20 });
+  g.players[0].active.reagent.push(inst("aelder-0367"));
+  const idx = cards.cardDef("aelder-0055").attacks.findIndex((a) => a.name === "Call of the Shoal");
   g = engine.doAttack(g, 0, idx, { cardIds: [] });
-  check("Call for Family take-none: attack spent, no Bench",
+  check("Call of the Shoal take-none: attack spent, no Bench",
     g.players[0].bench.length === 0 && g.turn === 1 && logHas(g, "found no Basic"));
-  // AI Call for Family auto-benches.
-  g = board({ active: "mantine", hand: [], deck: DECK20 });
-  g.players[0].active.energy.push(inst("water-energy"));
+  // AI Call of the Shoal auto-benches.
+  g = board({ active: "aelder-0055", hand: [], deck: DECK20 });
+  g.players[0].active.reagent.push(inst("aelder-0367"));
   g = engine.doAttack(g, 0, idx, {});
-  check("AI Call for Family auto-benches 2", g.players[0].bench.length === 2);
+  check("AI Call of the Shoal auto-benches 2", g.players[0].bench.length === 2);
 
-  const shinobi = cards.cardDef("greninja-ex").attacks.findIndex((a) => a.name === "Shinobi Blade");
-  g = board({ active: "greninja-ex", hand: [], deck: DECK20, oppActive: "mega-venusaur-ex" });
-  g.players[0].active.energy.push(inst("water-energy"));
+  const shinobi = cards.cardDef("aelder-0057").attacks.findIndex((a) => a.name === "Shaman's Blade");
+  g = board({ active: "aelder-0057", hand: [], deck: DECK20, oppActive: "aelder-0030" });
+  g.players[0].active.reagent.push(inst("aelder-0367"));
   const deckBefore = deckIds(g).join();
   g = engine.doAttack(g, 0, shinobi, { cardId: "__skip" });
   check("Shinobi skip: damage dealt, deck untouched, no search",
     g.players[1].active.damage > 0 && deckIds(g).join() === deckBefore &&
     handIds(g).length === 0 && !logHas(g, "took no card"));
-  g = board({ active: "greninja-ex", hand: [], deck: DECK20, oppActive: "mega-venusaur-ex" });
-  g.players[0].active.energy.push(inst("water-energy"));
+  g = board({ active: "aelder-0057", hand: [], deck: DECK20, oppActive: "aelder-0030" });
+  g.players[0].active.reagent.push(inst("aelder-0367"));
   g = engine.doAttack(g, 0, shinobi, { cardId: FAIL });
   check("Shinobi fail: damage dealt, searched, took none, shuffled",
     g.players[1].active.damage > 0 && handIds(g).length === 0 &&
     sorted(deckIds(g)) === sorted(DECK20) && logHas(g, "took no card"));
 
-  const delibird = cards.CARDS.find((c) => (c.attacks ?? []).some((a) => a.name === "Quick Gift"));
-  const qg = delibird.attacks.findIndex((a) => a.name === "Quick Gift");
-  g = board({ active: delibird.id, hand: [], deck: DECK20 });
-  g.players[0].active.energy.push(inst("water-energy"));
+  const postBird = cards.CARDS.find((c) => (c.attacks ?? []).some((a) => a.name === "Postman's Gift"));
+  const qg = postBird.attacks.findIndex((a) => a.name === "Postman's Gift");
+  g = board({ active: postBird.id, hand: [], deck: DECK20 });
+  g.players[0].active.reagent.push(inst("aelder-0367"));
   g = engine.doAttack(g, 0, qg, { cardId: FAIL });
-  check("Quick Gift fail: attack spent, nothing taken",
+  check("Postman's Gift fail: attack spent, nothing taken",
     handIds(g).length === 0 && g.turn === 1 && logHas(g, "took no card"));
 }
 // Triggered: Last-Ditch / Jewel / Ruler's Roar skip vs fail.
 {
-  let g = board({ active: "snorlax", hand: ["meowth-ex"], deck: DECK20 });
+  let g = board({ active: "aelder-0061", hand: ["aelder-0056"], deck: DECK20 });
   g = engine.playBasic(g, 0, g.players[0].hand[0].uid, { cardId: FAIL });
-  check("Last-Ditch fail: Benched, Supporter stays, logged",
-    g.players[0].bench.length === 1 && deckIds(g).includes("boss-orders") &&
+  check("Last-Ditch fail: Benched, Patron stays, logged",
+    g.players[0].bench.length === 1 && deckIds(g).includes("aelder-0208") &&
     logHas(g, "Last-Ditch Catch") && logHas(g, "took no card"));
-  g = board({ active: "snorlax", hand: ["meowth-ex"], deck: DECK20 });
+  g = board({ active: "aelder-0061", hand: ["aelder-0056"], deck: DECK20 });
   g = engine.playBasic(g, 0, g.players[0].hand[0].uid, { cardId: "__skip" });
   check("Last-Ditch skip: no search at all",
     g.players[0].bench.length === 1 && !logHas(g, "Last-Ditch Catch"));
 
-  g = board({ active: "snorlax", bench: ["hoothoot"], hand: ["noctowl"], deck: DECK20 });
+  g = board({ active: "aelder-0061", bench: ["aelder-0168"], hand: ["aelder-0169"], deck: DECK20 });
   g.players[0].bench[0].playedTurn = 0;
   g = engine.evolve(g, 0, g.players[0].hand[0].uid, "me-bench-0", { cardIds: [] });
-  check("Jewel Seeker take-none: evolved, nothing taken, logged",
-    cards.cardDef(g.players[0].bench[0].stack.at(-1).cardId).name === "Noctowl" &&
-    handIds(g).length === 0 && logHas(g, "Jewel Seeker and took no card"));
-  g = board({ active: "snorlax", bench: ["hoothoot"], hand: ["noctowl"], deck: DECK20 });
+  check("Seeker of Bright Things take-none: evolved, nothing taken, logged",
+    cards.cardDef(g.players[0].bench[0].stack.at(-1).cardId).name === "Library Night Owl" &&
+    handIds(g).length === 0 && logHas(g, "Seeker of Bright Things and took no card"));
+  g = board({ active: "aelder-0061", bench: ["aelder-0168"], hand: ["aelder-0169"], deck: DECK20 });
   g = engine.evolve(g, 0, g.players[0].hand[0].uid, "me-bench-0", { cardId: "__skip" });
-  check("Jewel Seeker skip: evolved, no search log",
-    handIds(g).length === 0 && !logHas(g, "Jewel Seeker"));
+  check("Seeker of Bright Things skip: evolved, no search log",
+    handIds(g).length === 0 && !logHas(g, "Seeker of Bright Things"));
 
-  g = board({ active: "snorlax", hand: ["mega-rayquaza-ex"],
-    deck: ["fire-energy", "snorlax", "potion", "switch", ...DECK20] });
+  g = board({ active: "aelder-0061", hand: ["aelder-0036"],
+    deck: ["aelder-0366", "aelder-0061", "aelder-0217", "aelder-0216", ...DECK20] });
   g = engine.playBasic(g, 0, g.players[0].hand[0].uid, { cardId: FAIL });
   check("Ruler's Roar attach-none: looked, attached nothing",
-    g.players[0].bench[0].energy.length === 0 && logHas(g, "attached no Energy"));
-  g = board({ active: "snorlax", hand: ["mega-rayquaza-ex"],
-    deck: ["fire-energy", "snorlax", "potion", "switch", ...DECK20] });
+    g.players[0].bench[0].reagent.length === 0 && logHas(g, "attached no Reagent"));
+  g = board({ active: "aelder-0061", hand: ["aelder-0036"],
+    deck: ["aelder-0366", "aelder-0061", "aelder-0217", "aelder-0216", ...DECK20] });
   g = engine.playBasic(g, 0, g.players[0].hand[0].uid, { cardId: "__skip" });
   check("Ruler's Roar skip: never looked",
-    g.players[0].bench[0].energy.length === 0 && !logHas(g, "Ruler's Roar"));
+    g.players[0].bench[0].reagent.length === 0 && !logHas(g, "Ruler's Roar"));
 }
 
 // ---------- UI commit gates (static audit) ----------
@@ -311,7 +311,7 @@ for (const item of ["nest-ball", "poke-pad"]) {
     app.includes("askSearchOne") && app.includes("key: SEARCH_FAIL"));
   check("UI: confirm-before-look gates present",
     (app.match(/confirmSearch\(\{/g) ?? []).length >= 8 &&
-    app.includes("commitSearchTrainer"));
+    app.includes("commitSearchDuelist"));
   check("UI: forfeit confirm states penalty + lockout",
     app.includes("club forfeit lockout") && app.includes("counts as a LOSS"));
   check("UI: active-duel marker for abandon detection",

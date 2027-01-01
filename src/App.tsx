@@ -2,26 +2,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import {
-  CARDS, GRENINJA_DECK, HARBOR_MASTER_DECK, HARBOR_MEMBER1_DECK, HARBOR_MEMBER2_DECK,
-  LUCARIO_Z_DECK, LUCARIO_Z_PRESET_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
+  CARDS, PRESET_DECK_1, HARBOR_MASTER_DECK, HARBOR_MEMBER1_DECK, HARBOR_MEMBER2_DECK,
+  PRESET_DECK_2, PRESET_2_NAME, MASTER_DECK, MEMBER_DECK, STARTERS,
   STILLFIST_AYA_DECK, STILLFIST_BRAM_DECK, STILLFIST_KAITO_DECK, STILLFIST_PELL_DECK,
   STILLFIST_SERENE_DECK, STILLFIST_WREN_DECK,
   EMBER_AURELIA_DECK, EMBER_DARIO_DECK, EMBER_JUNO_DECK, EMBER_PIPPA_DECK, EMBER_ROOST_DECK,
   ISLAND_HOLLIS_DECK, ISLAND_KADE_DECK, ISLAND_OPAL_DECK, ISLAND_SABLE_DECK, ISLAND_SASHA_DECK, ISLAND_TESS_DECK,
   TUTORIAL_PLAYER_DECK, TUTORIAL_PROFESSOR_DECK, cardDef,
   encodeDeckCode, hasRuleBox, parseDeckCode, validateDeckCounts,
-  type Ability, type CardDef, type EnergyType,
+  type Ability, type CardDef, type Family,
 } from "./game/cards";
 import {
-  abilitiesOf, abilityUsable, aiStep, attacksOf, benchDamageProtection, attachEnergy, attackUsable, canEvolveNow, confirmSetup,
+  abilitiesOf, abilityUsable, aiStep, attacksOf, benchDamageProtection, attachReagent, attackUsable, canEvolveNow, confirmSetup,
   createGame, defOf, doAttack, endTurn, estimateAttackDamage, evolve, maxHp,
-  nameOf, playBasic, playTrainer, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
-  retreat, retreatCostOf, SEARCH_FAIL, stadiumUsable, trainerNeedsChoice, usableAbilities, useAbility, useStadium,
+  nameOf, playBasic, playAlly, promote, rareCandyBlockReason, rareCandyTargets, remainingHp,
+  retreat, retreatCostOf, SEARCH_FAIL, groundsUsable, allyNeedsChoice, usableAbilities, useAbility, useGrounds,
   type Choice, type Game, type InPlay, type Inst,
 } from "./game/engine";
-import { CardFace, DialogueBox, EnergyPip, PokemonArt } from "./components";
+import { CardFace, DialogueBox, ReagentPip, CreatureArt } from "./components";
 import {
-  MEGA_PACK_PRICE, MEGA_TIER_LABEL, MEGA_TIERS, megaTierOf, sellValueFor, type MegaTier,
+  CELEBRATION_PACK_PRICE, ART_TIER_LABEL, ART_TIERS, artTierOf, sellValueFor, type ArtTier,
 } from "./game/card-economy";
 import { CustomArtProvider, useCustomArt, CUSTOM_ART_QUERY_KEY } from "./custom-art";
 import {
@@ -33,7 +33,7 @@ import {
   type CloudSaveRow,
 } from "./supabase";
 import { ArtStudioScreen } from "./ArtStudio";
-import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, TrainerSprite, characterById, type Facing, type NpcKind } from "./sprites";
+import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, DuelistSprite, characterById, type Facing, type NpcKind } from "./sprites";
 import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId, type TownView } from "./Overworld";
 import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
@@ -42,7 +42,7 @@ type Save = NonNullable<ApiResponse<typeof api, "getSave">["save"]>;
 type Screen = "title" | "character" | "starter" | "home" | "lab" | "hub" | "club" | "harborClub" | "stillfistClub" | "mindMuscle" | "scrollHall" | "emberloftClub" | "kilnShop" | "roostHall" | "quests" | "lighthouse" | "cottage" | "house" | "shop" | "packs" | "center" | "battle" | "booster" | "collection" | "deck" | "help" | "art";
 type OpponentKey = "member" | "master" | "milo" | IslandOpponentId | "professor" | "harbor1" | "harbor2" | "harborMaster" | "stillfistWren" | "stillfistPell" | "stillfistBram" | "stillfistAya" | "stillfistSerene" | "stillfistKaito" | "emberPippa" | "emberDario" | "emberJuno" | "emberAurelia" | "emberRoost";
 type DuelOpponentKey = Exclude<OpponentKey, "professor">;
-type PackType = "regular" | "stillfist" | "emberloft" | "mega";
+type PackType = "regular" | "stillfist" | "emberloft" | "ascended";
 
 interface PendingPack {
   cards: string[];
@@ -55,27 +55,27 @@ interface PendingPack {
 // ---- Economy: Club Coins + pack inventory ----
 // Sell values by rarity; a booster pack costs 60 coins and coins buy
 // nothing else. Only copies beyond 4 owned of a printing can be sold
-// (and never copies the active deck uses — Basic Energy decks run
+// (and never copies the active deck uses — Basic Reagent decks run
 // more than 4). The server re-validates every sale/buy/open.
 const PACK_PRICE = 60;
-const packPrice = (t: PackType) => (t === "mega" ? MEGA_PACK_PRICE : PACK_PRICE);
+const packPrice = (t: PackType) => (t === "ascended" ? CELEBRATION_PACK_PRICE : PACK_PRICE);
 const packDisplayName = (t: PackType) =>
-  t === "mega" ? "Mega Celebrations Pack" : t === "stillfist" ? "Stillfist Pack"
+  t === "ascended" ? "Thirtieth Celebration Pack" : t === "stillfist" ? "Stillfist Pack"
   : t === "emberloft" ? "Emberloft Pack" : "Booster pack";
 const totalUnopened = (save: Save): number =>
   save.unopenedPacks + save.unopenedStillfistPacks +
-  save.unopenedEmberloftPacks + save.unopenedMegaPacks;
-// Tier label for a printing, or "" for regular-pool cards. megaTier is
+  save.unopenedEmberloftPacks + save.unopenedCelebrationPacks;
+// Tier label for a printing, or "" for regular-pool cards. artTier is
 // read tolerantly so this compiles before/after the cards land.
 const tierLabelOf = (d: CardDef) => {
-  const t = megaTierOf(d);
-  return t ? MEGA_TIER_LABEL[t] : "";
+  const t = artTierOf(d);
+  return t ? ART_TIER_LABEL[t] : "";
 };
 const rarityLabelOf = (d: CardDef) => tierLabelOf(d) || d.rarity;
-const MEGA_SELL_LINE = "Mega Celebrations spares sell by tier: Pikachu Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
-const MEGA_ODDS_LINE = "Slot 1 is always a Pikachu Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
+const MEGA_SELL_LINE = "Thirtieth Celebration spares sell by tier: Forest Ostard Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
+const MEGA_ODDS_LINE = "Slot 1 is always a Forest Ostard Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
 // Gold chase odds: the chase slot is an Ultra Rare, except for this
-// extremely rare gold/rainbow Mega Hyper Rare printing.
+// extremely rare gold/rainbow Gilded Hyper Rare printing.
 const GOLD_ODDS = "0.001%";
 const GOLD_ODDS_LONG = "0.001% — extremely rare, about 1 in 100,000 packs";
 // Save epoch: saves from before the island rebuild (epoch < 2, or no
@@ -143,7 +143,7 @@ function winsVs(save: Save, opp: DuelOpponentKey): number {
   }
 }
 const lossesVs = (save: Save, opp: DuelOpponentKey): number => save.opponentLosses[opp] ?? 0;
-// Club trainers/masters lock for 1 hour after a forfeit; roaming
+// Club duelists/masters lock for 1 hour after a forfeit; roaming
 // island battlers, Milo, and Ash Roost never lock (loss only).
 const CLUB_OPPONENTS: ReadonlySet<string> = new Set([
   "member", "master", "harbor1", "harbor2", "harborMaster",
@@ -231,158 +231,158 @@ function writeActiveDuel(p: ActiveDuel | null) {
 
 const OPPONENTS: Record<OpponentKey, {
   name: string; title: string; deck: string[]; skill: number; npc: NpcKind;
-  pre: string; win: string; lose: string; spriteType: EnergyType;
+  pre: string; win: string; lose: string; spriteType: Family;
 }> = {
   member: {
-    name: "Fern", title: "Club Member", deck: MEMBER_DECK, skill: 1, npc: "fern", spriteType: "Grass",
-    pre: "Welcome to the Verdant Club! Mega Venusaur ex's Solar Transfer, Ogerpon's Teal Dance, Shaymin's Flower Curtain — my garden runs on Abilities. Think you can keep up?",
+    name: "Fern", title: "Club Member", deck: MEMBER_DECK, skill: 1, npc: "fern", spriteType: "Wild",
+    pre: "Welcome to the Verdant Club! Elder Reaper's Sapflow, Grove Warden's Dance of the Grove, Grove Sprite's Petal Ward — my garden runs on Abilities. Think you can keep up?",
     win: "Wow, you really know the current format. Your booster pack and Club Coins are in your Packs — and the Club Master is waiting upstairs!",
     lose: "Heh, the garden wins this round. Tweak your deck and try again!",
   },
   master: {
-    name: "Master Skyler", title: "Club Master", deck: MASTER_DECK, skill: 2, npc: "skyler", spriteType: "Colorless",
-    pre: "So you beat Fern. I guard the Verdant Medal with Mega Rayquaza ex's Ruler's Roar, Pidgeot ex's Quick Search, and Latias ex's Skyliner. Show me a real duel!",
+    name: "Master Skyler", title: "Club Master", deck: MASTER_DECK, skill: 2, npc: "skyler", spriteType: "Mundane",
+    pre: "So you beat Fern. I guard the Verdant Medal with Skeletal Dragon's Ruler's Roar, Harpy Queen's Quick Search, and Scarlet Sky Wyrm Alpha's Skyliner. Show me a real duel!",
     win: "Incredible… the Verdant Medal is yours. Your pack and coins are waiting in your Packs — you earned every card in it.",
     lose: "The sky is unforgiving. Come back when your deck is ready.",
   },
   milo: {
-    name: "Milo", title: "Town Duelist", deck: MEMBER_DECK, skill: 1, npc: "milo", spriteType: "Grass",
-    pre: "Town rules: winner takes a booster pack and Club Coins! My Grass deck, your best 60. Let's go!",
+    name: "Milo", title: "Town Duelist", deck: MEMBER_DECK, skill: 1, npc: "milo", spriteType: "Wild",
+    pre: "Town rules: winner takes a booster pack and Club Coins! My Wild deck, your best 60. Let's go!",
     win: "Oof, you got me. Pack and coins are in your Packs. Rematch any time — the reward pays again after 24 hours, yeah?",
     lose: "Ha! Town champ stays champ. Tweak that deck and come back any time.",
   },
   islandSasha: {
-    name: "Sasha", title: "Roaming Battler · Fire", deck: ISLAND_SASHA_DECK, skill: 1, npc: "sasha", spriteType: "Fire",
-    pre: "Pond-side Fire deck, no Mega, no mercy for Grass. Charmander, Vulpix, Magmar — beat me and the pack + 10 coins are yours.",
-    win: "Burned fair and square. Pack and coins are in your Packs — now go show Fern what Fire does to Grass.",
-    lose: "Too hot to handle. Bring Water, or bring a plan for the Bench — Shaymin hates being dragged Active.",
+    name: "Sasha", title: "Roaming Battler · Fire", deck: ISLAND_SASHA_DECK, skill: 1, npc: "sasha", spriteType: "Ember",
+    pre: "Pond-side Ember deck, no Ascended, no mercy for Wild. Drake, Foxfire Kit, Lava Lizard — beat me and the pack + 10 coins are yours.",
+    win: "Burned fair and square. Pack and coins are in your Packs — now go show Fern what Fire does to Wild.",
+    lose: "Too hot to handle. Bring Water, or bring a plan for the Bench — Grove Sprite hates being dragged Active.",
   },
   islandTess: {
-    name: "Tess", title: "Roaming Battler · Lightning", deck: ISLAND_TESS_DECK, skill: 1, npc: "tess", spriteType: "Lightning",
-    pre: "Lightning lane, best lane. Pikachu pokes the Bench, Raichu drops the thunder. Pack + 12 coins if you can ground me.",
+    name: "Tess", title: "Roaming Battler · Storm", deck: ISLAND_TESS_DECK, skill: 1, npc: "tess", spriteType: "Storm",
+    pre: "Storm lane, best lane. Forest Ostard pokes the Bench, Frenzied Ostard drops the thunder. Pack + 12 coins if you can ground me.",
     win: "Short-circuited. Pack and coins in your Packs — the Tidal Club fears this exact type, you know.",
-    lose: "Zapped. Fighting hits Lightning for double, if you're shopping for answers.",
+    lose: "Zapped. War hits Storm for double, if you're shopping for answers.",
   },
   islandHollis: {
-    name: "Hollis", title: "Roaming Battler · Colorless", deck: ISLAND_HOLLIS_DECK, skill: 1, npc: "hollis", spriteType: "Colorless",
-    pre: "Birds, a Snorlax, and Energy of every color. Colorless runs on anything — pack + 10 coins says the flock outlasts you.",
+    name: "Hollis", title: "Roaming Battler · Mundane", deck: ISLAND_HOLLIS_DECK, skill: 1, npc: "hollis", spriteType: "Mundane",
+    pre: "Birds, a Slumbering Hill Bear, and Reagent of every color. Mundane runs on anything — pack + 10 coins says the flock outlasts you.",
     win: "The flock scatters. Pack and coins are yours — retreat math, learned the fun way.",
-    lose: "Outlasted. Switch cards and cheap retreats beat a wall that never stays put.",
+    lose: "Outlasted. Recall Rune cards and cheap retreats beat a wall that never stays put.",
   },
   islandSable: {
-    name: "Sable", title: "Roaming Battler · Darkness", deck: ISLAND_SABLE_DECK, skill: 1, npc: "sable", spriteType: "Darkness",
-    pre: "Darkness on the beachfront. Gastly, Carvanha, and one Umbreon ex with expensive tastes. Pack + 15 coins — best street pay on the island.",
+    name: "Sable", title: "Roaming Battler · Grave", deck: ISLAND_SABLE_DECK, skill: 1, npc: "sable", spriteType: "Grave",
+    pre: "Grave on the beachfront. Shade, Reef Shark Pup, and one Hell Hound with expensive tastes. Pack + 15 coins — best street pay on the island.",
     win: "Even the dark pays its debts. Pack and coins in your Packs.",
-    lose: "The beach keeps its secrets. Grass hits my whole deck for double — try that next time.",
+    lose: "The beach keeps its secrets. Wild hits my whole deck for double — try that next time.",
   },
   islandOpal: {
-    name: "Opal", title: "Roaming Battler · Psychic", deck: ISLAND_OPAL_DECK, skill: 1, npc: "opal", spriteType: "Psychic",
-    pre: "Psychic by the lighthouse lane. Kirlia draws, Mimikyu refuses ex, Drifblim explodes politely. Pack + 12 coins.",
-    win: "Out-thought. Pack and coins are in your Packs — Darkness is my type's fear, for the record.",
-    lose: "The mind wanders, the duel slips. Attack Mimikyu with a regular Pokémon, not an ex.",
+    name: "Opal", title: "Roaming Battler · Arcane", deck: ISLAND_OPAL_DECK, skill: 1, npc: "opal", spriteType: "Arcane",
+    pre: "Arcane by the lighthouse lane. Pixie Handmaiden draws, Ostard-Shrouded Imp refuses Alpha, Soul Barge explodes politely. Pack + 12 coins.",
+    win: "Out-thought. Pack and coins are in your Packs — Grave is my type's fear, for the record.",
+    lose: "The mind wanders, the duel slips. Attack Ostard-Shrouded Imp with a regular creature, not an Alpha.",
   },
   islandKade: {
-    name: "Kade", title: "Roaming Battler · Fighting", deck: ISLAND_KADE_DECK, skill: 1, npc: "kade", spriteType: "Fighting",
-    pre: "Beachfront dojo, Fighting deck, Hariyama drags your Bench forward. Pack + 15 coins — earn them standing up.",
+    name: "Kade", title: "Roaming Battler · War", deck: ISLAND_KADE_DECK, skill: 1, npc: "kade", spriteType: "War",
+    pre: "Beachfront dojo, War deck, Pit Grapple-Master drags your Bench forward. Pack + 15 coins — earn them standing up.",
     win: "Clean stance, clean win. Pack and coins are yours.",
-    lose: "Footing first. Psychic hits Fighting for double — Opal down the lane will happily demonstrate.",
+    lose: "Footing first. Arcane hits War for double — Opal down the lane will happily demonstrate.",
   },
   harbor1: {
-    name: "Marina", title: "Club Member", deck: HARBOR_MEMBER1_DECK, skill: 1, npc: "marina", spriteType: "Water",
-    pre: "Welcome to the Tidal Club! My Mega Froslass ex counts every card in your hand — Resentful Refrain does 50 for each one. Hoard cards and freeze. Show me your sea legs!",
+    name: "Marina", title: "Club Member", deck: HARBOR_MEMBER1_DECK, skill: 1, npc: "marina", spriteType: "Tide",
+    pre: "Welcome to the Tidal Club! My White Witch of the Strait counts every card in your hand — Resentful Refrain does 50 for each one. Hoard cards and freeze. Show me your sea legs!",
     win: "The tide turns for you today. Pack and coins are in your Packs — Reef is waiting!",
     lose: "Washed out! Dry off, tweak that deck, and come back.",
   },
   harbor2: {
-    name: "Reef", title: "Club Member", deck: HARBOR_MEMBER2_DECK, skill: 2, npc: "reef", spriteType: "Darkness",
-    pre: "Marina sent you? Good. I guard the deep end with Mega Sharpedo ex. Chip it and Hungry Jaws bites back for 270 — knock it out clean or leave it alone.",
+    name: "Reef", title: "Club Member", deck: HARBOR_MEMBER2_DECK, skill: 2, npc: "reef", spriteType: "Grave",
+    pre: "Marina sent you? Good. I guard the deep end with Deep Shark. Chip it and Hungry Jaws bites back for 270 — knock it out clean or leave it alone.",
     win: "Deep water suits you. Pack and coins in your Packs — Coralie awaits!",
     lose: "The reef claims another. Watch the rocks and try again.",
   },
   harborMaster: {
-    name: "Master Coralie", title: "Club Master", deck: HARBOR_MASTER_DECK, skill: 2, npc: "coralie", spriteType: "Water",
-    pre: "So the Verdant Medalist walked the harbor road to Tidehaven. I guard the Tidal Medal with Mega Feraligatr ex — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
+    name: "Master Coralie", title: "Club Master", deck: HARBOR_MASTER_DECK, skill: 2, npc: "coralie", spriteType: "Tide",
+    pre: "So the Verdant Medalist walked the harbor road to Tidehaven. I guard the Tidal Medal with Elder Alligator — one scratch on your Active and Mortal Crunch hits for 400. Duel me like the tide depends on it!",
     win: "Magnificent… the Tidal Medal is yours. Pack and coins are waiting in your Packs.",
     lose: "The tide always returns. So will you — when your deck is ready.",
   },
   stillfistWren: {
-    name: "Novice Wren", title: "Serene's Path · Trainer", deck: STILLFIST_WREN_DECK, skill: 1, npc: "wren", spriteType: "Psychic",
-    pre: "Novice Wren, first step on Master Serene's path. Oranguru reads the bench like a scroll — Sage's Command grows with every Mega ex sitting behind it. Breathe in. Duel.",
+    name: "Novice Wren", title: "Serene's Path · Duelist", deck: STILLFIST_WREN_DECK, skill: 1, npc: "wren", spriteType: "Arcane",
+    pre: "Novice Wren, first step on Master Serene's path. Lycaeum Sage Ape reads the bench like a scroll — Sage's Command grows with every Ascended Alpha sitting behind it. Breathe in. Duel.",
     win: "The first palm opens a little. Stillfist Pack and coins are in your Packs — Archivist Pell is next on Serene's path.",
     lose: "Still mind, still hand. Sit with your deck a while and try again.",
   },
   stillfistPell: {
-    name: "Archivist Pell", title: "Serene's Path · Trainer", deck: STILLFIST_PELL_DECK, skill: 2, npc: "pell", spriteType: "Psychic",
-    pre: "Archivist Pell. My Alakazam counts the cards in your hand and places damage counters for every one — Powerful Hand. Hoard nothing. Show me an empty, ready mind.",
-    win: "Catalogued: a duelist ready for Master Serene. Pack and coins in your Packs — the tower's Psychic master awaits.",
-    lose: "Filed under 'not yet'. Trim your hand, or trim my Alakazam first.",
+    name: "Archivist Pell", title: "Serene's Path · Duelist", deck: STILLFIST_PELL_DECK, skill: 2, npc: "pell", spriteType: "Arcane",
+    pre: "Archivist Pell. My Archmage of Moonglow counts the cards in your hand and places damage counters for every one — Powerful Hand. Hoard nothing. Show me an empty, ready mind.",
+    win: "Catalogued: a duelist ready for Master Serene. Pack and coins in your Packs — the tower's Arcane master awaits.",
+    lose: "Filed under 'not yet'. Trim your hand, or trim my Archmage of Moonglow first.",
   },
   stillfistBram: {
-    name: "Stonebreaker Bram", title: "Kaito's Path · Trainer", deck: STILLFIST_BRAM_DECK, skill: 1, npc: "bram", spriteType: "Fighting",
-    pre: "Stonebreaker Bram! Garganacl's salt aura makes every Fighting hit heavier, and Coalossal only swings once the discard is full of Fire. Stand still and get buried.",
+    name: "Stonebreaker Bram", title: "Kaito's Path · Duelist", deck: STILLFIST_BRAM_DECK, skill: 1, npc: "bram", spriteType: "War",
+    pre: "Stonebreaker Bram! Elder Salt Golem's salt aura makes every War hit heavier, and Elder Coal Golem only swings once the discard is full of Fire. Stand still and get buried.",
     win: "Ha! Stone breaks, duelist doesn't. Stillfist Pack and coins are yours — Swiftfoot Aya is next on Kaito's path.",
-    lose: "The mountain wins. Bring a bigger hammer — or hit Garganacl first.",
+    lose: "The mountain wins. Bring a bigger hammer — or hit Elder Salt Golem first.",
   },
   stillfistAya: {
-    name: "Swiftfoot Aya", title: "Kaito's Path · Trainer", deck: STILLFIST_AYA_DECK, skill: 2, npc: "aya", spriteType: "Fighting",
-    pre: "Swiftfoot Aya. Hitmonlee kicks the whole board and spins away, Hitmonchan punches harder the second time. Catch me if your deck can.",
+    name: "Swiftfoot Aya", title: "Kaito's Path · Duelist", deck: STILLFIST_AYA_DECK, skill: 2, npc: "aya", spriteType: "War",
+    pre: "Swiftfoot Aya. Kicker of the Dueling Pit kicks the whole board and spins away, Boxer of the Dueling Pit punches harder the second time. Catch me if your deck can.",
     win: "Fast feet, faster duelist. Pack and coins in your Packs — Master Kaito is waiting.",
     lose: "Too slow! Watch the switch — Twister Kick never stays to be hit back.",
   },
   stillfistSerene: {
-    name: "Master Serene", title: "Stillfist Master · Psychic", deck: STILLFIST_SERENE_DECK, skill: 2, npc: "serene", spriteType: "Psychic",
-    pre: "I am Serene, one of two masters of Stillfist. Mega Gardevoir ex turns damage counters into Energy, and Drifblim punishes every card you hoard. Defeat me — and Kaito — for the Open Palm Medal.",
+    name: "Master Serene", title: "Stillfist Master · Arcane", deck: STILLFIST_SERENE_DECK, skill: 2, npc: "serene", spriteType: "Arcane",
+    pre: "I am Serene, one of two masters of Stillfist. Pixie Queen turns damage counters into Reagent, and Soul Barge punishes every card you hoard. Defeat me — and Kaito — for the Open Palm Medal.",
     win: "One palm opens. Your Stillfist Pack and coins are in your Packs. Kaito's fist is the other half of the medal.",
     lose: "The mind wanders, the duel is lost. Return when your thoughts are in order.",
   },
   stillfistKaito: {
-    name: "Master Kaito", title: "Stillfist Master · Fighting", deck: STILLFIST_KAITO_DECK, skill: 2, npc: "kaito", spriteType: "Fighting",
-    pre: "Master Kaito. Mega Lucario ex sets up from the Bench, Hariyama drags your engine forward, Lunatone and Solrock keep the Energy flowing. Beat Serene too, or the Open Palm Medal stays shut.",
+    name: "Master Kaito", title: "Stillfist Master · War", deck: STILLFIST_KAITO_DECK, skill: 2, npc: "kaito", spriteType: "War",
+    pre: "Master Kaito. Ser of Virtue sets up from the Bench, Pit Grapple-Master drags your engine forward, Moonstone Idol and Sunstone Idol keep the Reagent flowing. Beat Serene too, or the Open Palm Medal stays shut.",
     win: "Clean stance, clean win. Pack and coins are yours. Serene's mind is the other half of the medal.",
     lose: "Your footing broke first. Plant it, rebuild, come back.",
   },
   emberPippa: {
-    name: "Pippa Larkspur", title: "Updraft Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Colorless",
-    pre: "Pippa Larkspur, Starly post, fastest wings on the lower terraces! My whole deck flies — Larry's Staraptor, Larry's Braviary, Talonflame. Catch the mail if you can!",
+    name: "Pippa Larkspur", title: "Updraft Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Mundane",
+    pre: "Pippa Larkspur, Britain Starling post, fastest wings on the lower terraces! My whole deck flies — Starling Hawk, Eagle of Valor, Flame Falcon. Catch the mail if you can!",
     win: "Delivered! Emberloft Pack and coins are in your Packs — Dario's kilns are next. Mind the heat down there!",
     lose: "Return to sender! Shuffle up and try the route again.",
   },
   emberDario: {
-    name: "Dario Flint", title: "Updraft Club · Kiln-Keeper", deck: EMBER_DARIO_DECK, skill: 2, npc: "dario", spriteType: "Fire",
-    pre: "Dario Flint. I keep the kilns, and the kilns keep me. Mega Emboar ex and Mega Camerupt ex — slow fire, patient fire. The column's been cold, duelist. Let's see if you're warm.",
+    name: "Dario Flint", title: "Updraft Club · Kiln-Keeper", deck: EMBER_DARIO_DECK, skill: 2, npc: "dario", spriteType: "Ember",
+    pre: "Dario Flint. I keep the kilns, and the kilns keep me. Ember Boar Lord and Lava Beast — slow fire, patient fire. The column's been cold, duelist. Let's see if you're warm.",
     win: "Good firing. Pack and coins are yours — Captain Juno rides the thermals above the roosts. She won't go easy.",
     lose: "Cracked in the kiln. Come back with a deck that can take the heat.",
   },
   emberJuno: {
-    name: "Captain Juno Reyes", title: "Updraft Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Colorless",
-    pre: "Captain Juno Reyes, sky-racer. Talonflame, Larry's Braviary, Noctowl reading your Trainers like weather. The glider's fixed and the braziers burn — now show me you can climb.",
+    name: "Captain Juno Reyes", title: "Updraft Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Mundane",
+    pre: "Captain Juno Reyes, sky-racer. Flame Falcon, Eagle of Valor, Library Night Owl reading your Duelists like weather. The glider's fixed and the braziers burn — now show me you can climb.",
     win: "Clean line, no wasted altitude. Pack and coins in your Packs — Master Aurelia waits at the top of the column.",
     lose: "You flew straight into my thermal. Watch the wind, then come back.",
   },
   emberAurelia: {
-    name: "Master Aurelia Vane", title: "Updraft Master · Fire", deck: EMBER_AURELIA_DECK, skill: 3, npc: "aurelia", spriteType: "Fire",
-    pre: "Aurelia Vane. I raced the sky before I kept this club, and Mega Charizard X ex still flies my colors. Oricorio ex and Magmortar pace the burn — I test whether you can pace yours. Rise on what burns, challenger.",
+    name: "Master Aurelia Vane", title: "Updraft Master · Fire", deck: EMBER_AURELIA_DECK, skill: 3, npc: "aurelia", spriteType: "Ember",
+    pre: "Aurelia Vane. I raced the sky before I kept this club, and White Wyrm still flies my colors. Phoenix Dancer Alpha and Magma Elemental pace the burn — I test whether you can pace yours. Rise on what burns, challenger.",
     win: "Steady climb, clean landing. The Updraft Medal is yours — warm to the touch, as it should be. Pack and coins are in your Packs.",
     lose: "You burned too fast and stalled. Pace the fire, then climb again.",
   },
   emberRoost: {
-    name: "The Ash Roost", title: "Secret Roost Duel", deck: EMBER_ROOST_DECK, skill: 3, npc: "aurelia", spriteType: "Fire",
-    pre: "Behind the top brazier, the alcove breathes heat. A Moltres roosts in the ash, wings folded like banked coals — and it does not intend to move. No pack, no coins: win, and the Moltres is yours.",
-    win: "The Moltres rises, circles the column once, and settles on your arm. A guaranteed Moltres card is in your Collection — the alcove is just a lookout now.",
-    lose: "The roost keeps its fire. The Moltres watches you go, unbothered.",
+    name: "The Ash Roost", title: "Secret Roost Duel", deck: EMBER_ROOST_DECK, skill: 3, npc: "aurelia", spriteType: "Ember",
+    pre: "Behind the top brazier, the alcove breathes heat. A Ash Phoenix roosts in the ash, wings folded like banked coals — and it does not intend to move. No pack, no coins: win, and the Ash Phoenix is yours.",
+    win: "The Ash Phoenix rises, circles the column once, and settles on your arm. A guaranteed Ash Phoenix card is in your Collection — the alcove is just a lookout now.",
+    lose: "The roost keeps its fire. The Ash Phoenix watches you go, unbothered.",
   },
   professor: {
-    name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Grass",
-    pre: "A loaner deck for you, a gentle Grass deck for me. We'll learn by dueling: coin toss first, then setup, Energy, evolving, attacking — and Prize cards. Ready?",
-    win: "Splendid! You Knocked Out my Pokémon and took Prize cards into your hand like a natural. Now — your very own starter deck.",
+    name: "Professor", title: "Tutorial Duel", deck: TUTORIAL_PROFESSOR_DECK, skill: 0, npc: "professor", spriteType: "Wild",
+    pre: "A loaner deck for you, a gentle Wild deck for me. We'll learn by dueling: coin toss first, then setup, Reagent, evolving, attacking — and Prize cards. Ready?",
+    win: "Splendid! You Knocked Out my creature and took Prize cards into your hand like a natural. Now — your very own starter deck.",
     lose: "No shame in that — every duelist starts somewhere. Shall we run it back, or skip ahead to your starter deck?",
   },
 };
 
 interface ChoiceOption {
   key: string; label: string; sub?: string; cardId?: string;
-  // Set when the option is a Pokémon already in play: the choice menu then
-  // shows a rich mini-card (position, HP, Energy, conditions, Tool) and
+  // Set when the option is a creature already in play: the choice menu then
+  // shows a rich mini-card (position, HP, Reagent, conditions, Gear) and
   // uses tap-to-preview + Confirm so duplicates are never confused.
   inPlay?: { ip: InPlay; position: string };
 }
@@ -516,40 +516,40 @@ export function App() {
     onSuccess: () => { invalidate(); setNotice("Deck saved!"); if (deckReturn === "home") goHome("bedroom", "stairs"); else setScreen("hub"); },
     onError: (e) => setNotice(`Couldn't save deck: ${String(e)}`),
   });
-  const unlockGreninja = useMutation({
-    mutationFn: () => api.unlockGreninja({ deck: GRENINJA_DECK }),
+  const unlockPreset1 = useMutation({
+    mutationFn: () => api.unlockPreset1({ deck: PRESET_DECK_1 }),
     onSuccess: () => {
       invalidate();
-      setNotice("New deck unlocked: Mega Greninja ex (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
+      setNotice("New deck unlocked: Ophidian Matriarch (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
     },
-    onError: (e) => setNotice(`Couldn't unlock the Greninja deck: ${String(e)}`),
+    onError: (e) => setNotice(`Couldn't unlock the Lizardman Shaman deck: ${String(e)}`),
   });
   const unlockTriedRef = useRef(false);
   useEffect(() => {
-    if (save && storyStage >= 6 && !save.greninjaUnlocked && !unlockTriedRef.current) {
+    if (save && storyStage >= 6 && !save.preset1Unlocked && !unlockTriedRef.current) {
       unlockTriedRef.current = true;
-      unlockGreninja.mutate();
+      unlockPreset1.mutate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save?.greninjaUnlocked]);
-  const unlockLucarioZ = useMutation({
-    mutationFn: () => api.unlockLucarioZ({ deck: LUCARIO_Z_DECK }),
+  }, [save?.preset1Unlocked]);
+  const unlockPreset2 = useMutation({
+    mutationFn: () => api.unlockPreset2({ deck: PRESET_DECK_2 }),
     onSuccess: () => {
       invalidate();
-      setNotice("Flowing Fists preview unlocked: Mega Lucario Z ex (Metal) + the “Aura Seeker” preset deck in the Deck Lab — your current deck is untouched.");
+      setNotice("Fists of the Current preview unlocked: Ser of Virtue, Forge-Blessed (Forge) + the “Seeker of Virtue” preset deck in the Deck Lab — your current deck is untouched.");
     },
-    onError: (e) => setNotice(`Couldn't unlock the Mega Lucario Z preview: ${String(e)}`),
+    onError: (e) => setNotice(`Couldn't unlock the Ser of Virtue, Forge-Blessed preview: ${String(e)}`),
   });
   const lucarioZTriedRef = useRef(false);
   useEffect(() => {
-    // Sequenced after the Greninja unlock so the two one-time unlocks
+    // Sequenced after the Lizardman Shaman unlock so the two one-time unlocks
     // never race on the collection/presets.
-    if (save && storyStage >= 6 && save.greninjaUnlocked && !save.lucarioZUnlocked && !lucarioZTriedRef.current) {
+    if (save && storyStage >= 6 && save.preset1Unlocked && !save.preset2Unlocked && !lucarioZTriedRef.current) {
       lucarioZTriedRef.current = true;
-      unlockLucarioZ.mutate();
+      unlockPreset2.mutate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save?.greninjaUnlocked, save?.lucarioZUnlocked]);
+  }, [save?.preset1Unlocked, save?.preset2Unlocked]);
   const savePreset = useMutation({
     mutationFn: (args: { name: string; deck: string[] }) => api.savePreset(args),
     onSuccess: invalidate,
@@ -666,30 +666,30 @@ export function App() {
     const res = await api.claimFennGift({});
     setSaveCache(res.save);
     return res.claimed
-      ? "Fenn presses a Feather Charm into your hand — +20 HP and easier retreats for whichever Pokémon holds it. It's in your Collection!"
-      : "Fenn already gave you the Feather Charm — it's in your Collection.";
+      ? "Fenn presses a Harpy Feather Talisman into your hand — +20 HP and easier retreats for whichever creature holds it. It's in your Collection!"
+      : "Fenn already gave you the Harpy Feather Talisman — it's in your Collection.";
   };
   const buyEmberPellet = async (): Promise<string> => {
     const res = await api.buyEmberPellet({});
     setSaveCache(res.save);
-    return `Ember Pellet bought for 10 Club Coins (balance ${res.save.currency}) — it's in your Collection.`;
+    return `Cinder Pellet bought for 10 Club Coins (balance ${res.save.currency}) — it's in your Collection.`;
   };
   const acceptQuest = async (quest: QuestId): Promise<string> => {
     const res = await api.acceptQuest({ quest });
     setSaveCache(res.save);
     if (!res.accepted) return "That quest is already in your log — check the Quest Log in the quick menu.";
     return quest === "islandCircuit"
-      ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Card Club Town; Sable, Opal, Kade in Tidehaven (wins you already had count) — then return to Milo or the Quest Log to choose Boss's Orders, Arven, Iono, or Ultra Ball."
+      ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Card Club Town; Sable, Opal, Kade in Tidehaven (wins you already had count) — then return to Milo or the Quest Log to choose Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
       : quest === "main"
-      ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Gardevoir ex or Mega Lucario ex."
+      ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Pixie Courtier or Ser of Virtue."
       : quest === "tetsu"
         ? "Quest accepted: win 3 duels without retreating. Progress is in your Quest Log."
         : quest === "noa"
-          ? "Quest accepted: own 10 different Psychic printings. Progress is in your Quest Log."
+          ? "Quest accepted: own 10 different Arcane printings. Progress is in your Quest Log."
           : quest === "emberMain"
             ? "Quest accepted: The Cold Column. Beat Pippa and Dario, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia for the Updraft Medal."
             : quest === "glassFeathers"
-              ? "Quest accepted: Glass Feathers. Own a Staraptor, a Braviary, and a Talonflame (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
+              ? "Quest accepted: Glass Feathers. Own a Starling Hawk, a Eagle of Valor, and a Flame Falcon (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
               : "Quest accepted: Post Haste. Deliver Quill's 3 parcels to Wicket, Sister Bell, and Fenn within 10 minutes, before the wind shifts.";
   };
   const claimQuest = async (quest: QuestId, choice?: QuestChoice): Promise<string> => {
@@ -701,7 +701,7 @@ export function App() {
   const touchStanceStone = async (stone: number): Promise<string> => {
     const res = await api.touchStanceStone({ stone });
     setSaveCache(res.save);
-    if (res.solved) return "The fourth stone hums. Beneath it, a hollow: a Meditite card, and a lore tablet — 'When both palms open, look beyond the pond. The next shore studies what the tide left behind.' Meditite added to your Collection!";
+    if (res.solved) return "The fourth stone hums. Beneath it, a hollow: a Empath Abbey Novice card, and a lore tablet — 'When both palms open, look beyond the pond. The next shore studies what the tide left behind.' Empath Abbey Novice added to your Collection!";
     if (res.progress === 0) return "The stone is cool and silent. Somewhere, a bell almost rings. The order resets.";
     return `The stone warms under your palm. ${res.progress} of 4 — the pond holds its breath.`;
   };
@@ -873,7 +873,7 @@ export function App() {
 
   // Professor tutorial: stacked loaner decks, scripted coin toss
   // (YOU go first, so turn one teaches the first-player restrictions
-  // live: draw, but no attack / Supporter / evolution), guided tips
+  // live: draw, but no attack / Patron / evolution), guided tips
   // in the battle screen. No pack, no recorded result — finishing
   // (or skipping) unlocks the starter pick.
   const startTutorial = () => {
@@ -927,14 +927,14 @@ export function App() {
       setScreen(characterReturn);
     }
   };
-  const skipCharacter = () => confirmCharacter("ace", "Trainer");
+  const skipCharacter = () => confirmCharacter("ace", "Ally");
   const editCharacter = (from: Screen) => {
     setCharacterMode("edit");
     setCharacterReturn(from);
     setScreen("character");
   };
 
-  // Forfeit: counts as a loss vs that opponent; club trainers/
+  // Forfeit: counts as a loss vs that opponent; club duelists/
   // masters also lock for 1 hour. Recorded through the same
   // pending-result path as a finished duel (idempotent resultId).
   const forfeitDuel = () => {
@@ -1027,7 +1027,7 @@ export function App() {
 
   // Sticky Back bar + Esc/X: every menu screen backs out the same
   // way its bottom button does, without scrolling to find it.
-  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : save?.city === "stillfist" ? "Stillfist Sanctuary · Psychic + Fighting" : save?.city === "emberloft" ? "Emberloft · Fire + flying" : "Card Club Town · starting island";
+  const cityName = save?.city === "harbor" ? "Tidehaven harbor district · starting island" : save?.city === "stillfist" ? "Stillfist Sanctuary · Arcane + War" : save?.city === "emberloft" ? "Emberloft · Fire + flying" : "Card Club Town · starting island";
   const screenBar: { title: string; sub?: string; back: () => void } | null = (() => {
     switch (screen) {
       case "collection": return { title: "Collection", back: () => setScreen("hub") };
@@ -1132,7 +1132,7 @@ export function App() {
         {screen === "home" && save && (
           <Interior
             key={homeKey}
-            playerName={save.playerName || "Trainer"}
+            playerName={save.playerName || "Ally"}
             character={save.character || "ace"}
             storyStage={storyStage}
             medal={save.medal}
@@ -1164,9 +1164,9 @@ export function App() {
             stillfistWins={save.stillfistWins}
             emberMedal={save.emberMedal}
             emberWins={save.emberWins}
-            glassFeathersOwned={["larrys-staraptor", "larrys-braviary", "talonflame"].filter((id) => (save.collection[id] ?? 0) > 0).length}
+            glassFeathersOwned={["aelder-0163", "aelder-0166", "aelder-0156"].filter((id) => (save.collection[id] ?? 0) > 0).length}
             questFlags={save.flags}
-            psychicOwned={CARDS.filter((c) => c.type === "Psychic" && (save.collection[c.id] ?? 0) > 0).length}
+            arcaneOwned={CARDS.filter((c) => c.type === "Arcane" && (save.collection[c.id] ?? 0) > 0).length}
             onTravel={(city) => travel.mutate(city)}
             onFerryDeparture={() => ferryDeparture.mutate()}
             onReturnFerry={() => returnFerry.mutate()}
@@ -1185,7 +1185,7 @@ export function App() {
             onAcceptQuest={acceptQuest}
             onClaimQuest={claimQuest}
             onTouchStanceStone={touchStanceStone}
-            playerName={save.playerName || "Trainer"}
+            playerName={save.playerName || "Ally"}
             character={save.character || "ace"}
             medal={save.medal}
             memberWins={save.memberWins}
@@ -1278,7 +1278,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("mindMuscle"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("stillfist")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("stillfist")} onBuyAscendedPack={() => buyPack.mutate("ascended")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(DOOR_FRONT.mindMuscle); setScreen("hub"); }} />
         )}
         {screen === "scrollHall" && save && (
@@ -1295,7 +1295,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("kilnShop"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("emberloft")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("emberloft")} onBuyAscendedPack={() => buyPack.mutate("ascended")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(DOOR_FRONT.kilnShop); setScreen("hub"); }} />
         )}
         {screen === "roostHall" && save && (
@@ -1323,7 +1323,7 @@ export function App() {
             onDuelMilo={() => { setSpawnOverride(DOOR_FRONT.shop); startDuel("milo", "town"); }}
             onCollection={() => setScreen("collection")}
             onPacks={() => { setPacksReturn("shop"); setScreen("packs"); }}
-            onBuyPack={() => buyPack.mutate("regular")} onBuyMegaPack={() => buyPack.mutate("mega")} buyBusy={buyPack.isPending}
+            onBuyPack={() => buyPack.mutate("regular")} onBuyAscendedPack={() => buyPack.mutate("ascended")} buyBusy={buyPack.isPending}
             onBack={() => { setSpawnOverride(doorFront(save.city === "harbor" ? "harbor" : "town", "shop")); setScreen("hub"); }} />
         )}
         {screen === "packs" && save && (
@@ -1347,7 +1347,7 @@ export function App() {
             setGame={setBattle}
             opponent={opponent}
             origin={battleOrigin}
-            playerName={save?.playerName || "Trainer"}
+            playerName={save?.playerName || "Ally"}
             character={save?.character || "ace"}
             lastReward={lastReward}
             rewardError={rewardError}
@@ -1376,7 +1376,7 @@ export function App() {
           />
         )}
         {screen === "booster" && pendingPack && (
-          <BoosterScreen pack={pendingPack} playerName={save?.playerName || "Trainer"}
+          <BoosterScreen pack={pendingPack} playerName={save?.playerName || "Ally"}
             onViewCollection={() => { setPendingPack(null); setBattle(null); setScreen("collection"); }}
             onDone={() => { setPendingPack(null); setBattle(null); setScreen("packs"); }} />
         )}
@@ -1468,7 +1468,7 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
     lastUploadedHashRef.current = hash;
     writeSyncMeta({ lastSyncedHash: hash, cloudUpdatedAt: updatedAt });
     setCloudStatus({ kind: "synced", at: Date.now(), email: session.email });
-    void updateCloudProfile(session, state.playerName || "Trainer", state.character || "ace");
+    void updateCloudProfile(session, state.playerName || "Ally", state.character || "ace");
     return true;
   };
 
@@ -1681,12 +1681,12 @@ function CloudSync({ save, saveLoaded, blocked, onNotice }: {
       </p>
       <div className="mt-3 grid gap-2 text-sm font-bold">
         <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
-          ☁ Cloud — {cloudState.playerName || "Trainer"}, updated {cloudWhen}
+          ☁ Cloud — {cloudState.playerName || "Ally"}, updated {cloudWhen}
           <div className="font-normal">{cloudCards} cards · {conflict.cloud.coins} Club Coins · {cloudState.totalWins ?? 0} duel wins{cloudState.medal ? " · Verdant Medal" : ""}</div>
         </div>
         {save && (
           <div className="rounded-lg border-[3px] border-[#1b2340] bg-white/70 p-3">
-            This device — {save.playerName || "Trainer"}
+            This device — {save.playerName || "Ally"}
             <div className="font-normal">{localCards} cards · {save.currency} Club Coins · {save.totalWins} duel wins{save.medal ? " · Verdant Medal" : ""}</div>
           </div>
         )}
@@ -1764,8 +1764,8 @@ function SaveTransferSection() {
         old ? { ...old, save: res.save } : { save: res.save, guest: false });
       void queryClient.invalidateQueries({ queryKey: ["save"] });
       setMessage(res.save.flags.epochWipeNotice
-        ? `${EPOCH_WIPE_NOTICE} (Imported as ${res.save.playerName || "Trainer"}.)`
-        : `Save imported: ${res.save.playerName || "Trainer"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Club Coins. Head back to town to continue.`);
+        ? `${EPOCH_WIPE_NOTICE} (Imported as ${res.save.playerName || "Ally"}.)`
+        : `Save imported: ${res.save.playerName || "Ally"}, ${Object.values(res.save.collection).reduce((a, b) => a + b, 0)} cards, ${res.save.currency} Club Coins. Head back to town to continue.`);
       setImportText("");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "That save code couldn't be imported — nothing was changed.");
@@ -1920,30 +1920,30 @@ function Modal({ title, children, onClose, hideClose = false }: {
   );
 }
 
-// Energy attached to a Pokémon in play, as type pips. Special Energy is
+// Reagent attached to a creature in play, as type pips. Special Reagent is
 // labeled by name (its pip alone doesn't say which card it is), and an
-// empty stack says so — "no Energy" is exactly what distinguishes two
-// copies of the same Pokémon on a Bench.
-function AttachedEnergy({ ip, pipSize = 16, specialFull = false, emptyLabel = "No Energy attached" }: {
+// empty stack says so — "no Reagent" is exactly what distinguishes two
+// copies of the same creature on a Bench.
+function AttachedReagent({ ip, pipSize = 16, specialFull = false, emptyLabel = "No Reagent attached" }: {
   ip: InPlay; pipSize?: number; specialFull?: boolean; emptyLabel?: string;
 }) {
-  if (ip.energy.length === 0) {
+  if (ip.reagent.length === 0) {
     return <span className="text-[11px] font-bold" style={{ color: "#6b6b7d" }}>{emptyLabel}</span>;
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <span className="text-[11px] font-black">×{ip.energy.length}</span>
-      {ip.energy.map((e) => {
+      <span className="text-[11px] font-black">×{ip.reagent.length}</span>
+      {ip.reagent.map((e) => {
         const d = cardDef(e.cardId);
-        const provides = d.energyProvides ?? [];
-        const pipType = (provides.length === 1 ? provides[0] : "Colorless") as EnergyType;
-        const special = d.sub === "Special Energy";
+        const provides = d.provides ?? [];
+        const pipType = (provides.length === 1 ? provides[0] : "Mundane") as Family;
+        const special = d.sub === "Special Reagent";
         return (
           <span key={e.uid} className="inline-flex items-center gap-0.5" title={d.name}>
-            <EnergyPip type={pipType} size={pipSize} />
+            <ReagentPip type={pipType} size={pipSize} />
             {special && (
               <span className="text-[10px] font-black" style={{ color: "#7a5b00" }}>
-                {specialFull ? d.name : d.name.replace(" Energy", "")} ★
+                {specialFull ? d.name : d.name.replace(" Reagent", "")} ★
               </span>
             )}
           </span>
@@ -1955,20 +1955,20 @@ function AttachedEnergy({ ip, pipSize = 16, specialFull = false, emptyLabel = "N
 
 function inPlaySummary(ip: InPlay, position: string): string {
   const d = defOf(ip);
-  const energyNames = ip.energy.map((e) => cardDef(e.cardId).name);
+  const reagentNames = ip.reagent.map((e) => cardDef(e.cardId).name);
   return [
     `${d.name}, ${position}`,
     `${remainingHp(ip)} of ${maxHp(ip)} HP${ip.damage > 0 ? ` (${ip.damage} damage taken)` : ""}`,
-    ip.energy.length ? `${ip.energy.length} Energy attached: ${energyNames.join(", ")}` : "no Energy attached",
+    ip.reagent.length ? `${ip.reagent.length} Reagent attached: ${reagentNames.join(", ")}` : "no Reagent attached",
     ip.statuses.length ? `Special Conditions: ${ip.statuses.join(", ")}` : "",
-    ip.tool ? `Tool: ${cardDef(ip.tool.cardId).name}` : "",
+    ip.gear ? `Gear: ${cardDef(ip.gear.cardId).name}` : "",
     d.prize >= 2 ? `worth ${d.prize} Prize cards` : "",
   ].filter(Boolean).join("; ");
 }
 
-// One selectable Pokémon in play: artwork, position, HP bar, Energy,
-// conditions, Tool, and Prize value — enough to tell two copies of the
-// same Pokémon apart at a glance.
+// One selectable creature in play: artwork, position, HP bar, Reagent,
+// conditions, Gear, and Prize value — enough to tell two copies of the
+// same creature apart at a glance.
 function InPlayChoiceRow({ opt, selected, onPreview }: {
   opt: ChoiceOption; selected: boolean; onPreview: () => void;
 }) {
@@ -1990,7 +1990,7 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
         flex: "0 0 auto", border: "2px solid #1b2340", borderRadius: 8, overflow: "hidden",
         background: "linear-gradient(180deg,#bfe6f7,#e8f7d8)", lineHeight: 0,
       }}>
-        <PokemonArt cardId={d.id} size={62} />
+        <CreatureArt cardId={d.id} size={62} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-black leading-tight">{d.name}</span>
@@ -2010,21 +2010,21 @@ function InPlayChoiceRow({ opt, selected, onPreview }: {
           )}
         </span>
         <span className="block text-xs font-bold" style={{ color: "#4a4a63" }}>
-          {d.sub}{d.type ? ` · ${d.type}` : ""}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.tera ? " · Tera" : ""}
+          {d.sub}{d.type ? ` · ${d.type}` : ""}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.crystal ? " · Crystal" : ""}
         </span>
         <span className="mt-1 block"><HpBar ip={ip} /></span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-black">Energy</span>
-          <AttachedEnergy ip={ip} pipSize={18} specialFull />
+          <span className="text-xs font-black">Reagent</span>
+          <AttachedReagent ip={ip} pipSize={18} specialFull />
         </span>
-        {(ip.statuses.length > 0 || ip.tool || ip.shield > 0) && (
+        {(ip.statuses.length > 0 || ip.gear || ip.shield > 0) && (
           <span className="mt-1 flex flex-wrap items-center gap-1.5">
             {ip.statuses.map((st) => (
               <span key={st} className="rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#9d0208", color: "#fff" }}>{st}</span>
             ))}
-            {ip.tool && (
+            {ip.gear && (
               <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#e8e3d3", color: "#1b2340", border: "2px solid #1b2340" }}>
-                <PixelIcon kind="gear" size={12} /> {cardDef(ip.tool.cardId).name}
+                <PixelIcon kind="gear" size={12} /> {cardDef(ip.gear.cardId).name}
               </span>
             )}
             {ip.shield > 0 && (
@@ -2050,7 +2050,7 @@ function ChoiceModal({ request, onCancel, onPreview }: {
   const [selected, setSelected] = useState<string[]>([]);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const multi = (request.multiCount ?? 1) > 1;
-  // Choosing a Pokémon in play is preview-then-confirm: a click/tap
+  // Choosing a creature in play is preview-then-confirm: a click/tap
   // only highlights it (on the board too), so scrolling or a stray tap
   // can never commit the wrong copy. Selection is click-only — hover
   // and keyboard focus never change the preview (focus just shows its
@@ -2086,7 +2086,7 @@ function ChoiceModal({ request, onCancel, onPreview }: {
           </div>
           <p className="mb-2 text-[13px] font-bold leading-snug">
             {request.hint ? `${request.hint} ` : ""}
-            Tap a Pokémon to preview it — it highlights on the board so you can check its HP and Energy.
+            Tap a creature to preview it — it highlights on the board so you can check its HP and Reagent.
             Nothing is chosen until you tap Confirm.
           </p>
           {request.options.length === 0 && <p className="text-sm font-bold">No valid choices.</p>}
@@ -2117,7 +2117,7 @@ function ChoiceModal({ request, onCancel, onPreview }: {
               onClick={() => previewOpt && request.onPick([previewOpt.key])}>
               {previewOpt
                 ? `Confirm — ${previewOpt.label}${previewOpt.inPlay ? ` (${previewOpt.inPlay.position})` : ""}`
-                : "Tap a Pokémon above first"}
+                : "Tap a creature above first"}
             </button>
           </div>
         </div>
@@ -2183,10 +2183,10 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         </svg>
         <div className="gbc-title relative text-xs" style={{ color: "#1b2340" }}>A fan-made prototype</div>
         <h1 className="gbc-title relative mt-2" style={{ fontSize: "clamp(28px,7vw,46px)", lineHeight: 1.12, color: "#ffd60a", textShadow: "3px 3px 0 #1b2340, -1px -1px 0 #1b2340, 1px -1px 0 #1b2340, -1px 1px 0 #1b2340" }}>
-          Mega Card<br />Clubs
+          Ascended Card<br />Clubs
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
-          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex — then walk Card Club Town and duel with today's Mega Evolution Pokémon ex.
+          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper — then walk Card Club Town and duel with today's Ascension Rising Alpha creature.
         </p>
         <div className="relative mt-3 grid grid-cols-3 items-end justify-center gap-1 sm:gap-2">
           {STARTERS.map((s, i) => {
@@ -2194,7 +2194,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
             return (
               <div key={s.key} className={i === 1 ? "gbc-bob" : ""}>
                 <div className="flex justify-center">
-                  <PokemonArt cardId={headlineId} size={60} />
+                  <CreatureArt cardId={headlineId} size={60} />
                 </div>
                 <div className="mt-1 inline-block rounded-md border-2 border-[#1b2340] bg-[#fdf6df] px-1 text-[10px] font-black leading-tight sm:text-[11px]" style={{ color: "#1b2340" }}>
                   {s.headline}
@@ -2205,7 +2205,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         </div>
         <div className="relative mt-2 hidden items-end justify-center gap-3 sm:flex" aria-hidden="true">
           <PixelTree size={40} />
-          <TrainerSprite character={save?.character || "ace"} size={44} label="" />
+          <DuelistSprite character={save?.character || "ace"} size={44} label="" />
           <PixelTree size={34} apples={false} />
         </div>
       </div>
@@ -2239,7 +2239,7 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         <button type="button" className="gbc-btn" onClick={onHelp}>How to Play</button>
       </div>
       <p className="mt-4 text-center text-xs font-bold text-white/85">
-        Unofficial fan prototype. Every card ships with generated art — Pokémon, Trainers, and Energy, gold chases in gold/rainbow — and every card can take your own art in the Art Studio. No official card scans or sprites are bundled.
+        Unofficial fan prototype. Every card ships with generated art — creature, Duelists, and Reagent, gold chases in gold/rainbow — and every card can take your own art in the Art Studio. No official card scans or sprites are bundled.
       </p>
     </div>
   );
@@ -2253,10 +2253,10 @@ function StarterScreen({ onChoose, busy, onBack, playerName, character }: {
   const starter = STARTERS.find((s) => s.key === picked);
   return (
     <div className="pt-2">
-      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Trainer"} — your very own deck. Three starter decks, the Kanto trio: Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
+      <DialogueBox speaker="Professor" npc="professor" text={`Now, ${playerName || "Ally"} — your very own deck. Three starter decks, the Kanto trio: Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. They're fairly weak to start, with fewer copies of the big cards — win booster packs from Fern, Milo, and the club to strengthen whichever you pick. You can rebuild it any time in the Deck Lab, or at the PC in your bedroom.`} />
       {character && (
         <div className="mt-3 flex items-center gap-2">
-          <TrainerSprite character={character} size={40} label="Your trainer" />
+          <DuelistSprite character={character} size={40} label="Your duelist" />
           <span className="gbc-box px-2.5 py-1 text-sm font-black">{playerName || characterById(character).name} · {characterById(character).name}</span>
         </div>
       )}
@@ -2273,7 +2273,7 @@ function StarterScreen({ onChoose, busy, onBack, playerName, character }: {
               <CardFace cardId={headlineId} />
               <span className="gbc-box mt-2 block p-3">
                 <span className="gbc-title block text-sm">{s.name}</span>
-                <span className="mt-1 flex items-center gap-1 text-xs font-black"><EnergyPip type={s.type} size={16} /> {s.type} · 60 cards · starter strength</span>
+                <span className="mt-1 flex items-center gap-1 text-xs font-black"><ReagentPip type={s.type} size={16} /> {s.type} · 60 cards · starter strength</span>
                 <span className="mt-1 block text-xs leading-relaxed">{s.style}</span>
                 <span className="mt-1 block text-xs font-bold">Key cards: {s.keyCards.join(", ")}</span>
               </span>
@@ -2312,10 +2312,10 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
     <div className="pt-2">
       <DialogueBox speaker="Professor" npc="professor" text={
         mode === "existing"
-          ? "Ah, there you are! A new journey is starting — bedroom, Mom, my tutorial, then your starter deck. First: who are you, exactly? Pick your trainer and name."
+          ? "Ah, there you are! A new journey is starting — bedroom, Mom, my tutorial, then your starter deck. First: who are you, exactly? Pick your duelist and name."
           : mode === "edit"
             ? "The Lab mirror! New look, new name, same duelist. Your progress doesn't move an inch."
-            : "Welcome to Card Club Town! First things first: who are you? Pick your trainer and tell me your name — then you'll wake up at home, talk to your mom, and come see me for a tutorial duel and your starter deck."
+            : "Welcome to Card Club Town! First things first: who are you? Pick your duelist and tell me your name — then you'll wake up at home, talk to your mom, and come see me for a tutorial duel and your starter deck."
       } />
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CHARACTERS.map((c) => (
@@ -2330,8 +2330,8 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
               color: "#1b2340",
             }}>
             <span className="flex items-end justify-center gap-1">
-              <TrainerSprite character={c.id} size={56} label={`${c.name} front`} />
-              <TrainerSprite character={c.id} size={36} dir="left" frame={1} label={`${c.name} walking`} />
+              <DuelistSprite character={c.id} size={56} label={`${c.name} front`} />
+              <DuelistSprite character={c.id} size={36} dir="left" frame={1} label={`${c.name} walking`} />
             </span>
             <span className="gbc-title mt-1 block text-sm">{c.name}</span>
             <span className="mt-1 block text-[11px] font-bold leading-snug">{c.tagline}</span>
@@ -2342,7 +2342,7 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
       <div className="gbc-box mt-4 p-4">
         <label htmlFor="player-name" className="gbc-title block text-sm">Your name</label>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <TrainerSprite character={picked} size={48} label={`${character.name} preview`} />
+          <DuelistSprite character={picked} size={48} label={`${character.name} preview`} />
           <input
             id="player-name"
             type="text"
@@ -2365,7 +2365,7 @@ function CharacterScreen({ mode, initialCharacter, initialName, busy, onConfirm,
         )}
         {onSkip && (
           <button type="button" className="gbc-btn" disabled={busy} onClick={onSkip}>
-            Skip for now (Ace · “Trainer”)
+            Skip for now (Ace · “Duelist”)
           </button>
         )}
         <button type="button" className="gbc-btn gbc-btn-primary flex-1 text-base" disabled={busy}
@@ -2390,7 +2390,7 @@ function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
   onHelp: () => void;
   onBack: () => void;
 }) {
-  const name = save.playerName || "Trainer";
+  const name = save.playerName || "Ally";
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
@@ -2399,20 +2399,20 @@ function LabScreen({ save, onStartTutorial, onSkipTutorial, onHelp, onBack }: {
         </h1>
         <div className="mt-4">
           <DialogueBox speaker="Professor" npc="professor"
-            text={`${name}! Your mother said today was the day. Before I hand you a deck of your own, let me teach you how a duel actually works — we'll learn by playing. I'll lend you a simple Fire deck; you bring the enthusiasm.`} />
+            text={`${name}! Your mother said today was the day. Before I hand you a deck of your own, let me teach you how a duel actually works — we'll learn by playing. I'll lend you a simple Ember deck; you bring the enthusiasm.`} />
         </div>
         <div className="gbc-box mt-3 p-4">
           <h2 className="gbc-title text-sm">What the tutorial duel teaches</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
-            <li>The coin toss: who goes first. The first player draws, but can't attack or play a Supporter on turn one — and neither player can evolve on their own first turn (unless a card says so).</li>
-            <li>Setup: 1 Active Pokémon + up to 5 on the Bench, then 6 Prize cards face-down from the top of your own deck.</li>
-            <li>Your turn: draw, Bench Basics, attach 1 Energy, evolve (from your second turn), play Trainers, use Abilities, then attack.</li>
-            <li>Weakness doubles damage — your Fire Pokémon hit my Grass Pokémon for ×2.</li>
-            <li>Prize cards: Knock Out a Pokémon, take Prize card(s) from your face-down stack into your hand (1 regular · 2 ex · 3 Mega). Take all 6 to win — or Knock Out every opposing Pokémon.</li>
+            <li>The coin toss: who goes first. The first player draws, but can't attack or play a Patron on turn one — and neither player can evolve on their own first turn (unless a card says so).</li>
+            <li>Setup: 1 Active creature + up to 5 on the Bench, then 6 Prize cards face-down from the top of your own deck.</li>
+            <li>Your turn: draw, Bench Basics, attach 1 Reagent, evolve (from your second turn), play Duelists, use Abilities, then attack.</li>
+            <li>Weakness doubles damage — your Ember creature hit my Wild creature for ×2.</li>
+            <li>Prize cards: Knock Out a creature, take Prize card(s) from your face-down stack into your hand (1 regular · 2 ex · 3 Ascended). Take all 6 to win — or Knock Out every opposing creature.</li>
           </ul>
           <p className="mt-2 text-sm font-bold">
-            After the duel you pick your starter deck: Blastoise, Mega Charizard Y ex, or
-            Mega Venusaur ex. Returning duelists can skip straight to the pick.
+            After the duel you pick your starter deck: Deep Sea Serpent, Ancient Wyrm, or
+            Elder Reaper. Returning duelists can skip straight to the pick.
           </p>
         </div>
         <div className="mt-4 grid gap-2">
@@ -2443,11 +2443,11 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
   return (
     <div className="pt-2">
       <div className="gbc-screen p-4">
-        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{save.playerName || "Trainer"}'s House</h1>
+        <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{save.playerName || "Ally"}'s House</h1>
         <div className="gbc-box mx-auto mt-4 flex max-w-md flex-wrap items-center gap-4 p-4">
-          <TrainerSprite character={save.character || "ace"} size={76} label="Your trainer" />
+          <DuelistSprite character={save.character || "ace"} size={76} label="Your duelist" />
           <div className="min-w-[200px] flex-1">
-            <div className="gbc-title text-base">{save.playerName || "Trainer"}</div>
+            <div className="gbc-title text-base">{save.playerName || "Ally"}</div>
             <div className="text-sm font-bold">
               {characterById(save.character || "ace").name} · {starter?.name ?? (save.starter === "none" ? "No deck yet — Professor first!" : "Custom deck")}
               {save.medal ? " · Verdant Medal holder" : ""}{save.harborMedal ? " · Tidal Medal holder" : ""}{save.stillfistMedal ? " · Open Palm Medal holder" : ""}{save.emberMedal ? " · Updraft Medal holder" : ""}
@@ -2465,7 +2465,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
               <span>vs Coralie: {recordVs(save, "harborMaster")}</span>
               <span>{save.city === "harbor" ? "Currently in Tidehaven harbor district (starting island)" : save.city === "stillfist" ? "Currently in Stillfist Sanctuary" : save.city === "emberloft" ? "Currently in Emberloft" : "Currently in Card Club Town (starting island)"}</span>
               <span>{save.currency} Club Coins</span>
-              <span>{totalUnopened(save)} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedMegaPacks} Mega Celebrations)</span>
+              <span>{totalUnopened(save)} unopened packs ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedCelebrationPacks} Thirtieth Celebration)</span>
             </div>
           </div>
         </div>
@@ -2481,7 +2481,7 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
         </p>
         {rested && (
           <div className="mx-auto mt-3 max-w-md">
-            <DialogueBox speaker={save.playerName || "Trainer"} text="A quick rest, a shuffled deck, and the town sounds like booster packs. Fully rested — back to dueling!" />
+            <DialogueBox speaker={save.playerName || "Ally"} text="A quick rest, a shuffled deck, and the town sounds like booster packs. Fully rested — back to dueling!" />
           </div>
         )}
         <div className="mx-auto mt-4 grid max-w-md gap-2">
@@ -2498,9 +2498,9 @@ function HouseScreen({ save, go, onEditCharacter, onBack }: {
   );
 }
 
-function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, onCollection, onPacks, onBuyPack, onBuyMegaPack, buyBusy, onBack }: {
+function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, onCollection, onPacks, onBuyPack, onBuyAscendedPack, buyBusy, onBack }: {
   save: Save; stillfist?: boolean; emberloft?: boolean; onDuelMilo: () => void; onCollection: () => void; onPacks: () => void;
-  onBuyPack: () => void; onBuyMegaPack: () => void; buyBusy: boolean; onBack: () => void;
+  onBuyPack: () => void; onBuyAscendedPack: () => void; buyBusy: boolean; onBack: () => void;
 }) {
   const unopened = emberloft ? save.unopenedEmberloftPacks : stillfist ? save.unopenedStillfistPacks : save.unopenedPacks;
   const packName = emberloft ? "Emberloft Pack" : stillfist ? "Stillfist Pack" : "Booster pack";
@@ -2514,11 +2514,11 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
         </h1>
         <div className="mt-3">
           {emberloft ? (
-            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Trainer"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Colorless-flying printings only in the Pokémon slots, plus the Emberloft Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Kiln-Keeper Sella" text={`Welcome to Kiln & Feather, ${save.playerName || "Ally"}! Emberloft Packs are ${PACK_PRICE} Club Coins — Fire and Mundane-flying printings only in the creature slots, plus the Emberloft Duelists. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You have ${unopened} unopened Emberloft Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : stillfist ? (
-            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Trainer"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Psychic and Fighting printings only in the Pokémon slots, plus the sanctuary Trainers. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
+            <DialogueBox speaker="Merchant Oro" text={`Welcome to Mind & Muscle, ${save.playerName || "Ally"}! Stillfist Packs are ${PACK_PRICE} Club Coins — Arcane and War printings only in the creature slots, plus the sanctuary Duelists. Coins come from duel wins and selling spare copies beyond 4, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You have ${unopened} unopened Stillfist Pack${unopened === 1 ? "" : "s"} in your Packs.`} />
           ) : (
-            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Trainer"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy — Mega Celebrations packs too, 100 coins, below. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
+            <DialogueBox speaker="Shopkeeper June" text={`Welcome in, ${save.playerName || "Ally"}! Booster packs are ${PACK_PRICE} Club Coins — coins come from duel wins and selling spare copies beyond 4 in your Collection, and packs are the only thing they buy — Thirtieth Celebration packs too, 100 coins, below. You've opened ${save.packsOpened} so far, and you have ${save.unopenedPacks} unopened in your Packs.`} />
           )}
         </div>
         <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
@@ -2541,21 +2541,21 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
         </div>
         <div className="gbc-box mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Mega Celebrations Pack</div>
+            <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Thirtieth Celebration Pack</div>
             <p className="mt-1 max-w-md text-sm font-bold">
-              10 full-art celebration cards, a guaranteed Pikachu Rare in slot 1, and an RGB Mew chase in slot 10.
+              10 full-art celebration cards, a guaranteed Forest Ostard Rare in slot 1, and an RGB Imp Prince chase in slot 10.
               These printings come only from this pack — never from duel rewards, quests, or other packs.
-              {" "}{MEGA_PACK_PRICE} coins · Unopened: {save.unopenedMegaPacks}
-              {save.currency < MEGA_PACK_PRICE ? ` · ${MEGA_PACK_PRICE - save.currency} more coins to buy one` : ""}
+              {" "}{CELEBRATION_PACK_PRICE} coins · Unopened: {save.unopenedCelebrationPacks}
+              {save.currency < CELEBRATION_PACK_PRICE ? ` · ${CELEBRATION_PACK_PRICE - save.currency} more coins to buy one` : ""}
             </p>
           </div>
-          <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < MEGA_PACK_PRICE || buyBusy}
-            aria-label={`Buy a Mega Celebrations Pack for ${MEGA_PACK_PRICE} Club Coins`} onClick={onBuyMegaPack}>
-            Buy Mega Celebrations · {MEGA_PACK_PRICE} coins
+          <button type="button" className="gbc-btn gbc-btn-primary" disabled={save.currency < CELEBRATION_PACK_PRICE || buyBusy}
+            aria-label={`Buy a Thirtieth Celebration Pack for ${CELEBRATION_PACK_PRICE} Club Coins`} onClick={onBuyAscendedPack}>
+            Buy Thirtieth Celebration · {CELEBRATION_PACK_PRICE} coins
           </button>
         </div>
         <div className="gbc-box mt-3 p-4">
-          <h2 className="gbc-title text-sm">Mega Celebrations odds (10 cards)</h2>
+          <h2 className="gbc-title text-sm">Thirtieth Celebration odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             <li>{MEGA_ODDS_LINE}</li>
             <li>{MEGA_SELL_LINE}</li>
@@ -2565,20 +2565,20 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
           <h2 className="gbc-title text-sm">{packName} odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             {emberloft ? (<>
-              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Basic Fire Energy, and a chase slot. Pokémon slots are Fire and Colorless-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Trainer slots include Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft.</li>
-              <li>The chase slot is an Emberloft Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare (5 Emberloft golds: Mega Pyroar ex, Mega Camerupt ex, Mega Emboar ex, Ethan's Ho-Oh ex, Salazzle ex). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Sulfurous Ash, and a chase slot. creature slots are Fire and Mundane-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Duelist slots include Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost.</li>
+              <li>The chase slot is an Emberloft Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare (5 Emberloft golds: Hell Cat Alpha, Lava Beast, Ember Boar Lord, Phoenix Alpha, Salamander Queen). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Emberloft duels pay in Emberloft Packs: Pippa 35 coins, Dario 40, Juno 45, Master Aurelia 90 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : stillfist ? (<>
-              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Psychic or Fighting Energy, and a chase slot. Pokémon slots are Psychic/Fighting printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Trainer slots include Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden.</li>
-              <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Arcane or War Reagent, and a chase slot. creature slots are Arcane/War printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Duelist slots include Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, and Empath Abbey Garden.</li>
+              <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Stillfist duels pay in Stillfist Packs: Wren 25 coins, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : (<>
-              <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — Pokémon, Trainers, Tools, Stadiums, and Energy.</li>
-              <li>The last slot is the chase slot: an Ultra Rare Mega Evolution ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Mega Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
+              <li>Every pack: a mix of Commons, Uncommons, and Rares from the full pool — creature, Duelists, Gears, Groundss, and Reagent.</li>
+              <li>The last slot is the chase slot: an Ultra Rare Ascension Rising Alpha — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare printing. That gold is extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Win rewards (pack + coins) pay once per opponent per 24 hours: Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60. Rematches inside the cooldown still count as wins.</li>
             </>)}
             <li>35 gold chases exist across all packs, etched gold on deep rainbow. Pulling one is a {GOLD_ODDS} chase-slot hit — if it happens, the pack opening celebrates. Gold printings play exactly like their regular versions.</li>
-            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150. {MEGA_SELL_LINE}</li>
+            <li>Duplicates beyond 4 copies sell for coins: Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150. {MEGA_SELL_LINE}</li>
           </ul>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -2644,17 +2644,17 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           Every pack you win, get gifted, or buy lands here unopened — open them whenever you're ready.
-          {" "}{save.packsOpened} opened so far · {save.currency} Club Coins · booster packs {PACK_PRICE} coins, Mega Celebrations {MEGA_PACK_PRICE}.
+          {" "}{save.packsOpened} opened so far · {save.currency} Club Coins · booster packs {PACK_PRICE} coins, Thirtieth Celebration {CELEBRATION_PACK_PRICE}.
         </p>
         <div className="mx-auto mt-4 grid max-w-2xl gap-3 sm:grid-cols-2">
           {card("regular", save.unopenedPacks, "booster pack",
             `Full-pool mix. The last slot can hide an Ultra Rare — or an extremely rare gold chase (${GOLD_ODDS_LONG})!`)}
           {card("stillfist", save.unopenedStillfistPacks, "Stillfist Pack",
-            `Psychic/Fighting printings only, plus sanctuary Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
+            `Arcane/War printings only, plus sanctuary Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
           {card("emberloft", save.unopenedEmberloftPacks, "Emberloft Pack",
-            `Fire and Colorless-flying printings only, plus Emberloft Trainers. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
-          {card("mega", save.unopenedMegaPacks, "Mega Celebrations Pack",
-            "10 full-art celebration cards: a guaranteed Pikachu Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Mew (0.5%). Only from this pack — never a duel reward.")}
+            `Fire and Mundane-flying printings only, plus Emberloft Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
+          {card("ascended", save.unopenedCelebrationPacks, "Thirtieth Celebration Pack",
+            "10 full-art celebration cards: a guaranteed Forest Ostard Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Imp Prince (0.5%). Only from this pack — never a duel reward.")}
         </div>
         <div className="mx-auto mt-3 grid max-w-2xl gap-2">
           <button type="button" className="gbc-btn" onClick={onCollection}>
@@ -2664,12 +2664,12 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         <div className="gbc-box mx-auto mt-3 max-w-2xl p-3 text-[13px] font-bold leading-relaxed">
           <span className="gbc-title block text-xs">How coins work</span>
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
-          Ultra Rare 30 · Gold Chase 150; Mega Celebrations by tier — Pikachu 6, Illustration Rare 15,
+          Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Ostard 6, Illustration Rare 15,
           Classic 20, SIR 40, Futuristic 80, RGB 300), and win duels for a pack + coins — Milo 5, Fern 15,
           Skyler 40, Marina 20, Reef 25, Coralie 60, Wren 25, Pell 30, Bram 25, Aya 30,
           Serene 70, Kaito 70, Pippa 35, Dario 40, Juno 45, Aurelia 90, once per opponent
           per 24 hours. Stillfist duels pay Stillfist Packs; Emberloft duels pay Emberloft Packs.
-          Coins buy booster packs ({PACK_PRICE}) and Mega Celebrations packs ({MEGA_PACK_PRICE}) — Old Tam's Ember Pellets aside, once you've earned them.
+          Coins buy booster packs ({PACK_PRICE}) and Thirtieth Celebration packs ({CELEBRATION_PACK_PRICE}) — Old Tam's Ember Pellets aside, once you've earned them.
         </div>
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back</button>
@@ -2686,7 +2686,7 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
       <div className="gbc-screen p-4">
         <h1 className="gbc-title text-center text-xl" style={{ color: "#1b2340" }}>{roostHall ? "Roost Hall" : scrollHall ? "Scroll Hall" : "Card Center"}</h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          {roostHall ? `Feathers on the floor, thermals at the windows, ${save.playerName || "Trainer"} — the Roost Hall keeps your binder, deck, art, and quest log.` : scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Trainer"} — the Scroll Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Trainer"} — three counters, one roof.`}
+          {roostHall ? `Feathers on the floor, thermals at the windows, ${save.playerName || "Ally"} — the Roost Hall keeps your binder, deck, art, and quest log.` : scrollHall ? `Quiet voices, loud decks, ${save.playerName || "Ally"} — the Scroll Hall keeps your binder, deck, art, and quest log.` : `Everything your cards need, ${save.playerName || "Ally"} — three counters, one roof.`}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="gbc-box p-3 text-center">
@@ -2704,7 +2704,7 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           <div className="gbc-box p-3 text-center">
             <div className="flex justify-center"><PixelIcon kind="pack" size={34} /></div>
             <div className="gbc-title mt-1 text-sm">My Packs</div>
-            <p className="text-xs font-bold">{totalUnopened(save)} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedMegaPacks} Mega Celebrations) · {save.currency} Club Coins</p>
+            <p className="text-xs font-bold">{totalUnopened(save)} unopened ({save.unopenedStillfistPacks} Stillfist · {save.unopenedEmberloftPacks} Emberloft · {save.unopenedCelebrationPacks} Thirtieth Celebration) · {save.currency} Club Coins</p>
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("packs")}>Open packs</button>
           </div>
           <div className="gbc-box p-3 text-center">
@@ -2720,27 +2720,27 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
             <button type="button" className="gbc-btn gbc-btn-primary mt-2 w-full" onClick={() => go("art")}>Make art</button>
           </div>
         </div>
-        {save.presets[LUCARIO_Z_PRESET_NAME] && (save.collection["mega-lucario-z-ex"] ?? 0) > 0 && (
+        {save.presets[PRESET_2_NAME] && (save.collection["aelder-0003"] ?? 0) > 0 && (
           <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff6f3" }}>
-            <PokemonArt cardId="mega-lucario-z-ex" size={64} />
+            <CreatureArt cardId="aelder-0003" size={64} />
             <div className="min-w-[200px] flex-1">
-              <div className="gbc-title text-sm">Flowing Fists preview: Mega Lucario Z ex</div>
+              <div className="gbc-title text-sm">Fists of the Current preview: Ser of Virtue, Forge-Blessed</div>
               <p className="text-sm font-bold">
-                Aura Seeker fetches a Supporter every turn from the Active Spot, and Dancing Fist hits
-                Pokémon ex for 240. Load the “Aura Seeker” preset in the Deck Lab — your active deck
+                Seeker of Virtue fetches a Patron every turn from the Active Spot, and Dancing Fist hits
+                Alpha creature for 240. Load the “Seeker of Virtue” preset in the Deck Lab — your active deck
                 stays as-is until you save.
               </p>
             </div>
             <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => go("deck")}>Load in Deck Lab</button>
           </div>
         )}
-        {save.presets["Mega Greninja"] && (save.collection["mega-greninja-ex"] ?? 0) > 0 && (
+        {save.presets["Ascended Lizardman Shaman"] && (save.collection["aelder-0052"] ?? 0) > 0 && (
           <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff3fb" }}>
-            <PokemonArt cardId="mega-greninja-ex" size={64} />
+            <CreatureArt cardId="aelder-0052" size={64} />
             <div className="min-w-[200px] flex-1">
               <div className="gbc-title text-sm">Mortal Shuriken Deck</div>
               <p className="text-sm font-bold">
-                Mega Greninja ex + Mega Starmie ex. Load the preset in the Deck Lab and save to make
+                Ophidian Matriarch + Ascended Gazer. Load the preset in the Deck Lab and save to make
                 it your active deck.
               </p>
             </div>
@@ -2775,7 +2775,7 @@ function ClubScreen({ save, club, onDuel, onPacks, onBack }: {
   const rewardText = (key: DuelOpponentKey) =>
     Date.now() >= rewardReadyAt(save, key) ? "right now" : formatWait(rewardReadyAt(save, key));
   const talkText = (key: DuelOpponentKey): string => {
-    const name = save.playerName || "Trainer";
+    const name = save.playerName || "Ally";
     if (isLockedOut(save, key))
       return `You forfeited our last duel, ${name} — club rules. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Use the time to fix that deck.`;
     if (!tidal) {
@@ -2893,7 +2893,7 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
   const lockedFor = (key: DuelOpponentKey) =>
     key === "stillfistSerene" ? !sereneUnlocked : key === "stillfistKaito" ? !kaitoUnlocked : false;
   const talkText = (key: DuelOpponentKey): string => {
-    const name = save.playerName || "Trainer";
+    const name = save.playerName || "Ally";
     if (isLockedOut(save, key))
       return `You forfeited our last duel, ${name}. The sanctuary does not chase — no rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}. Breathe. Rebuild. Return.`;
     if (key === "stillfistSerene") {
@@ -2969,8 +2969,8 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
           <PixelIcon kind="star" size={26} /> Stillfist Club
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-          Two masters guard the Open Palm Medal — Master Serene (Psychic) and Master Kaito (Fighting),
-          and BOTH must fall. Beat both trainers on a path to unlock its master.
+          Two masters guard the Open Palm Medal — Master Serene (Arcane) and Master Kaito (War),
+          and BOTH must fall. Beat both duelists on a path to unlock its master.
           Wins pay a Stillfist Pack + Club Coins, once per opponent per 24 hours.
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-black">
@@ -2987,8 +2987,8 @@ function StillfistClubScreen({ save, onDuel, onPacks, onBack }: {
             My Packs ({totalUnopened(save)} unopened)
           </button>
         </div>
-        {section("Serene's Path — the Psychic mind", ["stillfistWren", "stillfistPell", "stillfistSerene"])}
-        {section("Kaito's Path — the Fighting body", ["stillfistBram", "stillfistAya", "stillfistKaito"])}
+        {section("Serene's Path — the Arcane mind", ["stillfistWren", "stillfistPell", "stillfistSerene"])}
+        {section("Kaito's Path — the War body", ["stillfistBram", "stillfistAya", "stillfistKaito"])}
       </div>
       <div className="mt-3">
         <DialogueBox speaker={OPPONENTS[talking].name} npc={OPPONENTS[talking].npc}
@@ -3023,7 +3023,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
     : key === "emberJuno" ? `The climb to Juno needs Pippa and Dario beaten, all 3 terrace braziers relit (${braziers}/3), and Wicket's glider repaired (${glider ? "done" : "not yet"}). Sister Bell has the quest.`
     : "Beat Captain Juno Reyes first — the ace guards the Master's thermal.";
   const talkText = (key: DuelOpponentKey): string => {
-    const name = save.playerName || "Trainer";
+    const name = save.playerName || "Ally";
     if (isLockedOut(save, key))
       return `You forfeited our last duel, ${name} — the thermals don't carry quitters back up. No rematch until the lockout ends ${formatWait(lockoutUntil(save, key))}.`;
     if (key === "emberAurelia") {
@@ -3046,7 +3046,7 @@ function EmberloftClubScreen({ save, onDuel, onPacks, onBack }: {
         </h1>
         <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
           One climb, four duels: Pippa the post-runner, Dario of the kilns, Captain Juno the
-          sky-racer, then Master Aurelia Vane and her Mega Charizard X ex for the Updraft Medal.
+          sky-racer, then Master Aurelia Vane and her White Wyrm for the Updraft Medal.
           The column went cold — relight the 3 terrace braziers and get Wicket's glider repaired
           before Juno will duel. Wins pay an Emberloft Pack + Club Coins, once per opponent per 24 hours.
         </p>
@@ -3133,10 +3133,10 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
   };
   const serene = (save.stillfistWins.stillfistSerene ?? 0) > 0;
   const kaito = (save.stillfistWins.stillfistKaito ?? 0) > 0;
-  const psychicOwned = CARDS.filter((c) => c.type === "Psychic" && (save.collection[c.id] ?? 0) > 0).length;
+  const arcaneOwned = CARDS.filter((c) => c.type === "Arcane" && (save.collection[c.id] ?? 0) > 0).length;
   const braziers = [1, 2, 3].filter((n) => save.flags[`brazier${n}`]).length;
   const glider = !!save.flags.gliderRepaired;
-  const feathers = ["larrys-staraptor", "larrys-braviary", "talonflame"].filter((id) => (save.collection[id] ?? 0) > 0).length;
+  const feathers = ["aelder-0163", "aelder-0166", "aelder-0156"].filter((id) => (save.collection[id] ?? 0) > 0).length;
   const parcels = ["Wicket", "Bell", "Fenn"].filter((r) => save.flags[`parcel${r}`]).length;
   const parcelDeadline = save.flags.questPostHasteDeadline ?? 0;
   const parcelMins = Math.max(0, Math.ceil((parcelDeadline - Date.now()) / 60000));
@@ -3148,31 +3148,31 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
   }[] = [
     {
       id: "islandCircuit", title: "Island Circuit", giver: "Milo, by the Card Shop in Card Club Town",
-      desc: "Defeat 3 distinct roaming island battlers: Sasha (Fire), Tess (Lightning), and Hollis (Colorless) in Card Club Town; Sable (Darkness), Opal (Psychic), and Kade (Fighting) in Tidehaven. Each also pays a pack + 10-15 coins once per 24 hours. Wins earned before accepting count.",
+      desc: "Defeat 3 distinct roaming island battlers: Sasha (Fire), Tess (Storm), and Hollis (Mundane) in Card Club Town; Sable (Grave), Opal (Arcane), and Kade (War) in Tidehaven. Each also pays a pack + 10-15 coins once per 24 hours. Wins earned before accepting count.",
       progress: `${Math.min(3, circuitDistinct)} of 3 distinct battlers beaten (${circuitDistinct} of 6 total)`,
       state: save.flags.questIslandCircuit ?? 0, complete: circuitDistinct >= 3,
-      reward: "Choice of ONE Trainer: Boss's Orders OR Arven OR Iono OR Ultra Ball",
+      reward: "Choice of ONE Duelist: Captain Rowan's Orders OR Quartermaster Blythe OR Tamsin, Bard of the Blue Boar OR Summoning Crystal",
     },
     {
       id: "main", title: "Two Palms, One Medal", giver: "Abbess Lian, Stillfist Tower plaza",
       desc: "Defeat both Stillfist masters: Master Serene (beat Wren + Pell first) and Master Kaito (beat Bram + Aya first).",
       progress: `Serene ${serene ? "defeated" : "undefeated"} · Kaito ${kaito ? "defeated" : "undefeated"}${save.stillfistMedal ? " · Open Palm Medal won" : ""}`,
       state: save.flags.questMain ?? 0, complete: serene && kaito,
-      reward: "Choice: Gardevoir ex OR Mega Lucario ex",
+      reward: "Choice: Pixie Courtier OR Ser of Virtue",
     },
     {
       id: "tetsu", title: "Stand Where You Stand", giver: "Old Monk Tetsu, meditation huts",
       desc: "Win 3 duels without retreating (any opponent; switching by card effect is fine).",
       progress: `${Math.min(3, save.flags.questTetsuProgress ?? 0)} of 3 no-retreat wins`,
       state: save.flags.questTetsu ?? 0, complete: (save.flags.questTetsuProgress ?? 0) >= 3,
-      reward: "Focus Sash ×2",
+      reward: "Sash of Second Wind ×2",
     },
     {
-      id: "noa", title: "The Psychic Catalogue", giver: "Scribe Noa, Scroll Hall",
-      desc: "Own 10 different Psychic printings (duplicates don't count). Stillfist Packs help.",
-      progress: `${psychicOwned} of 10 different Psychic printings owned`,
-      state: save.flags.questNoa ?? 0, complete: psychicOwned >= 10,
-      reward: "Meditation Bell ×2 + 50 Club Coins",
+      id: "noa", title: "The Arcane Catalogue", giver: "Scribe Noa, Scroll Hall",
+      desc: "Own 10 different Arcane printings (duplicates don't count). Stillfist Packs help.",
+      progress: `${arcaneOwned} of 10 different Arcane printings owned`,
+      state: save.flags.questNoa ?? 0, complete: arcaneOwned >= 10,
+      reward: "Bell of Empath Abbey ×2 + 50 Club Coins",
     },
     {
       id: "emberMain", title: "The Cold Column", giver: "Sister Bell, Emberloft club plaza",
@@ -3183,10 +3183,10 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
     },
     {
       id: "glassFeathers", title: "Glass Feathers", giver: "Old Tam, Emberloft market terrace",
-      desc: "Own a Staraptor, a Braviary, and a Talonflame (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
-      progress: `${feathers} of 3 birds owned (Staraptor · Braviary · Talonflame)`,
+      desc: "Own a Starling Hawk, a Eagle of Valor, and a Flame Falcon (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
+      progress: `${feathers} of 3 birds owned (Starling Hawk · Eagle of Valor · Flame Falcon)`,
       state: save.flags.questGlassFeathers ?? 0, complete: feathers >= 3,
-      reward: "Ember Pellet ×2 + glass feather keepsake (Tam then sells Ember Pellets)",
+      reward: "Cinder Pellet ×2 + glass feather keepsake (Tam then sells Ember Pellets)",
     },
     {
       id: "postHaste", title: "Post Haste", giver: "Postmaster Quill, Emberloft roost hall",
@@ -3195,7 +3195,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
         ? `${parcels} of 3 parcels delivered · ${parcelMins} min before the wind shifts`
         : `${parcels} of 3 parcels delivered`,
       state: save.flags.questPostHaste ?? 0, complete: parcels >= 3,
-      reward: "Stoke the Flames ×1 (then a daily one-parcel errand for 10 coins)",
+      reward: "Forge-Tender's Stoke ×1 (then a daily one-parcel errand for 10 coins)",
     },
   ];
   return (
@@ -3230,19 +3230,19 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
                 )}
                 {q.state === 1 && q.complete && q.id === "main" && (<>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("main", "gardevoir-ex"))}>Claim Gardevoir ex</button>
+                    onClick={() => void run(() => onClaim("main", "aelder-0013"))}>Claim Pixie Courtier</button>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("main", "mega-lucario-ex"))}>Claim Mega Lucario ex</button>
+                    onClick={() => void run(() => onClaim("main", "aelder-0002"))}>Claim Ser of Virtue</button>
                 </>)}
                 {q.state === 1 && q.complete && q.id === "islandCircuit" && (<>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("islandCircuit", "boss-orders"))}>Claim Boss's Orders</button>
+                    onClick={() => void run(() => onClaim("islandCircuit", "aelder-0208"))}>Claim Captain Rowan's Orders</button>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("islandCircuit", "arven"))}>Claim Arven</button>
+                    onClick={() => void run(() => onClaim("islandCircuit", "aelder-0209"))}>Claim Quartermaster Blythe</button>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("islandCircuit", "iono"))}>Claim Iono</button>
+                    onClick={() => void run(() => onClaim("islandCircuit", "aelder-0207"))}>Claim Tamsin, Bard of the Blue Boar</button>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("islandCircuit", "ultra-ball"))}>Claim Ultra Ball</button>
+                    onClick={() => void run(() => onClaim("islandCircuit", "aelder-0212"))}>Claim Summoning Crystal</button>
                 </>)}
                 {q.state === 1 && q.complete && q.id !== "main" && q.id !== "islandCircuit" && (
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
@@ -3287,9 +3287,9 @@ function LighthouseScreen({ save, onBack }: { save: Save; onBack: () => void }) 
       <div className="mt-3">
         <DialogueBox speaker="Pearl" npc="pearl"
           text={save.harborMedal && save.medal
-            ? `Both island medals, ${save.playerName || "Trainer"}! I keep the lamp lit for duelists like you. Captain June's ferry at the pier begins your journey to Stillfist Sanctuary whenever you're ready.`
+            ? `Both island medals, ${save.playerName || "Ally"}! I keep the lamp lit for duelists like you. Captain June's ferry at the pier begins your journey to Stillfist Sanctuary whenever you're ready.`
             : save.harborMedal
-              ? `Tidal Medalist ${save.playerName || "Trainer"}! One more: the Verdant Medal in Card Club Town, a walk from here. Captain June's ferry begins the journey once you hold both medals.`
+              ? `Tidal Medalist ${save.playerName || "Ally"}! One more: the Verdant Medal in Card Club Town, a walk from here. Captain June's ferry begins the journey once you hold both medals.`
               : "Mind the stairs! Best view in Tidehaven. Marina pays 20 coins, Reef 25, and Master Coralie 60 — plus a pack each, once a day. The Tidal Medal is Coralie's to guard."} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
@@ -3312,8 +3312,8 @@ function CottageScreen({ save, onBack }: { save: Save; onBack: () => void }) {
       <div className="mt-3">
         <DialogueBox speaker="Old Salty" npc="pearl"
           text={save.harborMedal
-            ? `Well now, Tidal Medalist ${save.playerName || "Trainer"} in my cottage! Sit, sit. Coralie's Feraligatr hasn't looked that surprised in years.`
-            : "Mind the nets, youngster. Club tip from an old fisher: Marina punishes a full hand, Reef's shark bites harder hurt, and Coralie's Feraligatr crunches anything already scratched. Now shoo, the kettle's on."} />
+            ? `Well now, Tidal Medalist ${save.playerName || "Ally"} in my cottage! Sit, sit. Coralie's Elder Alligator hasn't looked that surprised in years.`
+            : "Mind the nets, youngster. Club tip from an old fisher: Marina punishes a full hand, Reef's shark bites harder hurt, and Coralie's Elder Alligator crunches anything already scratched. Now shoo, the kettle's on."} />
       </div>
       <button type="button" className="gbc-btn mt-3 w-full" onClick={onBack}>← Back to Tidehaven</button>
     </div>
@@ -3329,17 +3329,17 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
   const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
   const allFlipped = flipped.every(Boolean);
   // Chase celebration: fires exactly once per pack-opening view, the
-  // first time a chase card is revealed — a gold Mega Hyper Rare, or
-  // a Mega Celebrations Futuristic Rare / RGB — by tap or Flip all,
+  // first time a chase card is revealed — a gold Gilded Hyper Rare, or
+  // a Thirtieth Celebration Futuristic Rare / RGB — by tap or Flip all,
   // and never re-triggers on later flips/re-renders.
   const isChase = (id: string) => {
     const d = cardDef(id);
-    const tier = megaTierOf(d);
-    return d.rarity === "Mega Hyper Rare" || tier === "RGB" || tier === "FUR";
+    const tier = artTierOf(d);
+    return d.rarity === "Gilded Hyper Rare" || tier === "Prism" || tier === "Visionary";
   };
   const chaseLabel = (id: string) => {
-    const tier = megaTierOf(cardDef(id));
-    return tier === "RGB" ? "RGB CHASE!" : tier === "FUR" ? "FUTURISTIC CHASE!" : "GOLD CHASE!";
+    const tier = artTierOf(cardDef(id));
+    return tier === "Prism" ? "RGB CHASE!" : tier === "Visionary" ? "FUTURISTIC CHASE!" : "GOLD CHASE!";
   };
   const [goldFlare, setGoldFlare] = useState(false);
   const goldCelebratedRef = useRef(false);
@@ -3391,9 +3391,9 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         <h1 className="gbc-title mt-1 text-xl" style={{ color: "#1b2340" }}>{pack.source}!</h1>
         <p className="text-sm font-bold" style={{ color: "#26330a" }}>
           {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
-          {pack.source === "Mega Celebrations Pack"
-            ? " Slot 1 was your guaranteed Pikachu Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Mew!"
-            : ` The last slot can hide an Ultra Rare — or an extremely rare gold Mega Hyper Rare (${GOLD_ODDS_LONG})!`}
+          {pack.source === "Thirtieth Celebration Pack"
+            ? " Slot 1 was your guaranteed Forest Ostard Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Imp Prince!"
+            : ` The last slot can hide an Ultra Rare — or an extremely rare gold Gilded Hyper Rare (${GOLD_ODDS_LONG})!`}
         </p>
         <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
           ✓ Added to your collection{newCount > 0 ? ` · ${newCount} new printing${newCount === 1 ? "" : "s"}!` : " · all duplicates — deck-building fuel!"}
@@ -3401,9 +3401,9 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         {goldFlare && (
           <p className="gold-chase-banner gbc-title mx-auto mt-3 max-w-md px-3 py-2 text-base" role="status" aria-live="polite" aria-atomic="true">
             ★ {revealedGold.map((id) => `${chaseLabel(id)} ${cardDef(id).name}`).join(" + ")} — {revealedGold.map((id) => rarityLabelOf(cardDef(id))).join(" + ")}!
-            <span className="block text-xs">{revealedGold.some((id) => megaTierOf(cardDef(id)) === "RGB")
-              ? "An RGB pull — about 1 in 200 Mega Celebrations packs!"
-              : revealedGold.some((id) => megaTierOf(cardDef(id)) === "FUR")
+            <span className="block text-xs">{revealedGold.some((id) => artTierOf(cardDef(id)) === "Prism")
+              ? "An RGB pull — about 1 in 200 Thirtieth Celebration packs!"
+              : revealedGold.some((id) => artTierOf(cardDef(id)) === "Visionary")
                 ? "A Futuristic Rare chase-slot pull!"
                 : `A ${GOLD_ODDS} pull — about 1 in 100,000 packs!`}</span>
           </p>
@@ -3510,7 +3510,7 @@ function InPlayView({ ip, size, onClick, label, position, highlighted = false, a
           borderRadius: "50%", background: "rgba(20,60,30,.35)",
         }} />
         <span className="relative">
-          <PokemonArt cardId={d.id} size={size} backdrop={false} />
+          <CreatureArt cardId={d.id} size={size} backdrop={false} />
         </span>
       </span>
       <span className="hp-plate mt-0.5 block px-1.5 py-1">
@@ -3523,10 +3523,10 @@ function InPlayView({ ip, size, onClick, label, position, highlighted = false, a
         <span className="block font-black leading-tight" style={{ overflowWrap: "normal", wordBreak: "normal", fontSize: size >= 80 ? 11 : 10 }}>{d.name}</span>
         <HpBar ip={ip} />
         <span className="mt-0.5 flex flex-wrap items-center justify-center gap-0.5">
-          <AttachedEnergy ip={ip} pipSize={14} emptyLabel="No Energy" />
-          {ip.tool && (
-            <span className="inline-flex items-center gap-0.5 text-[10px] font-black" title={cardDef(ip.tool.cardId).name}>
-              <PixelIcon kind="gear" size={12} />{cardDef(ip.tool.cardId).name}
+          <AttachedReagent ip={ip} pipSize={14} emptyLabel="No Reagent" />
+          {ip.gear && (
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-black" title={cardDef(ip.gear.cardId).name}>
+              <PixelIcon kind="gear" size={12} />{cardDef(ip.gear.cardId).name}
             </span>
           )}
         </span>
@@ -3539,7 +3539,7 @@ function InPlayView({ ip, size, onClick, label, position, highlighted = false, a
             ★ {abilitiesOf(ip).map((a) => a.name).join(" · ★ ")}{abilityReady ? " — ready!" : ""}
           </span>
         )}
-        {d.tera && <span className="block text-[10px] font-black" style={{ color: "#4361ee" }}>Tera</span>}
+        {d.crystal && <span className="block text-[10px] font-black" style={{ color: "#4361ee" }}>Crystal</span>}
         {ip.statuses.length > 0 && (
           <span className="block text-[10px] font-black" style={{ color: "#9d0208" }}>{ip.statuses.join(" · ")}</span>
         )}
@@ -3609,7 +3609,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     : game.turn === 0 ? `Turn ${ownTurn} — Your turn`
     : `Turn ${ownTurn} — ${opp.name}'s turn`;
   const firstTurnHint = game.phase !== "main" ? ""
-    : game.turnCount === 1 ? "Turn 1: first player can't attack, play a Supporter, or evolve"
+    : game.turnCount === 1 ? "Turn 1: first player can't attack, play a Patron, or evolve"
     : game.turnCount === 2 ? "Turn 1: no evolving on your first turn (attacking is fine)"
     : "";
   const oppInfo = OPPONENTS[opponent];
@@ -3634,8 +3634,8 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
 
   const ask = (req: ChoiceRequest) => { setSheet(null); setChoice(req); };
   const ownInPlay = [...(me.active ? [me.active] : []), ...me.bench];
-  // Where a Pokémon sits, in words — the label that tells two copies of
-  // the same Pokémon apart in every selection menu and on the board.
+  // Where a creature sits, in words — the label that tells two copies of
+  // the same creature apart in every selection menu and on the board.
   const positionOf = (ip: InPlay): string => {
     if (me.active?.uid === ip.uid) return "Your Active";
     const mi = me.bench.findIndex((b) => b.uid === ip.uid);
@@ -3650,7 +3650,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       key: ip.uid, label: nameOf(ip), cardId: defOf(ip).id, sub: sub?.(ip),
       inPlay: { ip, position: positionOf(ip) },
     }));
-  // Previewing a choice option highlights that exact Pokémon on the
+  // Previewing a choice option highlights that exact creature on the
   // board; scroll it into the strip above the choice sheet if needed.
   const handlePreview = (uid: string | null) => {
     setHighlightUid(uid);
@@ -3688,7 +3688,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   // Sequential "up to N" picker: choose one card at a time (click to
   // choose, copies in deck respected), or stop early with Done. Used
   // for every multi-card search so the PLAYER picks — Call for
-  // Family, Buddy-Buddy Poffin, Earthen Vessel, Gather Strength,
+  // Family, Stablehand's Mash, Soul Vessel, Gather Strength,
   // Summoning Jutsu, and discard recovery.
   const askPicks = (cfg: {
     title: string;
@@ -3732,7 +3732,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
 
   // Pre-commit gate for a deck search: the player confirms BEFORE any
   // deck contents are shown. Cancelling here restores everything
-  // (card unplayed, Supporter unused, Ability unused). Confirming
+  // (card unplayed, Patron unused, Ability unused). Confirming
   // opens the deck — from there the choice is mandatory, with
   // take-none / fail-to-find as the only way out.
   const confirmSearch = (cfg: {
@@ -3771,12 +3771,12 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     });
   };
 
-  const playTrainerFlow = (card: Inst) => {
+  const playAllyFlow = (card: Inst) => {
     const def = cardDef(card.cardId);
-    const needs = trainerNeedsChoice(def);
-    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(playTrainer(game, 0, card.uid, ch)); };
+    const needs = allyNeedsChoice(def);
+    const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(playAlly(game, 0, card.uid, ch)); };
     const withDiscard = (ch: Choice) => {
-      const e = def.trainerEffect;
+      const e = def.allyEffect;
       const cost = e && "discardCost" in e ? (e.discardCost ?? 0) : 0;
       if (cost <= 0) { finish(ch); return; }
       ask({
@@ -3787,15 +3787,15 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         onPick: (keys) => finish({ ...ch, discardUids: keys }),
       });
     };
-    // Search Trainers commit BEFORE the deck is shown: discard cost
-    // first (Ultra Ball / Earthen Vessel — cancelling the cost step
+    // Search Duelists commit BEFORE the deck is shown: discard cost
+    // first (Summoning Crystal / Soul Vessel — cancelling the cost step
     // backs out cleanly), or an explicit play-and-search confirm
-    // (Dawn / Arven / Nest Ball / Poké Pad / Poffin / Master's
+    // (Master Aldric / Quartermaster Blythe / Herdsman's Call / Adventurers' Guild Roster / Stablehand's Mash / Master's
     // Lesson). reveal() then shows the deck as a mandatory choice;
-    // taking none fails the search but the card (and Supporter for
+    // taking none fails the search but the card (and Patron for
     // the turn, and any discard cost) is spent.
-    const commitSearchTrainer = (reveal: (discardUids?: string[]) => void) => {
-      const e = def.trainerEffect;
+    const commitSearchDuelist = (reveal: (discardUids?: string[]) => void) => {
+      const e = def.allyEffect;
       const cost = e && "discardCost" in e ? (e.discardCost ?? 0) : 0;
       if (cost > 0) {
         ask({
@@ -3816,27 +3816,27 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       }
     };
     if (needs === "targetOwn") {
-      const targets = def.sub === "Tool" ? ownInPlay.filter((ip) => !ip.tool)
-        : def.trainerEffect?.kind === "healAndCure" ? ownInPlay.filter((ip) => ip.damage > 0 || ip.statuses.length > 0)
-        : def.trainerEffect?.kind === "healPokemon" ? ownInPlay.filter((ip) => ip.damage > 0)
-        : def.trainerEffect?.kind === "wallysCompassion"
+      const targets = def.sub === "Gear" ? ownInPlay.filter((ip) => !ip.gear)
+        : def.allyEffect?.kind === "healAndCure" ? ownInPlay.filter((ip) => ip.damage > 0 || ip.statuses.length > 0)
+        : def.allyEffect?.kind === "healCreature" ? ownInPlay.filter((ip) => ip.damage > 0)
+        : def.allyEffect?.kind === "healerAnselmaOfBritain"
           ? ownInPlay.filter((ip) => defOf(ip).prize === 3 && ip.damage > 0)
         : me.bench;
-      const title = def.sub === "Tool" ? `Attach ${def.name} to which of your Pokémon?`
-        : def.trainerEffect?.kind === "healAndCure" ? `${def.name}: heal 30 and remove Special Conditions from which of your Pokémon?`
-        : def.trainerEffect?.kind === "healPokemon" ? `${def.name}: heal which of your Pokémon?`
-        : def.trainerEffect?.kind === "wallysCompassion"
-          ? `${def.name}: heal all damage from which Mega Evolution Pokémon ex? (its Energy returns to your hand)`
-        : `${def.name}: switch your Active with which Benched Pokémon?`;
+      const title = def.sub === "Gear" ? `Attach ${def.name} to which of your creature?`
+        : def.allyEffect?.kind === "healAndCure" ? `${def.name}: heal 30 and remove Special Conditions from which of your creature?`
+        : def.allyEffect?.kind === "healCreature" ? `${def.name}: heal which of your creature?`
+        : def.allyEffect?.kind === "healerAnselmaOfBritain"
+          ? `${def.name}: heal all damage from which Ascension Rising Alpha creature? (its Reagent returns to your hand)`
+        : `${def.name}: switch your Active with which Benched creature?`;
       ask({ title, options: inPlayOptions(targets), onPick: ([k]) => withDiscard({ targetUid: k }) });
     } else if (needs === "targetOpponentBench") {
       ask({
-        title: `${def.name} — choose an opponent's Benched Pokémon to switch into the Active Spot`,
+        title: `${def.name} — choose an opponent's Benched creature to switch into the Active Spot`,
         options: inPlayOptions(opp.bench),
         onPick: ([k]) => {
-          if (def.trainerEffect?.kind === "gustAndSwitch" && me.bench.length > 0) {
+          if (def.allyEffect?.kind === "gustAndSwitch" && me.bench.length > 0) {
             ask({
-              title: "Prime Catcher — now switch your Active with which of your Benched Pokémon?",
+              title: "Bailiff's Summons — now switch your Active with which of your Benched creature?",
               options: inPlayOptions(me.bench),
               onPick: ([own]) => withDiscard({ targetUid: k, secondaryUid: own }),
             });
@@ -3844,53 +3844,53 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         },
       });
     } else if (needs === "search") {
-      const e = def.trainerEffect;
-      const predicate = e?.kind === "searchPokemon"
-        ? (d: CardDef) => d.category === "Pokemon" && (
+      const e = def.allyEffect;
+      const predicate = e?.kind === "searchCreature"
+        ? (d: CardDef) => d.category === "Creature" && (
             e.filter === "any" ? true
             : e.filter === "basic" ? d.sub === "Basic"
             : e.filter === "noRuleBox" ? !hasRuleBox(d)
             : d.sub !== "Basic")
-        : (d: CardDef) => d.category === "Trainer" && (d.sub === "Item" || d.sub === "Tool");
-      commitSearchTrainer((discardUids) =>
+        : (d: CardDef) => d.category === "Ally" && (d.sub === "Item" || d.sub === "Gear");
+      commitSearchDuelist((discardUids) =>
         askSearchOne(`${def.name}: search your deck`, predicate,
           (k) => finish({ cardId: k, discardUids })));
     } else if (needs === "searchBasicsBench") {
-      const e = def.trainerEffect;
+      const e = def.allyEffect;
       const maxHp = e?.kind === "searchBasicsBench" ? e.maxHp : 70;
       const max = Math.min(e?.kind === "searchBasicsBench" ? e.n : 2, 5 - me.bench.length);
-      commitSearchTrainer((discardUids) => askPicks({
-        title: `${def.name}: choose Basic Pokémon (${maxHp} HP or less) for your Bench`,
+      commitSearchDuelist((discardUids) => askPicks({
+        title: `${def.name}: choose Basic creature (${maxHp} HP or less) for your Bench`,
         max: Math.max(max, 0),
         committed: true,
         options: (picks) => searchOptions(
-          (d) => d.category === "Pokemon" && d.sub === "Basic" && (d.hp ?? 0) <= maxHp, picks),
+          (d) => d.category === "Creature" && d.sub === "Basic" && (d.hp ?? 0) <= maxHp, picks),
         onDone: (picks) => finish({ cardIds: picks, discardUids }),
       }));
-    } else if (needs === "searchEnergy") {
-      const e = def.trainerEffect;
-      commitSearchTrainer((discardUids) => askPicks({
-        title: `${def.name}: choose Basic Energy cards`,
-        max: e?.kind === "searchEnergy" ? e.n : 2,
+    } else if (needs === "searchReagent") {
+      const e = def.allyEffect;
+      commitSearchDuelist((discardUids) => askPicks({
+        title: `${def.name}: choose Basic Reagent cards`,
+        max: e?.kind === "searchReagent" ? e.n : 2,
         committed: true,
-        options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
+        options: (picks) => searchOptions((d) => d.sub === "Basic Reagent", picks),
         onDone: (picks) => finish({ cardIds: picks, discardUids }),
       }));
     } else if (needs === "recover") {
-      const e = def.trainerEffect;
-      const eligible = (c: Inst) => e?.kind === "energyFromDiscard"
-        ? cardDef(c.cardId).sub === "Basic Energy"
-        : e?.kind === "greatHaulNet"
-          ? (cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).type === "Water") ||
-            (cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Water")
-        : cardDef(c.cardId).category === "Pokemon" || cardDef(c.cardId).sub === "Basic Energy";
+      const e = def.allyEffect;
+      const eligible = (c: Inst) => e?.kind === "reagentFromDiscard"
+        ? cardDef(c.cardId).sub === "Basic Reagent"
+        : e?.kind === "docksideSeine"
+          ? (cardDef(c.cardId).category === "Creature" && cardDef(c.cardId).type === "Tide") ||
+            (cardDef(c.cardId).sub === "Basic Reagent" && cardDef(c.cardId).type === "Tide")
+        : cardDef(c.cardId).category === "Creature" || cardDef(c.cardId).sub === "Basic Reagent";
       askPicks({
-        title: e?.kind === "greatHaulNet"
-          ? `${def.name}: shuffle up to 3 Water Pokémon and/or up to 3 Basic Water Energy into your deck`
+        title: e?.kind === "docksideSeine"
+          ? `${def.name}: shuffle up to 3 Tide creature and/or up to 3 Spring Water into your deck`
           : e?.kind === "recoverFromDiscard" && e.mode === "shuffleDeck"
           ? `${def.name}: choose cards to shuffle into your deck`
           : `${def.name}: choose a card to put into your hand`,
-        max: e?.kind === "greatHaulNet" ? 6 : e && "n" in e ? e.n : 1,
+        max: e?.kind === "docksideSeine" ? 6 : e && "n" in e ? e.n : 1,
         options: (picks) => me.discard
           .filter((c) => eligible(c) && !picks.includes(c.uid))
           .map((c) => ({
@@ -3898,21 +3898,21 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           })),
         onDone: (picks) => withDiscard({ recoverUids: picks }),
       });
-    } else if (needs === "searchTwoTypes") {
-      commitSearchTrainer((discardUids) => askPicks({
-        title: `${def.name}: choose up to 2 Pokémon of different types`,
+    } else if (needs === "searchTwoFamilies") {
+      commitSearchDuelist((discardUids) => askPicks({
+        title: `${def.name}: choose up to 2 creature of different types`,
         max: 2,
         committed: true,
         options: (picks) => searchOptions(
-          (d) => d.category === "Pokemon" && !picks.some((id) => cardDef(id).type === d.type), picks),
+          (d) => d.category === "Creature" && !picks.some((id) => cardDef(id).type === d.type), picks),
         onDone: (picks) => finish({ cardIds: picks, discardUids }),
       }));
-    } else if (needs === "rareCandy") {
+    } else if (needs === "elixirOfGrowth") {
       const targets = rareCandyTargets(game, 0);
       ask({
-        title: "Rare Candy: evolve which Basic?",
+        title: "Elixir of Growth: evolve which Basic?",
         hint: targets.length === 0
-          ? (rareCandyBlockReason(game, 0) ?? "Rare Candy has no valid target right now.")
+          ? (rareCandyBlockReason(game, 0) ?? "Elixir of Growth has no valid target right now.")
           : undefined,
         options: targets.map((t) => ({
           key: `${t.basic.uid}:${t.stage2.uid}`, label: nameOf(t.basic), cardId: defOf(t.basic).id,
@@ -3935,36 +3935,36 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     if (!attack) return;
     const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(doAttack(game, 0, attackIndex, ch)); };
     const effects = attack.effects ?? [];
-    const discardEffect = effects.find((e) => e.kind === "discardEnergyForDamage" || e.kind === "discardSelfEnergyForDamage");
+    const discardEffect = effects.find((e) => e.kind === "discardReagentForDamage" || e.kind === "discardSelfReagentForDamage");
     const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
     const needsBenchTarget = effects.some((e) => e.kind === "benchDamage" || e.kind === "countersBench" || e.kind === "gust") && opp.bench.length > 0;
     const needsAnyTarget = effects.some((e) => e.kind === "damageAnyOpponent" || e.kind === "countersAnyOpponent");
     const needsSwitchSelf = effects.some((e) => e.kind === "switchSelf") && me.bench.length > 0;
-    const countEffect = effects.find((e) => e.kind === "discardSelfEnergyChoiceForDamage" || e.kind === "discardHandEnergyForBonus");
+    const countEffect = effects.find((e) => e.kind === "discardSelfReagentChoiceForDamage" || e.kind === "discardHandReagentForBonus");
     const needsTwoTargets = effects.some((e) => e.kind === "damageTwoOpponent");
     const needsSearch = effects.some((e) => e.kind === "searchAnyCard");
-    const needsOwnBench = effects.some((e) => e.kind === "attachGrassHealBench" || e.kind === "moveEnergySelfToBench") && me.bench.length > 0;
+    const needsOwnBench = effects.some((e) => e.kind === "attachWildHealBench" || e.kind === "moveReagentSelfToBench") && me.bench.length > 0;
     const needsMoveBench = effects.some((e) => e.kind === "moveBenchDamageToActive") && me.bench.some((b) => b.damage > 0);
-    const bonusEffect = effects.find((e) => e.kind === "returnEnergyForBonus");
-    const summonEffect = effects.find((e) => e.kind === "searchPokemonToHand");
+    const bonusEffect = effects.find((e) => e.kind === "returnReagentForBonus");
+    const summonEffect = effects.find((e) => e.kind === "searchCreatureToHand");
     const benchSearchEffect = effects.find((e) => e.kind === "searchBenchBasics");
-    const energySearchEffect = effects.find((e) => e.kind === "searchEnergyToHand");
+    const reagentSearchEffect = effects.find((e) => e.kind === "searchReagentToHand");
     const stepOwnBench = (ch: Choice) => {
       if (needsSwitchSelf) {
         ask({
-          title: `${attack.name}: switch this Pokémon with which of your Benched Pokémon?`,
+          title: `${attack.name}: switch this creature with which of your Benched creature?`,
           options: inPlayOptions(me.bench),
           onPick: ([k]) => finish({ ...ch, secondaryUid: k }),
         });
       } else if (needsOwnBench) {
         ask({
-          title: `${attack.name}: choose 1 of your Benched Pokémon`,
+          title: `${attack.name}: choose 1 of your Benched creature`,
           options: inPlayOptions(me.bench),
           onPick: ([k]) => finish({ ...ch, targetUid: ch.targetUid ?? k, secondaryUid: k }),
         });
       } else if (needsMoveBench) {
         ask({
-          title: `${attack.name}: move all damage counters from which of your Benched Pokémon to the opponent's Active?`,
+          title: `${attack.name}: move all damage counters from which of your Benched creature to the opponent's Active?`,
           options: inPlayOptions(me.bench.filter((b) => b.damage > 0), (b) => `${b.damage} damage to move`),
           onPick: ([k]) => finish({ ...ch, targetUid: k }),
         });
@@ -4039,17 +4039,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       } else stepSearch(ch);
     };
     const stepBonus = (ch: Choice) => {
-      if (bonusEffect && me.active?.energy.some((en) => (cardDef(en.cardId).energyProvides ?? []).includes(bonusEffect.energy))) {
+      if (bonusEffect && me.active?.reagent.some((en) => (cardDef(en.cardId).provides ?? []).includes(bonusEffect.reagent))) {
         ask({
-          title: `${attack.name}: return a ${bonusEffect.energy} Energy to hand for +${bonusEffect.bonus} damage?`,
+          title: `${attack.name}: return a ${bonusEffect.reagent} Reagent to hand for +${bonusEffect.bonus} damage?`,
           options: [
-            { key: "1", label: `Yes — ${attack.damage + bonusEffect.bonus} damage`, sub: "Energy goes back to your hand" },
-            { key: "0", label: `No — ${attack.damage} damage`, sub: "Keep Energy attached" },
+            { key: "1", label: `Yes — ${attack.damage + bonusEffect.bonus} damage`, sub: "Reagent goes back to your hand" },
+            { key: "0", label: `No — ${attack.damage} damage`, sub: "Keep Reagent attached" },
           ],
           onPick: ([k]) => stepTargets({ ...ch, count: Number(k) }),
         });
       } else if (benchSearchEffect) {
-        // Call for Family (Mantine / Electabuzz): YOU choose which
+        // Call for Family (Tide Ray / Storm Ogre): YOU choose which
         // Basics come out of your deck, up to Bench space.
         const max = Math.min(benchSearchEffect.n, 5 - me.bench.length);
         confirmSearch({
@@ -4057,25 +4057,25 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           commitLabel: `Use ${attack.name} — search my deck`,
           cancelLabel: `Cancel — don't use ${attack.name}`,
           onCommit: () => askPicks({
-          title: `${attack.name}: choose Basic Pokémon for your Bench`,
+          title: `${attack.name}: choose Basic creature for your Bench`,
           max: Math.max(max, 0),
           committed: true,
           options: (picks) => searchOptions(
-            (d) => d.category === "Pokemon" && d.sub === "Basic" &&
+            (d) => d.category === "Creature" && d.sub === "Basic" &&
               (!benchSearchEffect.name || d.name === benchSearchEffect.name), picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
           }),
         });
-      } else if (energySearchEffect) {
+      } else if (reagentSearchEffect) {
         confirmSearch({
           title: `Use ${attack.name} and search your deck?`,
           commitLabel: `Use ${attack.name} — search my deck`,
           cancelLabel: `Cancel — don't use ${attack.name}`,
           onCommit: () => askPicks({
-          title: `${attack.name}: choose Basic Energy cards`,
-          max: energySearchEffect.n,
+          title: `${attack.name}: choose Basic Reagent cards`,
+          max: reagentSearchEffect.n,
           committed: true,
-          options: (picks) => searchOptions((d) => d.sub === "Basic Energy", picks),
+          options: (picks) => searchOptions((d) => d.sub === "Basic Reagent", picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
           }),
         });
@@ -4086,40 +4086,40 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           cancelLabel: `Cancel — don't use ${attack.name}`,
           onCommit: () => askPicks({
           title: summonEffect.resistance
-            ? `${attack.name}: choose Pokémon with ${summonEffect.resistance} Resistance to put into your hand`
-            : `${attack.name}: choose Pokémon to put into your hand`,
+            ? `${attack.name}: choose creature with ${summonEffect.resistance} Resistance to put into your hand`
+            : `${attack.name}: choose creature to put into your hand`,
           max: summonEffect.n,
           committed: true,
           options: (picks) => searchOptions(
-            (d) => d.category === "Pokemon" && (!summonEffect.resistance || d.resistance === summonEffect.resistance), picks),
+            (d) => d.category === "Creature" && (!summonEffect.resistance || d.resistance === summonEffect.resistance), picks),
           onDone: (picks) => finish({ ...ch, cardIds: picks }),
           }),
         });
       } else stepTargets(ch);
     };
     if (countEffect) {
-      const available = countEffect.kind === "discardSelfEnergyChoiceForDamage"
-        ? Math.min(countEffect.max, me.active.energy.length)
-        : Math.min(countEffect.max, me.hand.filter((c) => cardDef(c.cardId).category === "Energy").length);
-      const base = countEffect.kind === "discardHandEnergyForBonus" ? attack.damage : 0;
+      const available = countEffect.kind === "discardSelfReagentChoiceForDamage"
+        ? Math.min(countEffect.max, me.active.reagent.length)
+        : Math.min(countEffect.max, me.hand.filter((c) => cardDef(c.cardId).category === "Reagent").length);
+      const base = countEffect.kind === "discardHandReagentForBonus" ? attack.damage : 0;
       ask({
-        title: countEffect.kind === "discardSelfEnergyChoiceForDamage"
-          ? `${attack.name}: discard how much Energy from this Pokémon?`
-          : `${attack.name}: discard how many Energy cards from your hand?`,
+        title: countEffect.kind === "discardSelfReagentChoiceForDamage"
+          ? `${attack.name}: discard how much Reagent from this creature?`
+          : `${attack.name}: discard how many Reagent cards from your hand?`,
         options: Array.from({ length: available + 1 }).map((_, n) => ({
-          key: String(n), label: `${n} Energy`, sub: `${base + n * countEffect.per} damage`,
+          key: String(n), label: `${n} Reagent`, sub: `${base + n * countEffect.per} damage`,
         })),
         onPick: ([k]) => stepTargets({ count: Number(k) }),
       });
     } else if (discardEffect) {
-      const available = discardEffect.kind === "discardEnergyForDamage"
-        ? ownInPlay.reduce((s, ip) => s + ip.energy.filter(
-          (en) => cardDef(en.cardId).sub === "Basic Energy" && cardDef(en.cardId).type === discardEffect.energy).length, 0)
-        : (me.active?.energy.filter((en) => cardDef(en.cardId).sub === "Basic Energy").length ?? 0);
+      const available = discardEffect.kind === "discardReagentForDamage"
+        ? ownInPlay.reduce((s, ip) => s + ip.reagent.filter(
+          (en) => cardDef(en.cardId).sub === "Basic Reagent" && cardDef(en.cardId).type === discardEffect.reagent).length, 0)
+        : (me.active?.reagent.filter((en) => cardDef(en.cardId).sub === "Basic Reagent").length ?? 0);
       ask({
-        title: `${attack.name}: discard how much Energy?`,
+        title: `${attack.name}: discard how much Reagent?`,
         options: Array.from({ length: available + 1 }).map((_, n) => ({
-          key: String(n), label: `${n} Energy`, sub: `${n * discardEffect.per} damage`,
+          key: String(n), label: `${n} Reagent`, sub: `${n * discardEffect.per} damage`,
         })),
         onPick: ([k]) => stepTargets({ count: Number(k) }),
       });
@@ -4127,7 +4127,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   };
 
   const abilityFlow = (ip: InPlay, chosen?: Ability) => {
-    // Multi-Ability Pokémon (incl. BREAK/LV.X inheritance): the caller
+    // Multi-Ability creature (incl. Sundered/Ascendant inheritance): the caller
     // picks which Ability; abilityName threads through so the engine
     // resolves that one, not merely the first usable.
     const ab = chosen ?? usableAbilities(game, 0, ip)[0] ?? defOf(ip).ability;
@@ -4135,7 +4135,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     const finish = (ch: Choice) => { setChoice(null); setSheet(null); setGame(useAbility(game, 0, ip.uid, { ...ch, abilityName: ab.name })); };
     const oppInPlay = [...(opp.active ? [opp.active] : []), ...opp.bench];
     switch (ab.effect.kind) {
-      case "quickSearch":
+      case "keenSearch":
         confirmSearch({
           title: `Use ${ab.name} and search your deck?`,
           commitLabel: `Use ${ab.name} — search my deck`,
@@ -4144,57 +4144,57 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             (k) => finish({ cardId: k })),
         });
         break;
-      case "auraSeeker":
+      case "seekerOfVirtue":
         confirmSearch({
           title: `Use ${ab.name} and search your deck?`,
           commitLabel: `Use ${ab.name} — search my deck`,
           cancelLabel: `Cancel — don't use ${ab.name}`,
-          onCommit: () => askSearchOne(`${ab.name}: search your deck for a Supporter`,
-            (d) => d.category === "Trainer" && d.sub === "Supporter",
+          onCommit: () => askSearchOne(`${ab.name}: search your deck for a Patron`,
+            (d) => d.category === "Ally" && d.sub === "Patron",
             (k) => finish({ cardId: k })),
         });
         break;
-      case "psychicEmbrace": {
-        const targets = ownInPlay.filter((x) => defOf(x).type === "Psychic" && x.damage + 20 < maxHp(x));
+      case "embraceOfTheCourt": {
+        const targets = ownInPlay.filter((x) => defOf(x).type === "Arcane" && x.damage + 20 < maxHp(x));
         ask({
-          title: `${ab.name}: attach Psychic Energy to… (2 damage counters)`,
+          title: `${ab.name}: attach Arcane Reagent to… (2 damage counters)`,
           options: inPlayOptions(targets),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
       }
-      case "excitedTurbo": {
-        const targets = me.bench.filter((b) => defOf(b).type === "Fire");
-        ask({ title: `${ab.name}: attach Fire Energy to which Benched Fire Pokémon?`, options: inPlayOptions(targets), onPick: ([k]) => finish({ targetUid: k }) });
+      case "fanTheAscension": {
+        const targets = me.bench.filter((b) => defOf(b).type === "Ember");
+        ask({ title: `${ab.name}: attach Ember Reagent to which Benched Ember creature?`, options: inPlayOptions(targets), onPick: ([k]) => finish({ targetUid: k }) });
         break;
       }
-      case "buddyBoost": {
-        const targets = ownInPlay.filter((x) => ["Electivire", "Magmortar"].includes(nameOf(x)));
-        const hasFire = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Fire");
-        const hasLightning = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Lightning");
-        const stepLightning = (ch: Choice) => {
-          if (hasLightning) {
+      case "forgeKinTithe": {
+        const targets = ownInPlay.filter((x) => ["Storm Ogre Elder", "Magma Elemental"].includes(nameOf(x)));
+        const hasFire = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Reagent" && cardDef(c.cardId).type === "Ember");
+        const hasStorm = me.hand.some((c) => cardDef(c.cardId).sub === "Basic Reagent" && cardDef(c.cardId).type === "Storm");
+        const stepStorm = (ch: Choice) => {
+          if (hasStorm) {
             ask({
-              title: `${ab.name}: attach Lightning Energy to…`,
-              options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Lightning" }],
+              title: `${ab.name}: attach Storm Reagent to…`,
+              options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Storm" }],
               onPick: ([k]) => finish({ ...ch, secondaryUid: k }),
             });
           } else finish(ch);
         };
         if (hasFire) {
           ask({
-            title: `${ab.name}: attach Fire Energy to…`,
+            title: `${ab.name}: attach Ember Reagent to…`,
             options: [...inPlayOptions(targets), { key: "__skip", label: "Don't attach Fire" }],
-            onPick: ([k]) => stepLightning({ targetUid: k }),
+            onPick: ([k]) => stepStorm({ targetUid: k }),
           });
-        } else stepLightning({});
+        } else stepStorm({});
         break;
       }
-      case "solarTransfer": {
-        const sources = ownInPlay.filter((x) => x.energy.some(
-          (e) => cardDef(e.cardId).sub === "Basic Energy" && cardDef(e.cardId).type === "Grass"));
+      case "sapflow": {
+        const sources = ownInPlay.filter((x) => x.reagent.some(
+          (e) => cardDef(e.cardId).sub === "Basic Reagent" && cardDef(e.cardId).type === "Wild"));
         ask({
-          title: `${ab.name}: move Grass Energy from…`,
+          title: `${ab.name}: move Wild Reagent from…`,
           options: inPlayOptions(sources),
           onPick: ([k]) => ask({
             title: `${ab.name}: move it to…`,
@@ -4224,7 +4224,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           onPick: ([k]) => finish({ discardUids: [k as string] }),
         });
         break;
-      case "reconDirective": {
+      case "knightsReconnaissance": {
         const top = me.deck.slice(0, 2);
         const seen = new Set<string>();
         const options: ChoiceOption[] = [];
@@ -4247,61 +4247,61 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         });
         break;
       }
-      case "washOut": {
-        const sources = me.bench.filter((b) => b.energy.some(
-          (e) => (cardDef(e.cardId).energyProvides ?? []).includes("Water")));
+      case "washAshore": {
+        const sources = me.bench.filter((b) => b.reagent.some(
+          (e) => (cardDef(e.cardId).provides ?? []).includes("Tide")));
         ask({
-          title: `${ab.name}: move a Water Energy from which Benched Pokémon to your Active?`,
+          title: `${ab.name}: move a Tide Reagent from which Benched creature to your Active?`,
           options: inPlayOptions(sources),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
       }
-      case "mortalShuriken":
+      case "mortalThrowingStar":
         ask({
-          title: `${ab.name}: place 6 damage counters on… (discard a Water Energy)`,
+          title: `${ab.name}: place 6 damage counters on… (discard a Tide Reagent)`,
           options: inPlayOptions(oppInPlay, (x) => remainingHp(x) <= 60 ? "6 counters = KO!" : undefined),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
-      case "flaringMagic": {
-        const fires = me.hand.filter((c) => cardDef(c.cardId).sub === "Basic Energy" && cardDef(c.cardId).type === "Fire");
+      case "fireReading": {
+        const fires = me.hand.filter((c) => cardDef(c.cardId).sub === "Basic Reagent" && cardDef(c.cardId).type === "Ember");
         ask({
-          title: `${ab.name}: discard a Basic Fire Energy to draw until you have 7 cards`,
+          title: `${ab.name}: discard a Sulfurous Ash to draw until you have 7 cards`,
           options: fires.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
           onPick: ([k]) => finish({ discardUids: [k as string] }),
         });
         break;
       }
-      case "goldenFlame": {
-        const targets = me.bench.filter((b) => nameOf(b).startsWith("Ethan's"));
+      case "goldenPhoenixFlame": {
+        const targets = me.bench.filter((b) => defOf(b).bondGroup === "ember-bond");
         ask({
-          title: `${ab.name}: attach up to 2 Basic Fire Energy from your hand to which Benched Ethan's Pokémon?`,
+          title: `${ab.name}: attach up to 2 Sulfurous Ash from your hand to which Benched bonded creature?`,
           options: inPlayOptions(targets),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
       }
-      case "fanCall":
+      case "hearthCall":
         confirmSearch({
           title: `Use ${ab.name} and search your deck?`,
           commitLabel: `Use ${ab.name} — search my deck`,
           cancelLabel: `Cancel — don't use ${ab.name}`,
           onCommit: () => askPicks({
-            title: `${ab.name}: choose up to 3 Colorless Pokémon (100 HP or less) to put into your hand`,
+            title: `${ab.name}: choose up to 3 Mundane creature (100 HP or less) to put into your hand`,
             max: 3,
             committed: true,
             options: (picks) => searchOptions(
-              (d) => d.category === "Pokemon" && d.type === "Colorless" && (d.hp ?? 0) <= 100, picks),
+              (d) => d.category === "Creature" && d.type === "Mundane" && (d.hp ?? 0) <= 100, picks),
             onDone: (picks) => finish({ cardIds: picks }),
           }),
         });
         break;
-      case "energyDraw": {
-        const energies = me.hand.filter((c) => cardDef(c.cardId).category === "Energy");
+      case "drawOfStores": {
+        const reagents = me.hand.filter((c) => cardDef(c.cardId).category === "Reagent");
         ask({
-          title: `${ab.name}: discard an Energy card from your hand, then draw up to 3`,
-          options: energies.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
+          title: `${ab.name}: discard an Reagent card from your hand, then draw up to 3`,
+          options: reagents.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
           onPick: ([k]) => ask({
             title: `${ab.name}: draw how many cards?`,
             options: [3, 2, 1, 0].map((n) => ({ key: String(n), label: `Draw ${n}` })),
@@ -4310,7 +4310,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         });
         break;
       }
-      case "deltaControl": {
+      case "eldersControl": {
         const top = me.deck.slice(0, 4);
         const seen = new Set<string>();
         const options: ChoiceOption[] = [];
@@ -4333,35 +4333,35 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         });
         break;
       }
-      case "restructure":
+      case "tidesReshaped":
         // Opponent picks your switch (engine auto-picks adversarially);
         // you pick theirs.
         if (opp.bench.length === 0) { finish({}); break; }
         ask({
-          title: `${ab.name}: switch the opponent's Active with which of their Benched Pokémon?`,
-          hint: `${opp.name} chooses which of your Benched Pokémon becomes your Active.`,
+          title: `${ab.name}: switch the opponent's Active with which of their Benched creature?`,
+          hint: `${opp.name} chooses which of your Benched creature becomes your Active.`,
           options: inPlayOptions(opp.bench),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
-      case "redSignal":
+      case "signalOfTheHunt":
         ask({
-          title: `${ab.name}: attach a Basic Grass Energy, then drag which Benched Pokémon to the Active Spot?`,
+          title: `${ab.name}: attach a Mandrake Root, then drag which Benched creature to the Active Spot?`,
           options: inPlayOptions(opp.bench),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
-      case "ultraRoad":
+      case "roadOfTheSun":
         if (me.active?.uid !== ip.uid) { finish({}); break; }
         ask({
-          title: `${ab.name}: switch your Active with which of your Benched Pokémon?`,
+          title: `${ab.name}: switch your Active with which of your Benched creature?`,
           options: inPlayOptions(me.bench),
           onPick: ([k]) => finish({ targetUid: k }),
         });
         break;
-      case "starbirth":
+      case "birthOfStars":
         confirmSearch({
-          title: `Use ${ab.name} (VSTAR Power, once per game) and search your deck for up to 2 cards?`,
+          title: `Use ${ab.name} (Legendary Power, once per game) and search your deck for up to 2 cards?`,
           commitLabel: `Use ${ab.name} — search my deck`,
           cancelLabel: `Cancel — don't use ${ab.name}`,
           onCommit: () => askPicks({
@@ -4374,14 +4374,14 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         });
         break;
       case "birdFlapping":
-      case "energyBurn":
-      case "intrepidSword":
+      case "stokeTheInnerFire":
+      case "intrepidValoriteSword":
         // No choice: attach/convert/resolve automatically (Intrepid
         // Sword also ends the turn, in the engine).
         finish({});
         break;
-      case "skyHunt":
-      case "jewelSeeker":
+      case "huntFromTheThermals":
+      case "seekerOfBrightThings":
         // Sky Hunt flips a coin (no choice); Jewel Seeker triggers on
         // evolving, handled in the evolve flow — never an activation.
         finish({});
@@ -4391,32 +4391,32 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
     }
   };
 
-  const stadiumFlow = () => {
-    if (!game.stadium) return;
-    const def = cardDef(game.stadium.inst.cardId);
-    const finish = (ch: Choice) => { setChoice(null); setGame(useStadium(game, 0, ch)); };
-    if (def.stadiumEffect?.kind === "searchBasicBench") {
+  const groundsFlow = () => {
+    if (!game.grounds) return;
+    const def = cardDef(game.grounds.inst.cardId);
+    const finish = (ch: Choice) => { setChoice(null); setGame(useGrounds(game, 0, ch)); };
+    if (def.groundsEffect?.kind === "searchBasicBench") {
       confirmSearch({
         title: `Use ${def.name} and search your deck?`,
         commitLabel: `Use ${def.name} — search my deck`,
         cancelLabel: `Cancel — don't use ${def.name}`,
         onCommit: () => askSearchOne(`${def.name}: search a Basic`,
-          (d) => d.category === "Pokemon" && d.sub === "Basic",
+          (d) => d.category === "Creature" && d.sub === "Basic",
           (k) => finish({ cardId: k })),
       });
-    } else if (def.stadiumEffect?.kind === "searchTypeHand") {
+    } else if (def.groundsEffect?.kind === "searchFamilyHand") {
       confirmSearch({
         title: `Use ${def.name} and search your deck?`,
         commitLabel: `Use ${def.name} — search my deck`,
         cancelLabel: `Cancel — don't use ${def.name}`,
-        onCommit: () => askSearchOne(`${def.name}: search a Darkness Pokémon`,
-          (d) => d.category === "Pokemon" && d.type === "Darkness",
+        onCommit: () => askSearchOne(`${def.name}: search a Grave creature`,
+          (d) => d.category === "Creature" && d.type === "Grave",
           (k) => finish({ cardId: k })),
       });
-    } else if (def.stadiumEffect?.kind === "switchWater") {
+    } else if (def.groundsEffect?.kind === "switchTide") {
       ask({
-        title: `${def.name}: switch your Active Water Pokémon with…`,
-        options: inPlayOptions(me.bench.filter((b) => defOf(b).type === "Water")),
+        title: `${def.name}: switch your Active Tide creature with…`,
+        options: inPlayOptions(me.bench.filter((b) => defOf(b).type === "Tide")),
         onPick: ([k]) => finish({ targetUid: k }),
       });
     } else finish({});
@@ -4424,13 +4424,13 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
 
   // ----- setup phase -----
   if (game.phase === "setup") {
-    const basics = me.hand.filter((c) => cardDef(c.cardId).category === "Pokemon" && cardDef(c.cardId).sub === "Basic");
+    const basics = me.hand.filter((c) => cardDef(c.cardId).category === "Creature" && cardDef(c.cardId).sub === "Basic");
     return (
       <div className="pt-2">
         <DialogueBox speaker={oppInfo.name} npc={oppInfo.npc} text={oppInfo.pre} />
         <div className="gbc-screen mt-3 p-4">
           <div className="flex items-center justify-center gap-3">
-            <TrainerSprite character={character} size={44} label={`${playerName} sprite`} />
+            <DuelistSprite character={character} size={44} label={`${playerName} sprite`} />
             <span className="gbc-title text-base" style={{ color: "#1a1c2c" }}>{playerName} vs {oppInfo.name}</span>
             <NpcSprite kind={oppInfo.npc} size={44} label={`${oppInfo.name} sprite`} />
           </div>
@@ -4441,7 +4441,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           </div>
           <h2 className="gbc-title mt-2 text-center text-base" style={{ color: "#1a1c2c" }}>Set up your side</h2>
           <p className="mt-1 text-center text-sm font-bold" style={{ color: "#26330a" }}>
-            {game.coinFlip} Tap a Basic Pokémon to make it Active, tap others to Bench them (up to 5).
+            {game.coinFlip} Tap a Basic creature to make it Active, tap others to Bench them (up to 5).
           </p>
           <div className="gbc-box mx-auto mt-2 max-w-lg p-3 text-left text-[13px] font-bold leading-relaxed">
             {tutorial ? (
@@ -4449,17 +4449,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                 <span className="gbc-title block text-xs">Professor's lesson — setup</span>
                 The coin toss decided who goes first: heads, so YOU go first. Going first
                 has a price — on your first turn you draw as usual, but you can't attack
-                or play a Supporter, and neither of us can evolve on our own first turn
+                or play a Patron, and neither of us can evolve on our own first turn
                 (unless a card specifically says so). That gives the second player a fair
-                start. Pick 1 Active Pokémon (it does the fighting) and Bench
+                start. Pick 1 Active creature (it does the fighting) and Bench
                 the rest (backups, up to 5). When we start, 6 Prize cards go face-down from
-                the top of each deck — Knock Out a Pokémon and you take Prize card(s) from
+                the top of each deck — Knock Out a creature and you take Prize card(s) from
                 your own stack into your hand.
               </>
             ) : (
               <>
                 After setup, 6 Prize cards go face-down from the top of each deck. Knock Out
-                a Pokémon to take Prize card(s) into your hand (1 regular · 2 ex · 3 Mega) —
+                a creature to take Prize card(s) into your hand (1 regular · 2 ex · 3 Ascended) —
                 take all 6 to win.
               </>
             )}
@@ -4467,7 +4467,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {me.hand.map((c) => {
               const d = cardDef(c.cardId);
-              const isBasicCard = d.category === "Pokemon" && d.sub === "Basic";
+              const isBasicCard = d.category === "Creature" && d.sub === "Basic";
               const role = setupActive === c.uid ? "ACTIVE" : setupBench.includes(c.uid) ? "BENCH" : "";
               return (
                 <button key={c.uid} type="button" disabled={!isBasicCard}
@@ -4493,7 +4493,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               );
             })}
           </div>
-          {basics.length === 0 && <p className="mt-2 text-center font-bold">No Basic Pokémon?! (Mulligans should have fixed this.)</p>}
+          {basics.length === 0 && <p className="mt-2 text-center font-bold">No Basic creature?! (Mulligans should have fixed this.)</p>}
           <button type="button" className="gbc-btn gbc-btn-primary mt-4 w-full text-lg" disabled={!setupActive}
             onClick={() => setupActive && setGame(confirmSetup(game, setupActive, setupBench))}>
             {tutorial ? "Start the tutorial duel!" : "Start the duel!"}
@@ -4545,21 +4545,21 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               position={`Opponent's Bench ${i + 1}`} highlighted={highlightUid === ip.uid}
               onClick={() => setSheet({ kind: "opp", uid: ip.uid })} />
           ))}
-          {opp.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched Pokémon</span>}
+          {opp.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched creature</span>}
         </div>
         <div className="mt-2 flex items-center justify-center gap-3">
           {opp.active
             ? <InPlayView ip={opp.active} size={92} label={`Opponent Active ${nameOf(opp.active)}`}
                 position="Opponent's Active" highlighted={highlightUid === opp.active.uid}
                 onClick={() => setSheet({ kind: "opp", uid: opp.active?.uid ?? "" })} />
-            : <span className="gbc-box px-3 py-2 font-black">No Active Pokémon</span>}
+            : <span className="gbc-box px-3 py-2 font-black">No Active creature</span>}
         </div>
-        {game.stadium && (
+        {game.grounds && (
           <div className="mt-2 text-center">
             <button type="button" className="gbc-btn" style={{ padding: "4px 10px", minHeight: 36 }}
-              aria-label={`Stadium ${cardDef(game.stadium.inst.cardId).name}${stadiumUsable(game, 0) ? " — use it" : ""}`}
-              disabled={!stadiumUsable(game, 0)} onClick={stadiumFlow}>
-              <span className="inline-flex items-center gap-1.5"><PixelIcon kind="leaf" size={17} /> {cardDef(game.stadium.inst.cardId).name}{stadiumUsable(game, 0) ? " — use!" : ""}</span>
+              aria-label={`Grounds ${cardDef(game.grounds.inst.cardId).name}${groundsUsable(game, 0) ? " — use it" : ""}`}
+              disabled={!groundsUsable(game, 0)} onClick={groundsFlow}>
+              <span className="inline-flex items-center gap-1.5"><PixelIcon kind="leaf" size={17} /> {cardDef(game.grounds.inst.cardId).name}{groundsUsable(game, 0) ? " — use!" : ""}</span>
             </button>
           </div>
         )}
@@ -4570,7 +4570,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             ? <InPlayView ip={me.active} size={92} label={`Your Active ${nameOf(me.active)}`}
                 position="Your Active" highlighted={highlightUid === me.active.uid}
                 abilityReady={myTurn && abilityUsable(game, 0, me.active)} onClick={() => setSheet({ kind: "own", uid: me.active?.uid ?? "" })} />
-            : <span className="gbc-box px-3 py-2 font-black">No Active Pokémon</span>}
+            : <span className="gbc-box px-3 py-2 font-black">No Active creature</span>}
         </div>
         <div className="mt-2 flex flex-wrap justify-center gap-1.5">
           {me.bench.map((ip, i) => (
@@ -4579,7 +4579,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               abilityReady={myTurn && abilityUsable(game, 0, ip)}
               onClick={() => setSheet({ kind: "own", uid: ip.uid })} />
           ))}
-          {me.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched Pokémon</span>}
+          {me.bench.length === 0 && <span className="text-xs font-bold" style={{ color: "#26330a" }}>No Benched creature</span>}
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black" style={{ color: "#1a1c2c" }}>
           <span>{playerName} · Deck {me.deck.length} · Discard {me.discard.length}{(me.lostZone?.length ?? 0) > 0 ? ` · Lost Zone ${me.lostZone?.length}` : ""}</span>
@@ -4653,34 +4653,34 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           if (game.phase === "main" && me.prizes.length === 6 && opp.prizes.length === 6 && !dismissedTips.includes("prizes")) {
             return {
               id: "prizes",
-              text: "See the face-down stacks? Those are our Prize cards — 6 each, set aside from the top of our own decks. They're not extra cards: they're part of your 60, locked away until you earn them. Knock Out one of my Pokémon and you take a Prize into your hand. Regular Pokémon are worth 1 Prize, Pokémon ex 2, Mega Evolution ex 3. Take all 6 and you win on the spot!",
+              text: "See the face-down stacks? Those are our Prize cards — 6 each, set aside from the top of our own decks. They're not extra cards: they're part of your 60, locked away until you earn them. Knock Out one of my creature and you take a Prize into your hand. Regular creature are worth 1 Prize, Alpha creature 2, Ascension Rising Alpha 3. Take all 6 and you win on the spot!",
             };
           }
           if (myTurn && game.turnCount === 1 && !dismissedTips.includes("firstTurn")) {
             return {
               id: "firstTurn",
-              text: "Your first turn — and you went first, so the first-turn rules bite: you drew a card (Charmeleon!), but you CAN'T attack, play a Supporter, or evolve this turn. No, not even Charmeleon onto Charmander — neither player evolves on their own first turn. So: Bench your Basics, attach 1 Energy to Charmander (tap the Energy card), then End turn. I'll get the first attack — that's the trade for going first.",
+              text: "Your first turn — and you went first, so the first-turn rules bite: you drew a card (Dragon!), but you CAN'T attack, play a Patron, or evolve this turn. No, not even Dragon onto Drake — neither player evolves on their own first turn. So: Bench your Basics, attach 1 Reagent to Drake (tap the Reagent card), then End turn. I'll get the first attack — that's the trade for going first.",
             };
           }
           if (myTurn && game.turnCount === 3 && !dismissedTips.includes("secondTurn")) {
             return {
               id: "secondTurn",
-              text: "Your second turn — now everything unlocks. Evolve Charmander into Charmeleon, attach another Energy, and attack: Steady Firebreathing does 40, and Bulbasaur is Grass, weak to Fire, so Weakness doubles it to 80. That's a Knock Out… and a Prize card!",
+              text: "Your second turn — now everything unlocks. Evolve Drake into Dragon, attach another Reagent, and attack: Steady Firebreathing does 40, and Corpser Sprout is Wild, weak to Fire, so Weakness doubles it to 80. That's a Knock Out… and a Prize card!",
             };
           }
           // Only once evolving is actually legal — never on either
           // player's first turn (turnCount 1–2), so this can't fire on
-          // turn one right after the Energy attach.
-          if (myTurn && me.hand.some((c) => c.cardId === "charmeleon") && me.active && nameOf(me.active) === "Charmander" && me.active.energy.length >= 1 && canEvolveNow(game, 0, me.active, "charmeleon") && !dismissedTips.includes("evolve")) {
+          // turn one right after the Reagent attach.
+          if (myTurn && me.hand.some((c) => c.cardId === "aelder-0019") && me.active && nameOf(me.active) === "Drake" && me.active.reagent.length >= 1 && canEvolveNow(game, 0, me.active, "aelder-0019") && !dismissedTips.includes("evolve")) {
             return {
               id: "evolve",
-              text: "Charmeleon time — now that we're past the first turns, evolving is legal. Tap it in your hand and evolve Charmander: evolution keeps its Energy and damage, but gains HP and a stronger attack. (We waited because nobody evolves on their own first turn, and a Pokémon can't evolve the turn it comes into play.) Then attach another Energy and hit Bulbasaur for 40 ×2 Weakness = 80. That's a Knock Out… and a Prize card!",
+              text: "Dragon time — now that we're past the first turns, evolving is legal. Tap it in your hand and evolve Drake: evolution keeps its Reagent and damage, but gains HP and a stronger attack. (We waited because nobody evolves on their own first turn, and a creature can't evolve the turn it comes into play.) Then attach another Reagent and hit Corpser Sprout for 40 ×2 Weakness = 80. That's a Knock Out… and a Prize card!",
             };
           }
           if (me.prizes.length < 6 && !dismissedTips.includes("prizeTaken")) {
             return {
               id: "prizeTaken",
-              text: "That's a Prize card, straight from your face-down stack into your hand — and it's playable, just like a drawn card. Keep Knocking Out my Pokémon to take the rest. You can also win by Knocking Out every Pokémon I have in play, which is how this lesson will likely end.",
+              text: "That's a Prize card, straight from your face-down stack into your hand — and it's playable, just like a drawn card. Keep Knocking Out my creature to take the rest. You can also win by Knocking Out every creature I have in play, which is how this lesson will likely end.",
             };
           }
           return null;
@@ -4702,12 +4702,12 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       <div className="gbc-box mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <span className="text-sm font-black">
           {game.phase === "over" ? "Duel over"
-            : promoteNeeded ? "Choose your new Active Pokémon!"
+            : promoteNeeded ? "Choose your new Active creature!"
             : myTurn && game.turnCount === 1 && game.firstPlayer === 0
-              ? `Your first turn, ${playerName} — you went first, so no attacking, Supporter, or evolving yet. Bench Basics${me.energyAttached ? "" : ", attach Energy"}, then end turn.`
+              ? `Your first turn, ${playerName} — you went first, so no attacking, Patron, or evolving yet. Bench Basics${me.reagentAttached ? "" : ", attach Reagent"}, then end turn.`
             : myTurn && game.turnCount === 2 && game.firstPlayer === 1
-              ? `Your first turn, ${playerName} — you can attack, but no evolving on your first turn. Tap a card${me.energyAttached ? "" : ", attach Energy"}, then attack or end turn.`
-            : myTurn ? `Your turn, ${playerName} — tap a card${me.energyAttached ? "" : ", attach Energy"}, then attack or end turn.`
+              ? `Your first turn, ${playerName} — you can attack, but no evolving on your first turn. Tap a card${me.reagentAttached ? "" : ", attach Reagent"}, then attack or end turn.`
+            : myTurn ? `Your turn, ${playerName} — tap a card${me.reagentAttached ? "" : ", attach Reagent"}, then attack or end turn.`
             : `${opp.name} is thinking…`}
         </span>
         <span className="flex gap-1">
@@ -4838,7 +4838,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       {promoteNeeded && (
         <ChoiceModal
           request={{
-            title: "Your Active Pokémon was Knocked Out — choose your new Active Pokémon",
+            title: "Your Active creature was Knocked Out — choose your new Active creature",
             hint: "Promotion is required before the duel continues.",
             mandatory: true,
             options: inPlayOptions(me.bench),
@@ -4872,11 +4872,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
           <HandActions
             game={game} card={sheetHand} myTurn={myTurn}
             onPlayBasic={() => {
-              if (cardDef(sheetHand.cardId).ability?.effect.kind === "rulersRoar" && me.active) {
+              if (cardDef(sheetHand.cardId).ability?.effect.kind === "deathsRoar" && me.active) {
                 // Optional trigger: decide BEFORE the top 4 are shown.
                 ask({
-                  title: "Play Mega Rayquaza ex — use Ruler's Roar?",
-                  hint: "Ruler's Roar looks at the top 4 cards of your deck. Once you look, it can't be cancelled (you may still attach no Energy).",
+                  title: "Play Skeletal Dragon — use Ruler's Roar?",
+                  hint: "Ruler's Roar looks at the top 4 cards of your deck. Once you look, it can't be cancelled (you may still attach no Reagent).",
                   options: [
                     { key: "__commit", label: "Play it and use Ruler's Roar", sub: "Look at the top 4 — no cancelling after this" },
                     { key: "__skip", label: "Play it without Ruler's Roar" },
@@ -4885,17 +4885,17 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                   onPick: ([k]) => {
                     if (k === "__cancel") { setChoice(null); return; }
                     if (k === "__skip") { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: "__skip" })); return; }
-                    const topEnergies = me.deck.slice(0, 4)
-                      .filter((c) => cardDef(c.cardId).sub === "Basic Energy");
+                    const topReagents = me.deck.slice(0, 4)
+                      .filter((c) => cardDef(c.cardId).sub === "Basic Reagent");
                     const seen = new Set<string>();
                     const opts: ChoiceOption[] = [];
-                    for (const c of topEnergies) {
+                    for (const c of topReagents) {
                       if (seen.has(c.cardId)) continue;
                       seen.add(c.cardId);
-                      opts.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in the top 4 — attach to Mega Rayquaza ex" });
+                      opts.push({ key: c.cardId, label: cardDef(c.cardId).name, cardId: c.cardId, sub: "in the top 4 — attach to Skeletal Dragon" });
                     }
                     ask({
-                      title: "Ruler's Roar: attach a Basic Energy from the top 4 cards?",
+                      title: "Ruler's Roar: attach a Basic Reagent from the top 4 cards?",
                       hint: "You've looked at the top of your deck — this can't be cancelled now.",
                       mandatory: true,
                       options: [...opts, { key: SEARCH_FAIL, label: "Attach none" }],
@@ -4903,10 +4903,10 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                     });
                   },
                 });
-              } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "lastDitchCatch" && me.active) {
+              } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "spymastersTip" && me.active) {
                 ask({
-                  title: "Play Meowth ex — use Last-Ditch Catch?",
-                  hint: "Last-Ditch Catch searches your deck for a Supporter. Once you look, it can't be cancelled (you may still take no card).",
+                  title: "Play One-Eyed Tom, Alley Alpha — use Last-Ditch Catch?",
+                  hint: "Last-Ditch Catch searches your deck for a Patron. Once you look, it can't be cancelled (you may still take no card).",
                   options: [
                     { key: "__commit", label: "Play it and use Last-Ditch Catch", sub: "Search your deck — no cancelling after this" },
                     { key: "__skip", label: "Play it without Last-Ditch Catch" },
@@ -4915,8 +4915,8 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                   onPick: ([k]) => {
                     if (k === "__cancel") { setChoice(null); return; }
                     if (k === "__skip") { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: "__skip" })); return; }
-                    askSearchOne("Last-Ditch Catch: search your deck for a Supporter",
-                      (d) => d.category === "Trainer" && d.sub === "Supporter",
+                    askSearchOne("Last-Ditch Catch: search your deck for a Patron",
+                      (d) => d.category === "Ally" && d.sub === "Patron",
                       (pick) => { setChoice(null); setGame(playBasic(game, 0, sheetHand.uid, { cardId: pick })); });
                   },
                 });
@@ -4926,16 +4926,16 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               }
             }}
             onEvolve={() => ask({
-              title: `Evolve into ${cardDef(sheetHand.cardId).name} — onto which Pokémon?`,
+              title: `Evolve into ${cardDef(sheetHand.cardId).name} — onto which creature?`,
               options: inPlayOptions(ownInPlay.filter((ip) => canEvolveNow(game, 0, ip, sheetHand.cardId))),
               onPick: ([k]) => {
                 if (!k) { setChoice(null); return; }
-                // Jewel Seeker triggers on evolving into Noctowl:
-                // search up to 2 Trainer cards, revealed.
-                if (cardDef(sheetHand.cardId).ability?.effect.kind === "jewelSeeker") {
+                // Jewel Seeker triggers on evolving into Library Night Owl:
+                // search up to 2 Duelist cards, revealed.
+                if (cardDef(sheetHand.cardId).ability?.effect.kind === "seekerOfBrightThings") {
                   ask({
-                    title: "Evolve into Noctowl — use Jewel Seeker?",
-                    hint: "Jewel Seeker searches your deck for up to 2 Trainer cards. Once you look, it can't be cancelled (you may still take fewer, or none).",
+                    title: "Evolve into Library Night Owl — use Jewel Seeker?",
+                    hint: "Jewel Seeker searches your deck for up to 2 Duelist cards. Once you look, it can't be cancelled (you may still take fewer, or none).",
                     options: [
                       { key: "__commit", label: "Evolve and use Jewel Seeker", sub: "Search your deck — no cancelling after this" },
                       { key: "__skip", label: "Evolve without Jewel Seeker" },
@@ -4949,18 +4949,18 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                         return;
                       }
                       askPicks({
-                        title: "Jewel Seeker: search your deck for up to 2 Trainer cards (revealed)",
+                        title: "Jewel Seeker: search your deck for up to 2 Duelist cards (revealed)",
                         max: 2,
                         committed: true,
-                        options: (picks) => searchOptions((d) => d.category === "Trainer", picks),
+                        options: (picks) => searchOptions((d) => d.category === "Ally", picks),
                         onDone: (picks) => { setChoice(null); setGame(evolve(game, 0, sheetHand.uid, k, { cardIds: picks })); },
                       });
                     },
                   });
-                // Heave-Ho Catcher triggers on evolving into Hariyama.
-                } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoCatcher" && opp.bench.length > 0) {
+                // Heave-Ho Catcher triggers on evolving into Pit Grapple-Master.
+                } else if (cardDef(sheetHand.cardId).ability?.effect.kind === "heaveHoThrow" && opp.bench.length > 0) {
                   ask({
-                    title: "Heave-Ho Catcher — drag which opponent's Benched Pokémon into the Active Spot? (optional)",
+                    title: "Heave-Ho Catcher — drag which opponent's Benched creature into the Active Spot? (optional)",
                     options: [...inPlayOptions(opp.bench), { key: "__skip", label: "Don't use Heave-Ho Catcher" }],
                     onPick: ([g]) => {
                       setChoice(null);
@@ -4974,16 +4974,16 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               },
             })}
             onAttach={() => ask({
-              title: `Attach ${cardDef(sheetHand.cardId).name} to which of your Pokémon?`,
+              title: `Attach ${cardDef(sheetHand.cardId).name} to which of your creature?`,
               options: inPlayOptions(ownInPlay),
-              onPick: ([k]) => { setChoice(null); if (k) setGame(attachEnergy(game, 0, sheetHand.uid, k)); },
+              onPick: ([k]) => { setChoice(null); if (k) setGame(attachReagent(game, 0, sheetHand.uid, k)); },
             })}
-            onPlayTrainer={() => playTrainerFlow(sheetHand)}
+            onPlayDuelist={() => playAllyFlow(sheetHand)}
           />
         </Modal>
       )}
 
-      {/* Own Pokémon sheet */}
+      {/* Own creature sheet */}
       {sheetOwn && (
         <Modal title={nameOf(sheetOwn)} onClose={() => setSheet(null)}>
           <div className="mx-auto max-w-[260px]"><CardFace cardId={defOf(sheetOwn).id} /></div>
@@ -4992,11 +4992,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               {positionOf(sheetOwn)} · {remainingHp(sheetOwn)}/{maxHp(sheetOwn)} HP
               {sheetOwn.damage > 0 ? ` (${sheetOwn.damage} damage taken)` : ""}
               {sheetOwn.statuses.length ? ` · ${sheetOwn.statuses.join(", ")}` : ""}
-              {sheetOwn.tool ? ` · Tool: ${cardDef(sheetOwn.tool.cardId).name}` : ""}
+              {sheetOwn.gear ? ` · Gear: ${cardDef(sheetOwn.gear.cardId).name}` : ""}
             </div>
             <div className="mt-1 flex items-center justify-center gap-1.5">
-              <span className="text-xs font-black">Energy</span>
-              <AttachedEnergy ip={sheetOwn} pipSize={18} specialFull />
+              <span className="text-xs font-black">Reagent</span>
+              <AttachedReagent ip={sheetOwn} pipSize={18} specialFull />
             </div>
           </div>
           <div className="mt-3 grid gap-2">
@@ -5009,7 +5009,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                   style={{ background: "#c1121f", color: "#fff" }}
                   aria-label={`Use ${ab.name} Ability of ${nameOf(sheetOwn)}`}
                   onClick={() => abilityFlow(sheetOwn, ab)}>
-                  ★ Ability: {ab.name}{ab.vstarPower ? " (VSTAR Power)" : ""}{used ? " (used)" : ""}
+                  ★ Ability: {ab.name}{ab.legendaryDeed ? " (Legendary Power)" : ""}{used ? " (used)" : ""}
                 </button>
               );
             })}
@@ -5026,12 +5026,12 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
                   disabled={!usable.ok} aria-label={`Attack with ${attack.name}`}
                   onClick={() => attackFlow(i)}>
                   <span className="flex items-center justify-center gap-1">
-                    {attack.cost.map((c, j) => <EnergyPip key={j} type={c} size={16} />)}
-                    {attack.name}{attack.gx ? " (GX)" : ""} — ~{estimateAttackDamage(game, 0, attack)} dmg
+                    {attack.cost.map((c, j) => <ReagentPip key={j} type={c} size={16} />)}
+                    {attack.name}{attack.legendaryDeed ? " (GX)" : ""} — ~{estimateAttackDamage(game, 0, attack)} dmg
                     {i >= defOf(sheetOwn).attacks.length ? " · inherited" : ""}
                   </span>
-                  {defOf(sheetOwn).type === "Water" &&
-                    ownInPlay.some((ip) => defOf(ip).ability?.effect.kind === "gushingPump") &&
+                  {defOf(sheetOwn).type === "Tide" &&
+                    ownInPlay.some((ip) => defOf(ip).ability?.effect.kind === "tidecallersSurge") &&
                     (attack.effects ?? []).some((e) => ["benchDamage", "eachBenchDamage", "damageAnyOpponent", "damageTwoOpponent"].includes(e.kind)) && (
                     <span className="block text-xs normal-case">Gushing Pump: +30 to its Bench damage</span>
                   )}
@@ -5042,11 +5042,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             {me.active?.uid === sheetOwn.uid && (
               <button type="button" className="gbc-btn"
                 disabled={!myTurn || me.retreated || me.bench.length === 0 ||
-                  sheetOwn.energy.length < retreatCostOf(game, 0, sheetOwn) ||
+                  sheetOwn.reagent.length < retreatCostOf(game, 0, sheetOwn) ||
                   game.turnCount <= sheetOwn.cantRetreatUntilTurn ||
                   sheetOwn.statuses.includes("Asleep") || sheetOwn.statuses.includes("Paralyzed")}
                 onClick={() => ask({
-                  title: `Retreat ${nameOf(sheetOwn)} (discard ${retreatCostOf(game, 0, sheetOwn)} Energy) — choose which Benched Pokémon becomes your Active`,
+                  title: `Retreat ${nameOf(sheetOwn)} (discard ${retreatCostOf(game, 0, sheetOwn)} Reagent) — choose which Benched creature becomes your Active`,
                   options: inPlayOptions(me.bench),
                   onPick: ([k]) => { setChoice(null); if (k) setGame(retreat(game, 0, k)); },
                 })}>
@@ -5065,11 +5065,11 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
               {positionOf(sheetOpp)} · {remainingHp(sheetOpp)}/{maxHp(sheetOpp)} HP
               {sheetOpp.damage > 0 ? ` (${sheetOpp.damage} damage taken)` : ""}
               {sheetOpp.statuses.length ? ` · ${sheetOpp.statuses.join(", ")}` : ""}
-              {sheetOpp.tool ? ` · Tool: ${cardDef(sheetOpp.tool.cardId).name}` : ""}
+              {sheetOpp.gear ? ` · Gear: ${cardDef(sheetOpp.gear.cardId).name}` : ""}
             </div>
             <div className="mt-1 flex items-center justify-center gap-1.5">
-              <span className="text-xs font-black">Energy</span>
-              <AttachedEnergy ip={sheetOpp} pipSize={18} specialFull />
+              <span className="text-xs font-black">Reagent</span>
+              <AttachedReagent ip={sheetOpp} pipSize={18} specialFull />
             </div>
           </div>
         </Modal>
@@ -5078,9 +5078,9 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
   );
 }
 
-function HandActions({ game, card, myTurn, onPlayBasic, onEvolve, onAttach, onPlayTrainer }: {
+function HandActions({ game, card, myTurn, onPlayBasic, onEvolve, onAttach, onPlayDuelist }: {
   game: Game; card: Inst; myTurn: boolean;
-  onPlayBasic: () => void; onEvolve: () => void; onAttach: () => void; onPlayTrainer: () => void;
+  onPlayBasic: () => void; onEvolve: () => void; onAttach: () => void; onPlayDuelist: () => void;
 }) {
   const def = cardDef(card.cardId);
   const me = game.players[0];
@@ -5088,14 +5088,14 @@ function HandActions({ game, card, myTurn, onPlayBasic, onEvolve, onAttach, onPl
   if (!myTurn) {
     return <p className="mt-3 text-center text-sm font-bold">Wait for your turn to play cards.</p>;
   }
-  if (def.category === "Pokemon" && def.sub === "Basic") {
+  if (def.category === "Creature" && def.sub === "Basic") {
     buttons.push(
       <button key="bench" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={me.bench.length >= 5 && !!me.active} onClick={onPlayBasic}>
         Play to Bench{me.bench.length >= 5 ? " (Bench full)" : ""}
       </button>,
     );
   }
-  if (def.category === "Pokemon" && def.sub !== "Basic") {
+  if (def.category === "Creature" && def.sub !== "Basic") {
     const targets = [...(me.active ? [me.active] : []), ...me.bench]
       .filter((ip) => canEvolveNow(game, 0, ip, card.cardId));
     buttons.push(
@@ -5106,20 +5106,20 @@ function HandActions({ game, card, myTurn, onPlayBasic, onEvolve, onAttach, onPl
       </button>,
     );
   }
-  if (def.category === "Energy") {
+  if (def.category === "Reagent") {
     buttons.push(
-      <button key="energy" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={me.energyAttached} onClick={onAttach}>
-        Attach Energy{me.energyAttached ? " (already attached this turn)" : ""}
+      <button key="reagent" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={me.reagentAttached} onClick={onAttach}>
+        Attach Reagent{me.reagentAttached ? " (already attached this turn)" : ""}
       </button>,
     );
   }
-  if (def.category === "Trainer") {
-    const supporterBlocked = def.sub === "Supporter" &&
-      (me.supporterUsed || (game.turnCount === 1 && game.firstPlayer === 0));
+  if (def.category === "Ally") {
+    const patronBlocked = def.sub === "Patron" &&
+      (me.patronUsed || (game.turnCount === 1 && game.firstPlayer === 0));
     buttons.push(
-      <button key="trainer" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={supporterBlocked} onClick={onPlayTrainer}>
+      <button key="duelist" type="button" className="gbc-btn gbc-btn-primary w-full" disabled={patronBlocked} onClick={onPlayDuelist}>
         Play {def.name}
-        {supporterBlocked ? (me.supporterUsed ? " (Supporter already played)" : " (no Supporter on first turn)") : ""}
+        {patronBlocked ? (me.patronUsed ? " (Patron already played)" : " (no Patron on first turn)") : ""}
       </button>,
     );
   }
@@ -5143,7 +5143,7 @@ function useCardFilters(save: Save) {
   const [category, setCategory] = useState("All");
   const [type, setType] = useState("All");
   const [rarity, setRarity] = useState("All");
-  const [megaTier, setMegaTier] = useState("All");
+  const [artTier, setArtTier] = useState("All");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [abilityOnly, setAbilityOnly] = useState(false);
   const filtered = useMemo(() => CARDS.filter((d) => {
@@ -5152,15 +5152,15 @@ function useCardFilters(save: Save) {
     if (category !== "All" && d.category !== category) return false;
     if (type !== "All" && d.type !== type) return false;
     if (rarity !== "All" && d.rarity !== rarity) return false;
-    if (megaTier === "Mega Celebrations" && !megaTierOf(d)) return false;
-    if (megaTier === "Regular pool" && megaTierOf(d)) return false;
-    if (megaTier !== "All" && megaTier !== "Mega Celebrations" && megaTier !== "Regular pool" &&
-        megaTierOf(d) !== (megaTier as MegaTier)) return false;
+    if (artTier === "Thirtieth Celebration" && !artTierOf(d)) return false;
+    if (artTier === "Regular pool" && artTierOf(d)) return false;
+    if (artTier !== "All" && artTier !== "Thirtieth Celebration" && artTier !== "Regular pool" &&
+        artTierOf(d) !== (artTier as ArtTier)) return false;
     if (query && !`${d.name} ${d.ability?.name ?? ""} ${d.setLabel} ${d.type ?? ""} ${tierLabelOf(d)}`.toLowerCase().includes(query.toLowerCase())) return false;
     return true;
-  }), [query, category, type, rarity, megaTier, ownedOnly, abilityOnly, save.collection]);
+  }), [query, category, type, rarity, artTier, ownedOnly, abilityOnly, save.collection]);
   const controls = (
-    <div className="gbc-box art-toolbar grid gap-2 p-3 sm:grid-cols-2">
+    <div className="gbc-box art-gearbar grid gap-2 p-3 sm:grid-cols-2">
       <label className="text-xs font-black">
         Search
         <input aria-label="Search cards" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -5170,14 +5170,14 @@ function useCardFilters(save: Save) {
         Category
         <select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}
           className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
-          {["All", "Pokemon", "Trainer", "Energy"].map((c) => <option key={c}>{c}</option>)}
+          {["All", "Creature", "Ally", "Reagent"].map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
       <label className="text-xs font-black">
         Type
         <select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}
           className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
-          {["All", "Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal", "Dragon", "Colorless"].map((c) => <option key={c}>{c}</option>)}
+          {["All", "Wild", "Ember", "Tide", "Storm", "Arcane", "War", "Grave", "Forge", "Dragon", "Mundane"].map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
       <label className="text-xs font-black">
@@ -5188,13 +5188,13 @@ function useCardFilters(save: Save) {
         </select>
       </label>
       <label className="text-xs font-black">
-        Mega Celebrations tier
-        <select aria-label="Filter by Mega Celebrations tier" value={megaTier} onChange={(e) => setMegaTier(e.target.value)}
+        Thirtieth Celebration tier
+        <select aria-label="Filter by Thirtieth Celebration tier" value={artTier} onChange={(e) => setArtTier(e.target.value)}
           className="mt-1 w-full rounded-lg border-[3px] border-[#1a1c2c] px-2 py-2 text-sm">
           <option value="All">All printings</option>
-          <option value="Mega Celebrations">Mega Celebrations only</option>
+          <option value="Thirtieth Celebration">Thirtieth Celebration only</option>
           <option value="Regular pool">Regular pool only</option>
-          {MEGA_TIERS.map((t) => <option key={t} value={t}>{MEGA_TIER_LABEL[t]}</option>)}
+          {ART_TIERS.map((t) => <option key={t} value={t}>{ART_TIER_LABEL[t]}</option>)}
         </select>
       </label>
       <label className="flex items-center gap-2 text-sm font-black">
@@ -5243,8 +5243,8 @@ function CollectionScreen({ save, onArt, onSell, sellBusy, onPacks, onBack }: {
           </div>
           <p className="mt-1 text-[13px] font-bold">
             Sell copies beyond 4 of a printing (your deck's copies are always kept):
-            Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150. {MEGA_SELL_LINE}
-            Coins buy booster packs ({PACK_PRICE}) and Mega Celebrations packs ({MEGA_PACK_PRICE}).
+            Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150. {MEGA_SELL_LINE}
+            Coins buy booster packs ({PACK_PRICE}) and Thirtieth Celebration packs ({CELEBRATION_PACK_PRICE}).
           </p>
           <p className="text-[13px] font-black" role="status">
             {extrasCards > 0
@@ -5376,19 +5376,19 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
     return m;
   }, [deck]);
   const byCategory = useMemo(() => {
-    const c = { Pokemon: 0, Trainer: 0, Energy: 0, Basics: 0 };
+    const c = { Creature: 0, Ally: 0, Reagent: 0, Basics: 0 };
     for (const id of deck) {
       const d = cardDef(id);
       c[d.category]++;
-      if (d.category === "Pokemon" && d.sub === "Basic") c.Basics++;
+      if (d.category === "Creature" && d.sub === "Basic") c.Basics++;
     }
     return c;
   }, [deck]);
   const problems: string[] = [];
   if (deck.length !== 60) problems.push(`Deck has ${deck.length}/60 cards.`);
-  if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic Pokémon.");
-  // Copy limits incl. Mega Celebrations exceptions (Shining 1,
-  // LEGEND halves 2, Pikachu printings 4 each) — single source of
+  if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic creature.");
+  // Copy limits incl. Thirtieth Celebration exceptions (Shining 1,
+  // Legend halves 2, Forest Ostard printings 4 each) — single source of
   // truth in cards.ts, shared with deck-code import.
   problems.push(...validateDeckCounts(deck));
   for (const [id, n] of Object.entries(counts)) {
@@ -5419,7 +5419,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
       <div className="gbc-box mt-3 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-black">
           <span>{deck.length}/60 cards</span>
-          <span>Pokémon {byCategory.Pokemon} · Trainers {byCategory.Trainer} · Energy {byCategory.Energy} · Basics {byCategory.Basics}</span>
+          <span>creature {byCategory.Creature} · Duelists {byCategory.Ally} · Reagent {byCategory.Reagent} · Basics {byCategory.Basics}</span>
         </div>
         {problems.length > 0
           ? <ul className="mt-1 text-sm font-bold" style={{ color: "#9d0208" }}>{problems.map((p) => <li key={p}>⚠ {p}</li>)}</ul>
@@ -5451,7 +5451,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
                   setDeck(preset);
                   setCodeMsg(`Loaded the “${name}” preset into the editor. Save deck to duel with it.`);
                 }}>
-                {name === "Mega Greninja" ? "Load Mega Greninja deck" : `Load ${name}`}
+                {name === "Ascended Lizardman Shaman" ? "Load Ascended Lizardman Shaman deck" : `Load ${name}`}
               </button>
             ))}
             <button type="button" className="gbc-btn" disabled={problems.length > 0}
@@ -5514,7 +5514,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
                 <span style={{ width: 74, flex: "0 0 auto", display: "block" }}><CardFace cardId={d.id} compact /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-black leading-tight">{d.name} <span aria-hidden="true" style={{ opacity: 0.6 }}>ⓘ</span></span>
-                  <span className="block text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {rarityLabelOf(d)}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.tera ? " · Tera" : ""}</span>
+                  <span className="block text-xs font-bold">{d.sub}{d.type ? ` · ${d.type}` : ""} · {rarityLabelOf(d)}{abilityNamesOf(d).length ? ` · ★ ${abilityNamesOf(d).join(" · ★ ")}` : ""}{d.crystal ? " · Crystal" : ""}</span>
                   <span className="block text-xs font-bold">Owned ×{owned} · In deck {inDeck} · tap for details</span>
                 </span>
               </button>
@@ -5567,67 +5567,67 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
   const sections: [string, string[]][] = [
     ["Walking around town", [
       "Card Club Town is walkable, Game Boy style: arrow keys or WASD to walk, Enter/Space/Z to talk, read signs, and enter doors — or just walk into a door. Esc/X opens the quick menu (Collection, Deck Lab, My Packs, Art Studio, Card Shop, Help) so walking is never mandatory for deck chores.",
-      "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and interacts on arrival.",
+      "On touch screens use the D-pad and A/B buttons, or tap where you want to go — tapping a person, sign, or door walks you there and incrystalcts on arrival.",
       "Buildings: Verdant Club (Fern & Master Skyler), Professor's Lab (tutorial, this help + character change), Card Center (Collection / Deck Lab / My Packs / Art Studio), Card Shop (buy packs, pack odds), and your house — walk inside: downstairs with Mom, upstairs bedroom with plushies, TV, and a PC where you can build your deck at home. Exiting a building puts you back at its door; Continue resumes where you left off.",
-      "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (Mega Froslass ex) pays 20 coins, Reef (Mega Sharpedo ex) 25, and Master Coralie (Mega Feraligatr ex) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
+      "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (White Witch of the Strait) pays 20 coins, Reef (Deep Shark) 25, and Master Coralie (Elder Alligator) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
       "Leaving the island: Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary — but only once you hold BOTH island medals, Verdant and Tidal. The return ferry is free, and your position in each town is remembered separately.",
-      "Stillfist Sanctuary (City 2) is a Psychic + Fighting Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Psychic) and Kaito (Fighting) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Psychic printings) — track them in the Quest Log (quick menu or Scroll Hall).",
-      "Emberloft (City 3) is a Fire + Colorless-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her Mega Charizard X ex (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Staraptor, Braviary, and Talonflame), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Feather Charm for you, and medal holders may find something roosting behind the top brazier…",
+      "Stillfist Sanctuary (City 2) is a Arcane + War Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Arcane) and Kaito (War) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Arcane printings) — track them in the Quest Log (quick menu or Scroll Hall).",
+      "Emberloft (City 3) is a Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Valor, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
       "Townsfolk: Milo by the Card Shop duels for a pack + coins and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Tidehaven) duel for a pack + 10-15 coins each once per 24 hours; Granny Bea in the plaza has a one-time welcome pack.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
     ]],
     ["The adventure", [
-      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Energy, evolving, Weakness, Prize cards). After that you pick a starter deck — Blastoise, Mega Charizard Y ex, or Mega Venusaur ex. Starters are fairly weak on purpose; booster packs strengthen them.",
-      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every trainer and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club trainers/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Mega Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Psychic/Fighting printings, 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases), and 117 Mega Celebrations printings.",
+      "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Reagent, evolving, Weakness, Prize cards). After that you pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. Starters are fairly weak on purpose; booster packs strengthen them.",
+      "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every duelist and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club duelists/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Gilded Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Arcane/War printings, 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases), and 117 Thirtieth Celebration printings.",
       "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
-      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Energy; Mega Celebrations exceptions: Shining Celebi 1 per deck, each LEGEND half 2, and the Pikachu printings 4 per printing).",
-      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gold Chase 150; Mega Celebrations by tier — Pikachu Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Mega Celebrations packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Psychic/Fighting printings only in the Pokémon slots, plus Meditation Bell, Focus Sash, Master's Lesson, and Zen Garden. Emberloft Packs (Kiln & Feather) hold Fire and Colorless-flying printings only, plus Ember Pellet, Stoke the Flames, Feather Charm, and Thermal Updraft. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
+      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Reagent; Thirtieth Celebration exceptions: Radiant Grove Sprite 1 per deck, each Legend half 2, and the Forest Ostard printings 4 per printing).",
+      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Ostard Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Thirtieth Celebration packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Arcane/War printings only in the creature slots, plus Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, and Empath Abbey Garden. Emberloft Packs (Kiln & Feather) hold Fire and Mundane-flying printings only, plus Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
-      "Flowing Fists preview: Blastoise (the Water starter) and Mega Lucario Z ex (Metal, expected Feb 2027) arrive ahead of the set; Lucario Z is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Aura Seeker — Mega Lucario Z” preset stays in your Deck Lab.",
+      "Fists of the Current preview: Deep Sea Serpent (the Tide starter) and Ser of Virtue, Forge-Blessed (Forge, expected Feb 2027) arrive ahead of the set; Ser of Virtue, Forge-Blessed is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Seeker of Virtue — Ser of Virtue, Forge-Blessed” preset stays in your Deck Lab.",
     ]],
-    ["Mega Celebrations pack", [
+    ["Thirtieth Celebration pack", [
       "A 100-coin, 10-card pack of full-art celebration printings, sold in every card shop and in My Packs. It is never a duel, quest, or gift reward, and its printings never appear in regular, Stillfist, or Emberloft packs, starter decks, or shop singles — this pack is the only source. Evolution bases for celebration cards live in the regular pool like any other card.",
       `Odds: ${MEGA_ODDS_LINE}`,
-      "Tiers: Pikachu Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Mew chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Mega Celebrations tier to browse them.",
+      "Tiers: Forest Ostard Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Imp Prince chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Thirtieth Celebration tier to browse them.",
       "Adaptations note: celebration cards span 30 years of printings, so some are adapted to modern rules — old mechanics with no modern equivalent are reworded, and a few cards are simplified. The card text shown in your Collection and Deck Lab is the ruling for this game; where it differs from the original printing, the in-game text wins.",
     ]],
     ["Duel basics (modern rules)", [
-      "60-card decks, 7-card opening hands. No Basic Pokémon? Mulligan — your opponent draws an extra card.",
+      "60-card decks, 7-card opening hands. No Basic creature? Mulligan — your opponent draws an extra card.",
       "The chip at the top of the arena always shows the turn — Turn 1, Turn 2… counting each player's own turns (your Turn 1, their Turn 1, your Turn 2), with first-turn restrictions flagged on Turn 1. The battle log marks every turn the same way.",
-      "Coin flip decides who goes first. The first player draws as usual, but can't attack or play a Supporter on turn one — and neither player can evolve on their own first turn, unless a card specifically says so (Eevee's Boosted Evolution). The second player can attack and play a Supporter on their first turn, but still can't evolve.",
+      "Coin flip decides who goes first. The first player draws as usual, but can't attack or play a Patron on turn one — and neither player can evolve on their own first turn, unless a card specifically says so (Wildwood Kit's Boosted Evolution). The second player can attack and play a Patron on their first turn, but still can't evolve.",
       "Set 1 Active + up to 5 Benched Basics, then 6 Prize cards face-down from the top of your own deck — they're part of your 60, shown as a face-down stack beside your side of the board.",
-      "Knock Out an opposing Pokémon and you take Prize card(s) from your stack into your hand, revealed to you on screen and playable like any drawn card. Prize values: regular Pokémon 1, Pokémon ex 2, Mega Evolution Pokémon ex 3. Hidden information stays hidden: you never see which Prize cards your opponent took (count only), their hand, or cards they search for unless the card text says reveal.",
-      "Win by taking all 6 Prizes, Knocking Out all opposing Pokémon, or your opponent failing to draw at turn start.",
+      "Knock Out an opposing creature and you take Prize card(s) from your stack into your hand, revealed to you on screen and playable like any drawn card. Prize values: regular creature 1, Alpha creature 2, Ascension Rising Alpha creature 3. Hidden information stays hidden: you never see which Prize cards your opponent took (count only), their hand, or cards they search for unless the card text says reveal.",
+      "Win by taking all 6 Prizes, Knocking Out all opposing creature, or your opponent failing to draw at turn start.",
     ]],
     ["Your turn", [
-      "Draw a card, then in any order: Bench Basics, evolve (not on a Pokémon's first turn in play, and not during either player's first turn), attach 1 Energy, play Items, 1 Supporter (not on the first player's first turn), Tools, a Stadium, use Abilities, retreat once (pay the Retreat Cost). Attacking ends your turn — and the first player can't attack on turn one.",
-      "Attacking ends your turn. Tap your Active Pokémon to see its attacks — the estimate includes Weakness/Resistance and scaling effects.",
+      "Draw a card, then in any order: Bench Basics, evolve (not on a creature's first turn in play, and not during either player's first turn), attach 1 Reagent, play Items, 1 Patron (not on the first player's first turn), Gears, a Grounds, use Abilities, retreat once (pay the Retreat Cost). Attacking ends your turn — and the first player can't attack on turn one.",
+      "Attacking ends your turn. Tap your Active creature to see its attacks — the estimate includes Weakness/Resistance and scaling effects.",
       "Weakness doubles damage; Resistance subtracts 30. Bench damage ignores both.",
     ]],
     ["Abilities (★)", [
-      "Every Pokémon is aligned to a real current printing, Ability included — some Mega Evolution ex (Lucario, Gardevoir, Charizard X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
-      "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Psychic Embrace, Excited Turbo, Solar Transfer).",
-      "Passive Abilities are always on: Safeguard, Flower Curtain, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Tera rule (no Bench damage). The battle log calls out when they apply. Dewgong's Wash Out moves Water Energy from your Bench to your Active as often as you like, and Clawitzer's Fall Back to Reload attaches up to 2 Basic Water from hand when it switches to the Bench.",
-      "Triggered Abilities fire on events: Heave-Ho Catcher when Hariyama evolves, Ruler's Roar when Mega Rayquaza ex hits the Bench, Electrical Grounding when your Pokémon is Knocked Out, and Meowth ex's Last-Ditch Catch searches a Supporter when it lands on the Bench.",
-      "Mega Greninja ex's Mortal Shuriken works from the Active Spot: discard a Basic Water Energy from hand to place 6 damage counters on any opposing Pokémon — counters ignore Safeguard, Flower Curtain, and the Tera rule. Surfing Beach then swaps it out for Mega Starmie ex's Jetting Blow.",
-      "Mega Lucario Z ex's Aura Seeker also works from the Active Spot: once per turn, search your deck for the exact Supporter you need. Its Dancing Fist does 120, or 240 against a Pokémon ex — Boss's Orders drags one up for the KO.",
-      "Filter the Collection with “★ Has Ability” to see every Ability Pokémon in the pool.",
+      "Every creature is aligned to a real current printing, Ability included — some Ascension Rising Alpha (Ser of Virtue, Pixie Queen, Greater Dragon X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
+      "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Arcane Embrace, Excited Turbo, Sapflow).",
+      "Passive Abilities are always on: Shroud Guard, Petal Ward, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Crystal rule (no Bench damage). The battle log calls out when they apply. White Harbor Seal's Wash Out moves Tide Reagent from your Bench to your Active as often as you like, and Bombard Shrimp's Fall Back to Reload attaches up to 2 Basic Water from hand when it switches to the Bench.",
+      "Triggered Abilities fire on events: Heave-Ho Catcher when Pit Grapple-Master evolves, Ruler's Roar when Skeletal Dragon hits the Bench, Electrical Grounding when your creature is Knocked Out, and One-Eyed Tom, Alley Alpha's Last-Ditch Catch searches a Patron when it lands on the Bench.",
+      "Ophidian Matriarch's Mortal Shuriken works from the Active Spot: discard a Spring Water from hand to place 6 damage counters on any opposing creature — counters ignore Shroud Guard, Petal Ward, and the Crystal rule. Minoc Strait Shallows then swaps it out for Ascended Gazer's Jetting Blow.",
+      "Ser of Virtue, Forge-Blessed's Seeker of Virtue also works from the Active Spot: once per turn, search your deck for the exact Patron you need. Its Dancing Fist does 120, or 240 against a Alpha creature — Captain Rowan's Orders drags one up for the KO.",
+      "Filter the Collection with “★ Has Ability” to see every Ability creature in the pool.",
     ]],
     ["Special Conditions", [
       "Poisoned: 10 damage between turns. Burned: 20 damage between turns, then flip to recover.",
       "Asleep: can't attack or retreat; flip between turns to wake up. Paralyzed: can't attack or retreat for a turn.",
       "Confused: flip to attack — tails means 30 damage to itself and the attack fails.",
-      "Retreating, switching, or evolving cures all Special Conditions. Mist Energy prevents them.",
+      "Retreating, switching, or evolving cures all Special Conditions. Mist of the Strait prevents them.",
     ]],
     ["Prototype simplifications", [
-      "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Dive puts all 6 counters on 1 Benched Pokémon, Ruler's Roar always takes the Energy it finds, and Prize/mulligan draws are automatic.",
-      "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Energy from the end of the stack. Searches always let you choose the card(s) — Call for Family, Buddy-Buddy Poffin, Earthen Vessel, recovery from the discard pile, all of them. Deck searches commit like the real game: you confirm (and pay any discard cost) before looking, and once you look at your deck you cannot cancel as if the card was never played — you may take fewer cards than the max, or none at all (fail to find), then your deck shuffles. Optional searches can be declined before you look.",
-      "Choosing a Pokémon (Boss's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Energy, Special Conditions, and Tool. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
-      "Card art: every Pokémon ships with generated default artwork, and the 35 gold chase printings (every Mega ex plus the other ex chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Trainers and Energy have generated art too.",
+      "Card text is paraphrased, but HP, attacks, and Abilities match the real current printing named on each card. A few choices are streamlined: Phantom Command Dive puts all 6 counters on 1 Benched creature, Ruler's Roar always takes the Reagent it finds, and Prize/mulligan draws are automatic.",
+      "Prize cards are taken automatically from your face-down stack and revealed face-up to you (banner + battle log); you don't choose which face-down Prize to take, and your opponent's taken Prizes are never shown. Mulligan bonus draws are automatic. Retreat discards Reagent from the end of the stack. Searches always let you choose the card(s) — Call for Family, Stablehand's Mash, Soul Vessel, recovery from the discard pile, all of them. Deck searches commit like the real game: you confirm (and pay any discard cost) before looking, and once you look at your deck you cannot cancel as if the card was never played — you may take fewer cards than the max, or none at all (fail to find), then your deck shuffles. Optional searches can be declined before you look.",
+      "Choosing a creature (Captain Rowan's Orders, retreating, Ability and attack targets): each option shows its board position (Active, Bench 1–5), HP left, attached Reagent, Special Conditions, and Gear. Tap one to preview it highlighted on the board, then tap Confirm — nothing is chosen until you confirm, and Cancel backs out where the rules allow.",
+      "Card art: every creature ships with generated default artwork, and the 35 gold chase printings (every Ascended Alpha plus the other Alpha chases — a 0.001% chase-slot pull, about 1 in 100,000 packs) have their own etched-gold-on-rainbow art. The Art Studio (from town, Collection, or Deck Lab) lets you upload your own artwork for every card printing, bulk-import a whole deck by filename, frame it with fit/zoom/position, and back it up as an art-pack file. Your art always wins — one printing only, or all printings of a name; removing it reverts to that printing's built-in art (gold/rainbow for a gold chase). Duelists and Reagent have generated art too.",
     ]],
     ["About this fan project", [
-      "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The Pokémon Company. Pokémon and Pokémon character names are trademarks of Nintendo.",
+      "Unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, or The creature Company. creature and creature character names are trademarks of Nintendo.",
       "No official card scans, illustrations, sprites, or logos are bundled with this game. The built-in art is original work made for this game (generated illustrations for every card, gold/rainbow art for the gold chases); card artwork beyond that is whatever you upload yourself in the Art Studio — only upload art you made or have permission to use. Card text is paraphrased in our own words; mechanics follow the real printings named on each card.",
       "Your custom art is stored with your own save only. It is not included when you share the game, other players never see it, and it only leaves your save if you export an art pack and send that file yourself. Starting a new game keeps your art.",
       "Built to be shared: stable card IDs, deck codes, and serializable game state lay the foundation for a future multiplayer mode. When you share this game, each player gets their own save, collection, and deck — nobody can overwrite yours.",
@@ -5638,9 +5638,9 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       <h1 className="gbc-title text-center text-xl text-white" style={{ textShadow: "2px 2px 0 #1a1c2c" }}>Professor's Lab — How to Play</h1>
       {save && onEditCharacter && (
         <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3">
-          <TrainerSprite character={save.character || "ace"} size={48} label="Your trainer" />
+          <DuelistSprite character={save.character || "ace"} size={48} label="Your duelist" />
           <div className="min-w-[180px] flex-1">
-            <div className="gbc-title text-sm">{save.playerName || "Trainer"} · {characterById(save.character || "ace").name}</div>
+            <div className="gbc-title text-sm">{save.playerName || "Ally"} · {characterById(save.character || "ace").name}</div>
             <p className="text-sm font-bold">Want a new look or name? The Lab's mirror is right here — your collection, deck, and medal stay put.</p>
           </div>
           <button type="button" className="gbc-btn gbc-btn-primary" onClick={onEditCharacter}>Change character</button>
@@ -5661,7 +5661,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
             diagonal: the D-pad/WASD moves in screen direction (▲ = screen-up,
             ▶ = screen-right), and holding two directions at once (▲+▶)
             moves on the diagonal. You slide along walls and around people,
-            and tap-to-move steers smoothly to where you tap. Switch back
+            and tap-to-move steers smoothly to where you tap. Recall Rune back
             any time — nothing about your progress moves.
           </p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Town view">

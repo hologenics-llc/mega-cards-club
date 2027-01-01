@@ -3,7 +3,7 @@
 // (east harbor district, Tidal Club) are both on the starting island
 // and connected on foot. Captain June's ferry at the Tidehaven pier
 // needs BOTH island medals and sails to Stillfist Sanctuary (City 2,
-// Psychic + Fighting), a Zen monastery town across the water; the
+// Arcane + War), a Zen monastery town across the water; the
 // return ferry is free.
 //
 // The town is data — buildings, signs, NPCs, and terrain sets — so a
@@ -17,11 +17,11 @@
 //
 // Controls: arrows/WASD + Enter/Space/Z (A) + Esc/X (menu), an on-screen
 // D-pad + A/B buttons for touch, and tap-to-move with BFS pathfinding
-// (tapping an NPC/sign/door walks there and interacts on arrival).
+// (tapping an NPC/sign/door walks there and incrystalcts on arrival).
 
 import { useEffect, useRef, useState } from "react";
 import {
-  characterById, drawTrainer, drawTrainerPose, TrainerSprite,
+  characterById, drawDuelist, drawDuelistPose, DuelistSprite,
   type Appearance, type Facing,
 } from "./sprites";
 import {
@@ -60,7 +60,7 @@ export type BuildingDest = "club" | "lab" | "house" | "shop" | "center" | "harbo
 export type CityId = "town" | "harbor" | "stillfist" | "emberloft";
 export type MenuDest = "collection" | "deck" | "packs" | "art" | "shop" | "help" | "quests";
 export type QuestId = "islandCircuit" | "main" | "tetsu" | "noa" | "emberMain" | "glassFeathers" | "postHaste";
-export type QuestChoice = "gardevoir-ex" | "mega-lucario-ex" | "boss-orders" | "arven" | "iono" | "ultra-ball";
+export type QuestChoice = "aelder-0013" | "aelder-0002" | "aelder-0208" | "aelder-0209" | "aelder-0207" | "aelder-0212";
 export type IslandOpponentId = "islandSasha" | "islandTess" | "islandHollis" | "islandSable" | "islandOpal" | "islandKade";
 
 interface Building {
@@ -412,7 +412,7 @@ const HARBOR_NPCS: NpcDef[] = [
 ];
 
 
-// ---- Stillfist Sanctuary: City 2 (Psychic + Fighting) ----
+// ---- Stillfist Sanctuary: City 2 (Arcane + War) ----
 // Zen monastery town across the water: raked gravel (sand set),
 // reflecting pond, dojo roofs, meditation huts + training yard as
 // blocked props with signs, four stance stones around the pond.
@@ -420,8 +420,8 @@ export const STANCE_STONES: Record<string, number> = {
   "10,10": 1, "18,10": 2, "18,15": 3, "10,15": 4,
 };
 const STILLFIST_BUILDINGS: Building[] = [
-  { dest: "mindMuscle", name: "Mind & Muscle Card Shop", sign: "MIND & MUSCLE", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#b5651d", accent: "#7b2ff7", hint: "Stillfist Packs — Psychic and Fighting printings, 60 Club Coins." },
-  { dest: "stillfistClub", name: "Stillfist Tower", sign: "STILLFIST CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#e6dcff", roof: "#3a0ca3", accent: "#ffd60a", hint: "Two masters guard the Open Palm Medal: Serene (Psychic) and Kaito (Fighting). Both must fall." },
+  { dest: "mindMuscle", name: "Mind & Muscle Card Shop", sign: "MIND & MUSCLE", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#b5651d", accent: "#7b2ff7", hint: "Stillfist Packs — Arcane and War printings, 60 Club Coins." },
+  { dest: "stillfistClub", name: "Stillfist Tower", sign: "STILLFIST CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#e6dcff", roof: "#3a0ca3", accent: "#ffd60a", hint: "Two masters guard the Open Palm Medal: Serene (Arcane) and Kaito (War). Both must fall." },
   { dest: "scrollHall", name: "Scroll Hall", sign: "SCROLL HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#dff6f3", roof: "#4361ee", accent: "#ffd60a", hint: "Collection, Deck Lab, Art Studio, and the quest log under one quiet roof." },
 ];
 
@@ -503,8 +503,8 @@ function buildStillfistTerrain() {
 const STILLFIST_TERRAIN = buildStillfistTerrain();
 
 const STILLFIST_SIGNS: Record<string, { title: string; text: string }> = {
-  "18,6": { title: "Stillfist Tower", text: "STILLFIST CLUB — Open Palm Medal. Two masters: Serene (Psychic) and Kaito (Fighting). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
-  "6,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Psychic and Fighting printings only in the Pokémon slots. Odds posted inside." },
+  "18,6": { title: "Stillfist Tower", text: "STILLFIST CLUB — Open Palm Medal. Two masters: Serene (Arcane) and Kaito (War). Beat Wren and Pell to face Serene; Bram and Aya to face Kaito. The medal needs BOTH masters." },
+  "6,5": { title: "Mind & Muscle", text: "MIND & MUSCLE CARD SHOP — Stillfist Packs, 60 Club Coins: Arcane and War printings only in the creature slots. Odds posted inside." },
   "27,5": { title: "Scroll Hall", text: "SCROLL HALL — Collection, Deck Lab, Art Studio, and the quest log. Quiet voices, loud decks." },
   "13,10": { title: "Sanctuary Sign", text: "STILLFIST SANCTUARY — North: Stillfist Tower. West: Mind & Muscle. East: Scroll Hall. Center: the reflecting pond. South: Captain June's return ferry to Tidehaven (free)." },
   "6,14": { title: "Meditation Huts", text: "MEDITATION HUTS — novices sit, breathe, and quietly goldfish their opening hands. Old Monk Tetsu keeps the yard." },
@@ -552,19 +552,19 @@ const STILLFIST_NPCS: NpcDef[] = [
 ];
 
 
-// ---- Emberloft: City 3 (Fire + Colorless flying) ----
+// ---- Emberloft: City 3 (Fire + Mundane flying) ----
 // Cliff town in stacked terraces around a permanent thermal
 // updraft: kiln yards + glassworks at the base, market terraces,
 // roost rooftops, and the open-air Updraft Club at the top. The
 // thermal vent (lava pool) sits center; three terrace braziers
 // (main quest) and the Ash Roost alcove behind the top brazier
-// (post-medal secret) are interactable fence tiles.
+// (post-medal secret) are incrystalctable fence tiles.
 export const BRAZIERS: Record<string, number> = {
   "6,14": 1, "22,14": 2, "11,6": 3,
 };
 export const ASH_ROOST = "10,6";
 const EMBERLOFT_BUILDINGS: Building[] = [
-  { dest: "kilnShop", name: "Kiln & Feather Card Shop", sign: "KILN & FEATHER", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#f7d9a0", roof: "#c1121f", accent: "#f4842c", hint: "Emberloft Packs — Fire and Colorless-flying printings, 60 Club Coins." },
+  { dest: "kilnShop", name: "Kiln & Feather Card Shop", sign: "KILN & FEATHER", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#f7d9a0", roof: "#c1121f", accent: "#f4842c", hint: "Emberloft Packs — Fire and Mundane-flying printings, 60 Club Coins." },
   { dest: "emberloftClub", name: "Emberloft Updraft Club", sign: "UPDRAFT CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#fdf6df", roof: "#e4572e", accent: "#ffd60a", hint: "Pippa, Dario, and Juno guard the path to Master Aurelia Vane and the Updraft Medal." },
   { dest: "roostHall", name: "Roost Hall", sign: "ROOST HALL", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#7a3b1d", accent: "#2e86de", hint: "Collection, Deck Lab, Art Studio, and the quest log with the best view in town." },
 ];
@@ -647,11 +647,11 @@ const EMBERLOFT_TERRAIN = buildEmberloftTerrain();
 
 const EMBERLOFT_SIGNS: Record<string, { title: string; text: string }> = {
   "18,6": { title: "Updraft Club", text: "EMBERLOFT UPDRAFT CLUB — Updraft Medal. Pippa, then Dario, then Captain Juno; Master Aurelia Vane waits at the top of the column. The braziers must burn and your glider must fly before Juno races you." },
-  "6,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Colorless-flying printings only in the Pokémon slots. Odds posted inside." },
-  "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Staraptor bends them." },
+  "6,5": { title: "Kiln & Feather", text: "KILN & FEATHER CARD SHOP — Emberloft Packs, 60 Club Coins: Fire and Mundane-flying printings only in the creature slots. Odds posted inside." },
+  "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Starling Hawk bends them." },
   "13,10": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
   "6,15": { title: "Kiln Yards", text: "KILN YARDS — glassworks and firing kilns keep the thermal column rising. Old Tam blows glass feathers here; the west brazier stands by the lane." },
-  "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Starly. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
+  "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Britain Starling. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
   "12,17": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
   "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Stillfist Sanctuary. Always free; your medals travel with you." },
 };
@@ -944,7 +944,7 @@ export interface OverworldProps {
   emberMedal?: boolean;
   emberWins?: Record<string, number>;
   questFlags?: Record<string, number>;
-  psychicOwned?: number;
+  arcaneOwned?: number;
   glassFeathersOwned?: number;
   onTravel: (city: CityId) => void;
   onFerryDeparture?: () => void;
@@ -1158,7 +1158,7 @@ export function Overworld(props: OverworldProps) {
     // view never touches these.
     free: IsoFreeState; waypoints: Vec[];
     cam: { camX: number; camY: number } | null;
-    pendingInteract: [number, number] | null;
+    pendingIncrystalct: [number, number] | null;
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
     exitArmed: boolean; exitIntent: boolean;
     transition: (DoorTransitionSpec & { building: Building }) | null;
@@ -1193,7 +1193,7 @@ export function Overworld(props: OverworldProps) {
       tx: spawn.x, ty: spawn.y,
       facing: exitTransition ? "down" : spawn.facing,
       moving: false, frame: 0, step: null,
-      held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
+      held: [], queuedDir: null, pathQueue: [], pendingIncrystalct: null,
       free: exitTransition
         ? { ...isoFreeSpawn(spawn.x, spawn.y, "down"),
             cx: exitTransition.from.x, cy: exitTransition.from.y }
@@ -1250,7 +1250,7 @@ export function Overworld(props: OverworldProps) {
     const w = world.current;
     if (!w) return;
     w.free.vx = 0; w.free.vy = 0; w.free.frame = -1;
-    if (clearPath) { w.waypoints = []; w.pendingInteract = null; }
+    if (clearPath) { w.waypoints = []; w.pendingIncrystalct = null; }
     syncFree();
   };
 
@@ -1285,7 +1285,7 @@ export function Overworld(props: OverworldProps) {
   };
   const npcDialogue = (npc: NpcState): Dialogue => {
     const p = propsRef.current;
-    const name = p.playerName || "Trainer";
+    const name = p.playerName || "Ally";
     const bothMedals = p.medal && p.harborMedal;
     // Which medal(s) the ferry still needs, phrased for dialogue.
     const missingMedals = bothMedals ? ""
@@ -1300,23 +1300,23 @@ export function Overworld(props: OverworldProps) {
       opponent: IslandOpponentId; coins: number; intro: string; lesson: string;
     }> = {
       sasha: { opponent: "islandSasha", coins: 10,
-        intro: `Sasha, pond-side Fire duelist. Fern's Grass club walling you out? That's what I'm here for — beat my Fire deck, take a booster pack + 10 Club Coins, and learn the matchup on the way.`,
-        lesson: "Fire hits Grass for double — Weakness is printed on every card. And when Shaymin's Flower Curtain shields Fern's Bench, don't splash the Bench: Boss's Orders Shaymin itself to the Active Spot and Knock it Out there. The Curtain only protects Benched Pokémon." },
+        intro: `Sasha, pond-side Fire duelist. Fern's Wild club walling you out? That's what I'm here for — beat my Ember deck, take a booster pack + 10 Club Coins, and learn the matchup on the way.`,
+        lesson: "Fire hits Wild for double — Weakness is printed on every card. And when Grove Sprite's Petal Ward shields Fern's Bench, don't splash the Bench: Captain Rowan's Orders Grove Sprite itself to the Active Spot and Knock it Out there. The Curtain only protects Benched creature." },
       tess: { opponent: "islandTess", coins: 12,
-        intro: `Tess, Lightning lane. I duel anyone passing the Card Center — pack + 12 Club Coins if you win, once a day.`,
-        lesson: "Lightning is the Tidal Club answer: Mega Feraligatr ex and Mega Starmie ex are weak to it, so one good hit lands for double. Pikachu's Random Spark can also poke a Benched Pokémon — small damage, right target, big Prize swing." },
+        intro: `Tess, Storm lane. I duel anyone passing the Card Center — pack + 12 Club Coins if you win, once a day.`,
+        lesson: "Storm is the Tidal Club answer: Elder Alligator and Ascended Gazer are weak to it, so one good hit lands for double. Forest Ostard's Random Spark can also poke a Benched creature — small damage, right target, big Prize swing." },
       hollis: { opponent: "islandHollis", coins: 10,
-        intro: `Hollis. Birds, Snorlax, and no type loyalty — Colorless attacks run on any Energy. Pack + 10 Club Coins says you can't outlast the flock.`,
-        lesson: "Retreat math wins street duels: retreating costs Energy off your Active, so Switch and Rescue Board save a damaged attacker for free. And a 1-Prize Pokémon trading into a 2-Prize ex is a good trade even when yours falls." },
+        intro: `Hollis. Birds, Slumbering Hill Bear, and no type loyalty — Mundane attacks run on any Reagent. Pack + 10 Club Coins says you can't outlast the flock.`,
+        lesson: "Retreat math wins street duels: retreating costs Reagent off your Active, so Recall Rune and Dockside Lifeboard save a damaged attacker for free. And a 1-Prize creature trading into a 2-Prize Alpha is a good trade even when yours falls." },
       sable: { opponent: "islandSable", coins: 15,
-        intro: `Sable. Darkness deck, beachfront office. Pack + 15 Club Coins — the best street pay on the island, because Umbreon ex doesn't do charity.`,
-        lesson: "Darkness hits Psychic for double — remember that when a Psychic club ever walls you. Grass is my deck's fear: Carvanha, Crawdaunt, and Umbreon ex are all weak to it. Every deck has a printed Weakness; read it before you build." },
+        intro: `Sable. Grave deck, beachfront office. Pack + 15 Club Coins — the best street pay on the island, because Hell Hound doesn't do charity.`,
+        lesson: "Grave hits Arcane for double — remember that when a Arcane club ever walls you. Wild is my deck's fear: Reef Shark Pup, Dread Dock Crab, and Hell Hound are all weak to it. Every deck has a printed Weakness; read it before you build." },
       opal: { opponent: "islandOpal", coins: 12,
-        intro: `Opal, Psychic duelist by the lighthouse lane. Pack + 12 Club Coins if your deck can think as fast as mine draws.`,
-        lesson: "Psychic hits Fighting for double, and Mimikyu's Safeguard stops Pokémon ex cold — attack it with a regular Pokémon or don't attack it at all. Kirlia's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
+        intro: `Opal, Arcane duelist by the lighthouse lane. Pack + 12 Club Coins if your deck can think as fast as mine draws.`,
+        lesson: "Arcane hits War for double, and Ostard-Shrouded Imp's Shroud Guard stops Alpha creature cold — attack it with a regular creature or don't attack it at all. Pixie Handmaiden's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
       kade: { opponent: "islandKade", coins: 15,
-        intro: `Kade. Fighting deck, beachfront dojo, no roof required. Pack + 15 Club Coins — earn them standing up.`,
-        lesson: "Fighting hits Darkness and Colorless for double — Reef's Mega Sharpedo ex and Umbreon ex hate seeing me. Hariyama even drags a Benched Pokémon forward when it evolves: gust effects like Boss's Orders pick your target instead of accepting theirs." },
+        intro: `Kade. War deck, beachfront dojo, no roof required. Pack + 15 Club Coins — earn them standing up.`,
+        lesson: "War hits Grave and Mundane for double — Reef's Deep Shark and Hell Hound hate seeing me. Pit Grapple-Master even drags a Benched creature forward when it evolves: gust effects like Captain Rowan's Orders pick your target instead of accepting theirs." },
     };
     const battler = ISLAND_BATTLERS[npc.def.id];
     if (battler) {
@@ -1338,9 +1338,9 @@ export function Overworld(props: OverworldProps) {
       const questLine = questState === 1
         ? wins > 0
           ? `Island Circuit: you've beaten me already — ${distinct} of 3 distinct battlers down. Milo by the Card Shop keeps the list; the other five of us are spread across town and harbor.`
-          : `Island Circuit: beat me and that's one of your 3 distinct battlers (${distinct} of 3 so far). Milo by the Card Shop pays out in Trainer cards.`
+          : `Island Circuit: beat me and that's one of your 3 distinct battlers (${distinct} of 3 so far). Milo by the Card Shop pays out in Duelist cards.`
         : questState === 0
-          ? "Milo by the Card Shop runs the Island Circuit — beat any 3 of us six roaming battlers and choose a Trainer card: Boss's Orders, Arven, Iono, or Ultra Ball."
+          ? "Milo by the Card Shop runs the Island Circuit — beat any 3 of us six roaming battlers and choose a Duelist card: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
           : "";
       if (remainMs > 0) {
         const mins = Math.ceil(remainMs / 60000);
@@ -1387,19 +1387,19 @@ export function Overworld(props: OverworldProps) {
           speaker: "Professor", appearance: npc.def.appearance,
           lines: bothMedals
             ? [`${name}! Both island medals — Verdant and Tidal. Captain June's ferry at the Tidehaven pier is yours to board whenever you're ready.`,
-               "Before you sail: a 60-card deck lives or dies on its evolution lines. Every Stage 2 wants its Basic and Stage 1 in the deck in real numbers, and enough Basic Energy to attack every turn — but not so much that Energy is all you draw.",
+               "Before you sail: a 60-card deck lives or dies on its evolution lines. Every Stage 2 wants its Basic and Stage 1 in the deck in real numbers, and enough Basic Reagent to attack every turn — but not so much that Reagent is all you draw.",
                "And do visit the Card Center. A medalist's deck deserves the Art Studio treatment."]
             : p.medal
               ? [`${name}! The Verdant Medal suits you. One to go: the Tidal Club in Tidehaven — walk the main street east, no ferry needed, it's the same island. Marina and Reef first, then Master Coralie.`,
-                 "Study the printed Weakness before you build: Coralie's Mega Feraligatr ex line folds to Lightning, Marina's Mega Froslass ex to Metal. Weakness doubles damage — the right attacker ends duels a turn early.",
-                 "Boss's Orders is still your friend: drag their half-built evolution up front and Knock it Out before it grows."]
+                 "Study the printed Weakness before you build: Coralie's Elder Alligator line folds to Storm, Marina's White Witch of the Strait to Forge. Weakness doubles damage — the right attacker ends duels a turn early.",
+                 "Captain Rowan's Orders is still your friend: drag their half-built evolution up front and Knock it Out before it grows."]
               : p.harborMedal
                 ? [`${name}! The Tidal Medal already — Tidehaven must be talking. One to go: Master Skyler, upstairs in the Verdant Club just north of here.`,
-                   "Skyler's club is Grass, and Grass is weak to Fire: a Fire attacker hits for double. Watch for Latias ex's Skyliner — free retreat for every Basic on Skyler's side — so Boss's Orders the Pokémon they least want Active.",
-                   "Remember the first-turn rules cut both ways: the first player can't attack or play a Supporter on turn one, and nobody evolves on their own first turn."]
+                   "Skyler's club is Wild, and Wild is weak to Fire: a Fire attacker hits for double. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side — so Captain Rowan's Orders the creature they least want Active.",
+                   "Remember the first-turn rules cut both ways: the first player can't attack or play a Patron on turn one, and nobody evolves on their own first turn."]
                 : p.memberWins > 0
                   ? [`Fern tells me you duel well, ${name}. Master Skyler guards the Verdant Medal upstairs in the Verdant Club — and Tidehaven's Tidal Club, a walk east, holds the other island medal. You need both before Captain June's ferry sails.`,
-                     "Grass is weak to Fire, so bring Fire if you have it. Watch for Latias ex's Skyliner — free retreat for every Basic on Skyler's side. Boss's Orders is your friend.",
+                     "Wild is weak to Fire, so bring Fire if you have it. Watch for Scarlet Sky Wyrm Alpha's Skyliner — free retreat for every Basic on Skyler's side. Captain Rowan's Orders is your friend.",
                      "Deck check before a Master: exactly 60 cards, complete evolution lines, and a Bench plan — one attacker with no backup is one Knock Out from losing."]
                   : [`Ah, ${name}! Welcome to Card Club Town. Two clubs share this island: the Verdant Club, the big green building north of here, and the Tidal Club in Tidehaven, east along the main street.`,
                      "Duel Fern first — wins earn a booster pack + Club Coins into your Packs, once per duelist per 24 hours. Milo by the Card Shop duels too. My Lab (west) has the rules if you need them.",
@@ -1414,7 +1414,7 @@ export function Overworld(props: OverworldProps) {
           return {
             speaker: "Milo", appearance: npc.def.appearance,
             lines: [`Yo, ${name}! No deck yet, huh? Professor's Lab, west side — he teaches you the game and hands you your first 60. Then come duel me for a pack!`,
-                    "Heads-up for later: I run Grass, and Grass is weak to Fire. If your starter is the Charizard one, I'm in trouble and I know it."],
+                    "Heads-up for later: I run Wild, and Wild is weak to Fire. If your starter is the Greater Dragon one, I'm in trouble and I know it."],
           };
         }
         const remain = p.miloRewardUntil - Date.now();
@@ -1422,31 +1422,31 @@ export function Overworld(props: OverworldProps) {
           ? `Our record: you ${p.miloWins ?? 0}W–${p.opponentLosses?.milo ?? 0}L against me. Bragging rights are forever.`
           : "";
         const miloTip = bothMedals
-          ? "Both medals, huh? Ferry's waiting at the Tidehaven pier. One last Milo tip: Prize math wins games — a regular Pokémon is 1 Prize, an ex is 2, a Mega is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
+          ? "Both medals, huh? Ferry's waiting at the Tidehaven pier. One last Milo tip: Prize math wins games — a regular creature is 1 Prize, an Alpha is 2, an Ascended Alpha is 3. Don't hand over a 3-Prize Knock Out to take a 1-Prize one."
           : p.medal
-            ? "Verdant Medal! Tidal Club's east in Tidehaven — Marina, Reef, then Coralie. Their Water lines fear Lightning and Metal, printed right on the cards. Check Weakness before you build."
-            : "I run a Grass deck — Solar Transfer moves Energy around, so don't count on one big hit slowing me down. Fire hits my Grass for double, though. Weakness is no joke.";
+            ? "Verdant Medal! Tidal Club's east in Tidehaven — Marina, Reef, then Coralie. Their Water lines fear Storm and Forge, printed right on the cards. Check Weakness before you build."
+            : "I run a Wild deck — Sapflow moves Reagent around, so don't count on one big hit slowing me down. Fire hits my Wild for double, though. Weakness is no joke.";
         // Island Circuit quest: Milo keeps the list of the six
-        // roaming battlers; beat 3 distinct, choose one Trainer.
+        // roaming battlers; beat 3 distinct, choose one Duelist.
         const circuitState = p.questFlags?.questIslandCircuit ?? 0;
         const circuitDistinct = ["islandSasha", "islandTess", "islandHollis", "islandSable", "islandOpal", "islandKade"]
           .filter((o) => (p.islandWins?.[o] ?? 0) > 0).length;
         const circuitLine = circuitState === 2
           ? "Island Circuit: done and paid. The six of them still duel daily, though — packs don't open themselves."
           : circuitState === 1 && circuitDistinct >= 3
-            ? `Island Circuit: ${circuitDistinct} distinct battlers beaten — that's the three! Pick your Trainer, champ: Boss's Orders drags a Benched Pokémon Active (hello, Shaymin), Arven searches a Pokémon + Item, Iono redraws both hands by Prize count, Ultra Ball finds any Pokémon for 2 discards.`
+            ? `Island Circuit: ${circuitDistinct} distinct battlers beaten — that's the three! Pick your Duelist, champ: Captain Rowan's Orders drags a Benched creature Active (hello, Grove Sprite), Quartermaster Blythe searches a creature + Item, Tamsin, Bard of the Blue Boar redraws both hands by Prize count, Summoning Crystal finds any creature for 2 discards.`
             : circuitState === 1
-              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Lightning, plaza east), Hollis (Colorless, plaza west) here in town; Sable (Darkness), Opal (Psychic), Kade (Fighting) over in Tidehaven. Wins you already had count.`
-              : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Tidehaven. Pack + 10-15 coins each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Trainer: Boss's Orders, Arven, Iono, or Ultra Ball.";
+              ? `Island Circuit: ${circuitDistinct} of 3 distinct roaming battlers beaten. Sasha (Fire, pond path), Tess (Storm, plaza east), Hollis (Mundane, plaza west) here in town; Sable (Grave), Opal (Arcane), Kade (War) over in Tidehaven. Wins you already had count.`
+              : "New on the island: six roaming battlers duel on the street — Sasha, Tess, and Hollis here in town; Sable, Opal, and Kade in Tidehaven. Pack + 10-15 coins each, once a day. Beat any 3 distinct ones for my Island Circuit quest and choose a Duelist: Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal.";
         const circuitChoices: { label: string; action: () => void }[] =
           circuitState === 0
             ? [{ label: "Accept: Island Circuit", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("islandCircuit"), "Milo", npc.def.appearance); } }]
             : circuitState === 1 && circuitDistinct >= 3
               ? ([
-                  ["Claim Boss's Orders", "boss-orders"],
-                  ["Claim Arven", "arven"],
-                  ["Claim Iono", "iono"],
-                  ["Claim Ultra Ball", "ultra-ball"],
+                  ["Claim Captain Rowan's Orders", "aelder-0208"],
+                  ["Claim Quartermaster Blythe", "aelder-0209"],
+                  ["Claim Tamsin, Bard of the Blue Boar", "aelder-0207"],
+                  ["Claim Summoning Crystal", "aelder-0212"],
                 ] as [string, QuestChoice][]).map(([label, choice]) => ({
                   label,
                   action: () => { void questAction(() => propsRef.current.onClaimQuest?.("islandCircuit", choice), "Milo", npc.def.appearance); },
@@ -1461,7 +1461,7 @@ export function Overworld(props: OverworldProps) {
             lines: [`Still seeing stars from our last duel, ${name} — but a rematch? Always. Just know the pack + 5 coins reward pays again in about ${wait} (once per opponent per 24 hours; the rematch still counts as a win).`,
                     ...(miloRecord ? [miloRecord] : []),
                     miloTip,
-                    "Retreat tip while you wait: retreating costs Energy off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Switch cards and free-retreat Abilities are gold.",
+                    "Retreat tip while you wait: retreating costs Reagent off the Active, so a damaged attacker with a big Retreat Cost is a sitting duck. Recall Rune cards and free-retreat Abilities are gold.",
                     circuitLine],
             choices: [
               { label: "Rematch Milo!", action: () => { closeDialogue(); savePos(true); propsRef.current.onDuelMilo(); } },
@@ -1508,7 +1508,7 @@ export function Overworld(props: OverworldProps) {
           lines: [bothMedals
                     ? `Both medals, ${name}! Captain June's ferry at the Tidehaven pier is waiting. The pond flowers bloom best right after a good pull — and right before a big journey.`
                     : `How's that pack treating you, ${name}? The pond flowers bloom best right after a good pull.`,
-                  `Shopkeeper's wisdom, free: spare copies beyond 4 sell from your Collection — Common 1, Uncommon 2, Rare 6, Ultra Rare 30, Gold Chase 150 coins — and packs cost ${PACK_PRICE}. Never sell your fourth copy; a deck may want all four.`,
+                  `Shopkeeper's wisdom, free: spare copies beyond 4 sell from your Collection — Common 1, Uncommon 2, Rare 6, Ultra Rare 30, Gilded Chase 150 coins — and packs cost ${PACK_PRICE}. Never sell your fourth copy; a deck may want all four.`,
                   "And try the Art Studio in the Card Center, dear. Your own art on your own cards. My old shop never sold anything that pretty."],
         };
       case "pip":
@@ -1520,7 +1520,7 @@ export function Overworld(props: OverworldProps) {
                       ? "I run the main street every day! Cardio AND card-io! Both medals?! Race you to the Tidehaven pier — ferry's that way, east then south!"
                       : "I run the main street every day! Cardio AND card-io! East end of this street walks straight to Tidehaven, by the way. Two clubs, one island!",
                   "Tip from a pro: Abilities first, attack last — attacking ends your turn. The red ★ buttons above your hand are the good stuff.",
-                  "Turn-one rules, memorized at full sprint: first player can't attack or play a Supporter, and NOBODY evolves on their own first turn. Plan your setup turn, don't waste it!"],
+                  "Turn-one rules, memorized at full sprint: first player can't attack or play a Patron, and NOBODY evolves on their own first turn. Plan your setup turn, don't waste it!"],
         };
       case "finn":
         return {
@@ -1528,8 +1528,8 @@ export function Overworld(props: OverworldProps) {
           lines: ["Shh. The gold ones bite at dawn. Etched gold, rainbow water…",
                   `…Fine, Bea says they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. One in a hundred thousand packs, give or take. A fisher can dream, but a fisher should also budget.`,
                   p.medal && !p.harborMedal
-                    ? "Verdant Medal, eh? Tidehaven's east. Their Water Pokémon — check the printed Weakness: Lightning for the Feraligatr line, Metal for Froslass. Fish where the fish are weak."
-                    : "Real tip, free of charge: attach Energy every turn, even to your Bench. The turn your Active falls is the wrong turn to start charging its replacement."],
+                    ? "Verdant Medal, eh? Tidehaven's east. Their Tide creature — check the printed Weakness: Storm for the Elder Alligator line, Forge for White Witch. Fish where the fish are weak."
+                    : "Real tip, free of charge: attach Reagent every turn, even to your Bench. The turn your Active falls is the wrong turn to start charging its replacement."],
         };
       case "cora":
         return {
@@ -1538,7 +1538,7 @@ export function Overworld(props: OverworldProps) {
                   "Deckbuilding rule I swear by: exactly 60 cards, complete evolution lines (Basic, Stage 1, Stage 2 — no orphans), and enough copies of your key cards that you actually draw them. One-ofs are wishes, not plans.",
                   bothMedals
                     ? "Both medals! Before the ferry, put your own art on your medal deck in the Art Studio. Sail in style."
-                    : "And the Art Studio next door? Your own art on every card. There's a Card Center in Tidehaven too, same tools, sea view. My binder has never looked better."],
+                    : "And the Art Studio next door? Your own art on every card. There's a Card Center in Tidehaven too, same gears, sea view. My binder has never looked better."],
         };
       case "captain-town": {
         // Town June is the harbor guide now — the ferry itself (and
@@ -1549,7 +1549,7 @@ export function Overworld(props: OverworldProps) {
                     ? `Ahoy, ${name}! Both island medals — Verdant AND Tidal. My ferry at the Tidehaven pier is ready when you are: east along the main street to the harbor district, then south to the pier.`
                     : `Ahoy, ${name}! Captain June. My ferry sails from the Tidehaven pier — east along the main street, same island, just walk. No ticket for the harbor district; the clubs there are open to you.`,
                   bothMedals
-                    ? "Stillfist Sanctuary across the water — Psychic and Fighting, two masters, one Open Palm Medal. Come find me at the pier when you are ready to sail."
+                    ? "Stillfist Sanctuary across the water — Arcane and War, two masters, one Open Palm Medal. Come find me at the pier when you are ready to sail."
                     : `The ferry off the island is the one with rules: it needs ${missingMedals}. Earn ${!p.medal && !p.harborMedal ? "both" : "that one"}, then come see me at the pier and we'll talk tides.`,
                   "Harbor directions, free: Tidal Club north, Card Shop and Card Center on the boardwalk, lighthouse east, my pier south. Mind the gulls; they judge everyone's deck."],
         };
@@ -1570,7 +1570,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
           lines: [`Tidal AND Verdant Medal holder on my pier! ${name}, the whole island's talking about your duels with Skyler and Coralie.`,
-                  "The ferry's fueled, the tide's right, and Stillfist Sanctuary waits across the water — a Zen monastery town, Psychic and Fighting, two masters guarding one Open Palm Medal. Ready to sail?"],
+                  "The ferry's fueled, the tide's right, and Stillfist Sanctuary waits across the water — a Zen monastery town, Arcane and War, two masters guarding one Open Palm Medal. Ready to sail?"],
           choices: [
             { label: "Sail to Stillfist!", action: () => { closeDialogue(); savePos(true); propsRef.current.onFerryDeparture?.(); } },
             { label: "Not yet", action: closeDialogue },
@@ -1583,15 +1583,15 @@ export function Overworld(props: OverworldProps) {
           lines: [p.storyStage < 6
                     ? "No deck? Professor's Lab in Card Club Town, west along the boardwalk. I dueled in the Tidal Club before your starter was a Basic, kiddo — but even I started with a deck."
                     : p.harborMedal
-                      ? "Tidal Medal! Coralie doesn't hand those out for pretty sleeves. " + (p.medal ? "And the Verdant too — ferry's yours, kiddo. Sail proud." : "Verdant Club's west in Card Club Town. Skyler's Grass fears Fire; take the hint.")
+                      ? "Tidal Medal! Coralie doesn't hand those out for pretty sleeves. " + (p.medal ? "And the Verdant too — ferry's yours, kiddo. Sail proud." : "Verdant Club's west in Card Club Town. Skyler's Wild fears Fire; take the hint.")
                       : "I dueled in the Tidal Club before your starter was a Basic, kiddo. Marina, then Reef, then Master Coralie — in that order, or Coralie won't see you.",
-                  "Tip: Water decks love a full Bench. Boss's Orders their engine, not their attacker — drag up the half-built evolution and sink it before it grows.",
-                  "And read the printed Weakness, always: Feraligatr's line folds to Lightning, Froslass to Metal, Sharpedo to Grass. Half this harbor has a type it fears."],
+                  "Tip: Tide decks love a full Bench. Captain Rowan's Orders their engine, not their attacker — drag up the half-built evolution and sink it before it grows.",
+                  "And read the printed Weakness, always: Elder Alligator's line folds to Storm, White Witch to Forge, Deep Shark to Wild. Half this harbor has a type it fears."],
         };
       case "pearl":
         return {
           speaker: "Pearl", appearance: npc.def.appearance,
-          lines: [`${name}, right? I keep the lighthouse. ${p.harborMedal ? "Tidal Medal holder — the light saw your duel with Coralie. " : ""}Coralie's Mega Feraligatr ex hits for 200 — and 200 MORE if your Active already has damage on it. A scratched Active is a sunk Active: heal it, retreat it, or sacrifice something cheap.`,
+          lines: [`${name}, right? I keep the lighthouse. ${p.harborMedal ? "Tidal Medal holder — the light saw your duel with Coralie. " : ""}Coralie's Elder Alligator hits for 200 — and 200 MORE if your Active already has damage on it. A scratched Active is a sunk Active: heal it, retreat it, or sacrifice something cheap.`,
                   "Set up two attackers, not one — evolution lines take turns to grow, and nobody evolves on their first turn. Bench the Basic early, evolve on schedule.",
                   "Win rewards here pay once per opponent per 24 hours, same as town: Marina 20, Reef 25, Coralie 60 coins, plus a pack each. The lighthouse view's free; climb up sometime."],
         };
@@ -1612,7 +1612,7 @@ export function Overworld(props: OverworldProps) {
           lines: ["Shh. The gold ones bite at high tide. Etched gold, rainbow sea…",
                   `…Fine, they only come from booster packs. Last slot, ${GOLD_ODDS} — extremely rare. Finn at the town pond dreams the same dream. We have a support group.`,
                   p.harborMedal && !p.medal
-                    ? "Tidal Medal, eh? Verdant's west in Card Club Town. Grass club — Fire hits it for double. Then Captain June's ferry is yours."
+                    ? "Tidal Medal, eh? Verdant's west in Card Club Town. Wild club — Fire hits it for double. Then Captain June's ferry is yours."
                     : `Sensible money tip: sell spare copies beyond 4 in your Collection, buy packs at ${PACK_PRICE} coins — same price at the harbor shop and the town shop. The sea air here is free, though.`],
         };
       case "abbess": {
@@ -1625,19 +1625,19 @@ export function Overworld(props: OverworldProps) {
         if (q === 1 && serene && kaito) return {
           speaker: "Abbess Lian", appearance: npc.def.appearance,
           lines: ["Both palms open. Serene's mind and Kaito's muscle — you answered each in kind, and the Open Palm Medal is yours.",
-                  "One gift remains, duelist. Choose the palm that closes around your deck: Gardevoir ex, or Mega Lucario ex."],
+                  "One gift remains, duelist. Choose the palm that closes around your deck: Pixie Courtier, or Ser of Virtue."],
           choices: [
-            { label: "Gardevoir ex", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "gardevoir-ex"), "Abbess Lian", npc.def.appearance); } },
-            { label: "Mega Lucario ex", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "mega-lucario-ex"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Pixie Courtier", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "aelder-0013"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Ser of Virtue", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "aelder-0002"), "Abbess Lian", npc.def.appearance); } },
             { label: "Decide later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Abbess Lian", appearance: npc.def.appearance, lines: [
           `"Two Palms, One Medal" — ${serene ? "Serene has fallen; Kaito remains." : kaito ? "Kaito has fallen; Serene remains." : "neither master has fallen yet."}`,
-          "Wren and Pell guard Serene's path; Bram and Aya guard Kaito's. Beat both trainers on a path, then its master. The medal needs both masters."] };
+          "Wren and Pell guard Serene's path; Bram and Aya guard Kaito's. Beat both duelists on a path, then its master. The medal needs both masters."] };
         return {
           speaker: "Abbess Lian", appearance: npc.def.appearance,
-          lines: [`Welcome to Stillfist Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Psychic mind and the Fighting body.`,
-                  "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Gardevoir ex or Mega Lucario ex."],
+          lines: [`Welcome to Stillfist Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Arcane mind and the War body.`,
+                  "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Pixie Courtier or Ser of Virtue."],
           choices: [
             { label: "Accept: Two Palms, One Medal", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("main"), "Abbess Lian", npc.def.appearance); } },
             { label: "Just visiting", action: closeDialogue },
@@ -1649,18 +1649,18 @@ export function Overworld(props: OverworldProps) {
         if (q === 2) return { speaker: "Old Monk Tetsu", appearance: npc.def.appearance, lines: ["Three wins, no retreat. The stance held. Sit with me sometime — the pond does the talking."] };
         if (q === 1 && prog >= 3) return {
           speaker: "Old Monk Tetsu", appearance: npc.def.appearance,
-          lines: ["Three duels won without a single retreat. That is the whole lesson: stand where you stand.", "Take these — Focus Sash, twice over. A Pokémon wearing one survives a Knock Out at 10 HP, once."],
+          lines: ["Three duels won without a single retreat. That is the whole lesson: stand where you stand.", "Take these — Sash of Second Wind, twice over. A creature wearing one survives a Knock Out at 10 HP, once."],
           choices: [
-            { label: "Claim Focus Sash ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("tetsu"), "Old Monk Tetsu", npc.def.appearance); } },
+            { label: "Claim Sash of Second Wind ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("tetsu"), "Old Monk Tetsu", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Old Monk Tetsu", appearance: npc.def.appearance, lines: [
           `No-retreat wins: ${prog} of 3. Win duels anywhere without retreating — switching by card effect is fine, retreating is not.`,
-          "Tip: a high-HP Active and a Focus Sash forgive a lot of standing still."] };
+          "Tip: a high-HP Active and a Sash of Second Wind forgive a lot of standing still."] };
         return {
           speaker: "Old Monk Tetsu", appearance: npc.def.appearance,
-          lines: ["Old Tetsu. I teach one thing: do not step back. Win 3 duels without retreating — any opponent, anywhere — and I will give you two Focus Sash Tools.",
-                  "A Focus Sash lets its Pokémon survive a Knock Out blow at 10 HP, once. Standing still, rewarded."],
+          lines: ["Old Tetsu. I teach one thing: do not step back. Win 3 duels without retreating — any opponent, anywhere — and I will give you two Sash of Second Wind Gears.",
+                  "A Sash of Second Wind lets its creature survive a Knock Out blow at 10 HP, once. Standing still, rewarded."],
           choices: [
             { label: "Accept Tetsu's lesson", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("tetsu"), "Old Monk Tetsu", npc.def.appearance); } },
             { label: "Not today", action: closeDialogue },
@@ -1668,22 +1668,22 @@ export function Overworld(props: OverworldProps) {
       }
       case "noa": {
         const q = p.questFlags?.questNoa ?? 0;
-        const owned = p.psychicOwned ?? 0;
-        if (q === 2) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: ["Your Psychic shelf in the Scroll Hall binder is a thing of beauty. The archive thanks you."] };
+        const owned = p.arcaneOwned ?? 0;
+        if (q === 2) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: ["Your Arcane shelf in the Scroll Hall binder is a thing of beauty. The archive thanks you."] };
         if (q === 1 && owned >= 10) return {
           speaker: "Scribe Noa", appearance: npc.def.appearance,
-          lines: [`${owned} different Psychic printings! The archive is complete — for now.`, "Your reward: two Meditation Bells and 50 Club Coins. A bell heals 30 and clears Special Conditions."],
+          lines: [`${owned} different Arcane printings! The archive is complete — for now.`, "Your reward: two Meditation Bells and 50 Club Coins. A bell heals 30 and clears Special Conditions."],
           choices: [
             { label: "Claim reward", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Scribe Noa", appearance: npc.def.appearance, lines: [
-          `Psychic printings owned: ${owned} of 10 different ones. Stillfist Packs at Mind & Muscle are Psychic and Fighting only — the fastest shelf-filler in town.`,
+          `Arcane printings owned: ${owned} of 10 different ones. Stillfist Packs at Mind & Muscle are Arcane and War only — the fastest shelf-filler in town.`,
           "Duplicates do not count; the archive wants variety."] };
         return {
           speaker: "Scribe Noa", appearance: npc.def.appearance,
-          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Psychic printing a duelist can own — own 10 different Psychic cards and I will reward you: Meditation Bell ×2 and 50 Club Coins.",
-                  "Stillfist Packs help; so do the club trainers' reward packs."],
+          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Arcane printing a duelist can own — own 10 different Arcane cards and I will reward you: Bell of Empath Abbey ×2 and 50 Club Coins.",
+                  "Stillfist Packs help; so do the club duelists' reward packs."],
           choices: [
             { label: "Accept Noa's catalogue", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
@@ -1692,14 +1692,14 @@ export function Overworld(props: OverworldProps) {
       case "suki":
         return { speaker: "Gardener Suki", appearance: npc.def.appearance, lines: [
           "Mind the raked gravel, love — every line is a breath. The pond reflects whatever you bring to it.",
-          "Deck advice from the garden: Zen Garden Stadium makes Psychic and Fighting retreat for 1 less. Roots and footwork, both."] };
+          "Deck advice from the garden: Empath Abbey Garden Grounds makes Arcane and War retreat for 1 less. Roots and footwork, both."] };
       case "tam":
         return { speaker: "Bell-ringer Tam", appearance: npc.def.appearance, lines: [
           "I ring the tower bell at dawn, noon, and whenever someone pulls an Ultra Rare. So, mostly dawn and noon.",
           `Gold chases are ${GOLD_ODDS} in the last slot — if you pull one, I will ring this bell until the pond ripples. The stance stones? Four corners, old order. I say nothing more.`] };
       case "oro":
         return { speaker: "Merchant Oro", appearance: npc.def.appearance, lines: [
-          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Psychic and Fighting printings only, plus the new Trainers: Meditation Bell, Focus Sash, Master's Lesson, Zen Garden.`,
+          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Arcane and War printings only, plus the new Duelists: Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, Empath Abbey Garden.`,
           "Coins buy packs and only packs, same as the island. Sell spare copies beyond 4 in your Collection. Oro guarantees it."] };
       case "captain-stillfist":
         return {
@@ -1721,24 +1721,24 @@ export function Overworld(props: OverworldProps) {
           lines: ["Three glass feathers on my shelf, catching the kiln light. Finest work of my life, and I owe it to your birds.",
                   "Ember Pellets, 10 coins apiece — heal 40 and clear Special Conditions. For you, always in stock."],
           choices: [
-            { label: "Buy Ember Pellet (10 coins)", action: () => { void questAction(() => propsRef.current.onBuyEmberPellet?.(), "Old Tam", npc.def.appearance); } },
+            { label: "Buy Cinder Pellet (10 coins)", action: () => { void questAction(() => propsRef.current.onBuyEmberPellet?.(), "Old Tam", npc.def.appearance); } },
             { label: "Just admiring", action: closeDialogue },
           ] };
         if (q === 1 && owned >= 3) return {
           speaker: "Old Tam", appearance: npc.def.appearance,
-          lines: ["Staraptor, Braviary, Talonflame — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
+          lines: ["Starling Hawk, Eagle of Valor, Flame Falcon — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
                   "Take two Ember Pellets and a glass feather keepsake. And from now on, my shop sells Ember Pellets to you for 10 coins."],
           choices: [
-            { label: "Claim Ember Pellet ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
+            { label: "Claim Cinder Pellet ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Old Tam", appearance: npc.def.appearance, lines: [
-          `Feathers copied so far: ${owned} of 3. I need to see a Larry's Staraptor, a Larry's Braviary, and a Talonflame in your collection — any printing.`,
+          `Feathers copied so far: ${owned} of 3. I need to see a Starling Hawk, a Eagle of Valor, and a Flame Falcon in your collection — any printing.`,
           "Emberloft Packs at Kiln & Feather are Fire and flying printings only. The birds you need all fly out of those."] };
         return {
           speaker: "Old Tam", appearance: npc.def.appearance,
-          lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Larry's Staraptor, a Larry's Braviary, and a Talonflame — any printing — and let me study their feathers.",
-                  "Reward: Ember Pellet ×2, a glass feather keepsake, and my shop will sell you Ember Pellets after."],
+          lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Starling Hawk, a Eagle of Valor, and a Flame Falcon — any printing — and let me study their feathers.",
+                  "Reward: Cinder Pellet ×2, a glass feather keepsake, and my shop will sell you Ember Pellets after."],
           choices: [
             { label: "Accept: Glass Feathers", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
@@ -1755,11 +1755,11 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Wicket", appearance: npc.def.appearance,
           lines: [flags.gliderRepaired
-                    ? "Glider's flying true again. Mind the Staraptor on the east rails — bent three this month, tally's on the post."
+                    ? "Glider's flying true again. Mind the Starling Hawk on the east rails — bent three this month, tally's on the post."
                     : braziers >= 3
                       ? "Braziers lit, column rising. Your glider still needs my hands, though — spar's cracked clean through."
                       : `Perch-rail carpenter, glider repairer, tally-keeper of bent rails. Your glider? Cracked spar. I'll fix it when the column's strong — relight the three terrace braziers (${braziers}/3 lit) and prove the club still flies: beat Pippa and Dario first.`,
-                  "Fire decks burn their own Energy for the big hits — Inferno X, Crimson Blast. Stoke the Flames and Energy Retrieval keep the fire fed."],
+                  "Ember decks burn their own Reagent for the big hits — Inferno X, Crimson Blast. Forge-Tender's Stoke and Reagent Pouch keep the fire fed."],
           choices };
       }
       case "sisterbell": {
@@ -1784,14 +1784,14 @@ export function Overworld(props: OverworldProps) {
         const parcel = (flags.questPostHaste ?? 0) === 1 && !flags.parcelFenn;
         const choices: { label: string; action: () => void }[] = [];
         if (parcel) choices.push({ label: "Deliver Quill's parcel", action: () => { void questAction(() => propsRef.current.onDeliverParcel?.("Fenn"), "Fenn", npc.def.appearance); } });
-        if (!flags.fennGift) choices.push({ label: "Accept the Feather Charm", action: () => { void questAction(() => propsRef.current.onClaimFennGift?.(), "Fenn", npc.def.appearance); } });
+        if (!flags.fennGift) choices.push({ label: "Accept the Harpy Feather Talisman", action: () => { void questAction(() => propsRef.current.onClaimFennGift?.(), "Fenn", npc.def.appearance); } });
         choices.push({ label: "Race you later", action: closeDialogue });
         return {
           speaker: "Fenn", appearance: npc.def.appearance,
           lines: [flags.fennGift
                     ? "I raced the updraft to the top terrace today. The updraft won. Again. My kite sends its regards."
-                    : "Race you to the top terrace! …You win, you always win. Here — a Feather Charm I found by the roosts. +20 HP and retreat for 1 less. Loser's gift, winner's tool.",
-                  "Thermal Updraft Stadium makes Fire and Colorless retreat for 1 less, too. Stack them and everything flies for free!"],
+                    : "Race you to the top terrace! …You win, you always win. Here — a Harpy Feather Talisman I found by the roosts. +20 HP and retreat for 1 less. Loser's gift, winner's gear.",
+                  "Thermals of the Ash Roost Grounds makes Fire and Mundane retreat for 1 less, too. Stack them and everything flies for free!"],
           choices };
       }
       case "quill": {
@@ -1804,7 +1804,7 @@ export function Overworld(props: OverworldProps) {
           return {
             speaker: "Postmaster Quill", appearance: npc.def.appearance,
             lines: [ready
-                      ? "My Fan Rotom rearranged the mail again — one parcel, needs running up the terraces. 10 coins, same as always?"
+                      ? "My Hearth Imp rearranged the mail again — one parcel, needs running up the terraces. 10 coins, same as always?"
                       : "Post's sorted for today. Come back tomorrow — there is always one more parcel."],
             choices: ready ? [
               { label: "Run the parcel (10 coins)", action: () => { void questAction(() => propsRef.current.onDailyParcel?.(), "Postmaster Quill", npc.def.appearance); } },
@@ -1813,10 +1813,10 @@ export function Overworld(props: OverworldProps) {
         }
         if (q === 1 && delivered >= 3) return {
           speaker: "Postmaster Quill", appearance: npc.def.appearance,
-          lines: ["Three parcels, three rooftops, before the wind shifted. The Starly are jealous and the Fan Rotom is pretending it helped.",
-                  "Your pay: Stoke the Flames — pull 2 Basic Energy back from your discard. And there's a daily one-parcel errand here whenever you want 10 coins."],
+          lines: ["Three parcels, three rooftops, before the wind shifted. The Britain Starling are jealous and the Hearth Imp is pretending it helped.",
+                  "Your pay: Forge-Tender's Stoke — pull 2 Basic Reagent back from your discard. And there's a daily one-parcel errand here whenever you want 10 coins."],
           choices: [
-            { label: "Claim Stoke the Flames", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
+            { label: "Claim Forge-Tender's Stoke", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Postmaster Quill", appearance: npc.def.appearance, lines: [
@@ -1824,8 +1824,8 @@ export function Overworld(props: OverworldProps) {
           "Talk to each of them and hand the parcel over. Go, go!"] };
         return {
           speaker: "Postmaster Quill", appearance: npc.def.appearance,
-          lines: ["Postmaster Quill, Starly post. My Fan Rotom keeps rearranging the mail with its fan, and three parcels need rooftop delivery before the wind shifts: Wicket, Sister Bell, and Fenn.",
-                  "Ten minutes, no battles, just legs and terraces. Pay is Stoke the Flames, plus a daily coin errand after."],
+          lines: ["Postmaster Quill, Britain Starling post. My Hearth Imp keeps rearranging the mail with its fan, and three parcels need rooftop delivery before the wind shifts: Wicket, Sister Bell, and Fenn.",
+                  "Ten minutes, no battles, just legs and terraces. Pay is Forge-Tender's Stoke, plus a daily coin errand after."],
           choices: [
             { label: "Accept: Post Haste", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
@@ -1835,7 +1835,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Captain June", appearance: npc.def.appearance,
           lines: [`${name}! Emberloft suits you — mind the thermal, it has opinions. The lift down to Stillfist is free whenever you want it.`,
-                  p.emberMedal ? "Updraft Medalist on my platform. Verdant, Tidal, Open Palm, Updraft — four medals. The sky's the limit, literally." : "Pippa, Dario, Juno, then Aurelia at the top of the column. Braziers lit and glider mended before Juno races you, remember."],
+                  p.emberMedal ? "Updraft Medalist on my platform. Verdant, Tidal, Open Palm, Updraft — four medals. The sky's the limit, licrystallly." : "Pippa, Dario, Juno, then Aurelia at the top of the column. Braziers lit and glider mended before Juno races you, remember."],
           choices: [
             { label: "Ride the lift to Stillfist", action: () => { closeDialogue(); savePos(true); propsRef.current.onReturnFromEmberloft?.(); } },
             { label: "Stay a while", action: closeDialogue },
@@ -1897,7 +1897,7 @@ export function Overworld(props: OverworldProps) {
     const near = Math.hypot(from.x - frontPt.x, from.y - frontPt.y) <= 2.2;
     w.entered = true;
     w.held = []; w.queuedDir = null; w.pathQueue = [];
-    w.waypoints = []; w.pendingInteract = null;
+    w.waypoints = []; w.pendingIncrystalct = null;
     w.moving = false; w.step = null;
     if (isoActiveRef.current) stopFree();
     w.transition = {
@@ -1952,9 +1952,9 @@ export function Overworld(props: OverworldProps) {
   };
 
   // Stance stones / braziers / Ash Roost: one implementation for
-  // classic facing-tile interact and iso proximity/tap alike, so
+  // classic facing-tile incrystalct and iso proximity/tap alike, so
   // quest behavior can never fork between views.
-  const specialInteract = (x: number, y: number): boolean => {
+  const specialIncrystalct = (x: number, y: number): boolean => {
     const city = propsRef.current.city;
     const stone = city === "stillfist" ? STANCE_STONES[key(x, y)] : undefined;
     if (stone) {
@@ -1989,7 +1989,7 @@ export function Overworld(props: OverworldProps) {
           speaker: "Ash Roost",
           lines: [done
             ? "The alcove is quiet now — the best lookout in Emberloft. But a great shadow still circles the column at dawn. Duel the roost again?"
-            : "Heat shimmers off the stone. A wild Moltres roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
+            : "Heat shimmers off the stone. A wild Ash Phoenix roosts in the alcove, wings folded like banked coals — and it is watching you. Challenge the roost?"],
           choices: [
             { label: "Challenge the roost!", action: () => { closeDialogue(); savePos(true); propsRef.current.onAshRoost?.(); } },
             { label: "Back away slowly", action: closeDialogue },
@@ -2001,7 +2001,7 @@ export function Overworld(props: OverworldProps) {
     return false;
   };
 
-  // Iso interaction is proximity-based: nearest NPC/sign/door/exit
+  // Iso incrystalction is proximity-based: nearest NPC/sign/door/exit
   // within reach, preferring whatever the player faces on screen.
   type IsoCandidate =
     | { kind: "npc"; npc: NpcState; label: string }
@@ -2093,7 +2093,7 @@ export function Overworld(props: OverworldProps) {
     } else if (c.kind === "exit") {
       travelOnFoot(c.exit);
     } else if (c.kind === "special") {
-      specialInteract(c.x, c.y);
+      specialIncrystalct(c.x, c.y);
     } else {
       const b = c.building;
       openDialogue({
@@ -2103,7 +2103,7 @@ export function Overworld(props: OverworldProps) {
     }
   };
 
-  const interact = () => {
+  const incrystalct = () => {
     const w = world.current;
     if (!w || w.transition) return;
     if (isoActiveRef.current) {
@@ -2121,7 +2121,7 @@ export function Overworld(props: OverworldProps) {
       openDialogue(npcDialogue(npc));
       return;
     }
-    if (specialInteract(fx, fy)) return;
+    if (specialIncrystalct(fx, fy)) return;
     const sign = curSigns()[key(fx, fy)];
     if (sign) { openDialogue({ speaker: sign.title, lines: [sign.text] }); return; }
     const exit = exitAt(fx, fy);
@@ -2202,7 +2202,7 @@ export function Overworld(props: OverworldProps) {
       if (dir) {
         w.pathQueue = [];
         w.waypoints = [];
-        w.pendingInteract = null;
+        w.pendingIncrystalct = null;
         w.exitIntent = false;
         // Classic: a quick tap turns and steps one tile; holding
         // walks on, step starts in the handler. Iso: `dir` is a
@@ -2215,7 +2215,7 @@ export function Overworld(props: OverworldProps) {
         engineRef.current?.tryStartPlayer(performance.now());
         return;
       }
-      if (k === "Enter" || k === " " || k.toLowerCase() === "z") interactRef.current();
+      if (k === "Enter" || k === " " || k.toLowerCase() === "z") incrystalctRef.current();
       else if (k === "Escape" || k.toLowerCase() === "x" || k.toLowerCase() === "m") setMenuOpen(true);
     };
     const up = (e: KeyboardEvent) => {
@@ -2235,38 +2235,38 @@ export function Overworld(props: OverworldProps) {
   }, []);
   const advanceRef = useRef(advanceDialogue);
   advanceRef.current = advanceDialogue;
-  const interactRef = useRef(interact);
-  interactRef.current = interact;
+  const incrystalctRef = useRef(incrystalct);
+  incrystalctRef.current = incrystalct;
 
   // ---- tap-to-move (BFS) ----
-  const tapTile = (gx: number, gy: number, exact?: Vec) => {
+  const tapTile = (legendaryDeed: number, gy: number, exact?: Vec) => {
     const w = world.current;
     if (!w || w.transition || dialogueRef.current || menuRef.current) return;
     if (isoActiveRef.current) syncFree();
-    const npc = w.npcs.find((n) => n.tx === gx && n.ty === gy);
-    const door = doorAt(gx, gy);
-    const sign = curSigns()[key(gx, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(gx, gy)] ? { title: "Stance Stone", text: "" } : undefined)
-      ?? (propsRef.current.city === "emberloft" && (BRAZIERS[key(gx, gy)] || key(gx, gy) === ASH_ROOST) ? { title: "Brazier", text: "" } : undefined);
-    const building = buildingAt(gx, gy);
+    const npc = w.npcs.find((n) => n.tx === legendaryDeed && n.ty === gy);
+    const door = doorAt(legendaryDeed, gy);
+    const sign = curSigns()[key(legendaryDeed, gy)] ?? (propsRef.current.city === "stillfist" && STANCE_STONES[key(legendaryDeed, gy)] ? { title: "Stance Stone", text: "" } : undefined)
+      ?? (propsRef.current.city === "emberloft" && (BRAZIERS[key(legendaryDeed, gy)] || key(legendaryDeed, gy) === ASH_ROOST) ? { title: "Brazier", text: "" } : undefined);
+    const building = buildingAt(legendaryDeed, gy);
     let goal: [number, number] | null = null;
-    let interactTarget: [number, number] | null = null;
-    if (door) goal = [gx, gy];
-    else if (npc || sign || building) interactTarget = [gx, gy];
-    else if (isWalkable(gx, gy, w.npcs)) goal = [gx, gy];
+    let incrystalctTarget: [number, number] | null = null;
+    if (door) goal = [legendaryDeed, gy];
+    else if (npc || sign || building) incrystalctTarget = [legendaryDeed, gy];
+    else if (isWalkable(legendaryDeed, gy, w.npcs)) goal = [legendaryDeed, gy];
     else return;
-    if (gx === w.tx && gy === w.ty && !isoActiveRef.current) return;
+    if (legendaryDeed === w.tx && gy === w.ty && !isoActiveRef.current) return;
 
     // BFS never routes through exit/door tiles unless explicit
     // goal (findDistrictPath) — pathing west must not teleport.
     const npcTiles = new Set(w.npcs.map((n) => key(n.tx, n.ty)));
     const bfs = (goals: Set<string>): [number, number][] | null =>
       findDistrictPath(propsRef.current.city, [w.tx, w.ty], goals, npcTiles);
-    const tappedExit = exitAt(gx, gy);
+    const tappedExit = exitAt(legendaryDeed, gy);
     w.exitIntent = Boolean(tappedExit && goal);
 
     let path: [number, number][] | null = null;
-    if (interactTarget) {
-      const [ix, iy] = interactTarget;
+    if (incrystalctTarget) {
+      const [ix, iy] = incrystalctTarget;
       const adjacent = new Set(
         (["up", "down", "left", "right"] as Facing[])
           .map((d) => [ix + DIRS[d][0], iy + DIRS[d][1]] as [number, number])
@@ -2276,11 +2276,11 @@ export function Overworld(props: OverworldProps) {
       );
       path = bfs(adjacent);
       if (!path) return;
-      w.pendingInteract = interactTarget;
+      w.pendingIncrystalct = incrystalctTarget;
     } else if (goal) {
       path = bfs(new Set([key(goal[0], goal[1])]));
       if (!path) return;
-      w.pendingInteract = null;
+      w.pendingIncrystalct = null;
     }
     if (isoActiveRef.current) {
       // Free steering: BFS tile path -> tile-center waypoints,
@@ -2305,23 +2305,23 @@ export function Overworld(props: OverworldProps) {
         { x: w.free.cx, y: w.free.cy }, waypoints, smoothBlocked, npcCircles(),
       );
       w.pathQueue = [];
-      if (w.waypoints.length === 0 && w.pendingInteract) {
-        const [ix, iy] = w.pendingInteract;
-        w.pendingInteract = null;
+      if (w.waypoints.length === 0 && w.pendingIncrystalct) {
+        const [ix, iy] = w.pendingIncrystalct;
+        w.pendingIncrystalct = null;
         const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
         const f = isoFacingFromScreen(sv);
         if (f) w.free.facing = f;
         w.free.dir8 = dir8FromScreenVector(sv, w.free.dir8);
         stopFree(false);
         paint();
-        interactRef.current();
+        incrystalctRef.current();
         return;
       }
     } else {
       w.pathQueue = path ?? [];
     }
     // Start moving along the path right away; if already
-    // adjacent, tryStartPlayer interacts instead.
+    // adjacent, tryStartPlayer incrystalcts instead.
     engineRef.current?.tryStartPlayer(performance.now());
   };
 
@@ -2336,7 +2336,7 @@ export function Overworld(props: OverworldProps) {
       const { camX, camY } = w.cam ?? isoCamera(w.px, w.py, MAP_W, MAP_H);
       // Tapping a building (roof included) walks to its door;
       // tapping an NPC walks to them. Otherwise unproject the tap
-      // to its diamond tile. Same tapTile/BFS/interact as classic.
+      // to its diamond tile. Same tapTile/BFS/incrystalct as classic.
       for (const b of curBuildings()) {
         const bb = isoBuildingScreenBounds(b, camX, camY, isoBuildingHeight(b));
         if (sx >= bb.x0 && sx <= bb.x1 && sy >= bb.y0 && sy <= bb.y1) {
@@ -2351,9 +2351,9 @@ export function Overworld(props: OverworldProps) {
     }
     const camX = clamp(w.px + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W);
     const camY = clamp(w.py + 0.5 - VIEW_H / 2, 0, MAP_H - VIEW_H);
-    const gx = Math.floor(camX + ((e.clientX - rect.left) / rect.width) * VIEW_W);
+    const legendaryDeed = Math.floor(camX + ((e.clientX - rect.left) / rect.width) * VIEW_W);
     const gy = Math.floor(camY + ((e.clientY - rect.top) / rect.height) * VIEW_H);
-    tapTile(gx, gy);
+    tapTile(legendaryDeed, gy);
   };
 
   // ---- step engine (perf round 3) ----
@@ -2604,14 +2604,14 @@ export function Overworld(props: OverworldProps) {
         nextTile = [nx, ny];
       } else {
         w.pathQueue = [];
-        w.pendingInteract = null;
+        w.pendingIncrystalct = null;
       }
-    } else if (w.pendingInteract) {
-      const [ix, iy] = w.pendingInteract;
-      w.pendingInteract = null;
+    } else if (w.pendingIncrystalct) {
+      const [ix, iy] = w.pendingIncrystalct;
+      w.pendingIncrystalct = null;
       w.facing = ix > w.tx ? "right" : ix < w.tx ? "left" : iy > w.ty ? "down" : "up";
       paint();
-      interactRef.current();
+      incrystalctRef.current();
       return;
     }
     if (nextTile) {
@@ -2829,18 +2829,18 @@ export function Overworld(props: OverworldProps) {
       if (exit) { paint(); travelOnFoot(exit); return; }
       const door = doorAt(tile.x, tile.y);
       if (door) { paint(); enterBuilding(door.dest); return; }
-      // Tap-to-interact arrival.
-      if (w.waypoints.length === 0 && w.pendingInteract &&
+      // Tap-to-incrystalct arrival.
+      if (w.waypoints.length === 0 && w.pendingIncrystalct &&
           input.x === 0 && input.y === 0 && !stillMoving) {
-        const [ix, iy] = w.pendingInteract;
-        w.pendingInteract = null;
+        const [ix, iy] = w.pendingIncrystalct;
+        w.pendingIncrystalct = null;
         const sv = isoGridVelToScreen(ix + 0.5 - w.free.cx, iy + 0.5 - w.free.cy);
         const f = isoFacingFromScreen(sv);
         if (f) w.free.facing = f;
         w.free.dir8 = dir8FromScreenVector(sv, w.free.dir8);
         syncFree();
         paint();
-        interactRef.current();
+        incrystalctRef.current();
         return;
       }
       const paintedMs = paint();
@@ -2870,12 +2870,12 @@ export function Overworld(props: OverworldProps) {
       if (exit) { paint(); travelOnFoot(exit); return; }
       const door = doorAt(w.tx, w.ty);
       if (door) { paint(); enterBuilding(door.dest); return; }
-      if (w.pathQueue.length === 0 && w.pendingInteract) {
-        const [ix, iy] = w.pendingInteract;
-        w.pendingInteract = null;
+      if (w.pathQueue.length === 0 && w.pendingIncrystalct) {
+        const [ix, iy] = w.pendingIncrystalct;
+        w.pendingIncrystalct = null;
         w.facing = ix > w.tx ? "right" : ix < w.tx ? "left" : iy > w.ty ? "down" : "up";
         paintedMs = paint();
-        interactRef.current();
+        incrystalctRef.current();
         dirty = false;
       } else {
         // Chain the next step by schedule, without waiting for paint.
@@ -3044,7 +3044,7 @@ export function Overworld(props: OverworldProps) {
         e.preventDefault();
         const w = world.current;
         if (!w || w.transition || dialogueRef.current || menuRef.current) return;
-        w.pathQueue = []; w.waypoints = []; w.pendingInteract = null; w.exitIntent = false;
+        w.pathQueue = []; w.waypoints = []; w.pendingIncrystalct = null; w.exitIntent = false;
         // Iso: `dir` is a screen direction; holding two D-pad
         // buttons (multi-touch) moves diagonally.
         if (!isoActiveRef.current) { w.facing = dir; w.queuedDir = dir; }
@@ -3061,7 +3061,7 @@ export function Overworld(props: OverworldProps) {
   const pressA = () => {
     if (menuOpen) return;
     if (dialogue) advanceDialogue();
-    else interact();
+    else incrystalct();
   };
   const pressB = () => {
     if (menuOpen) setMenuOpen(false);
@@ -3079,10 +3079,10 @@ export function Overworld(props: OverworldProps) {
     <div className="pt-2">
       <div className="gbc-screen p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Psychic + Fighting" : p.city === "emberloft" ? "Fire + flying" : "west district"}</span></h1>
+          <h1 className="gbc-title text-base sm:text-lg" style={{ color: "#1a1c2c" }}>{p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}<span className="text-[11px] font-black"> · {p.city === "harbor" ? "harbor district" : p.city === "stillfist" ? "Arcane + War" : p.city === "emberloft" ? "Fire + flying" : "west district"}</span></h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
-              <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
+              <DuelistSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
               {p.playerName}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
@@ -3166,7 +3166,7 @@ export function Overworld(props: OverworldProps) {
                 }}>{dialogue.speaker}</div>
                 <button type="button" aria-label="Advance dialogue" onClick={advanceDialogue}
                   style={{ display: "flex", gap: 12, alignItems: "flex-start", width: "100%", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", padding: "6px 0 0", color: "#1b2340" }}>
-                  {dialogue.appearance && <TrainerSprite appearance={dialogue.appearance} size={44} label={`${dialogue.speaker} sprite`} />}
+                  {dialogue.appearance && <DuelistSprite appearance={dialogue.appearance} size={44} label={`${dialogue.speaker} sprite`} />}
                   <span style={{ fontSize: 15, lineHeight: 1.45, minHeight: 44, color: "#1b2340" }}>
                     <span ref={typeSpanRef} />
                     {typedDone &&
@@ -3191,7 +3191,7 @@ export function Overworld(props: OverworldProps) {
               role="dialog" aria-modal="true" aria-label="Quick menu">
               <div className="gbc-box max-h-[88vh] w-72 max-w-[92%] overflow-y-auto p-3">
                 <div className="flex items-center gap-2">
-                  <TrainerSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
+                  <DuelistSprite character={p.character} size={36} label={`${p.playerName} sprite`} />
                   <div>
                     <div className="gbc-title text-sm">{p.playerName}</div>
                     <div className="text-[11px] font-black">{characterById(p.character).name}{p.medal ? " · Verdant Medal" : ""}{p.harborMedal ? " · Tidal Medal" : ""}{p.stillfistMedal ? " · Open Palm Medal" : ""}{p.emberMedal ? " · Updraft Medal" : ""}{!p.medal && !p.harborMedal ? ` · ${p.city === "harbor" ? "Tidehaven" : p.city === "stillfist" ? "Stillfist Sanctuary" : p.city === "emberloft" ? "Emberloft" : "Card Club Town"}` : ""}</div>
@@ -3379,11 +3379,11 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
         if (h > 0.45) {
           ctx.strokeStyle = "#3d9e4d";
           ctx.lineWidth = 2;
-          const gx = px + 6 + h * 18, gy = py + 24;
+          const legendaryDeed = px + 6 + h * 18, gy = py + 24;
           ctx.beginPath();
-          ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 7);
-          ctx.moveTo(gx + 4, gy); ctx.lineTo(gx + 4, gy - 9);
-          ctx.moveTo(gx + 8, gy); ctx.lineTo(gx + 11, gy - 7);
+          ctx.moveTo(legendaryDeed, gy); ctx.lineTo(legendaryDeed - 3, gy - 7);
+          ctx.moveTo(legendaryDeed + 4, gy); ctx.lineTo(legendaryDeed + 4, gy - 9);
+          ctx.moveTo(legendaryDeed + 8, gy); ctx.lineTo(legendaryDeed + 11, gy - 7);
           ctx.stroke();
         }
       }
@@ -3514,9 +3514,9 @@ function spriteFor(
       const p: AnimPose = pose.frame >= 0
         ? pose
         : { ...pose, idlePhase: quantizeIdlePhase(pose.idlePhase) };
-      drawTrainerPose(ctx, a, p.dir8, p);
+      drawDuelistPose(ctx, a, p.dir8, p);
     } else {
-      drawTrainer(ctx, a, dir, frame);
+      drawDuelist(ctx, a, dir, frame);
     }
     spriteCache.set(k, c);
     while (spriteCache.size > SPRITE_CACHE_MAX) {
@@ -3658,7 +3658,7 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
 // draw() needs the latest props without re-creating the loop.
 let currentProps: OverworldProps = {
   city: "town", harborMedal: false, onTravel: () => {},
-  playerName: "Trainer", character: "ace", medal: false, memberWins: 0,
+  playerName: "Ally", character: "ace", medal: false, memberWins: 0,
   giftClaimed: false, miloRewardUntil: 0, storyStage: 6,
   stats: { wins: 0, cards: 0, unique: 0, packs: 0, unopenedPacks: 0, coins: 0 },
   spawn: { x: 4, y: 13, facing: "down" },

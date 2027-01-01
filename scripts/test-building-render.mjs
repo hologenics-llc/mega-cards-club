@@ -1,6 +1,6 @@
 // Building-interior render smoke test.
 //
-// Regression: Mega Celebrations shipped `totalUnopened` as an
+// Regression: Thirtieth Celebration shipped `totalUnopened` as an
 // infinitely self-recursive helper, so every building screen that
 // renders the unopened-pack count (shop, clubs, center, house)
 // stack-overflowed to a white screen. Typecheck and the logic
@@ -76,11 +76,11 @@ const store = {};
 (globalThis as any).fetch = async () => { throw new Error("offline in harness"); };
 
 const save = normalizeSave({
-  epoch: 2, starter: "blastoise", playerName: "Rusty", character: "ace",
+  epoch: 2, starter: "aelder-0064", playerName: "Rusty", character: "ace",
   currency: 250, packsOpened: 12, totalWins: 5, totalLosses: 3,
-  unopenedPacks: 2, unopenedStillfistPacks: 1, unopenedEmberloftPacks: 3, unopenedMegaPacks: 4,
+  unopenedPacks: 2, unopenedStillfistPacks: 1, unopenedEmberloftPacks: 3, unopenedCelebrationPacks: 4,
   medal: true, harborMedal: true, stillfistMedal: true, emberMedal: true,
-  collection: { squirtle: 4, blastoise: 1, "pikachu-01": 2 },
+  collection: { "aelder-0062": 4, "aelder-0064": 1, "aelder-0331": 2 },
   flags: { story: 6 },
 });
 if (!save) throw new Error("normalizeSave returned null for fixture");
@@ -104,11 +104,11 @@ render("home Interior (downstairs)", <Interior playerName="Rusty" character="ace
 render("Professor Lab", <LabScreen save={save} onStartTutorial={noop} onSkipTutorial={noop} onHelp={noop} onBack={noop} />);
 render("House profile", <HouseScreen save={save} go={noop} onEditCharacter={noop} onBack={noop} />);
 render("Card Shop", <ShopScreen save={save} onDuelMilo={noop} onCollection={noop} onPacks={noop}
-  onBuyPack={noop} onBuyMegaPack={noop} buyBusy={false} onBack={noop} />);
+  onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
 render("Mind & Muscle Shop", <ShopScreen save={save} stillfist onDuelMilo={noop} onCollection={noop} onPacks={noop}
-  onBuyPack={noop} onBuyMegaPack={noop} buyBusy={false} onBack={noop} />);
+  onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
 render("Kiln & Feather Shop", <ShopScreen save={save} emberloft onDuelMilo={noop} onCollection={noop} onPacks={noop}
-  onBuyPack={noop} onBuyMegaPack={noop} buyBusy={false} onBack={noop} />);
+  onBuyPack={noop} onBuyAscendedPack={noop} buyBusy={false} onBack={noop} />);
 render("Verdant Club", <ClubScreen save={save} club="verdant" onDuel={noop} onPacks={noop} onBack={noop} />);
 render("Tidal Club", <ClubScreen save={save} club="tidal" onDuel={noop} onPacks={noop} onBack={noop} />);
 render("Stillfist Club", <StillfistClubScreen save={save} onDuel={noop} onPacks={noop} onBack={noop} />);

@@ -52,7 +52,7 @@ deciding check; QA's job is he never finds the same class twice.
 
 ## Current state pointers
 - `scripts/test-*.mjs` (13 suites wired into `npm test`)
-- Known open retests: town perf, Rare Candy, email sign-in, iso feel/fps
+- Known open retests: town perf, Elixir of Growth, email sign-in, iso feel/fps
 
 ## Quinn walkthrough protocol (Dec 31)
 Full-map walk as automated guard (`scripts/test-iso-town.mjs`):

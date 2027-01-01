@@ -98,7 +98,7 @@ body {
   box-shadow: inset 0 0 0 3px rgba(255,255,255,.45), inset 0 -18px 0 rgba(20,80,40,.18), 6px 6px 0 rgba(10,16,40,.4);
 }
 
-/* Battle arena: stadium sky, mown grass stripes, center line. */
+/* Battle arena: grounds sky, mown grass stripes, center line. */
 .arena-screen {
   background:
     radial-gradient(rgba(255,255,255,.3) 1.2px, transparent 1.8px) 0 0 / 12px 12px,
@@ -208,19 +208,19 @@ button:focus-visible, [role="button"]:focus-visible {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .screen-bar-sub { font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Art Studio toolbar sticks below the screen bar. */
-.art-toolbar {
+/* Art Studio gearbar sticks below the screen bar. */
+.art-gearbar {
   position: sticky;
   top: calc(env(safe-area-inset-top, 0px) + 62px);
   z-index: 30;
 }
 @media (max-width: 640px) {
   .screen-bar-title { font-size: 13px; }
-  .art-toolbar { top: calc(env(safe-area-inset-top, 0px) + 58px); }
+  .art-gearbar { top: calc(env(safe-area-inset-top, 0px) + 58px); }
 }
 
 /* ---- Gold chase pack-opening celebration ----
-   Fires once when a gold Mega Hyper Rare is revealed: a golden
+   Fires once when a gold Gilded Hyper Rare is revealed: a golden
    screen flash, a radiating burst, falling confetti/sparkles, a
    GOLD CHASE banner, and a glowing ring + pop on the gold card.
    Sound-free; every animation runs once and settles (forwards). */

@@ -1,7 +1,7 @@
 // Roaming island battlers + Island Circuit quest harness:
 // deck legality/weakness guardrails, per-opponent pack+coins with
 // 24h cooldown + result idempotency, distinct-win quest progress
-// (pre-accept wins count), Trainer choice claim (exactly once,
+// (pre-accept wins count), Duelist choice claim (exactly once,
 // no default), and AI-vs-AI games finishing with each deck.
 // Run: node scripts/test-island-battlers.mjs
 import { execSync } from "node:child_process";
@@ -36,12 +36,12 @@ let failures = 0;
 const check = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`); if (!cond) failures++; };
 
 const BATTLERS = [
-  ["islandSasha", "Sasha/Fire", cards.ISLAND_SASHA_DECK, 10, "Fire"],
-  ["islandTess", "Tess/Lightning", cards.ISLAND_TESS_DECK, 12, "Lightning"],
-  ["islandHollis", "Hollis/Colorless", cards.ISLAND_HOLLIS_DECK, 10, "Colorless"],
-  ["islandSable", "Sable/Darkness", cards.ISLAND_SABLE_DECK, 15, "Darkness"],
-  ["islandOpal", "Opal/Psychic", cards.ISLAND_OPAL_DECK, 12, "Psychic"],
-  ["islandKade", "Kade/Fighting", cards.ISLAND_KADE_DECK, 15, "Fighting"],
+  ["islandSasha", "Sasha/Fire", cards.ISLAND_SASHA_DECK, 10, "Ember"],
+  ["islandTess", "Tess/Storm", cards.ISLAND_TESS_DECK, 12, "Storm"],
+  ["islandHollis", "Hollis/Mundane", cards.ISLAND_HOLLIS_DECK, 10, "Mundane"],
+  ["islandSable", "Sable/Grave", cards.ISLAND_SABLE_DECK, 15, "Grave"],
+  ["islandOpal", "Opal/Arcane", cards.ISLAND_OPAL_DECK, 12, "Arcane"],
+  ["islandKade", "Kade/War", cards.ISLAND_KADE_DECK, 15, "War"],
 ];
 
 // ---- Deck legality + weaker-than-club guardrails ----
@@ -49,22 +49,22 @@ for (const [, label, deck, , type] of BATTLERS) {
   const defs = deck.map((id) => cards.cardDef(id));
   const nameCounts = {};
   for (const d of defs) nameCounts[d.name] = (nameCounts[d.name] ?? 0) + 1;
-  const over = Object.entries(nameCounts).filter(([n, c]) => c > 4 && !n.startsWith("Basic ") );
-  const basics = defs.filter((d) => d.category === "Pokemon" && d.sub === "Basic").length;
-  const energy = defs.filter((d) => d.category === "Energy").length;
-  const megas = defs.filter((d) => d.prize >= 3).length;
+  const over = Object.entries(nameCounts).filter(([n, c]) => c > 4 && !cards.CARDS.some((d) => d.name === n && d.sub === "Basic Reagent") );
+  const basics = defs.filter((d) => d.category === "Creature" && d.sub === "Basic").length;
+  const reagent = defs.filter((d) => d.category === "Reagent").length;
+  const ascendeds = defs.filter((d) => d.prize >= 3).length;
   const exs = defs.filter((d) => d.prize === 2).length;
   const names = new Set(defs.map((d) => d.name));
   const orphans = defs.filter((d) => d.evolvesFrom && !names.has(d.evolvesFrom));
-  const typed = defs.filter((d) => d.category === "Pokemon" && d.type === type).length;
+  const typed = defs.filter((d) => d.category === "Creature" && d.type === type).length;
   check(`${label} deck 60/legal`, deck.length === 60 && over.length === 0, `${deck.length} ${JSON.stringify(over)}`);
-  check(`${label} basics/energy sane`, basics >= 10 && energy >= 15 && energy <= 22, `basics=${basics} energy=${energy}`);
-  check(`${label} weaker than club (no Mega, <=1 ex)`, megas === 0 && exs <= 1, `megas=${megas} ex=${exs}`);
+  check(`${label} basics/reagent sane`, basics >= 10 && reagent >= 15 && reagent <= 22, `basics=${basics} reagent=${reagent}`);
+  check(`${label} weaker than club (no Ascended, <=1 ex)`, ascendeds === 0 && exs <= 1, `ascendeds=${ascendeds} ex=${exs}`);
   check(`${label} evolution lines complete`, orphans.length === 0, orphans.map((d) => d.name).join(","));
   check(`${label} on-type core`, typed >= 8, `typed=${typed}`);
 }
-for (const id of ["boss-orders", "arven", "iono", "ultra-ball"]) {
-  check(`quest Trainer ${id} exists`, !!cards.CARD_MAP[id] && cards.cardDef(id).category === "Trainer");
+for (const id of ["aelder-0208", "aelder-0209", "aelder-0207", "aelder-0212"]) {
+  check(`quest Duelist ${id} exists`, !!cards.CARD_MAP[id] && cards.cardDef(id).category === "Ally");
 }
 check("ISLAND_BATTLERS export matches", JSON.stringify(localApiModule.ISLAND_BATTLERS) ===
   JSON.stringify(BATTLERS.map(([o]) => o)));
@@ -72,7 +72,7 @@ check("ISLAND_BATTLERS export matches", JSON.stringify(localApiModule.ISLAND_BAT
 // ---- Rewards, cooldown, quest flow via local api ----
 const starter = cards.STARTERS[0].deck;
 const collection = {}; for (const id of starter) collection[id] = (collection[id] ?? 0) + 1;
-let save = (await api.startGame({ starter: "blastoise", collection, deck: starter, character: "ace", playerName: "Tester" })).save;
+let save = (await api.startGame({ starter: "aelder-0064", collection, deck: starter, character: "ace", playerName: "Tester" })).save;
 check("fresh save islandWins empty", Object.keys(save.islandWins).length === 0);
 
 // Win Sasha BEFORE accepting the quest: progress must still count.
@@ -94,30 +94,30 @@ let q = await api.acceptQuest({ quest: "islandCircuit" });
 check("accept Island Circuit", q.accepted === true && q.save.flags.questIslandCircuit === 1);
 q = await api.acceptQuest({ quest: "islandCircuit" });
 check("accept idempotent", q.accepted === false);
-let c = await api.claimQuest({ quest: "islandCircuit", choice: "boss-orders" });
+let c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0208" });
 check("claim blocked at 1 distinct", c.claimed === false);
 
 // Beat Tess (12) — still only 2 distinct (Sasha twice doesn't double-count).
 r = await api.recordResult({ opponent: "islandTess", won: true, resultId: "isl-4" });
 check("Tess reward pack+12", r.reward.packGranted && r.reward.coinsGranted === 12);
-c = await api.claimQuest({ quest: "islandCircuit", choice: "boss-orders" });
+c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0208" });
 check("claim blocked at 2 distinct", c.claimed === false);
 
 // Beat Hollis (10) -> 3 distinct. No choice / bad choice = no claim.
 r = await api.recordResult({ opponent: "islandHollis", won: true, resultId: "isl-5" });
 check("Hollis reward pack+10", r.reward.packGranted && r.reward.coinsGranted === 10);
-const bossBefore = r.save.collection["boss-orders"] ?? 0;
+const bossBefore = r.save.collection["aelder-0208"] ?? 0;
 c = await api.claimQuest({ quest: "islandCircuit" });
 check("claim without choice refused (no default)", c.claimed === false &&
-  (c.save.collection["boss-orders"] ?? 0) === bossBefore && c.save.flags.questIslandCircuit === 1);
-c = await api.claimQuest({ quest: "islandCircuit", choice: "gardevoir-ex" });
+  (c.save.collection["aelder-0208"] ?? 0) === bossBefore && c.save.flags.questIslandCircuit === 1);
+c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0013" });
 check("claim with non-quest choice refused", c.claimed === false);
-c = await api.claimQuest({ quest: "islandCircuit", choice: "boss-orders" });
-check("claim Boss's Orders grants exactly 1", c.claimed === true && c.rewardText === "Boss's Orders" &&
-  (c.save.collection["boss-orders"] ?? 0) === bossBefore + 1 && c.save.flags.questIslandCircuit === 2);
-c = await api.claimQuest({ quest: "islandCircuit", choice: "iono" });
+c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0208" });
+check("claim Captain Rowan's Orders grants exactly 1", c.claimed === true && c.rewardText === "Captain Rowan's Orders" &&
+  (c.save.collection["aelder-0208"] ?? 0) === bossBefore + 1 && c.save.flags.questIslandCircuit === 2);
+c = await api.claimQuest({ quest: "islandCircuit", choice: "aelder-0207" });
 check("second claim refused (idempotent)", c.claimed === false &&
-  (c.save.collection["iono"] ?? 0) === (collection["iono"] ?? 0));
+  (c.save.collection["aelder-0207"] ?? 0) === (collection["aelder-0207"] ?? 0));
 
 // Remaining battlers pay their listed coins.
 for (const [opp, , , coins] of BATTLERS.slice(3)) {
@@ -127,7 +127,7 @@ for (const [opp, , , coins] of BATTLERS.slice(3)) {
 }
 
 // Old save without islandWins normalizes cleanly.
-const legacy = localApiModule.normalizeSave({ epoch: 2, starter: "blastoise", flags: { story: 6 } });
+const legacy = localApiModule.normalizeSave({ epoch: 2, starter: "aelder-0064", flags: { story: 6 } });
 check("legacy save islandWins defaults {}", !!legacy && Object.keys(legacy.islandWins).length === 0);
 
 // ---- AI vs AI: every battler deck finishes games ----

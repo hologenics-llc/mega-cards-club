@@ -11,8 +11,8 @@ original assets, honor-system today with a server-referee path tomorrow.
 
 ## Principles
 - **Standalone primary:** Vite+React app, live at
-  https://hologenics-llc.github.io/mega-cards-club/; Muse Space frozen
-  fallback. Repo hologenics-llc/mega-cards-club, branch main, **SHA-256**
+  https://hologenics-llc.github.io/ascended-cards-club/; Muse Space frozen
+  fallback. Repo hologenics-llc/ascended-cards-club, branch main, **SHA-256**
   (Rusty chose most secure). Actions runner git is SHA-1 → checkout
   fails; deploy workflow downloads source tarball via API instead.
   Muse cannot push `.github/workflows` (403) — Rusty commits those.

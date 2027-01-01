@@ -17,96 +17,14 @@
 //   of library out of the initial bundle (loading is the point).
 
 import { useSyncExternalStore } from "react";
+import { migrateCardId } from "./game/legacy-migration";
 
 export const SUPABASE_URL = "https://xnphtnhtudwygzyuzjwq.supabase.co";
 export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_dWxl8m9RA0mJiqNgLT7EPA_C0wK30I7";
-const ART_VERSION = "v1";
+const ART_VERSION = "v7";
 
-// Tidehaven (City #2) art ships under v2/ paths (uploaded; manifest
-// rows in card_art). Every id here must also be in BUILT_IN_ART_IDS
-// (default-art.ts) or the card renders a placeholder — guarded by
-// scripts/test-art-coverage.mjs.
-export const ART_V2_IDS = new Set<string>([
-  "totodile", "croconaw", "mega-feraligatr-ex", "snorunt", "mega-froslass-ex", "carvanha", "mega-sharpedo-ex", "snover", "mega-abomasnow-ex", "psyduck", "golduck", "sneasel", "weavile", "regice-ex", "seel", "dewgong", "lapras-ex", "remoraid", "octillery", "keldeo", "bergmite", "avalugg", "wimpod", "golisopod", "corphish", "crawdaunt", "kyogre", "clauncher", "clawitzer", "snom", "frosmoth", "suicune", "great-haul-net", "wallys-compassion", "surfer", "bubbly-water-energy", "mega-feraligatr-ex-gold", "mega-froslass-ex-gold", "mega-sharpedo-ex-gold", "mega-abomasnow-ex-gold"
-]);
-
-// Starters v2 art ships under v3/ paths (parent uploads art-v3/
-// before deploy; manifest rows override once present). Same rule:
-// every id here must also be in BUILT_IN_ART_IDS.
-export const ART_V3_IDS = new Set<string>([
-  "mega-charizard-y-ex", "mega-charizard-y-ex-gold", "squirtle", "wartortle", "blastoise"
-]);
-
-// Stillfist Sanctuary (City 2) art ships under v4/ paths (parent
-// uploads art-v4/ before deploy; manifest rows override once
-// present). Same rule: every id here must also be in
-// BUILT_IN_ART_IDS.
-export const ART_V4_IDS = new Set<string>([
-"abra", "kadabra", "alakazam", "oranguru", "misdreavus", "mismagius-ex", "mega-diancie-ex", "clefairy", "mega-clefable-ex", "espurr", "meowstic", "spoink", "grumpig", "jynx", "bramblin", "brambleghast", "nacli", "naclstack", "garganacl", "rolycoly", "carkol", "coalossal", "hitmonlee", "hitmonchan", "hitmontop", "tyrogue", "meditite", "medicham", "gligar", "gliscor", "trapinch", "vibrava", "flygon", "regirock-ex", "mega-hawlucha-ex", "meditation-bell", "masters-lesson", "focus-sash", "zen-garden", "mismagius-ex-gold", "mega-diancie-ex-gold", "mega-clefable-ex-gold", "regirock-ex-gold", "mega-hawlucha-ex-gold"
-]);
-
-
-// Emberloft (City 3) art ships under v5/ paths (parent uploads
-// art-v5/ before deploy; manifest rows override once present).
-// Mega Zygarde ex (+ gold) moved here from v4 for its art redo
-// (Complete-Forme Mega, not the serpentine 50% Forme). Same rule:
-// every id here must also be in BUILT_IN_ART_IDS.
-export const ART_V5_IDS = new Set<string>([
-"moltres", "reshiram", "charcadet", "ceruledge", "vulpix", "ninetales", "fennekin", "braixen", "delphox", "litleo", "mega-pyroar-ex", "numel", "mega-camerupt-ex", "tepig", "pignite", "mega-emboar-ex", "entei", "ethans-slugma", "ethans-magcargo", "ethans-ho-oh-ex", "salandit", "salazzle-ex", "fletchinder", "talonflame", "fletchling", "spearow", "fearow", "delibird", "larrys-starly", "larrys-staravia", "larrys-staraptor", "fan-rotom", "larrys-rufflet", "larrys-braviary", "hops-cramorant", "hoothoot", "noctowl", "drampa", "thermal-updraft", "feather-charm", "stoke-the-flames", "ember-pellet", "mega-pyroar-ex-gold", "mega-camerupt-ex-gold", "mega-emboar-ex-gold", "ethans-ho-oh-ex-gold", "salazzle-ex-gold", "mega-zygarde-ex", "mega-zygarde-ex-gold"
-]);
-
-// Mega Celebrations art ships under v6/ paths (117 printings:
-// 93 megaTier + 24 evolution bases; uploaded art-v6/ + manifest rows).
-// Same rule: every id here must also be in BUILT_IN_ART_IDS.
-export const ART_V6_IDS = new Set<string>([
-  "exeggcute", "toxel", "litwick", "lampent", "rockruff", "gimmighoul",
-  "jangmo-o", "hakamo-o", "tandemaus", "bagon", "shelgon", "skitty",
-  "larvitar", "dark-pupitar", "scyther", "beldum", "metang", "palkia",
-  "gardevoir-ex-classic-base", "greninja", "cosmog", "cosmoem", "mew-v", "arceus-v",
-  "alolan-exeggutor-ir", "moltres-ir", "lapras-ir", "articuno-ir", "zapdos-ir", "toxtricity-ir",
-  "morpeko-ir", "drifloon-ir", "chandelure-ir", "lycanroc-ir", "alolan-meowth-ir", "scraggy-ir",
-  "galarian-meowth-ir", "gholdengo-ir", "kommo-o-ir", "meowth-ir", "hisuian-zorua-ir", "maushold-ir",
-  "fuecoco-ex-sir", "greninja-ex-sir", "pikachu-ex-day", "pikachu-ex-night", "mewtwo-ex-sir", "mew-ex-sir",
-  "sylveon-ex-sir", "gengar-ex-sir", "jirachi-ex-sir", "salamence-ex-sir", "mewtwo-ex-fur", "mew-ex-fur",
-  "rgb-mew-r", "rgb-mew-g", "rgb-mew-b", "classic-pikachu", "classic-charizard", "classic-misty",
-  "classic-erikas-jigglypuff", "classic-sneasel", "classic-shining-celebi", "classic-lugia", "classic-delcatty", "classic-dark-tyranitar",
-  "classic-scizor-ex", "classic-metagross", "classic-palkia-lvx", "classic-uxie", "classic-crobat-g", "classic-gengar-prime",
-  "classic-legend-top", "classic-legend-bottom", "classic-n", "classic-rayquaza-ex", "classic-genesect-ex", "classic-m-gardevoir-ex",
-  "classic-greninja-break", "classic-solgaleo-gx", "classic-buzzwole-gx", "classic-pikachu-zekrom-gx", "classic-zacian-v", "classic-raikou",
-  "classic-mew-vmax", "classic-arceus-vstar", "classic-magikarp", "pikachu-01", "pikachu-02", "pikachu-03",
-  "pikachu-04", "pikachu-05", "pikachu-06", "pikachu-07", "pikachu-08", "pikachu-09",
-  "pikachu-10", "pikachu-11", "pikachu-12", "pikachu-13", "pikachu-14", "pikachu-15",
-  "pikachu-16", "pikachu-17", "pikachu-18", "pikachu-19", "pikachu-20", "pikachu-21",
-  "pikachu-22", "pikachu-23", "pikachu-24", "pikachu-25", "pikachu-26", "pikachu-27",
-  "pikachu-28", "pikachu-29", "pikachu-30",
-]);
-
-// Game card IDs are stable for saves; a few predate card renames, and
-// the bucket uses slugified card names. Every one of the 372 printings
-// maps through this table (identity otherwise).
-const SLUG_ALIASES: Record<string, string> = {
-  "terrakion": "stonjourner",
-  "heatran": "electivire",
-  "rayquaza": "fezandipiti-ex",
-  "rayquaza-gold": "fezandipiti-ex-gold",
-  "ogerpon-ex": "teal-mask-ogerpon-ex",
-  "ogerpon-ex-gold": "teal-mask-ogerpon-ex-gold",
-  "boss-orders": "bosss-orders",
-  "lillie": "lillies-determination",
-  "buddy-poffin": "buddy-buddy-poffin",
-  "grass-energy": "basic-grass-energy",
-  "fire-energy": "basic-fire-energy",
-  "water-energy": "basic-water-energy",
-  "lightning-energy": "basic-lightning-energy",
-  "psychic-energy": "basic-psychic-energy",
-  "fighting-energy": "basic-fighting-energy",
-  "darkness-energy": "basic-darkness-energy",
-  "metal-energy": "basic-metal-energy",
-};
-
-export function artSlugFor(cardId: string): string {
-  return SLUG_ALIASES[cardId] ?? cardId;
-}
+export const ART_V7_PREFIX = "v7";
+export function artSlugFor(cardId: string): string { return cardId; }
 
 // ---- Art manifest (card_art table) + CDN failure circuit breaker ----
 // Default paths are known, so art renders immediately; the manifest is
@@ -114,8 +32,6 @@ export function artSlugFor(cardId: string): string {
 // updating the table, no game rebuild needed. If several CDN images
 // fail in a row (paused project / offline), stop trying the CDN for
 // the rest of the session and use placeholders directly.
-interface ManifestPaths { full: string; thumb: string }
-let manifest: Map<string, ManifestPaths> | null = null;
 let cloudArtFailures = 0;
 let cloudArtDisabled = false;
 let artVersion = 0;
@@ -141,8 +57,8 @@ export function markCloudArtFailed() {
 export function cloudArtUrl(cardId: string, kind: "full" | "thumb"): string | undefined {
   if (cloudArtDisabled) return undefined;
   const slug = artSlugFor(cardId);
-  const version = ART_V6_IDS.has(cardId) ? "v6" : ART_V5_IDS.has(cardId) ? "v5" : ART_V4_IDS.has(cardId) ? "v4" : ART_V3_IDS.has(cardId) ? "v3" : ART_V2_IDS.has(cardId) ? "v2" : ART_VERSION;
-  const path = manifest?.get(slug)?.[kind] ?? `${version}/${kind}/${slug}.webp`;
+  const version = ART_VERSION;
+  const path = `${version}/${kind}/${slug}.webp`;
   return `${SUPABASE_URL}/storage/v1/object/public/card-art/${path}`;
 }
 
@@ -156,27 +72,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   }
 }
 
-let manifestTried = false;
-export async function loadArtManifest(): Promise<void> {
-  if (manifestTried) return;
-  manifestTried = true;
-  try {
-    const res = await fetchWithTimeout(
-      `${SUPABASE_URL}/rest/v1/card_art?select=card_id,full_path,thumb_path`,
-      { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } },
-      3000,
-    );
-    if (!res.ok) return;
-    const rows = (await res.json()) as { card_id: string; full_path: string; thumb_path: string }[];
-    if (!Array.isArray(rows) || rows.length === 0) return;
-    const next = new Map<string, ManifestPaths>();
-    for (const r of rows) next.set(r.card_id, { full: r.full_path, thumb: r.thumb_path });
-    manifest = next;
-    bumpArtVersion();
-  } catch {
-    // Offline/paused: default v1 paths + placeholder fallback cover it.
-  }
-}
+export async function loadArtManifest(): Promise<void> { /* v7 paths are baked in; no manifest fetch. */ }
 
 // ---- Session (anonymous first, optional email upgrade) ----
 export interface CloudSession {
@@ -755,7 +651,7 @@ export async function backupCustomArtToCloud(args: {
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(uploaded.map((u) => ({
         user_id: fresh.userId,
-        card_id: u.cardId,
+        card_id: migrateCardId(u.cardId),
         scope: args.cardIds.length > 1 ? "all" : "printing",
         fit: args.fit, zoom: args.zoom, pan_x: args.panX, pan_y: args.panY,
         storage_path: `${fresh.userId}/${u.cardId}.${ext}`,
@@ -813,7 +709,7 @@ export async function fetchCloudArtRows(session: CloudSession): Promise<CloudArt
     const res = await restRequest(session, (s) => `custom_art?user_id=eq.${s.userId}&select=card_id,scope,fit,zoom,pan_x,pan_y,storage_path`, {}, 5000);
     if (!res.ok) return [];
     const rows = (await res.json()) as CloudArtRow[];
-    return Array.isArray(rows) ? rows : [];
+    return Array.isArray(rows) ? rows.map((r) => ({ ...r, card_id: migrateCardId(r.card_id) })) : [];
   } catch { return []; }
 }
 

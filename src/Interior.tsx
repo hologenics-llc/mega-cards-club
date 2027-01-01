@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  characterById, drawTrainer, TrainerSprite,
+  characterById, drawDuelist, DuelistSprite,
   type Appearance, type Facing,
 } from "./sprites";
 import {
@@ -163,14 +163,14 @@ export function Interior(props: InteriorProps) {
     px: number; py: number; tx: number; ty: number; facing: Facing;
     moving: boolean; frame: number; step: Step | null;
     held: Facing[]; queuedDir: Facing | null; pathQueue: [number, number][];
-    pendingInteract: [number, number] | null; wakeDone: boolean; left: boolean;
+    pendingIncrystalct: [number, number] | null; wakeDone: boolean; left: boolean;
   } | null>(null);
   if (!world.current) {
     const s = spawnFor(props.initialRoom, props.spawn);
     world.current = {
       px: s.x, py: s.y, tx: s.x, ty: s.y, facing: s.facing,
       moving: false, frame: 0, step: null,
-      held: [], queuedDir: null, pathQueue: [], pendingInteract: null,
+      held: [], queuedDir: null, pathQueue: [], pendingIncrystalct: null,
       wakeDone: false, left: false,
     };
   }
@@ -202,7 +202,7 @@ export function Interior(props: InteriorProps) {
     if (!w || w.wakeDone) return;
     if (propsRef.current.storyStage !== 1 || roomRef.current !== "bedroom") return;
     w.wakeDone = true;
-    const name = propsRef.current.playerName || "Trainer";
+    const name = propsRef.current.playerName || "Ally";
     const t = setTimeout(() => {
       openDialogue({
         speaker: "Mom (downstairs)",
@@ -224,7 +224,7 @@ export function Interior(props: InteriorProps) {
   // variants when the parent passes medal/harborMedal props.
   const momDialogue = (): Dialogue => {
     const p = propsRef.current;
-    const name = p.playerName || "Trainer";
+    const name = p.playerName || "Ally";
     if (p.storyStage <= 2) {
       return {
         speaker: "Mom", appearance: MOM_APPEARANCE,
@@ -250,9 +250,9 @@ export function Interior(props: InteriorProps) {
     const progress = both
       ? "Both medals! Verdant AND Tidal. Captain June's ferry at the Tidehaven pier is ready whenever you are — east to the harbor, then south to the pier. Pack a sandwich for the mainland, hm?"
       : p.medal
-        ? "The Verdant Medal looks lovely on you. One to go: the Tidal Club in Tidehaven, east along the main street. Marina and Reef, then Master Coralie — and read the printed Weakness, dear, Water lines fear Lightning and Metal."
+        ? "The Verdant Medal looks lovely on you. One to go: the Tidal Club in Tidehaven, east along the main street. Marina and Reef, then Master Coralie — and read the printed Weakness, dear, Water lines fear Storm and Forge."
         : p.harborMedal
-          ? "The Tidal Medal! Tidehaven must be talking. One to go: Master Skyler at the Verdant Club, north of here. His Grass club is weak to Fire — Weakness doubles damage, remember."
+          ? "The Tidal Medal! Tidehaven must be talking. One to go: Master Skyler at the Verdant Club, north of here. His Wild club is weak to Fire — Weakness doubles damage, remember."
           : "Two clubs, two medals, remember: Verdant here in town (Fern, then Master Skyler), Tidal in Tidehaven to the east (Marina, Reef, then Master Coralie). Both medals earn you Captain June's ferry at the harbor pier.";
     return {
       speaker: "Mom", appearance: MOM_APPEARANCE,
@@ -266,7 +266,7 @@ export function Interior(props: InteriorProps) {
 
   const objectDialogue = (o: RoomObj): Dialogue => {
     const p = propsRef.current;
-    const name = p.playerName || "Trainer";
+    const name = p.playerName || "Ally";
     switch (o.kind) {
       case "plushies":
         return { speaker: "Plushies", lines: ["A whole corner of plushies, arranged by size and emotional importance. The big one has seen things. Mostly naps."] };
@@ -291,13 +291,13 @@ export function Interior(props: InteriorProps) {
       case "kitchen":
         return { speaker: "Kitchen", lines: ["Breakfast smells amazing. Mom's cooking could restore 60 HP, easy."] };
       case "fridge":
-        return { speaker: "Fridge", lines: ["Inside: leftovers, juice, and a note in Mom's handwriting — “DUELISTS EAT BREAKFAST.”"] };
+        return { speaker: "Fridge", lines: ["Inside: leftovers, juice, and a note in Mom's handwriting — “DUELISTS EAT SunderedFAST.”"] };
       case "table":
         return { speaker: "Table", lines: ["The kitchen table. A hundred practice duels happened here, and Mom won at least half of them."] };
       case "couch":
         return { speaker: "Couch", lines: ["The good couch. Prime napping real estate, fiercely contested."] };
       case "plant":
-        return { speaker: "Plant", lines: ["A very healthy houseplant. Someone in this house has a Grass-type heart."] };
+        return { speaker: "Plant", lines: ["A very healthy houseplant. Someone in this house has a Wild-type heart."] };
       case "stairsDown":
         return { speaker: "Stairs", lines: ["Downstairs — kitchen, Mom, and the start of everything."] };
       case "stairsUp":
@@ -317,7 +317,7 @@ export function Interior(props: InteriorProps) {
     setRoom(next);
     w.px = s.x; w.py = s.y; w.tx = s.x; w.ty = s.y; w.facing = s.facing;
     w.moving = false; w.step = null; w.frame = 0;
-    w.pathQueue = []; w.pendingInteract = null; w.held = []; w.queuedDir = null;
+    w.pathQueue = []; w.pendingIncrystalct = null; w.held = []; w.queuedDir = null;
     engineRef.current?.paint(); // new room, painted at once
   };
 
@@ -340,7 +340,7 @@ export function Interior(props: InteriorProps) {
     }
   };
 
-  const interact = () => {
+  const incrystalct = () => {
     const w = world.current;
     if (!w || w.moving) return;
     const [dx, dy] = DIRS[w.facing];
@@ -416,13 +416,13 @@ export function Interior(props: InteriorProps) {
       const dir = dirFor(k);
       if (dir) {
         w.pathQueue = [];
-        w.pendingInteract = null;
+        w.pendingIncrystalct = null;
         if (!e.repeat) { w.facing = dir; w.queuedDir = dir; }
         if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
         return;
       }
-      if (k === "Enter" || k === " " || k.toLowerCase() === "z") interactRef.current();
+      if (k === "Enter" || k === " " || k.toLowerCase() === "z") incrystalctRef.current();
     };
     const up = (e: KeyboardEvent) => {
       const w = world.current;
@@ -439,21 +439,21 @@ export function Interior(props: InteriorProps) {
   advanceRef.current = advanceDialogue;
   const closeRef = useRef(closeDialogue);
   closeRef.current = closeDialogue;
-  const interactRef = useRef(interact);
-  interactRef.current = interact;
+  const incrystalctRef = useRef(incrystalct);
+  incrystalctRef.current = incrystalct;
 
   // Tap-to-move (BFS).
-  const tapTile = (gx: number, gy: number) => {
+  const tapTile = (legendaryDeed: number, gy: number) => {
     const w = world.current;
     if (!w || dialogueRef.current) return;
-    const isMom = roomRef.current === "downstairs" && gx === MOM_POS[0] && gy === MOM_POS[1];
-    const o = objAt(gx, gy);
+    const isMom = roomRef.current === "downstairs" && legendaryDeed === MOM_POS[0] && gy === MOM_POS[1];
+    const o = objAt(legendaryDeed, gy);
     let goal: [number, number] | null = null;
-    let interactTarget: [number, number] | null = null;
-    if (isMom || (o && !o.walkable)) interactTarget = [gx, gy];
-    else if (isWalkable(gx, gy)) goal = [gx, gy];
+    let incrystalctTarget: [number, number] | null = null;
+    if (isMom || (o && !o.walkable)) incrystalctTarget = [legendaryDeed, gy];
+    else if (isWalkable(legendaryDeed, gy)) goal = [legendaryDeed, gy];
     else return;
-    if (gx === w.tx && gy === w.ty) return;
+    if (legendaryDeed === w.tx && gy === w.ty) return;
 
     const bfs = (goals: Set<string>): [number, number][] | null => {
       const start = `${w.tx},${w.ty}`;
@@ -485,8 +485,8 @@ export function Interior(props: InteriorProps) {
       return null;
     };
 
-    if (interactTarget) {
-      const [ix, iy] = interactTarget;
+    if (incrystalctTarget) {
+      const [ix, iy] = incrystalctTarget;
       const adjacent = new Set(
         (["up", "down", "left", "right"] as Facing[])
           .map((d) => [ix + DIRS[d][0], iy + DIRS[d][1]] as [number, number])
@@ -496,12 +496,12 @@ export function Interior(props: InteriorProps) {
       const path = bfs(adjacent);
       if (!path) return;
       w.pathQueue = path;
-      w.pendingInteract = interactTarget;
+      w.pendingIncrystalct = incrystalctTarget;
     } else if (goal) {
       const path = bfs(new Set([`${goal[0]},${goal[1]}`]));
       if (!path) return;
       w.pathQueue = path;
-      w.pendingInteract = null;
+      w.pendingIncrystalct = null;
     }
     engineRef.current?.tryStartPlayer(performance.now());
   };
@@ -510,9 +510,9 @@ export function Interior(props: InteriorProps) {
     const canvas = fgCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const gx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_W);
+    const legendaryDeed = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_W);
     const gy = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_H);
-    tapTile(gx, gy);
+    tapTile(legendaryDeed, gy);
   };
 
   // ---- step engine (perf round 3, same model as town) ----
@@ -579,14 +579,14 @@ export function Interior(props: InteriorProps) {
         nextTile = [nx, ny];
       } else {
         w.pathQueue = [];
-        w.pendingInteract = null;
+        w.pendingIncrystalct = null;
       }
-    } else if (w.pendingInteract) {
-      const [ix, iy] = w.pendingInteract;
-      w.pendingInteract = null;
+    } else if (w.pendingIncrystalct) {
+      const [ix, iy] = w.pendingIncrystalct;
+      w.pendingIncrystalct = null;
       w.facing = ix > w.tx ? "right" : ix < w.tx ? "left" : iy > w.ty ? "down" : "up";
       paint();
-      interactRef.current();
+      incrystalctRef.current();
       return;
     }
     if (nextTile) {
@@ -630,12 +630,12 @@ export function Interior(props: InteriorProps) {
         w.px = w.tx; w.py = w.ty;
         w.moving = false; w.frame = 0; w.step = null;
         dirty = true;
-        if (w.pathQueue.length === 0 && w.pendingInteract) {
-          const [ix, iy] = w.pendingInteract;
-          w.pendingInteract = null;
+        if (w.pathQueue.length === 0 && w.pendingIncrystalct) {
+          const [ix, iy] = w.pendingIncrystalct;
+          w.pendingIncrystalct = null;
           w.facing = ix > w.tx ? "right" : ix < w.tx ? "left" : iy > w.ty ? "down" : "up";
           paintedMs = paint();
-          interactRef.current();
+          incrystalctRef.current();
           dirty = false;
         } else {
           const roomBefore = roomRef.current;
@@ -726,7 +726,7 @@ export function Interior(props: InteriorProps) {
         e.preventDefault();
         const w = world.current;
         if (!w || dialogueRef.current) return;
-        w.pathQueue = []; w.pendingInteract = null;
+        w.pathQueue = []; w.pendingIncrystalct = null;
         w.facing = dir; w.queuedDir = dir;
         if (!w.held.includes(dir)) w.held.push(dir);
         engineRef.current?.tryStartPlayer(performance.now());
@@ -747,7 +747,7 @@ export function Interior(props: InteriorProps) {
           </h1>
           <div className="flex items-center gap-1.5">
             <span className="gbc-box inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-black">
-              <TrainerSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
+              <DuelistSprite character={p.character} size={20} label={`${p.playerName} sprite`} />
               {p.playerName}
             </span>
             <button type="button" className="gbc-btn" style={{ padding: "4px 12px", minHeight: 38 }}
@@ -779,7 +779,7 @@ export function Interior(props: InteriorProps) {
             ref={fgCanvasRef}
             role="img"
             aria-label={room === "bedroom"
-              ? `Your upstairs bedroom: plushies in the corner, bed in the middle, TV and game system against the top wall, PC in the corner, stairs down to the right of the bed. Use arrow keys or the D-pad to walk, A to interact.`
+              ? `Your upstairs bedroom: plushies in the corner, bed in the middle, TV and game system against the top wall, PC in the corner, stairs down to the right of the bed. Use arrow keys or the D-pad to walk, A to incrystalct.`
               : `Downstairs at home: Mom by the kitchen table, stairs up, front door to town. Use arrow keys or the D-pad to walk, A to talk.`}
             onPointerDown={onCanvasTap}
             className="town-canvas"
@@ -803,7 +803,7 @@ export function Interior(props: InteriorProps) {
                 }}>{dialogue.speaker}</div>
                 <button type="button" aria-label="Advance dialogue" onClick={advanceDialogue}
                   style={{ display: "flex", gap: 12, alignItems: "flex-start", width: "100%", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", padding: "6px 0 0", color: "#1b2340" }}>
-                  {dialogue.appearance && <TrainerSprite appearance={dialogue.appearance} size={44} label={`${dialogue.speaker} sprite`} />}
+                  {dialogue.appearance && <DuelistSprite appearance={dialogue.appearance} size={44} label={`${dialogue.speaker} sprite`} />}
                   <span style={{ fontSize: 15, lineHeight: 1.45, minHeight: 44, color: "#1b2340" }}>
                     <span ref={typeSpanRef} />
                     {typedDone &&
@@ -832,7 +832,7 @@ export function Interior(props: InteriorProps) {
               : "Walk with the D-pad, arrows/WASD, or tap where to go.")}
           </span>
           <span className="hidden text-[11px] font-black sm:block" style={{ color: "#26330a" }}>
-            Enter/Z: interact
+            Enter/Z: incrystalct
           </span>
         </div>
 
@@ -855,7 +855,7 @@ export function Interior(props: InteriorProps) {
               <div className="text-[10px] font-black" style={{ color: "#26330a" }}>CANCEL</div>
             </div>
             <div className="text-center" style={{ marginBottom: 26 }}>
-              <button type="button" aria-label="A button: interact" onClick={() => (dialogue ? advanceDialogue() : interact())}
+              <button type="button" aria-label="A button: incrystalct" onClick={() => (dialogue ? advanceDialogue() : incrystalct())}
                 className="gbc-btn"
                 style={{ width: 64, height: 64, borderRadius: "50%", padding: 0, fontSize: 20, background: "linear-gradient(180deg,#ffe873,#ffd60a)" }}>A</button>
               <div className="text-[10px] font-black" style={{ color: "#26330a" }}>INTERACT</div>
@@ -993,7 +993,7 @@ function spriteFor(id: string, a: Appearance, dir: Facing, frame: number): HTMLC
     c.height = 36 * SPRITE_SCALE;
     const ctx = c.getContext("2d") as CanvasRenderingContext2D;
     ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
-    drawTrainer(ctx, a, dir, frame);
+    drawDuelist(ctx, a, dir, frame);
     spriteCache.set(k, c);
   }
   return c;

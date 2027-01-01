@@ -15,17 +15,17 @@ shareable without copyrighted assets.
   paraphrased text. Art Studio uploads override per-player, never served
   publicly or shared unless Rusty exports an art pack.
 - **Approved card style:** painterly originals; gold/rainbow chase style
-  (etched gold Pokémon on deep prismatic rainbow) for chase printings.
+  (etched gold creature on deep prismatic rainbow) for chase printings.
   Pixel art was tried and rejected by Rusty — sprites are fallback only.
 - **Town vibe (Dec 31 reference):** vibrant saturated pixel-adjacent
   storybook isometric — detailed signed buildings, timber/plaster/stone,
   tiled gabled roofs as caps (walls dominate: wall ≥3× roof rise),
-  props, pond/bridge, lush low decor, landmark horizon. Pokémon-themed
+  props, pond/bridge, lush low decor, landmark horizon. creature-themed
   adaptation, original execution.
-- **Pokémon-city decor by default.** Seasonal (Christmas etc.) is a
+- **creature-city decor by default.** Seasonal (Christmas etc.) is a
   future toggle; don't let wreaths/festoons/red-green creep in default.
-- **Form accuracy matters:** Mega forms must read as Mega (Venusaur
-  forehead flower, Greninja inverted shuriken, Gengar third eye,
+- **Form accuracy matters:** Ascended forms must read as Ascended (Venusaur
+  forehead flower, Lizardman Shaman inverted shuriken, Gengar third eye,
   Zygarde green humanoid — not a dragon). Rusty catches these.
 - **Animation:** 8-frame × 8-direction walk rig, distance-tied stride
   (no foot sliding), arm counter-swing, bob, hair sway; idle breathing
@@ -39,7 +39,7 @@ shareable without copyrighted assets.
   has built-in art (the "157/157" placeholder miss must not repeat).
 
 ## Checklist
-- [ ] Identity/form check each piece (species, Mega traits, fingers)
+- [ ] Identity/form check each piece (species, Ascended traits, fingers)
 - [ ] Coverage guard test passes; manifest rows = pool size
 - [ ] Contrast on iOS dark mode (badges/dialogue) — see QA role
 - [ ] Card header: HP alone top-right, name full-width, wrap at spaces
@@ -48,15 +48,15 @@ shareable without copyrighted assets.
 
 ## Anti-patterns / known flaws
 - Roof-as-facade hip roofs → tent look. Gabled cap, tall walls.
-- Optional redos flagged, none requested: Medicham too human (weakest),
-  Mega Emboar/Pyroar crest, Ninetales tails, Hariyama finger, Drakloak,
-  Ogerpon, Oricorio, Volcanion, Raichu surfboard, Arven, Nest Ball.
+- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+  Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
+  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
-  question, parked until tokens reset — don't decide unilaterally.
+  question, parked until tokens reset — don't decide unilacrystallly.
 
 ## Current state pointers
 - Art masters: `~/workspace/mega-card-clubs-art/`; variants/manifests
-  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Mega Celebrations)
+  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Thirtieth Celebration)
 - `src/art.tsx`, `src/default-art.ts`, `src/iso-town.ts`, `src/sprites.tsx`,
   `src/iso-anim.ts`; `scripts/test-art-coverage.mjs`
 - Pool 372 printings, art coverage 372/372 (Dec 29).
@@ -96,3 +96,25 @@ shareable without copyrighted assets.
 - 512-frame building anchors derive from town calibration
   (diamond/drawn-width 0.79); Quinn door-axis test guards,
   Rusty's visual check decides final fit.
+
+## Artist skill pack (installed 2027-01-01) — Aria = artist lead
+- Pack copied verbatim to [art-direction/](art-direction/README.md);
+  read [art-direction/artist-lead.md](art-direction/artist-lead.md) plus
+  [art-direction/MCC-ADAPTATION.md](art-direction/MCC-ADAPTATION.md)
+  (mapping + conflict register) before delegating art waves.
+- Aria owns style consistency, wave planning (coherent slices, never
+  random singles), name/flavor sign-off before art (with Iris), and
+  review at actual display size on a contact sheet beside approved
+  pieces. Silhouette first; thumbnail test is law; identity lock
+  (approved concept + verbatim trait list) before any set/sheet —
+  drift means regenerate, never patch frames.
+- Team mapping: Tessa = creature artist, Nina = character artist,
+  Lila/Mina/Rosa = environment artist (buildings / props-items /
+  interiors-UI). See adaptation file.
+- **Conflicts flagged, locked MCC decisions win:** the pack is a
+  Britannia 1999/ServUO reskin bible (muted parchment-and-iron, no
+  chibi/anime, 180x126 UOP bake, gump IDs, AnimBake). It does not
+  override MCC original-art-only creature-city vibrancy, non-festive
+  default/seasonal flag, Classic 2D default, Blender-sprite CDN
+  pipeline, or flush face decals. Britannia style/pipeline applies
+  only to explicitly Britannia/ServUO tasks.

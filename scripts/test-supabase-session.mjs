@@ -31,7 +31,7 @@ globalThis.window = {
     setItem: (k, v) => { store[k] = v; },
     removeItem: (k) => { delete store[k]; },
   },
-  location: { hash: "", origin: "https://example.test", pathname: "/mega-cards-club/", search: "" },
+  location: { hash: "", origin: "https://example.test", pathname: "/ascended-cards-club/", search: "" },
   history: { replaceState(_s, _t, url) { globalThis.__replacedUrl = url; } },
 };
 
@@ -128,7 +128,7 @@ let adopted = await supa.ensureCloudSession();
 check("hash session adopted over fresh guest", adopted?.userId === "email-user");
 check("account email enriched from /auth/v1/user", adopted?.email === "rusty@example.com" && adopted?.isAnonymous === false);
 check("adopted session persisted with email", JSON.parse(store["mcc-supabase-session"]).email === "rusty@example.com");
-check("hash cleaned from URL", window.location.hash === "" && globalThis.__replacedUrl === "/mega-cards-club/");
+check("hash cleaned from URL", window.location.hash === "" && globalThis.__replacedUrl === "/ascended-cards-club/");
 check("no refresh/signup needed for hash adoption", !calls.some((c) => c.url.includes("grant_type=refresh_token") || c.url.endsWith("/auth/v1/signup")));
 
 // 5. Error hash: friendly notice, fresh guest preserved untouched.

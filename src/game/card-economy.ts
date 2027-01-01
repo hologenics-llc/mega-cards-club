@@ -2,399 +2,399 @@
 // from src/game/cards.ts so sell values and pack rolls are
 // validated/rolled consistently, never trusted from the client.
 // Regenerate when the card pool changes (rarities or new printings).
-// Pool: 372 printings (255 through Emberloft + 117 Mega
-// Celebrations: 93 megaTier + 24 evolution bases).
+// Pool: 372 printings (255 through Emberloft + 117 Ascended
+// Celebrations: 93 artTier + 24 evolution bases).
 
 export const CARD_RARITY: Record<string, string> = {
-  "riolu": "Common",
-  "mega-lucario-ex": "Ultra Rare",
-  "mega-lucario-z-ex": "Ultra Rare",
-  "makuhita": "Common",
-  "hariyama": "Uncommon",
-  "lunatone": "Common",
-  "solrock": "Common",
-  "sudowoodo": "Uncommon",
-  "terrakion": "Rare",
-  "ralts": "Common",
-  "kirlia": "Uncommon",
-  "mega-gardevoir-ex": "Ultra Rare",
-  "gardevoir-ex": "Ultra Rare",
-  "munkidori": "Rare",
-  "drifloon": "Common",
-  "drifblim": "Uncommon",
-  "mimikyu": "Rare",
-  "charmander": "Common",
-  "charmeleon": "Uncommon",
-  "mega-charizard-x-ex": "Ultra Rare",
-  "mega-charizard-y-ex": "Ultra Rare",
-  "oricorio-ex": "Ultra Rare",
-  "volcanion": "Rare",
-  "magmar": "Common",
-  "magmortar": "Uncommon",
-  "electabuzz": "Common",
-  "heatran": "Rare",
-  "bulbasaur": "Common",
-  "ivysaur": "Uncommon",
-  "mega-venusaur-ex": "Ultra Rare",
-  "ogerpon-ex": "Ultra Rare",
-  "shaymin": "Rare",
-  "tropius": "Uncommon",
-  "leafeon": "Rare",
-  "rayquaza": "Ultra Rare",
-  "mega-rayquaza-ex": "Ultra Rare",
-  "latias-ex": "Ultra Rare",
-  "dunsparce": "Common",
-  "dudunsparce": "Rare",
-  "pidgey": "Common",
-  "pidgeotto": "Uncommon",
-  "pidgeot-ex": "Ultra Rare",
-  "pikachu": "Common",
-  "raichu": "Rare",
-  "eevee": "Common",
-  "umbreon-ex": "Ultra Rare",
-  "gastly": "Common",
-  "haunter": "Uncommon",
-  "mega-gengar-ex": "Ultra Rare",
-  "froakie": "Common",
-  "frogadier": "Common",
-  "mega-greninja-ex": "Ultra Rare",
-  "staryu": "Common",
-  "mega-starmie-ex": "Ultra Rare",
-  "mantine": "Common",
-  "meowth-ex": "Ultra Rare",
-  "greninja-ex": "Ultra Rare",
-  "dreepy": "Common",
-  "drakloak": "Uncommon",
-  "dragapult-ex": "Ultra Rare",
-  "snorlax": "Rare",
-  "squirtle": "Common",
-  "wartortle": "Common",
-  "blastoise": "Rare",
-  "totodile": "Common",
-  "croconaw": "Uncommon",
-  "mega-feraligatr-ex": "Ultra Rare",
-  "snorunt": "Common",
-  "mega-froslass-ex": "Ultra Rare",
-  "carvanha": "Common",
-  "mega-sharpedo-ex": "Ultra Rare",
-  "snover": "Common",
-  "mega-abomasnow-ex": "Ultra Rare",
-  "psyduck": "Common",
-  "golduck": "Uncommon",
-  "sneasel": "Common",
-  "weavile": "Uncommon",
-  "regice-ex": "Ultra Rare",
-  "seel": "Common",
-  "dewgong": "Rare",
-  "lapras-ex": "Ultra Rare",
-  "remoraid": "Common",
-  "octillery": "Common",
-  "keldeo": "Rare",
-  "bergmite": "Common",
-  "avalugg": "Uncommon",
-  "wimpod": "Common",
-  "golisopod": "Uncommon",
-  "corphish": "Common",
-  "crawdaunt": "Uncommon",
-  "kyogre": "Rare",
-  "clauncher": "Common",
-  "clawitzer": "Rare",
-  "snom": "Common",
-  "frosmoth": "Uncommon",
-  "suicune": "Rare",
-  "abra": "Common",
-  "kadabra": "Uncommon",
-  "alakazam": "Rare",
-  "oranguru": "Rare",
-  "misdreavus": "Common",
-  "mismagius-ex": "Ultra Rare",
-  "mega-diancie-ex": "Ultra Rare",
-  "clefairy": "Common",
-  "mega-clefable-ex": "Ultra Rare",
-  "espurr": "Common",
-  "meowstic": "Uncommon",
-  "spoink": "Common",
-  "grumpig": "Uncommon",
-  "jynx": "Uncommon",
-  "bramblin": "Common",
-  "brambleghast": "Uncommon",
-  "nacli": "Common",
-  "naclstack": "Common",
-  "garganacl": "Rare",
-  "rolycoly": "Common",
-  "carkol": "Common",
-  "coalossal": "Rare",
-  "hitmonlee": "Uncommon",
-  "hitmonchan": "Uncommon",
-  "hitmontop": "Uncommon",
-  "tyrogue": "Common",
-  "meditite": "Common",
-  "medicham": "Uncommon",
-  "gligar": "Common",
-  "gliscor": "Uncommon",
-  "trapinch": "Common",
-  "vibrava": "Common",
-  "flygon": "Rare",
-  "regirock-ex": "Ultra Rare",
-  "mega-hawlucha-ex": "Ultra Rare",
-  "mega-zygarde-ex": "Ultra Rare",
-  "moltres": "Rare",
-  "reshiram": "Rare",
-  "charcadet": "Common",
-  "ceruledge": "Uncommon",
-  "vulpix": "Common",
-  "ninetales": "Uncommon",
-  "fennekin": "Common",
-  "braixen": "Common",
-  "delphox": "Rare",
-  "litleo": "Common",
-  "mega-pyroar-ex": "Ultra Rare",
-  "numel": "Common",
-  "mega-camerupt-ex": "Ultra Rare",
-  "tepig": "Common",
-  "pignite": "Uncommon",
-  "mega-emboar-ex": "Ultra Rare",
-  "entei": "Rare",
-  "ethans-slugma": "Common",
-  "ethans-magcargo": "Rare",
-  "ethans-ho-oh-ex": "Ultra Rare",
-  "salandit": "Common",
-  "salazzle-ex": "Ultra Rare",
-  "fletchinder": "Common",
-  "talonflame": "Rare",
-  "fletchling": "Common",
-  "spearow": "Common",
-  "fearow": "Uncommon",
-  "delibird": "Common",
-  "larrys-starly": "Common",
-  "larrys-staravia": "Uncommon",
-  "larrys-staraptor": "Rare",
-  "fan-rotom": "Common",
-  "larrys-rufflet": "Common",
-  "larrys-braviary": "Uncommon",
-  "hops-cramorant": "Uncommon",
-  "hoothoot": "Common",
-  "noctowl": "Rare",
-  "drampa": "Uncommon",
-  "mega-lucario-ex-gold": "Mega Hyper Rare",
-  "mega-lucario-z-ex-gold": "Mega Hyper Rare",
-  "mega-gardevoir-ex-gold": "Mega Hyper Rare",
-  "mega-charizard-x-ex-gold": "Mega Hyper Rare",
-  "mega-venusaur-ex-gold": "Mega Hyper Rare",
-  "mega-rayquaza-ex-gold": "Mega Hyper Rare",
-  "mega-gengar-ex-gold": "Mega Hyper Rare",
-  "mega-greninja-ex-gold": "Mega Hyper Rare",
-  "mega-starmie-ex-gold": "Mega Hyper Rare",
-  "gardevoir-ex-gold": "Mega Hyper Rare",
-  "oricorio-ex-gold": "Mega Hyper Rare",
-  "ogerpon-ex-gold": "Mega Hyper Rare",
-  "rayquaza-gold": "Mega Hyper Rare",
-  "latias-ex-gold": "Mega Hyper Rare",
-  "pidgeot-ex-gold": "Mega Hyper Rare",
-  "umbreon-ex-gold": "Mega Hyper Rare",
-  "meowth-ex-gold": "Mega Hyper Rare",
-  "greninja-ex-gold": "Mega Hyper Rare",
-  "dragapult-ex-gold": "Mega Hyper Rare",
-  "mega-feraligatr-ex-gold": "Mega Hyper Rare",
-  "mega-froslass-ex-gold": "Mega Hyper Rare",
-  "mega-sharpedo-ex-gold": "Mega Hyper Rare",
-  "mega-abomasnow-ex-gold": "Mega Hyper Rare",
-  "mega-charizard-y-ex-gold": "Mega Hyper Rare",
-  "mismagius-ex-gold": "Mega Hyper Rare",
-  "mega-diancie-ex-gold": "Mega Hyper Rare",
-  "mega-clefable-ex-gold": "Mega Hyper Rare",
-  "regirock-ex-gold": "Mega Hyper Rare",
-  "mega-hawlucha-ex-gold": "Mega Hyper Rare",
-  "mega-zygarde-ex-gold": "Mega Hyper Rare",
-  "mega-pyroar-ex-gold": "Mega Hyper Rare",
-  "mega-camerupt-ex-gold": "Mega Hyper Rare",
-  "mega-emboar-ex-gold": "Mega Hyper Rare",
-  "ethans-ho-oh-ex-gold": "Mega Hyper Rare",
-  "salazzle-ex-gold": "Mega Hyper Rare",
-  "professors-research": "Uncommon",
-  "iono": "Rare",
-  "boss-orders": "Rare",
-  "arven": "Uncommon",
-  "lillie": "Uncommon",
-  "dawn": "Uncommon",
-  "ultra-ball": "Uncommon",
-  "nest-ball": "Common",
-  "buddy-poffin": "Common",
-  "rare-candy": "Uncommon",
-  "switch": "Common",
-  "potion": "Common",
-  "super-rod": "Common",
-  "energy-retrieval": "Common",
-  "earthen-vessel": "Uncommon",
-  "night-stretcher": "Common",
-  "poke-pad": "Uncommon",
-  "prime-catcher": "Ultra Rare",
-  "great-haul-net": "Uncommon",
-  "wallys-compassion": "Uncommon",
-  "surfer": "Common",
-  "meditation-bell": "Uncommon",
-  "masters-lesson": "Rare",
-  "ember-pellet": "Common",
-  "stoke-the-flames": "Uncommon",
-  "focus-sash": "Uncommon",
-  "bravery-charm": "Uncommon",
-  "heros-cape": "Ultra Rare",
-  "rescue-board": "Common",
-  "muscle-band": "Uncommon",
-  "air-balloon": "Uncommon",
-  "feather-charm": "Uncommon",
-  "artazon": "Uncommon",
-  "spikemuth-gym": "Uncommon",
-  "pokemon-center": "Rare",
-  "surfing-beach": "Uncommon",
-  "zen-garden": "Uncommon",
-  "thermal-updraft": "Uncommon",
-  "exeggcute": "Common",
-  "toxel": "Common",
-  "litwick": "Common",
-  "lampent": "Uncommon",
-  "rockruff": "Common",
-  "gimmighoul": "Common",
-  "jangmo-o": "Common",
-  "hakamo-o": "Uncommon",
-  "tandemaus": "Common",
-  "bagon": "Common",
-  "shelgon": "Uncommon",
-  "skitty": "Common",
-  "larvitar": "Common",
-  "dark-pupitar": "Uncommon",
-  "scyther": "Common",
-  "beldum": "Common",
-  "metang": "Uncommon",
-  "palkia": "Rare",
-  "gardevoir-ex-classic-base": "Ultra Rare",
-  "greninja": "Rare",
-  "cosmog": "Common",
-  "cosmoem": "Uncommon",
-  "mew-v": "Ultra Rare",
-  "arceus-v": "Ultra Rare",
-  "alolan-exeggutor-ir": "Illustration Rare",
-  "moltres-ir": "Illustration Rare",
-  "lapras-ir": "Illustration Rare",
-  "articuno-ir": "Illustration Rare",
-  "zapdos-ir": "Illustration Rare",
-  "toxtricity-ir": "Illustration Rare",
-  "morpeko-ir": "Illustration Rare",
-  "drifloon-ir": "Illustration Rare",
-  "chandelure-ir": "Illustration Rare",
-  "lycanroc-ir": "Illustration Rare",
-  "alolan-meowth-ir": "Illustration Rare",
-  "scraggy-ir": "Illustration Rare",
-  "galarian-meowth-ir": "Illustration Rare",
-  "gholdengo-ir": "Illustration Rare",
-  "kommo-o-ir": "Illustration Rare",
-  "meowth-ir": "Illustration Rare",
-  "hisuian-zorua-ir": "Illustration Rare",
-  "maushold-ir": "Illustration Rare",
-  "fuecoco-ex-sir": "Special Illustration Rare",
-  "greninja-ex-sir": "Special Illustration Rare",
-  "pikachu-ex-day": "Special Illustration Rare",
-  "pikachu-ex-night": "Special Illustration Rare",
-  "mewtwo-ex-sir": "Special Illustration Rare",
-  "mew-ex-sir": "Special Illustration Rare",
-  "sylveon-ex-sir": "Special Illustration Rare",
-  "gengar-ex-sir": "Special Illustration Rare",
-  "jirachi-ex-sir": "Special Illustration Rare",
-  "salamence-ex-sir": "Special Illustration Rare",
-  "mewtwo-ex-fur": "Futuristic Rare",
-  "mew-ex-fur": "Futuristic Rare",
-  "rgb-mew-r": "RGB Rare",
-  "rgb-mew-g": "RGB Rare",
-  "rgb-mew-b": "RGB Rare",
-  "classic-pikachu": "Classic Collection",
-  "classic-charizard": "Classic Collection",
-  "classic-misty": "Classic Collection",
-  "classic-erikas-jigglypuff": "Classic Collection",
-  "classic-sneasel": "Classic Collection",
-  "classic-shining-celebi": "Classic Collection",
-  "classic-lugia": "Classic Collection",
-  "classic-delcatty": "Classic Collection",
-  "classic-dark-tyranitar": "Classic Collection",
-  "classic-scizor-ex": "Classic Collection",
-  "classic-metagross": "Classic Collection",
-  "classic-palkia-lvx": "Classic Collection",
-  "classic-uxie": "Classic Collection",
-  "classic-crobat-g": "Classic Collection",
-  "classic-gengar-prime": "Classic Collection",
-  "classic-legend-top": "Classic Collection",
-  "classic-legend-bottom": "Classic Collection",
-  "classic-n": "Classic Collection",
-  "classic-rayquaza-ex": "Classic Collection",
-  "classic-genesect-ex": "Classic Collection",
-  "classic-m-gardevoir-ex": "Classic Collection",
-  "classic-greninja-break": "Classic Collection",
-  "classic-solgaleo-gx": "Classic Collection",
-  "classic-buzzwole-gx": "Classic Collection",
-  "classic-pikachu-zekrom-gx": "Classic Collection",
-  "classic-zacian-v": "Classic Collection",
-  "classic-raikou": "Classic Collection",
-  "classic-mew-vmax": "Classic Collection",
-  "classic-arceus-vstar": "Classic Collection",
-  "classic-magikarp": "Classic Collection",
-  "pikachu-01": "Pikachu Rare",
-  "pikachu-02": "Pikachu Rare",
-  "pikachu-03": "Pikachu Rare",
-  "pikachu-04": "Pikachu Rare",
-  "pikachu-05": "Pikachu Rare",
-  "pikachu-06": "Pikachu Rare",
-  "pikachu-07": "Pikachu Rare",
-  "pikachu-08": "Pikachu Rare",
-  "pikachu-09": "Pikachu Rare",
-  "pikachu-10": "Pikachu Rare",
-  "pikachu-11": "Pikachu Rare",
-  "pikachu-12": "Pikachu Rare",
-  "pikachu-13": "Pikachu Rare",
-  "pikachu-14": "Pikachu Rare",
-  "pikachu-15": "Pikachu Rare",
-  "pikachu-16": "Pikachu Rare",
-  "pikachu-17": "Pikachu Rare",
-  "pikachu-18": "Pikachu Rare",
-  "pikachu-19": "Pikachu Rare",
-  "pikachu-20": "Pikachu Rare",
-  "pikachu-21": "Pikachu Rare",
-  "pikachu-22": "Pikachu Rare",
-  "pikachu-23": "Pikachu Rare",
-  "pikachu-24": "Pikachu Rare",
-  "pikachu-25": "Pikachu Rare",
-  "pikachu-26": "Pikachu Rare",
-  "pikachu-27": "Pikachu Rare",
-  "pikachu-28": "Pikachu Rare",
-  "pikachu-29": "Pikachu Rare",
-  "pikachu-30": "Pikachu Rare",
-  "jet-energy": "Uncommon",
-  "luminous-energy": "Rare",
-  "mist-energy": "Uncommon",
-  "bubbly-water-energy": "Rare",
-  "grass-energy": "Common",
-  "fire-energy": "Common",
-  "water-energy": "Common",
-  "lightning-energy": "Common",
-  "psychic-energy": "Common",
-  "fighting-energy": "Common",
-  "darkness-energy": "Common",
-  "metal-energy": "Common"
+  "aelder-0001": "Common",
+  "aelder-0002": "Ultra Rare",
+  "aelder-0003": "Ultra Rare",
+  "aelder-0004": "Common",
+  "aelder-0005": "Uncommon",
+  "aelder-0006": "Common",
+  "aelder-0007": "Common",
+  "aelder-0008": "Uncommon",
+  "aelder-0009": "Rare",
+  "aelder-0010": "Common",
+  "aelder-0011": "Uncommon",
+  "aelder-0012": "Ultra Rare",
+  "aelder-0013": "Ultra Rare",
+  "aelder-0014": "Rare",
+  "aelder-0015": "Common",
+  "aelder-0016": "Uncommon",
+  "aelder-0017": "Rare",
+  "aelder-0018": "Common",
+  "aelder-0019": "Uncommon",
+  "aelder-0020": "Ultra Rare",
+  "aelder-0021": "Ultra Rare",
+  "aelder-0022": "Ultra Rare",
+  "aelder-0023": "Rare",
+  "aelder-0024": "Common",
+  "aelder-0025": "Uncommon",
+  "aelder-0026": "Common",
+  "aelder-0027": "Rare",
+  "aelder-0028": "Common",
+  "aelder-0029": "Uncommon",
+  "aelder-0030": "Ultra Rare",
+  "aelder-0031": "Ultra Rare",
+  "aelder-0032": "Rare",
+  "aelder-0033": "Uncommon",
+  "aelder-0034": "Rare",
+  "aelder-0035": "Ultra Rare",
+  "aelder-0036": "Ultra Rare",
+  "aelder-0037": "Ultra Rare",
+  "aelder-0038": "Common",
+  "aelder-0039": "Rare",
+  "aelder-0040": "Common",
+  "aelder-0041": "Uncommon",
+  "aelder-0042": "Ultra Rare",
+  "aelder-0043": "Common",
+  "aelder-0044": "Rare",
+  "aelder-0045": "Common",
+  "aelder-0046": "Ultra Rare",
+  "aelder-0047": "Common",
+  "aelder-0048": "Uncommon",
+  "aelder-0049": "Ultra Rare",
+  "aelder-0050": "Common",
+  "aelder-0051": "Common",
+  "aelder-0052": "Ultra Rare",
+  "aelder-0053": "Common",
+  "aelder-0054": "Ultra Rare",
+  "aelder-0055": "Common",
+  "aelder-0056": "Ultra Rare",
+  "aelder-0057": "Ultra Rare",
+  "aelder-0058": "Common",
+  "aelder-0059": "Uncommon",
+  "aelder-0060": "Ultra Rare",
+  "aelder-0061": "Rare",
+  "aelder-0062": "Common",
+  "aelder-0063": "Common",
+  "aelder-0064": "Rare",
+  "aelder-0065": "Common",
+  "aelder-0066": "Uncommon",
+  "aelder-0067": "Ultra Rare",
+  "aelder-0068": "Common",
+  "aelder-0069": "Ultra Rare",
+  "aelder-0070": "Common",
+  "aelder-0071": "Ultra Rare",
+  "aelder-0072": "Common",
+  "aelder-0073": "Ultra Rare",
+  "aelder-0074": "Common",
+  "aelder-0075": "Uncommon",
+  "aelder-0076": "Common",
+  "aelder-0077": "Uncommon",
+  "aelder-0078": "Ultra Rare",
+  "aelder-0079": "Common",
+  "aelder-0080": "Rare",
+  "aelder-0081": "Ultra Rare",
+  "aelder-0082": "Common",
+  "aelder-0083": "Common",
+  "aelder-0084": "Rare",
+  "aelder-0085": "Common",
+  "aelder-0086": "Uncommon",
+  "aelder-0087": "Common",
+  "aelder-0088": "Uncommon",
+  "aelder-0089": "Common",
+  "aelder-0090": "Uncommon",
+  "aelder-0091": "Rare",
+  "aelder-0092": "Common",
+  "aelder-0093": "Rare",
+  "aelder-0094": "Common",
+  "aelder-0095": "Uncommon",
+  "aelder-0096": "Rare",
+  "aelder-0097": "Common",
+  "aelder-0098": "Uncommon",
+  "aelder-0099": "Rare",
+  "aelder-0100": "Rare",
+  "aelder-0101": "Common",
+  "aelder-0102": "Ultra Rare",
+  "aelder-0103": "Ultra Rare",
+  "aelder-0104": "Common",
+  "aelder-0105": "Ultra Rare",
+  "aelder-0106": "Common",
+  "aelder-0107": "Uncommon",
+  "aelder-0108": "Common",
+  "aelder-0109": "Uncommon",
+  "aelder-0110": "Uncommon",
+  "aelder-0111": "Common",
+  "aelder-0112": "Uncommon",
+  "aelder-0113": "Common",
+  "aelder-0114": "Common",
+  "aelder-0115": "Rare",
+  "aelder-0116": "Common",
+  "aelder-0117": "Common",
+  "aelder-0118": "Rare",
+  "aelder-0119": "Uncommon",
+  "aelder-0120": "Uncommon",
+  "aelder-0121": "Uncommon",
+  "aelder-0122": "Common",
+  "aelder-0123": "Common",
+  "aelder-0124": "Uncommon",
+  "aelder-0125": "Common",
+  "aelder-0126": "Uncommon",
+  "aelder-0127": "Common",
+  "aelder-0128": "Common",
+  "aelder-0129": "Rare",
+  "aelder-0130": "Ultra Rare",
+  "aelder-0131": "Ultra Rare",
+  "aelder-0132": "Ultra Rare",
+  "aelder-0133": "Rare",
+  "aelder-0134": "Rare",
+  "aelder-0135": "Common",
+  "aelder-0136": "Uncommon",
+  "aelder-0137": "Common",
+  "aelder-0138": "Uncommon",
+  "aelder-0139": "Common",
+  "aelder-0140": "Common",
+  "aelder-0141": "Rare",
+  "aelder-0142": "Common",
+  "aelder-0143": "Ultra Rare",
+  "aelder-0144": "Common",
+  "aelder-0145": "Ultra Rare",
+  "aelder-0146": "Common",
+  "aelder-0147": "Uncommon",
+  "aelder-0148": "Ultra Rare",
+  "aelder-0149": "Rare",
+  "aelder-0150": "Common",
+  "aelder-0151": "Rare",
+  "aelder-0152": "Ultra Rare",
+  "aelder-0153": "Common",
+  "aelder-0154": "Ultra Rare",
+  "aelder-0155": "Common",
+  "aelder-0156": "Rare",
+  "aelder-0157": "Common",
+  "aelder-0158": "Common",
+  "aelder-0159": "Uncommon",
+  "aelder-0160": "Common",
+  "aelder-0161": "Common",
+  "aelder-0162": "Uncommon",
+  "aelder-0163": "Rare",
+  "aelder-0164": "Common",
+  "aelder-0165": "Common",
+  "aelder-0166": "Uncommon",
+  "aelder-0167": "Uncommon",
+  "aelder-0168": "Common",
+  "aelder-0169": "Rare",
+  "aelder-0170": "Uncommon",
+  "aelder-0171": "Gilded Hyper Rare",
+  "aelder-0172": "Gilded Hyper Rare",
+  "aelder-0173": "Gilded Hyper Rare",
+  "aelder-0174": "Gilded Hyper Rare",
+  "aelder-0175": "Gilded Hyper Rare",
+  "aelder-0176": "Gilded Hyper Rare",
+  "aelder-0177": "Gilded Hyper Rare",
+  "aelder-0178": "Gilded Hyper Rare",
+  "aelder-0179": "Gilded Hyper Rare",
+  "aelder-0180": "Gilded Hyper Rare",
+  "aelder-0181": "Gilded Hyper Rare",
+  "aelder-0182": "Gilded Hyper Rare",
+  "aelder-0183": "Gilded Hyper Rare",
+  "aelder-0184": "Gilded Hyper Rare",
+  "aelder-0185": "Gilded Hyper Rare",
+  "aelder-0186": "Gilded Hyper Rare",
+  "aelder-0187": "Gilded Hyper Rare",
+  "aelder-0188": "Gilded Hyper Rare",
+  "aelder-0189": "Gilded Hyper Rare",
+  "aelder-0190": "Gilded Hyper Rare",
+  "aelder-0191": "Gilded Hyper Rare",
+  "aelder-0192": "Gilded Hyper Rare",
+  "aelder-0193": "Gilded Hyper Rare",
+  "aelder-0194": "Gilded Hyper Rare",
+  "aelder-0195": "Gilded Hyper Rare",
+  "aelder-0196": "Gilded Hyper Rare",
+  "aelder-0197": "Gilded Hyper Rare",
+  "aelder-0198": "Gilded Hyper Rare",
+  "aelder-0199": "Gilded Hyper Rare",
+  "aelder-0200": "Gilded Hyper Rare",
+  "aelder-0201": "Gilded Hyper Rare",
+  "aelder-0202": "Gilded Hyper Rare",
+  "aelder-0203": "Gilded Hyper Rare",
+  "aelder-0204": "Gilded Hyper Rare",
+  "aelder-0205": "Gilded Hyper Rare",
+  "aelder-0206": "Uncommon",
+  "aelder-0207": "Rare",
+  "aelder-0208": "Rare",
+  "aelder-0209": "Uncommon",
+  "aelder-0210": "Uncommon",
+  "aelder-0211": "Uncommon",
+  "aelder-0212": "Uncommon",
+  "aelder-0213": "Common",
+  "aelder-0214": "Common",
+  "aelder-0215": "Uncommon",
+  "aelder-0216": "Common",
+  "aelder-0217": "Common",
+  "aelder-0218": "Common",
+  "aelder-0219": "Common",
+  "aelder-0220": "Uncommon",
+  "aelder-0221": "Common",
+  "aelder-0222": "Uncommon",
+  "aelder-0223": "Ultra Rare",
+  "aelder-0224": "Uncommon",
+  "aelder-0225": "Uncommon",
+  "aelder-0226": "Common",
+  "aelder-0227": "Uncommon",
+  "aelder-0228": "Rare",
+  "aelder-0229": "Common",
+  "aelder-0230": "Uncommon",
+  "aelder-0231": "Uncommon",
+  "aelder-0232": "Uncommon",
+  "aelder-0233": "Ultra Rare",
+  "aelder-0234": "Common",
+  "aelder-0235": "Uncommon",
+  "aelder-0236": "Uncommon",
+  "aelder-0237": "Uncommon",
+  "aelder-0238": "Uncommon",
+  "aelder-0239": "Uncommon",
+  "aelder-0240": "Rare",
+  "aelder-0241": "Uncommon",
+  "aelder-0242": "Uncommon",
+  "aelder-0243": "Uncommon",
+  "aelder-0244": "Common",
+  "aelder-0245": "Common",
+  "aelder-0246": "Common",
+  "aelder-0247": "Uncommon",
+  "aelder-0248": "Common",
+  "aelder-0249": "Common",
+  "aelder-0250": "Common",
+  "aelder-0251": "Uncommon",
+  "aelder-0252": "Common",
+  "aelder-0253": "Common",
+  "aelder-0254": "Uncommon",
+  "aelder-0255": "Common",
+  "aelder-0256": "Common",
+  "aelder-0257": "Uncommon",
+  "aelder-0258": "Common",
+  "aelder-0259": "Common",
+  "aelder-0260": "Uncommon",
+  "aelder-0261": "Rare",
+  "aelder-0262": "Ultra Rare",
+  "aelder-0263": "Rare",
+  "aelder-0264": "Common",
+  "aelder-0265": "Uncommon",
+  "aelder-0266": "Ultra Rare",
+  "aelder-0267": "Ultra Rare",
+  "aelder-0268": "Illustrated Rare",
+  "aelder-0269": "Illustrated Rare",
+  "aelder-0270": "Illustrated Rare",
+  "aelder-0271": "Illustrated Rare",
+  "aelder-0272": "Illustrated Rare",
+  "aelder-0273": "Illustrated Rare",
+  "aelder-0274": "Illustrated Rare",
+  "aelder-0275": "Illustrated Rare",
+  "aelder-0276": "Illustrated Rare",
+  "aelder-0277": "Illustrated Rare",
+  "aelder-0278": "Illustrated Rare",
+  "aelder-0279": "Illustrated Rare",
+  "aelder-0280": "Illustrated Rare",
+  "aelder-0281": "Illustrated Rare",
+  "aelder-0282": "Illustrated Rare",
+  "aelder-0283": "Illustrated Rare",
+  "aelder-0284": "Illustrated Rare",
+  "aelder-0285": "Illustrated Rare",
+  "aelder-0286": "Special Illustrated Rare",
+  "aelder-0287": "Special Illustrated Rare",
+  "aelder-0288": "Special Illustrated Rare",
+  "aelder-0289": "Special Illustrated Rare",
+  "aelder-0290": "Special Illustrated Rare",
+  "aelder-0291": "Special Illustrated Rare",
+  "aelder-0292": "Special Illustrated Rare",
+  "aelder-0293": "Special Illustrated Rare",
+  "aelder-0294": "Special Illustrated Rare",
+  "aelder-0295": "Special Illustrated Rare",
+  "aelder-0296": "Visionary Rare",
+  "aelder-0297": "Visionary Rare",
+  "aelder-0298": "Prism Rare",
+  "aelder-0299": "Prism Rare",
+  "aelder-0300": "Prism Rare",
+  "aelder-0301": "Heritage Collection",
+  "aelder-0302": "Heritage Collection",
+  "aelder-0303": "Heritage Collection",
+  "aelder-0304": "Heritage Collection",
+  "aelder-0305": "Heritage Collection",
+  "aelder-0306": "Heritage Collection",
+  "aelder-0307": "Heritage Collection",
+  "aelder-0308": "Heritage Collection",
+  "aelder-0309": "Heritage Collection",
+  "aelder-0310": "Heritage Collection",
+  "aelder-0311": "Heritage Collection",
+  "aelder-0312": "Heritage Collection",
+  "aelder-0313": "Heritage Collection",
+  "aelder-0314": "Heritage Collection",
+  "aelder-0315": "Heritage Collection",
+  "aelder-0316": "Heritage Collection",
+  "aelder-0317": "Heritage Collection",
+  "aelder-0318": "Heritage Collection",
+  "aelder-0319": "Heritage Collection",
+  "aelder-0320": "Heritage Collection",
+  "aelder-0321": "Heritage Collection",
+  "aelder-0322": "Heritage Collection",
+  "aelder-0323": "Heritage Collection",
+  "aelder-0324": "Heritage Collection",
+  "aelder-0325": "Heritage Collection",
+  "aelder-0326": "Heritage Collection",
+  "aelder-0327": "Heritage Collection",
+  "aelder-0328": "Heritage Collection",
+  "aelder-0329": "Heritage Collection",
+  "aelder-0330": "Heritage Collection",
+  "aelder-0331": "Celebration Rare",
+  "aelder-0332": "Celebration Rare",
+  "aelder-0333": "Celebration Rare",
+  "aelder-0334": "Celebration Rare",
+  "aelder-0335": "Celebration Rare",
+  "aelder-0336": "Celebration Rare",
+  "aelder-0337": "Celebration Rare",
+  "aelder-0338": "Celebration Rare",
+  "aelder-0339": "Celebration Rare",
+  "aelder-0340": "Celebration Rare",
+  "aelder-0341": "Celebration Rare",
+  "aelder-0342": "Celebration Rare",
+  "aelder-0343": "Celebration Rare",
+  "aelder-0344": "Celebration Rare",
+  "aelder-0345": "Celebration Rare",
+  "aelder-0346": "Celebration Rare",
+  "aelder-0347": "Celebration Rare",
+  "aelder-0348": "Celebration Rare",
+  "aelder-0349": "Celebration Rare",
+  "aelder-0350": "Celebration Rare",
+  "aelder-0351": "Celebration Rare",
+  "aelder-0352": "Celebration Rare",
+  "aelder-0353": "Celebration Rare",
+  "aelder-0354": "Celebration Rare",
+  "aelder-0355": "Celebration Rare",
+  "aelder-0356": "Celebration Rare",
+  "aelder-0357": "Celebration Rare",
+  "aelder-0358": "Celebration Rare",
+  "aelder-0359": "Celebration Rare",
+  "aelder-0360": "Celebration Rare",
+  "aelder-0361": "Uncommon",
+  "aelder-0362": "Rare",
+  "aelder-0363": "Uncommon",
+  "aelder-0364": "Rare",
+  "aelder-0365": "Common",
+  "aelder-0366": "Common",
+  "aelder-0367": "Common",
+  "aelder-0368": "Common",
+  "aelder-0369": "Common",
+  "aelder-0370": "Common",
+  "aelder-0371": "Common",
+  "aelder-0372": "Common"
 };
 
-export const PACK_POOL: Record<string, string[]> = {"Common":["riolu","makuhita","lunatone","solrock","ralts","drifloon","charmander","magmar","electabuzz","bulbasaur","dunsparce","pidgey","pikachu","eevee","gastly","froakie","frogadier","staryu","mantine","dreepy","squirtle","wartortle","totodile","snorunt","carvanha","snover","psyduck","sneasel","seel","remoraid","octillery","bergmite","wimpod","corphish","clauncher","snom","abra","misdreavus","clefairy","espurr","spoink","bramblin","nacli","naclstack","rolycoly","carkol","tyrogue","meditite","gligar","trapinch","vibrava","charcadet","vulpix","fennekin","braixen","litleo","numel","tepig","ethans-slugma","salandit","fletchinder","fletchling","spearow","delibird","larrys-starly","fan-rotom","larrys-rufflet","hoothoot","nest-ball","buddy-poffin","switch","potion","super-rod","energy-retrieval","night-stretcher","surfer","ember-pellet","rescue-board"],"Uncommon":["hariyama","sudowoodo","kirlia","drifblim","charmeleon","magmortar","ivysaur","tropius","pidgeotto","haunter","drakloak","croconaw","golduck","weavile","avalugg","golisopod","crawdaunt","frosmoth","kadabra","meowstic","grumpig","jynx","brambleghast","hitmonlee","hitmonchan","hitmontop","medicham","gliscor","ceruledge","ninetales","pignite","fearow","larrys-staravia","larrys-braviary","hops-cramorant","drampa","professors-research","arven","lillie","dawn","ultra-ball","rare-candy","earthen-vessel","poke-pad","great-haul-net","wallys-compassion","meditation-bell","stoke-the-flames","focus-sash","bravery-charm","muscle-band","air-balloon","feather-charm","artazon","spikemuth-gym","surfing-beach","zen-garden","thermal-updraft","jet-energy","mist-energy"],"Rare":["terrakion","munkidori","mimikyu","volcanion","heatran","shaymin","leafeon","dudunsparce","raichu","snorlax","blastoise","dewgong","keldeo","kyogre","clawitzer","suicune","alakazam","oranguru","garganacl","coalossal","flygon","moltres","reshiram","delphox","entei","ethans-magcargo","talonflame","larrys-staraptor","noctowl","iono","boss-orders","masters-lesson","pokemon-center","luminous-energy","bubbly-water-energy"],"Ultra":["mega-lucario-ex","mega-lucario-z-ex","mega-gardevoir-ex","gardevoir-ex","mega-charizard-x-ex","mega-charizard-y-ex","oricorio-ex","mega-venusaur-ex","ogerpon-ex","rayquaza","mega-rayquaza-ex","latias-ex","pidgeot-ex","umbreon-ex","mega-gengar-ex","mega-greninja-ex","mega-starmie-ex","meowth-ex","greninja-ex","dragapult-ex","mega-feraligatr-ex","mega-froslass-ex","mega-sharpedo-ex","mega-abomasnow-ex","regice-ex","lapras-ex","mismagius-ex","mega-diancie-ex","mega-clefable-ex","regirock-ex","mega-hawlucha-ex","mega-zygarde-ex","mega-pyroar-ex","mega-camerupt-ex","mega-emboar-ex","ethans-ho-oh-ex","salazzle-ex","prime-catcher","heros-cape"],"Gold":["mega-lucario-ex-gold","mega-lucario-z-ex-gold","mega-gardevoir-ex-gold","mega-charizard-x-ex-gold","mega-venusaur-ex-gold","mega-rayquaza-ex-gold","mega-gengar-ex-gold","mega-greninja-ex-gold","mega-starmie-ex-gold","gardevoir-ex-gold","oricorio-ex-gold","ogerpon-ex-gold","rayquaza-gold","latias-ex-gold","pidgeot-ex-gold","umbreon-ex-gold","meowth-ex-gold","greninja-ex-gold","dragapult-ex-gold","mega-feraligatr-ex-gold","mega-froslass-ex-gold","mega-sharpedo-ex-gold","mega-abomasnow-ex-gold","mega-charizard-y-ex-gold","mismagius-ex-gold","mega-diancie-ex-gold","mega-clefable-ex-gold","regirock-ex-gold","mega-hawlucha-ex-gold","mega-zygarde-ex-gold","mega-pyroar-ex-gold","mega-camerupt-ex-gold","mega-emboar-ex-gold","ethans-ho-oh-ex-gold","salazzle-ex-gold"],"Energy":["grass-energy","fire-energy","water-energy","lightning-energy","psychic-energy","fighting-energy","darkness-energy","metal-energy"]};
+export const PACK_POOL: Record<string, string[]> = {"Common":["aelder-0001","aelder-0004","aelder-0006","aelder-0007","aelder-0010","aelder-0015","aelder-0018","aelder-0024","aelder-0026","aelder-0028","aelder-0038","aelder-0040","aelder-0043","aelder-0045","aelder-0047","aelder-0050","aelder-0051","aelder-0053","aelder-0055","aelder-0058","aelder-0062","aelder-0063","aelder-0065","aelder-0068","aelder-0070","aelder-0072","aelder-0074","aelder-0076","aelder-0079","aelder-0082","aelder-0083","aelder-0085","aelder-0087","aelder-0089","aelder-0092","aelder-0094","aelder-0097","aelder-0101","aelder-0104","aelder-0106","aelder-0108","aelder-0111","aelder-0113","aelder-0114","aelder-0116","aelder-0117","aelder-0122","aelder-0123","aelder-0125","aelder-0127","aelder-0128","aelder-0135","aelder-0137","aelder-0139","aelder-0140","aelder-0142","aelder-0144","aelder-0146","aelder-0150","aelder-0153","aelder-0155","aelder-0157","aelder-0158","aelder-0160","aelder-0161","aelder-0164","aelder-0165","aelder-0168","aelder-0213","aelder-0214","aelder-0216","aelder-0217","aelder-0218","aelder-0219","aelder-0221","aelder-0226","aelder-0229","aelder-0234"],"Uncommon":["aelder-0005","aelder-0008","aelder-0011","aelder-0016","aelder-0019","aelder-0025","aelder-0029","aelder-0033","aelder-0041","aelder-0048","aelder-0059","aelder-0066","aelder-0075","aelder-0077","aelder-0086","aelder-0088","aelder-0090","aelder-0095","aelder-0098","aelder-0107","aelder-0109","aelder-0110","aelder-0112","aelder-0119","aelder-0120","aelder-0121","aelder-0124","aelder-0126","aelder-0136","aelder-0138","aelder-0147","aelder-0159","aelder-0162","aelder-0166","aelder-0167","aelder-0170","aelder-0206","aelder-0209","aelder-0210","aelder-0211","aelder-0212","aelder-0215","aelder-0220","aelder-0222","aelder-0224","aelder-0225","aelder-0227","aelder-0230","aelder-0231","aelder-0232","aelder-0235","aelder-0236","aelder-0237","aelder-0238","aelder-0239","aelder-0241","aelder-0242","aelder-0243","aelder-0361","aelder-0363"],"Rare":["aelder-0009","aelder-0014","aelder-0017","aelder-0023","aelder-0027","aelder-0032","aelder-0034","aelder-0039","aelder-0044","aelder-0061","aelder-0064","aelder-0080","aelder-0084","aelder-0091","aelder-0093","aelder-0096","aelder-0099","aelder-0100","aelder-0115","aelder-0118","aelder-0129","aelder-0133","aelder-0134","aelder-0141","aelder-0149","aelder-0151","aelder-0156","aelder-0163","aelder-0169","aelder-0207","aelder-0208","aelder-0228","aelder-0240","aelder-0362","aelder-0364"],"Ultra":["aelder-0002","aelder-0003","aelder-0012","aelder-0013","aelder-0020","aelder-0021","aelder-0022","aelder-0030","aelder-0031","aelder-0035","aelder-0036","aelder-0037","aelder-0042","aelder-0046","aelder-0049","aelder-0052","aelder-0054","aelder-0056","aelder-0057","aelder-0060","aelder-0067","aelder-0069","aelder-0071","aelder-0073","aelder-0078","aelder-0081","aelder-0102","aelder-0103","aelder-0105","aelder-0130","aelder-0131","aelder-0132","aelder-0143","aelder-0145","aelder-0148","aelder-0152","aelder-0154","aelder-0223","aelder-0233"],"Gold":["aelder-0171","aelder-0172","aelder-0173","aelder-0174","aelder-0175","aelder-0176","aelder-0177","aelder-0178","aelder-0179","aelder-0180","aelder-0181","aelder-0182","aelder-0183","aelder-0184","aelder-0185","aelder-0186","aelder-0187","aelder-0188","aelder-0189","aelder-0190","aelder-0191","aelder-0192","aelder-0193","aelder-0194","aelder-0195","aelder-0196","aelder-0197","aelder-0198","aelder-0199","aelder-0200","aelder-0201","aelder-0202","aelder-0203","aelder-0204","aelder-0205"],"Reagent":["aelder-0365","aelder-0366","aelder-0367","aelder-0368","aelder-0369","aelder-0370","aelder-0371","aelder-0372"]};
 
-export const STILLFIST_PACK_POOL: Record<string, string[]> = {"Common":["abra","misdreavus","clefairy","espurr","spoink","bramblin","nacli","naclstack","rolycoly","carkol","tyrogue","meditite","gligar","trapinch","vibrava"],"Uncommon":["kadabra","meowstic","grumpig","jynx","brambleghast","hitmonlee","hitmonchan","hitmontop","medicham","gliscor","meditation-bell","focus-sash","zen-garden"],"Rare":["alakazam","oranguru","garganacl","coalossal","flygon","masters-lesson"],"Ultra":["mismagius-ex","mega-diancie-ex","mega-clefable-ex","regirock-ex","mega-hawlucha-ex"],"Gold":["mismagius-ex-gold","mega-diancie-ex-gold","mega-clefable-ex-gold","regirock-ex-gold","mega-hawlucha-ex-gold"],"Energy":["psychic-energy","fighting-energy"]};
+export const STILLFIST_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0097","aelder-0101","aelder-0104","aelder-0106","aelder-0108","aelder-0111","aelder-0113","aelder-0114","aelder-0116","aelder-0117","aelder-0122","aelder-0123","aelder-0125","aelder-0127","aelder-0128"],"Uncommon":["aelder-0098","aelder-0107","aelder-0109","aelder-0110","aelder-0112","aelder-0119","aelder-0120","aelder-0121","aelder-0124","aelder-0126","aelder-0227","aelder-0231","aelder-0242"],"Rare":["aelder-0099","aelder-0100","aelder-0115","aelder-0118","aelder-0129","aelder-0228"],"Ultra":["aelder-0102","aelder-0103","aelder-0105","aelder-0130","aelder-0131"],"Gold":["aelder-0195","aelder-0196","aelder-0197","aelder-0198","aelder-0199"],"Reagent":["aelder-0369","aelder-0370"]};
 
-// Emberloft Pack: Fire + Colorless-flying new printings in
-// Pokémon/Trainer slots, Basic Fire Energy in the Energy slot,
+// Emberloft Pack: Ember + Mundane-flying new printings in
+// creature/Duelist slots, Sulfurous Ash in the Reagent slot,
 // same odds.
-export const EMBERLOFT_PACK_POOL: Record<string, string[]> = {"Common":["charcadet","vulpix","fennekin","braixen","litleo","numel","tepig","ethans-slugma","salandit","fletchinder","fletchling","spearow","delibird","larrys-starly","fan-rotom","larrys-rufflet","hoothoot","ember-pellet"],"Uncommon":["ceruledge","ninetales","pignite","fearow","larrys-staravia","larrys-braviary","hops-cramorant","drampa","thermal-updraft","feather-charm","stoke-the-flames"],"Rare":["moltres","reshiram","delphox","entei","ethans-magcargo","talonflame","larrys-staraptor","noctowl"],"Ultra":["mega-pyroar-ex","mega-camerupt-ex","mega-emboar-ex","ethans-ho-oh-ex","salazzle-ex"],"Gold":["mega-pyroar-ex-gold","mega-camerupt-ex-gold","mega-emboar-ex-gold","ethans-ho-oh-ex-gold","salazzle-ex-gold"],"Energy":["fire-energy"]};
+export const EMBERLOFT_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0135","aelder-0137","aelder-0139","aelder-0140","aelder-0142","aelder-0144","aelder-0146","aelder-0150","aelder-0153","aelder-0155","aelder-0157","aelder-0158","aelder-0160","aelder-0161","aelder-0164","aelder-0165","aelder-0168","aelder-0229"],"Uncommon":["aelder-0136","aelder-0138","aelder-0147","aelder-0159","aelder-0162","aelder-0166","aelder-0167","aelder-0170","aelder-0243","aelder-0237","aelder-0230"],"Rare":["aelder-0133","aelder-0134","aelder-0141","aelder-0149","aelder-0151","aelder-0156","aelder-0163","aelder-0169"],"Ultra":["aelder-0143","aelder-0145","aelder-0148","aelder-0152","aelder-0154"],"Gold":["aelder-0201","aelder-0202","aelder-0203","aelder-0204","aelder-0205"],"Reagent":["aelder-0366"]};
 
 export const SELL_VALUE: Record<string, number> = {
-  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Mega Hyper Rare": 150,
-  // Mega Celebrations rarity names (tier value below is authoritative;
+  Common: 1, Uncommon: 2, Rare: 6, "Ultra Rare": 30, "Gilded Hyper Rare": 150,
+  // Thirtieth Celebration rarity names (tier value below is authoritative;
   // these keep rarity-keyed lookups correct if a printing carries one).
-  "Pikachu Rare": 6, "Illustration Rare": 15, Classic: 20, "Classic Collection": 20, SIR: 40,
-  "Special Illustration Rare": 40, Futuristic: 80, "Futuristic Rare": 80, RGB: 300, "RGB Rare": 300,
+  "Celebration Rare": 6, "Illustrated Rare": 15, Classic: 20, "Heritage Collection": 20, SIR: 40,
+  "Special Illustrated Rare": 40, Futuristic: 80, "Visionary Rare": 80, RGB: 300, "Prism Rare": 300,
 };
 
 export const PACK_PRICE = 60;
@@ -404,14 +404,14 @@ export const PACK_PRICE = 60;
 export const GOLD_CHASE_RATE = 0.00001;
 
 // Same slot mix as the client rollPack: 5 Common, 3 Uncommon,
-// 1 Basic Energy, chase slot GOLD_CHASE_RATE gold / 30% Ultra /
+// 1 Basic Reagent, chase slot GOLD_CHASE_RATE gold / 30% Ultra /
 // the rest Rare.
 function rollFromPool(pool: Record<string, string[]>, rng: () => number): string[] {
-  const pick = (arr: string[] | undefined) => arr?.[Math.floor(rng() * arr.length)] ?? "pikachu";
+  const pick = (arr: string[] | undefined) => arr?.[Math.floor(rng() * arr.length)] ?? "aelder-0043";
   const pack: string[] = [];
   for (let i = 0; i < 5; i++) pack.push(pick(pool.Common));
   for (let i = 0; i < 3; i++) pack.push(pick(pool.Uncommon));
-  pack.push(pick(pool.Energy));
+  pack.push(pick(pool.Reagent));
   const roll = rng();
   if (roll < GOLD_CHASE_RATE) pack.push(pick(pool.Gold));
   else if (roll < GOLD_CHASE_RATE + 0.30) pack.push(pick(pool.Ultra));
@@ -421,8 +421,8 @@ function rollFromPool(pool: Record<string, string[]>, rng: () => number): string
 export function rollPackServer(rng: () => number = Math.random): string[] {
   return rollFromPool(PACK_POOL, rng);
 }
-// Stillfist Pack: Psychic/Fighting new printings in Pokémon slots,
-// Psychic/Fighting Basic Energy in the Energy slot, same odds.
+// Stillfist Pack: Arcane/War new printings in creature slots,
+// Arcane/War Basic Reagent in the Reagent slot, same odds.
 export function rollStillfistPackServer(rng: () => number = Math.random): string[] {
   return rollFromPool(STILLFIST_PACK_POOL, rng);
 }
@@ -432,97 +432,97 @@ export function rollEmberloftPackServer(rng: () => number = Math.random): string
   return rollFromPool(EMBERLOFT_PACK_POOL, rng);
 }
 
-// ---- Mega Celebrations pack ----
+// ---- Thirtieth Celebration pack ----
 // 100 Club Coins, 10 cards, all full-art celebration printings.
 // Contract with cards.ts: each of the 93 celebration printings carries
-// CardDef.megaTier; evolution bases and every other card have NO
-// megaTier and stay in the regular pool normally. The pool is built
-// from the live card list (buildMegaPool) rather than snapshotted
+// CardDef.artTier; evolution bases and every other card have NO
+// artTier and stay in the regular pool normally. The pool is built
+// from the live card list (buildCelebrationPool) rather than snapshotted
 // here, so this file never needs the 93 ids duplicated — and a
-// megaTier card can never leak into a regular/city pool built below.
-export type MegaTier = "IR" | "SIR" | "FUR" | "Classic" | "Pikachu" | "RGB";
-export const MEGA_TIERS: readonly MegaTier[] = ["Pikachu", "IR", "Classic", "SIR", "FUR", "RGB"];
-export const MEGA_TIER_LABEL: Record<MegaTier, string> = {
-  Pikachu: "Pikachu Rare",
-  IR: "Illustration Rare",
-  Classic: "Classic",
-  SIR: "Special Illustration Rare",
-  FUR: "Futuristic Rare",
-  RGB: "RGB",
+// artTier card can never leak into a regular/city pool built below.
+export type ArtTier = "Illustrated" | "Special Illustrated" | "Visionary" | "Heritage" | "Celebration" | "Prism";
+export const ART_TIERS: readonly ArtTier[] = ["Celebration", "Illustrated", "Heritage", "Special Illustrated", "Visionary", "Prism"];
+export const ART_TIER_LABEL: Record<ArtTier, string> = {
+  Celebration: "Celebration Rare",
+  Illustrated: "Illustrated Rare",
+  Heritage: "Heritage Collection",
+  "Special Illustrated": "Special Illustrated Rare",
+  Visionary: "Visionary Rare",
+  Prism: "Prism Rare",
 };
-export const MEGA_PACK_PRICE = 100;
-export const MEGA_PACK_SIZE = 10;
+export const CELEBRATION_PACK_PRICE = 100;
+export const CELEBRATION_PACK_SIZE = 10;
 // Sell-beyond-4 values by tier (copies beyond 4 owned, deck copies kept).
-export const MEGA_SELL_VALUE: Record<MegaTier, number> = {
-  Pikachu: 6, IR: 15, Classic: 20, SIR: 40, FUR: 80, RGB: 300,
+export const CELEBRATION_SELL_VALUE: Record<ArtTier, number> = {
+  Celebration: 6, Illustrated: 15, Heritage: 20, "Special Illustrated": 40, Visionary: 80, Prism: 300,
 };
 // Slot odds, one entry per slot (10). Within a tier the pick is
-// uniform over that tier's printings. Expected per pack: 1 Pikachu,
+// uniform over that tier's printings. Expected per pack: 1 Forest Ostard,
 // 5.075 IR, 2.85 Classic, 0.95 SIR, 0.12 FUR, 0.005 RGB (RGB is
 // about 1 in 200 packs; a specific color about 1 in 600).
-export const MEGA_PACK_SLOTS: readonly (readonly { tier: MegaTier; rate: number }[])[] = [
-  [{ tier: "Pikachu", rate: 1 }],
+export const CELEBRATION_PACK_SLOTS: readonly (readonly { tier: ArtTier; rate: number }[])[] = [
+  [{ tier: "Celebration", rate: 1 }],
   ...Array.from({ length: 5 }, () => [
-    { tier: "IR" as MegaTier, rate: 0.70 },
-    { tier: "Classic" as MegaTier, rate: 0.30 },
+    { tier: "Illustrated" as ArtTier, rate: 0.70 },
+    { tier: "Heritage" as ArtTier, rate: 0.30 },
   ]),
   ...Array.from({ length: 3 }, () => [
-    { tier: "IR" as MegaTier, rate: 0.50 },
-    { tier: "Classic" as MegaTier, rate: 0.35 },
-    { tier: "SIR" as MegaTier, rate: 0.15 },
+    { tier: "Illustrated" as ArtTier, rate: 0.50 },
+    { tier: "Heritage" as ArtTier, rate: 0.35 },
+    { tier: "Special Illustrated" as ArtTier, rate: 0.15 },
   ]),
   [
-    { tier: "SIR", rate: 0.50 },
-    { tier: "Classic", rate: 0.30 },
-    { tier: "FUR", rate: 0.12 },
-    { tier: "IR", rate: 0.075 },
-    { tier: "RGB", rate: 0.005 },
+    { tier: "Special Illustrated", rate: 0.50 },
+    { tier: "Heritage", rate: 0.30 },
+    { tier: "Visionary", rate: 0.12 },
+    { tier: "Illustrated", rate: 0.075 },
+    { tier: "Prism", rate: 0.005 },
   ],
 ];
 
-export interface MegaCardLike {
+export interface CelebrationCardLike {
   id: string;
   rarity?: string;
   sub?: string;
-  megaTier?: string;
+  artTier?: string;
 }
-export function isMegaTier(v: unknown): v is MegaTier {
-  return typeof v === "string" && (MEGA_TIERS as readonly string[]).includes(v);
+export function isArtTier(v: unknown): v is ArtTier {
+  return typeof v === "string" && (ART_TIERS as readonly string[]).includes(v);
 }
-export function megaTierOf(card: MegaCardLike | null | undefined): MegaTier | null {
-  return card && isMegaTier(card.megaTier) ? card.megaTier : null;
+export function artTierOf(card: CelebrationCardLike | null | undefined): ArtTier | null {
+  return card && isArtTier(card.artTier) ? card.artTier : null;
 }
-export function isMegaCelebrationsCard(card: MegaCardLike | null | undefined): boolean {
-  return megaTierOf(card) !== null;
+export function isCelebrationCard(card: CelebrationCardLike | null | undefined): boolean {
+  return artTierOf(card) !== null;
 }
-// Sell value for one printing: megaTier wins over rarity, always.
-export function sellValueFor(card: MegaCardLike): number {
-  const tier = megaTierOf(card);
-  if (tier) return MEGA_SELL_VALUE[tier];
+// Sell value for one printing: artTier wins over rarity, always.
+export function sellValueFor(card: CelebrationCardLike): number {
+  const tier = artTierOf(card);
+  if (tier) return CELEBRATION_SELL_VALUE[tier];
   return SELL_VALUE[card.rarity ?? ""] ?? 0;
 }
 
-export type MegaPool = Record<MegaTier, string[]>;
-export function buildMegaPool(cards: readonly MegaCardLike[]): MegaPool {
-  const pool: MegaPool = { Pikachu: [], IR: [], Classic: [], SIR: [], FUR: [], RGB: [] };
+export type CelebrationPool = Record<ArtTier, string[]>;
+export function buildCelebrationPool(cards: readonly CelebrationCardLike[]): CelebrationPool {
+  const pool: CelebrationPool = { Celebration: [], Illustrated: [], Heritage: [], "Special Illustrated": [], Visionary: [], Prism: [] };
   for (const c of cards) {
-    const tier = megaTierOf(c);
+    const tier = artTierOf(c);
     if (tier) pool[tier].push(c.id);
   }
   return pool;
 }
-export function megaPoolComplete(pool: MegaPool): boolean {
-  return MEGA_TIERS.every((t) => pool[t].length > 0);
+export function celebrationPoolComplete(pool: CelebrationPool): boolean {
+  return ART_TIERS.every((t) => pool[t].length > 0);
 }
 
-export function rollMegaCelebrationsPack(pool: MegaPool, rng: () => number = Math.random): string[] {
-  if (!megaPoolComplete(pool)) {
-    const missing = MEGA_TIERS.filter((t) => pool[t].length === 0);
-    throw new Error(`The Mega Celebrations pack isn't ready yet (no ${missing.join("/")} printings in the pool). Your pack was not opened.`);
+export function rollCelebrationPack(pool: CelebrationPool, rng: () => number = Math.random): string[] {
+  if (!celebrationPoolComplete(pool)) {
+    const missing = ART_TIERS.filter((t) => pool[t].length === 0);
+    throw new Error(`The Thirtieth Celebration pack isn't ready yet (no ${missing.join("/")} printings in the pool). Your pack was not opened.`);
   }
   const pack: string[] = [];
-  for (const slot of MEGA_PACK_SLOTS) {
-    let tier: MegaTier = slot[slot.length - 1]!.tier;
+  for (const slot of CELEBRATION_PACK_SLOTS) {
+    let tier: ArtTier = slot[slot.length - 1]!.tier;
     if (slot.length > 1) {
       let roll = rng();
       for (const entry of slot) {
@@ -536,42 +536,42 @@ export function rollMegaCelebrationsPack(pool: MegaPool, rng: () => number = Mat
   return pack;
 }
 
-// ---- Exclusion: megaTier cards come ONLY from Mega Celebrations ----
+// ---- Exclusion: artTier cards come ONLY from Thirtieth Celebration ----
 // Regular pool built from the live card list with an explicit
-// megaTier filter, so new evolution bases (no megaTier) join the
+// artTier filter, so new evolution bases (no artTier) join the
 // regular pool normally while celebration printings never can —
 // whatever rarity a celebration printing carries.
-export function buildRegularPackPool(cards: readonly MegaCardLike[]): Record<string, string[]> {
-  const regular = cards.filter((c) => !isMegaCelebrationsCard(c));
+export function buildRegularPackPool(cards: readonly CelebrationCardLike[]): Record<string, string[]> {
+  const regular = cards.filter((c) => !isCelebrationCard(c));
   const by = (rarity: string) => regular.filter((c) => c.rarity === rarity).map((c) => c.id);
   return {
-    Common: regular.filter((c) => c.rarity === "Common" && c.sub !== "Basic Energy").map((c) => c.id),
+    Common: regular.filter((c) => c.rarity === "Common" && c.sub !== "Basic Reagent").map((c) => c.id),
     Uncommon: by("Uncommon"),
     Rare: by("Rare"),
     Ultra: by("Ultra Rare"),
-    Gold: by("Mega Hyper Rare"),
-    Energy: regular.filter((c) => c.sub === "Basic Energy").map((c) => c.id),
+    Gold: by("Gilded Hyper Rare"),
+    Reagent: regular.filter((c) => c.sub === "Basic Reagent").map((c) => c.id),
   };
 }
-export function rollRegularPackFromCards(cards: readonly MegaCardLike[], rng: () => number = Math.random): string[] {
+export function rollRegularPackFromCards(cards: readonly CelebrationCardLike[], rng: () => number = Math.random): string[] {
   return rollFromPool(buildRegularPackPool(cards), rng);
 }
-// Strip any megaTier ids out of a curated pool (Stillfist/Emberloft
+// Strip any artTier ids out of a curated pool (Stillfist/Emberloft
 // snapshots) before rolling — explicit filter, belt and braces.
-export function withoutMegaCards(
+export function withoutAscendedCards(
   pool: Record<string, string[]>,
-  cards: readonly MegaCardLike[],
+  cards: readonly CelebrationCardLike[],
 ): Record<string, string[]> {
-  const mega = new Set(cards.filter(isMegaCelebrationsCard).map((c) => c.id));
-  if (mega.size === 0) return pool;
+  const ascended = new Set(cards.filter(isCelebrationCard).map((c) => c.id));
+  if (ascended.size === 0) return pool;
   const out: Record<string, string[]> = {};
-  for (const [k, ids] of Object.entries(pool)) out[k] = ids.filter((id) => !mega.has(id));
+  for (const [k, ids] of Object.entries(pool)) out[k] = ids.filter((id) => !ascended.has(id));
   return out;
 }
 export function rollCityPackFromCards(
   pool: Record<string, string[]>,
-  cards: readonly MegaCardLike[],
+  cards: readonly CelebrationCardLike[],
   rng: () => number = Math.random,
 ): string[] {
-  return rollFromPool(withoutMegaCards(pool, cards), rng);
+  return rollFromPool(withoutAscendedCards(pool, cards), rng);
 }

@@ -1,21 +1,21 @@
 # Mega Card Clubs
 
-A fan-made web recreation of the Game Boy Color Pokémon Trading Card Game,
-played with current Mega Evolution-era cards and modern rules: walkable
+A fan-made web recreation of the Game Boy Color creature Trading Card Game,
+played with current Ascension Rising-era cards and modern rules: walkable
 Card Club Town, story opening with a Professor tutorial duel, starter decks
-(Mega Greninja ex / Mega Charizard X ex / Mega Lucario ex), club duels,
+(Ophidian Matriarch / White Wyrm / Ser of Virtue), club duels,
 booster packs, a Club Coins economy, deck building with shareable deck
 codes, and an Art Studio for uploading your own card art.
 
 Unofficial fan project, not affiliated with or endorsed by Nintendo,
-Creatures, GAME FREAK, or The Pokémon Company. No official card scans,
+Creatures, GAME FREAK, or The creature Company. No official card scans,
 illustrations, sprites, or logos are included; built-in art is original
 work generated for this game, and card text is paraphrased.
 
 ## Play
 
 Once GitHub Pages is enabled (see Deploy below), the game runs at
-`https://hologenics-llc.github.io/mega-cards-club/` in any modern browser —
+`https://hologenics-llc.github.io/ascended-cards-club/` in any modern browser —
 no install, no signup. Progress saves in the browser and syncs to a guest
 cloud account automatically.
 

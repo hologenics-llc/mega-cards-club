@@ -41,7 +41,7 @@ check("unique ids", new Set(cards.CARDS.map((c) => c.id)).size === 372);
 for (const [name, deck] of [["member1", cards.HARBOR_MEMBER1_DECK], ["member2", cards.HARBOR_MEMBER2_DECK], ["master", cards.HARBOR_MASTER_DECK]]) {
   const counts = {};
   for (const id of deck) counts[cards.cardDef(id).name] = (counts[cards.cardDef(id).name] ?? 0) + 1;
-  const over = Object.entries(counts).filter(([n, c]) => c > 4 && n !== "Basic Water Energy" && n !== "Basic Darkness Energy");
+  const over = Object.entries(counts).filter(([n, c]) => c > 4 && n !== "Spring Water" && n !== "Grave Dirt");
   check(`${name} deck 60/legal`, deck.length === 60 && over.length === 0, `${deck.length} ${JSON.stringify(over)}`);
 }
 check("gold pool 35", cards.PACK_POOL.Gold.length === 35);
@@ -50,19 +50,19 @@ check("pack roll 10 with harbor possible", (() => {
   for (let i = 0; i < 400 && !sawHarbor; i++) {
     const p = cards.rollPack();
     if (p.length !== 10) return false;
-    if (p.some((id) => ["totodile", "snorunt", "carvanha", "psyduck", "seel", "mega-feraligatr-ex-gold"].includes(id))) sawHarbor = true;
+    if (p.some((id) => ["aelder-0065", "aelder-0068", "aelder-0070", "aelder-0074", "aelder-0079", "aelder-0190"].includes(id))) sawHarbor = true;
   }
   return sawHarbor;
 })());
 
 // ---- Gold chase rate: 1 in 100,000, Ultra stays 30% ----
 check("GOLD_CHASE_RATE is 1/100k", economy.GOLD_CHASE_RATE === 0.00001);
-check("gold sell value still 150", economy.SELL_VALUE["Mega Hyper Rare"] === 150);
+check("gold sell value still 150", economy.SELL_VALUE["Gilded Hyper Rare"] === 150);
 // rng sequence: 9 slot picks, then the chase roll, then the chase pick.
 const chaseRng = (chaseRoll) => { const seq = [...Array(9).fill(0), chaseRoll, 0]; return () => seq.shift() ?? 0; };
 const chaseRarity = (pack) => cards.cardDef(pack[9]).rarity;
 for (const [name, roll] of [["rollPack", cards.rollPack], ["rollPackServer", economy.rollPackServer]]) {
-  check(`${name} gold just below rate`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE / 2))) === "Mega Hyper Rare");
+  check(`${name} gold just below rate`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE / 2))) === "Gilded Hyper Rare");
   check(`${name} no gold at exactly rate (Ultra instead)`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE))) === "Ultra Rare");
   check(`${name} Ultra just below rate+30%`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE + 0.30 - 0.000001))) === "Ultra Rare");
   check(`${name} Rare just above rate+30%`, chaseRarity(roll(chaseRng(economy.GOLD_CHASE_RATE + 0.30 + 0.000001))) === "Rare");
@@ -87,15 +87,15 @@ for (const [name, roll] of [["rollPack", cards.rollPack], ["rollPackServer", eco
 // guest save into the account key — and must wipe it on the way.
 const richOldSave = (overrides = {}) => ({
   // no epoch field: pre-epoch save, unless overridden
-  starter: "greninja",
-  collection: { pikachu: 99, "mega-lucario-ex-gold": 5 },
-  deck: cards.GRENINJA_DECK,
+  starter: "aelder-0263",
+  collection: { "aelder-0043": 99, "aelder-0171": 5 },
+  deck: cards.PRESET_DECK_1,
   memberWins: 10, masterWins: 3, harborMemberWins: 4, harbor1Wins: 2, harbor2Wins: 2,
   harborMasterWins: 1, harborMedal: true, city: "harbor",
   harborPosX: 9, harborPosY: 13, harborFacing: "left",
   totalWins: 50, medal: true, packsOpened: 123, currency: 9999, unopenedPacks: 7,
-  greninjaUnlocked: true, lucarioZUnlocked: true,
-  presets: { "Old Preset": cards.GRENINJA_DECK },
+  preset1Unlocked: true, preset2Unlocked: true,
+  presets: { "Old Preset": cards.PRESET_DECK_1 },
   character: "nova", playerName: "OldTimer",
   posX: 9, posY: 9, facing: "up",
   flags: { storyResetV2: 1, story: 6, beaGift: 1 },
@@ -130,8 +130,8 @@ acked = (await api.acknowledgeEpochWipe({})).save;
 check("acknowledgeEpochWipe idempotent", !acked.flags.epochWipeNotice && acked.epoch === 2);
 
 // ---- Save / travel / rewards via local api ----
-const collection = {}; for (const id of cards.GRENINJA_DECK) collection[id] = (collection[id] ?? 0) + 1;
-const save0 = (await api.startGame({ starter: "greninja", collection, deck: cards.GRENINJA_DECK, character: "ace", playerName: "Tester" })).save;
+const collection = {}; for (const id of cards.PRESET_DECK_1) collection[id] = (collection[id] ?? 0) + 1;
+const save0 = (await api.startGame({ starter: "aelder-0263", collection, deck: cards.PRESET_DECK_1, character: "ace", playerName: "Tester" })).save;
 check("fresh save epoch=2 + harbor defaults", save0.epoch === 2 && save0.city === "town" && save0.harborMedal === false && save0.harbor1Wins === 0);
 
 // Districts: town <-> harbor is free both ways, no medals needed.
@@ -216,12 +216,12 @@ function duel(playerDeck, aiDeck) {
   g = engine.confirmSetup(g, basics[0].uid, basics.slice(1, 4).map((c) => c.uid));
   return g;
 }
-const filler = (ids) => { const d = [...ids]; while (d.length < 60) d.push("water-energy"); return d.slice(0, 60); };
+const filler = (ids) => { const d = [...ids]; while (d.length < 60) d.push("aelder-0367"); return d.slice(0, 60); };
 // Mortal Crunch armed/unarmed estimate
 {
-  const g = duel(filler(["totodile", "totodile", "totodile", "totodile"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  const atk = cards.cardDef("mega-feraligatr-ex").attacks[0];
-  g.players[0].active.stack.push({ uid: "x1", cardId: "mega-feraligatr-ex" });
+  const g = duel(filler(["aelder-0065", "aelder-0065", "aelder-0065", "aelder-0065"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  const atk = cards.cardDef("aelder-0067").attacks[0];
+  g.players[0].active.stack.push({ uid: "x1", cardId: "aelder-0067" });
   const unarmed = engine.estimateAttackDamage(g, 0, atk);
   g.players[1].active.damage = 10;
   const armed = engine.estimateAttackDamage(g, 0, atk);
@@ -229,18 +229,18 @@ const filler = (ids) => { const d = [...ids]; while (d.length < 60) d.push("wate
 }
 // Resentful Refrain scales with opponent hand
 {
-  const g = duel(filler(["snorunt", "snorunt", "snorunt", "snorunt"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  g.players[0].active.stack.push({ uid: "x2", cardId: "mega-froslass-ex" });
-  const est = engine.estimateAttackDamage(g, 0, cards.cardDef("mega-froslass-ex").attacks[0]);
+  const g = duel(filler(["aelder-0068", "aelder-0068", "aelder-0068", "aelder-0068"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  g.players[0].active.stack.push({ uid: "x2", cardId: "aelder-0069" });
+  const est = engine.estimateAttackDamage(g, 0, cards.cardDef("aelder-0069").attacks[0]);
   check("Resentful Refrain 50x hand", est === 50 * g.players[1].hand.length, `${est} vs hand ${g.players[1].hand.length}`);
 }
-// Crawdaunt reduced cost
+// Dread Dock Crab reduced cost
 {
-  const g = duel(filler(["corphish", "corphish", "corphish", "corphish"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
+  const g = duel(filler(["aelder-0089", "aelder-0089", "aelder-0089", "aelder-0089"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
   g.turnCount = 3;
-  g.players[0].active.stack.push({ uid: "x3", cardId: "crawdaunt" });
-  g.players[0].active.energy.push({ uid: "e1", cardId: "darkness-energy" });
-  const atk = cards.cardDef("crawdaunt").attacks[1];
+  g.players[0].active.stack.push({ uid: "x3", cardId: "aelder-0090" });
+  g.players[0].active.reagent.push({ uid: "e1", cardId: "aelder-0371" });
+  const atk = cards.cardDef("aelder-0090").attacks[1];
   const healthy = engine.attackUsable(g, 0, atk).ok;
   g.players[0].active.damage = 10;
   const hurt = engine.attackUsable(g, 0, atk).ok;
@@ -248,106 +248,106 @@ const filler = (ids) => { const d = [...ids]; while (d.length < 60) d.push("wate
 }
 // Wash Out usable + moves Water to Active
 {
-  const g = duel(filler(["seel", "seel", "seel", "seel", "snorlax"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], energy: [], tool: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 });
-  const bench = mk("b1", "dewgong");
-  const source = mk("b2", "seel");
+  const g = duel(filler(["aelder-0079", "aelder-0079", "aelder-0079", "aelder-0079", "aelder-0061"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], reagent: [], gear: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 });
+  const bench = mk("b1", "aelder-0080");
+  const source = mk("b2", "aelder-0079");
   g.players[0].bench = [bench, source];
-  source.energy.push({ uid: "e2", cardId: "water-energy" });
-  const before = g.players[0].active.energy.length;
+  source.reagent.push({ uid: "e2", cardId: "aelder-0367" });
+  const before = g.players[0].active.reagent.length;
   const usable = engine.abilityUsable(g, 0, bench);
   const g2 = engine.useAbility(g, 0, bench.uid, { targetUid: source.uid });
-  check("Wash Out moves Water bench->active", usable && g2.players[0].active.energy.length === before + 1);
+  check("Wash Out moves Water bench->active", usable && g2.players[0].active.reagent.length === before + 1);
 }
-// Great Haul Net / Wally / Surfer resolve
+// Dockside Seine / Wally / Ferryman of the Strait resolve
 {
-  let g = duel(filler(["totodile", "totodile", "totodile", "totodile"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  g.players[0].discard.push({ uid: "d1", cardId: "totodile" }, { uid: "d2", cardId: "water-energy" }, { uid: "d3", cardId: "water-energy" });
-  g.players[0].hand.push({ uid: "h1", cardId: "great-haul-net" });
+  let g = duel(filler(["aelder-0065", "aelder-0065", "aelder-0065", "aelder-0065"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  g.players[0].discard.push({ uid: "d1", cardId: "aelder-0065" }, { uid: "d2", cardId: "aelder-0367" }, { uid: "d3", cardId: "aelder-0367" });
+  g.players[0].hand.push({ uid: "h1", cardId: "aelder-0224" });
   const deckBefore = g.players[0].deck.length;
-  g = engine.playTrainer(g, 0, "h1", {});
-  check("Great Haul Net shuffles 3 back", g.players[0].deck.length === deckBefore + 3 && g.players[0].discard.length === 1);
+  g = engine.playAlly(g, 0, "h1", {});
+  check("Dockside Seine shuffles 3 back", g.players[0].deck.length === deckBefore + 3 && g.players[0].discard.length === 1);
 }
 {
-  let g = duel(filler(["totodile", "totodile", "totodile", "totodile"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  g.players[0].active.stack.push({ uid: "x5", cardId: "mega-feraligatr-ex" });
+  let g = duel(filler(["aelder-0065", "aelder-0065", "aelder-0065", "aelder-0065"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  g.players[0].active.stack.push({ uid: "x5", cardId: "aelder-0067" });
   g.players[0].active.damage = 200;
-  g.players[0].active.energy.push({ uid: "e3", cardId: "water-energy" }, { uid: "e4", cardId: "water-energy" });
+  g.players[0].active.reagent.push({ uid: "e3", cardId: "aelder-0367" }, { uid: "e4", cardId: "aelder-0367" });
   g.turnCount = 3;
-  g.players[0].hand.push({ uid: "h2", cardId: "wallys-compassion" });
+  g.players[0].hand.push({ uid: "h2", cardId: "aelder-0225" });
   const handBefore = g.players[0].hand.length;
-  g = engine.playTrainer(g, 0, "h2", { targetUid: g.players[0].active.uid });
-  check("Wally heals all + returns Energy", g.players[0].active.damage === 0 && g.players[0].active.energy.length === 0 && g.players[0].hand.length === handBefore + 1);
+  g = engine.playAlly(g, 0, "h2", { targetUid: g.players[0].active.uid });
+  check("Wally heals all + returns Reagent", g.players[0].active.damage === 0 && g.players[0].active.reagent.length === 0 && g.players[0].hand.length === handBefore + 1);
 }
 {
-  let g = duel(filler(["totodile", "totodile", "totodile", "totodile"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
+  let g = duel(filler(["aelder-0065", "aelder-0065", "aelder-0065", "aelder-0065"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
   g.turnCount = 3;
-  g.players[0].hand = [{ uid: "h3", cardId: "surfer" }];
-  if (!g.players[0].bench[0]) g.players[0].bench = [{ uid: "b9", stack: [{ uid: "b9", cardId: "totodile" }], energy: [], tool: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 }];
+  g.players[0].hand = [{ uid: "h3", cardId: "aelder-0226" }];
+  if (!g.players[0].bench[0]) g.players[0].bench = [{ uid: "b9", stack: [{ uid: "b9", cardId: "aelder-0065" }], reagent: [], gear: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 }];
   const benchUid = g.players[0].bench[0].uid;
-  g = engine.playTrainer(g, 0, "h3", { targetUid: benchUid });
-  check("Surfer switches + draws to 5", g.players[0].active.uid === benchUid && g.players[0].hand.length === 5);
+  g = engine.playAlly(g, 0, "h3", { targetUid: benchUid });
+  check("Ferryman of the Strait switches + draws to 5", g.players[0].active.uid === benchUid && g.players[0].hand.length === 5);
 }
 // Bubbly protection
 {
-  let g = duel(filler(["seel", "seel", "seel", "seel"]), filler(["snorlax", "snorlax", "snorlax", "snorlax"]));
-  g.players[0].active.energy.push({ uid: "e5", cardId: "bubbly-water-energy" });
+  let g = duel(filler(["aelder-0079", "aelder-0079", "aelder-0079", "aelder-0079"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
+  g.players[0].active.reagent.push({ uid: "e5", cardId: "aelder-0364" });
   g.players[0].active.statuses = ["Asleep"];
-  g.players[0].hand.push({ uid: "h4", cardId: "bubbly-water-energy" });
-  g.players[0].energyAttached = false;
-  g = engine.attachEnergy(g, 0, "h4", g.players[0].active.uid);
+  g.players[0].hand.push({ uid: "h4", cardId: "aelder-0364" });
+  g.players[0].reagentAttached = false;
+  g = engine.attachReagent(g, 0, "h4", g.players[0].active.uid);
   check("Bubbly cures on attach", g.players[0].active.statuses.length === 0);
 }
 
 // ---- Starter overhaul: Kanto trio ----
-check("starters are blastoise/charizard/venusaur", cards.STARTERS.map((x) => x.key).join(",") === "blastoise,charizard,venusaur");
+check("starters are aelder decks 01-03", cards.STARTERS.map((x) => x.key).join(",") === "aelder-deck-01,aelder-deck-02,aelder-deck-03");
 for (const st of cards.STARTERS) {
   const counts = {};
   for (const id of st.deck) counts[cards.cardDef(id).name] = (counts[cards.cardDef(id).name] ?? 0) + 1;
-  const over = Object.entries(counts).filter(([n, c]) => c > 4 && !n.startsWith("Basic "));
+  const over = Object.entries(counts).filter(([n, c]) => c > 4 && !cards.CARDS.some((d) => d.name === n && d.sub === "Basic Reagent"));
   const headlineCount = st.deck.filter((id) => cards.cardDef(id).name === st.headline).length;
-  const golds = st.deck.filter((id) => id.endsWith("-gold")).length;
+  const golds = st.deck.filter((id) => cards.cardDef(id).gold).length;
   check(`starter ${st.key} 60/legal/2x headline/no gold`, st.deck.length === 60 && over.length === 0 && headlineCount === 2 && golds === 0,
     `${st.deck.length} headline=${headlineCount} gold=${golds} ${JSON.stringify(over)}`);
 }
-check("old starter cards still in pool", ["mega-greninja-ex", "mega-lucario-ex", "mega-charizard-x-ex"].every((id) => cards.CARD_MAP[id]));
-check("economy pools include new cards", economy.PACK_POOL.Ultra.includes("mega-charizard-y-ex")
-  && economy.PACK_POOL.Gold.includes("mega-charizard-y-ex-gold")
-  && economy.PACK_POOL.Rare.includes("blastoise")
-  && economy.PACK_POOL.Common.includes("squirtle") && economy.PACK_POOL.Common.includes("wartortle")
-  && economy.CARD_RARITY["blastoise"] === "Rare");
+check("old starter cards still in pool", ["aelder-0052", "aelder-0002", "aelder-0020"].every((id) => cards.CARD_MAP[id]));
+check("economy pools include new cards", economy.PACK_POOL.Ultra.includes("aelder-0021")
+  && economy.PACK_POOL.Gold.includes("aelder-0194")
+  && economy.PACK_POOL.Rare.includes("aelder-0064")
+  && economy.PACK_POOL.Common.includes("aelder-0062") && economy.PACK_POOL.Common.includes("aelder-0063")
+  && economy.CARD_RARITY["aelder-0064"] === "Rare");
 // Explosion Y: 280 to chosen Bench (no Weakness), discard 3; Weakness vs Active
 {
-  let g = duel(filler(["charmander", "charmander", "charmander", "charmander"]), filler(["bulbasaur", "bulbasaur", "bulbasaur", "bulbasaur", "snorlax"]));
+  let g = duel(filler(["aelder-0018", "aelder-0018", "aelder-0018", "aelder-0018"]), filler(["aelder-0028", "aelder-0028", "aelder-0028", "aelder-0028", "aelder-0061"]));
   g.turnCount = 3;
-  g.players[0].active.stack.push({ uid: "xy", cardId: "mega-charizard-y-ex" });
-  g.players[0].active.energy.push({ uid: "f1", cardId: "fire-energy" }, { uid: "f2", cardId: "fire-energy" }, { uid: "f3", cardId: "fire-energy" });
-  if (!g.players[1].bench[0]) g.players[1].bench = [{ uid: "bt1", stack: [{ uid: "bt1", cardId: "snorlax" }], energy: [], tool: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 }];
+  g.players[0].active.stack.push({ uid: "xy", cardId: "aelder-0021" });
+  g.players[0].active.reagent.push({ uid: "f1", cardId: "aelder-0366" }, { uid: "f2", cardId: "aelder-0366" }, { uid: "f3", cardId: "aelder-0366" });
+  if (!g.players[1].bench[0]) g.players[1].bench = [{ uid: "bt1", stack: [{ uid: "bt1", cardId: "aelder-0061" }], reagent: [], gear: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 }];
   const benchTarget = g.players[1].bench[0];
   const g2 = engine.doAttack(g, 0, 0, { targetUid: benchTarget.uid });
   const bt = g2.players[1].bench.find((b) => b.uid === benchTarget.uid);
-  check("Explosion Y bench 280 no weakness + discard 3", (bt ? bt.damage : 999) >= 280 && g2.players[0].active.energy.length === 0,
-    `bench dmg=${bt?.damage} energy left=${g2.players[0].active.energy.length}`);
-  let g3 = duel(filler(["charmander", "charmander", "charmander", "charmander"]), filler(["bulbasaur", "bulbasaur", "bulbasaur", "bulbasaur"]));
+  check("Explosion Y bench 280 no weakness + discard 3", (bt ? bt.damage : 999) >= 280 && g2.players[0].active.reagent.length === 0,
+    `bench dmg=${bt?.damage} reagent left=${g2.players[0].active.reagent.length}`);
+  let g3 = duel(filler(["aelder-0018", "aelder-0018", "aelder-0018", "aelder-0018"]), filler(["aelder-0028", "aelder-0028", "aelder-0028", "aelder-0028"]));
   g3.turnCount = 3;
-  g3.players[0].active.stack.push({ uid: "xy2", cardId: "mega-charizard-y-ex" });
-  g3.players[0].active.energy.push({ uid: "f4", cardId: "fire-energy" }, { uid: "f5", cardId: "fire-energy" }, { uid: "f6", cardId: "fire-energy" });
-  const est = engine.estimateAttackDamage(g3, 0, cards.cardDef("mega-charizard-y-ex").attacks[0]);
-  check("Explosion Y estimate 560 vs Grass weakness", est === 560, String(est));
+  g3.players[0].active.stack.push({ uid: "xy2", cardId: "aelder-0021" });
+  g3.players[0].active.reagent.push({ uid: "f4", cardId: "aelder-0366" }, { uid: "f5", cardId: "aelder-0366" }, { uid: "f6", cardId: "aelder-0366" });
+  const est = engine.estimateAttackDamage(g3, 0, cards.cardDef("aelder-0021").attacks[0]);
+  check("Explosion Y estimate 560 vs Wild weakness", est === 560, String(est));
 }
-// Gushing Pump: Squirtle Splatter 10 -> 40 on Bench with Blastoise in play; 10 without
+// Gushing Pump: River Serpent Fry Splatter 10 -> 40 on Bench with Deep Sea Serpent in play; 10 without
 {
-  const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], energy: [], tool: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 });
+  const mk = (uid, cardId) => ({ uid, stack: [{ uid, cardId }], reagent: [], gear: null, damage: 0, statuses: [], statusTurn: {}, playedTurn: 0, evolvedTurn: 0, abilityUsedTurn: 0, cooldownAttack: "", cooldownUntilTurn: 0, shield: 0, shieldUntilTurn: 0, cantRetreatUntilTurn: 0, inkLockUntilTurn: 0, reloadUsedTurn: 0 });
   for (const [label, withBlastoise, expect] of [["with", true, 40], ["without", false, 10]]) {
-    let g = duel(filler(["squirtle", "squirtle", "squirtle", "squirtle"]), filler(["snorlax", "snorlax", "snorlax", "snorlax", "snorlax"]));
+    let g = duel(filler(["aelder-0062", "aelder-0062", "aelder-0062", "aelder-0062"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"]));
     g.turnCount = 3;
-    g.players[0].active.energy.push({ uid: "w1", cardId: "water-energy" });
-    if (withBlastoise) g.players[0].bench = [mk("blast1", "blastoise")];
-    if (!g.players[1].bench[0]) g.players[1].bench = [mk("bt2", "snorlax")];
+    g.players[0].active.reagent.push({ uid: "w1", cardId: "aelder-0367" });
+    if (withBlastoise) g.players[0].bench = [mk("blast1", "aelder-0064")];
+    if (!g.players[1].bench[0]) g.players[1].bench = [mk("bt2", "aelder-0061")];
     const target = g.players[1].bench[0];
     g = engine.doAttack(g, 0, 0, { targetUid: target.uid });
     const bt = g.players[1].bench.find((b) => b.uid === target.uid);
-    check(`Gushing Pump Splatter bench ${label} Blastoise = ${expect}`, bt?.damage === expect, `dmg=${bt?.damage}`);
+    check(`Gushing Pump Splatter bench ${label} Deep Sea Serpent = ${expect}`, bt?.damage === expect, `dmg=${bt?.damage}`);
   }
 }
 
@@ -374,13 +374,13 @@ function aiGame(deckA, deckB, skill = 2) {
 const matchups = [
   ["Marina vs Reef", cards.HARBOR_MEMBER1_DECK, cards.HARBOR_MEMBER2_DECK],
   ["Reef vs Coralie", cards.HARBOR_MEMBER2_DECK, cards.HARBOR_MASTER_DECK],
-  ["Coralie vs Greninja starter", cards.HARBOR_MASTER_DECK, cards.GRENINJA_DECK],
+  ["Coralie vs Lizardman Shaman starter", cards.HARBOR_MASTER_DECK, cards.PRESET_DECK_1],
   ["Marina vs Verdant master", cards.HARBOR_MEMBER1_DECK, cards.MASTER_DECK],
-  ["Blastoise starter vs Charizard Y starter", cards.STARTERS[0].deck, cards.STARTERS[1].deck],
-  ["Charizard Y starter vs Venusaur starter", cards.STARTERS[1].deck, cards.STARTERS[2].deck],
-  ["Venusaur starter vs Blastoise starter", cards.STARTERS[2].deck, cards.STARTERS[0].deck],
-  ["Blastoise starter vs Fern (member)", cards.STARTERS[0].deck, cards.MEMBER_DECK],
-  ["Charizard Y starter vs Marina", cards.STARTERS[1].deck, cards.HARBOR_MEMBER1_DECK],
+  ["Deep Sea Serpent starter vs Greater Dragon Y starter", cards.STARTERS[0].deck, cards.STARTERS[1].deck],
+  ["Greater Dragon Y starter vs Venusaur starter", cards.STARTERS[1].deck, cards.STARTERS[2].deck],
+  ["Venusaur starter vs Deep Sea Serpent starter", cards.STARTERS[2].deck, cards.STARTERS[0].deck],
+  ["Deep Sea Serpent starter vs Fern (member)", cards.STARTERS[0].deck, cards.MEMBER_DECK],
+  ["Greater Dragon Y starter vs Marina", cards.STARTERS[1].deck, cards.HARBOR_MEMBER1_DECK],
   ["Venusaur starter vs Marina", cards.STARTERS[2].deck, cards.HARBOR_MEMBER1_DECK],
 ];
 for (const [name, a, b] of matchups) {

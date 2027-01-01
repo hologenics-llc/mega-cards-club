@@ -284,7 +284,7 @@ export function aceCell(dir8: string, frame: number): { row: number; col: number
 
 // Overworld NPC id -> chars-v1 slug. Captain June appears in
 // every city under a city-scoped id; interior-only speakers
-// (shopkeeper June, kiln-keeper Sella, club trainers/masters)
+// (shopkeeper June, kiln-keeper Sella, club duelists/masters)
 // have no iso overworld presence and keep canvas sprites.
 export const NPC_SHEET_SLUGS: Record<string, string> = {
   professor: "professor", milo: "milo", bea: "granny-bea",

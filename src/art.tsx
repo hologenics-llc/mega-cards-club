@@ -1,12 +1,12 @@
 // Previous art direction: original "ink-wash pixel portraits" for the
-// Mega Greninja deck's Pokémon. Style Test v2 (sprites.tsx) supersedes
-// this direction for the four headline Megas; the ink-wash portraits
-// remain for the rest of the Greninja deck until the sprite rollout is
-// approved, and the old Mega Greninja portrait is kept in the gallery
+// Ascended Lizardman Shaman deck's creature. Style Test v2 (sprites.tsx) supersedes
+// this direction for the four headline Ascendeds; the ink-wash portraits
+// remain for the rest of the Lizardman Shaman deck until the sprite rollout is
+// approved, and the old Ascended Lizardman Shaman portrait is kept in the gallery
 // for side-by-side comparison.
 //
 // Every portrait here is drawn from scratch as a hand-authored pixel map
-// in a new pose — bold dark outlines, a limited palette per Pokémon, and
+// in a new pose — bold dark outlines, a limited palette per creature, and
 // a dithered wave background. None of them are pixelations, traces, or
 // recreations of any card illustration or official sprite.
 
@@ -20,8 +20,8 @@ interface Portrait {
 const K = "#16213e";
 
 export const INK_PORTRAITS: Record<string, Portrait> = {
-  froakie: {
-    name: "Froakie",
+  "aelder-0050": {
+    name: "Lizardman Scout",
     bg: ["#0b3d5c", "#146b8a", "#bfeef5"],
     palette: { K, B: "#8fd3f4", D: "#2f6fb2", W: "#f8f7ee", Y: "#ffd60a" },
     rows: [
@@ -47,8 +47,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "......KKK..KKK......",
     ],
   },
-  frogadier: {
-    name: "Frogadier",
+  "aelder-0051": {
+    name: "Lizardman Warrior",
     bg: ["#0a3350", "#12557a", "#a8e6f0"],
     palette: { K, B: "#5aa9e6", D: "#1d4e89", W: "#f8f7ee", Y: "#ffd60a" },
     rows: [
@@ -74,8 +74,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "....KKKK....KKKK....",
     ],
   },
-  "mega-greninja-ex": {
-    name: "Mega Greninja ex",
+  "aelder-0052": {
+    name: "Ophidian Matriarch",
     bg: ["#16324f", "#256b8a", "#a8e6f0"],
     palette: { K, N: "#4a7dd6", D: "#2a4d8f", B: "#7ce7ff", R: "#ff4757", C: "#ffe8a3", W: "#ffffff" },
     rows: [
@@ -101,8 +101,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "....................",
     ],
   },
-  staryu: {
-    name: "Staryu",
+  "aelder-0053": {
+    name: "Lesser Gazer",
     bg: ["#0b3d5c", "#17617f", "#ffe8a3"],
     palette: { K, T: "#e0aa6e", D: "#b07d4f", R: "#e63946", Y: "#ffd60a" },
     rows: [
@@ -128,8 +128,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "....................",
     ],
   },
-  "mega-starmie-ex": {
-    name: "Mega Starmie ex",
+  "aelder-0054": {
+    name: "Ascended Gazer",
     bg: ["#1b1040", "#3a2a7a", "#cdb4f0"],
     palette: { K, P: "#9d6bc9", D: "#5e3a8c", R: "#e63946", Y: "#ffd60a", T: "#e0aa6e" },
     rows: [
@@ -155,8 +155,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "....................",
     ],
   },
-  mantine: {
-    name: "Mantine",
+  "aelder-0055": {
+    name: "Tide Ray",
     bg: ["#083a5e", "#0f6a9a", "#bfeef5"],
     palette: { K, B: "#2a6fbb", D: "#17456e", W: "#f8f7ee", P: "#f4a7b9" },
     rows: [
@@ -182,8 +182,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
       "....................",
     ],
   },
-  "meowth-ex": {
-    name: "Meowth ex",
+  "aelder-0056": {
+    name: "One-Eyed Tom, Alley Alpha",
     bg: ["#3a2a10", "#7a5a20", "#ffe8a3"],
     palette: { K, C: "#f6e3b4", B: "#8a5a33", Y: "#ffd60a", P: "#f4a7b9", W: "#f8f7ee" },
     rows: [
@@ -212,8 +212,8 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
 };
 
 // The gold chase printing shares the portrait with a gold palette swap.
-INK_PORTRAITS["mega-greninja-ex-gold"] = {
-  ...INK_PORTRAITS["mega-greninja-ex"] as Portrait,
+INK_PORTRAITS["aelder-0178"] = {
+  ...INK_PORTRAITS["aelder-0052"] as Portrait,
   bg: ["#3a2c05", "#8a6a10", "#fff3b0"],
   palette: { K, N: "#c9930a", D: "#7a5b00", B: "#ffe873", R: "#e63946", C: "#fff8d6", W: "#ffffff" },
 };

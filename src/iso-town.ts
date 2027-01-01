@@ -57,7 +57,7 @@ export interface IsoTerrain {
   props?: Set<string>;
 }
 
-// Seasonal dressing is opt-in. The everyday town is a Pokémon
+// Seasonal dressing is opt-in. The everyday town is a creature
 // card city — type emblems, card banners, flower boxes, neutral
 // lanterns — with no holiday wreath/festoon lights. A future
 // seasonal toggle only has to pass a different season into the
@@ -723,7 +723,7 @@ function drawBackdropNear(ctx: CanvasRenderingContext2D, tier: number, city: Iso
   poly(ctx, [
     [wx - 48, 118], [wx - 20, 92], [wx + 2, 90], [wx - 6, base + 6], [wx - 40, base + 6],
   ], "#7c8c7c", false);
-  // Grass cap + hanging vines.
+  // Wild cap + hanging vines.
   ell(ctx, wx + 2, 92, 52, 13, "#4f9e63");
   ell(ctx, wx - 26, 98, 30, 10, "#5cb368");
   const randW = rng(53);
@@ -985,15 +985,15 @@ function drawGrassTile(ctx: CanvasRenderingContext2D, variant: number) {
   // Tufts + clover + occasional tiny blooms.
   const tufts = 2 + Math.floor(rand() * 2.4);
   for (let i = 0; i < tufts; i++) {
-    const gx = TILE_AX - 15 + rand() * 30;
+    const legendaryDeed = TILE_AX - 15 + rand() * 30;
     const gy = TILE_AY - 5 + rand() * 11;
     ctx.strokeStyle = i % 2 ? "rgba(46,139,74,.72)" : "rgba(61,158,77,.72)";
     ctx.lineWidth = 1.5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(gx - 3, gy + 2); ctx.quadraticCurveTo(gx - 3.6, gy - 2, gx - 4.6, gy - 3.8);
-    ctx.moveTo(gx, gy + 2.5); ctx.quadraticCurveTo(gx, gy - 2.4, gx + 0.4, gy - 5);
-    ctx.moveTo(gx + 3, gy + 2); ctx.quadraticCurveTo(gx + 3.6, gy - 2, gx + 4.6, gy - 3.8);
+    ctx.moveTo(legendaryDeed - 3, gy + 2); ctx.quadraticCurveTo(legendaryDeed - 3.6, gy - 2, legendaryDeed - 4.6, gy - 3.8);
+    ctx.moveTo(legendaryDeed, gy + 2.5); ctx.quadraticCurveTo(legendaryDeed, gy - 2.4, legendaryDeed + 0.4, gy - 5);
+    ctx.moveTo(legendaryDeed + 3, gy + 2); ctx.quadraticCurveTo(legendaryDeed + 3.6, gy - 2, legendaryDeed + 4.6, gy - 3.8);
     ctx.stroke();
   }
   if (rand() > 0.45) {
@@ -1486,7 +1486,7 @@ export function drawIsoGround(
             `rgba(255,255,255,${(0.35 + tw * 0.55).toFixed(3)})`);
         }
       }
-      // Grass extras: mushrooms / pebbles near the wild edges.
+      // Wild extras: mushrooms / pebbles near the wild edges.
       if (tier === 0 && kind.startsWith("grass") && h > 0.86) {
         const mx = sx - 10 + hash(x * 11, y) * 20;
         const my = sy + 1 + hash(x, y * 11) * 5;
@@ -1977,7 +1977,7 @@ function drawIsoBuilding(
       const timber = face === "sw" ? style.timber : shade(style.timber, 0.78);
       // Eave beam + mid rail + sill rail: the horizontal bands
       // that make the taller wall read as two storybook storeys.
-      // On the front face the mid/sill rails BREAK across the door
+      // On the front face the mid/sill rails Sundered across the door
       // bay so no timber band crosses the door or its canopy.
       faceQuad(face, u0, u1, wallH - 4.6, wallH, timber);
       const midRail = doorTop - 5;
@@ -3686,9 +3686,9 @@ export function drawIsoForeground(
     objects.push({
       depth: isoPropDepth(x, y),
       draw: (c2) => {
-        const gx = sx + (shifted ? 27 : 0), gy = sy + 3;
-        if (!lite && drawBlenderProp(c2, "sign", gx, gy, shifted ? 0.78 : 1)) return;
-        blit(c2, "sign", 44, 52, 22, 46, gx, gy, shifted ? 0.78 : 1, drawSignSprite);
+        const legendaryDeed = sx + (shifted ? 27 : 0), gy = sy + 3;
+        if (!lite && drawBlenderProp(c2, "sign", legendaryDeed, gy, shifted ? 0.78 : 1)) return;
+        blit(c2, "sign", 44, 52, 22, 46, legendaryDeed, gy, shifted ? 0.78 : 1, drawSignSprite);
       },
     });
   }

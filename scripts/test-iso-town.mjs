@@ -71,7 +71,7 @@ import {
   DOOR_ENTER_MS, DOOR_EXIT_MS, doorFrontPoint, doorThreshold,
   doorTransitionAt,
 } from ${JSON.stringify(join(root, "src/door-transition.ts"))};
-import { CHARACTERS, characterById, drawTrainer, drawTrainerPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
+import { CHARACTERS, characterById, drawDuelist, drawDuelistPose } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
 import {
   ACE_ROW_BY_DIR8, BLENDER_BUILDINGS, aceCell, blenderBuildingRect, blenderDoorCrossfade,
 } from ${JSON.stringify(join(root, "src/blender-sprites.ts"))};
@@ -116,12 +116,12 @@ out.netScreen = {};
 for (const d of ["up", "right", "down", "left"]) {
   const seq = Array.from({ length: 8 }, (_, i) => isoScreenStep(d, i));
   out.sequences[d] = seq;
-  let gx = 0, gy = 0, sx = 0, sy = 0;
+  let legendaryDeed = 0, gy = 0, sx = 0, sy = 0;
   for (const g of seq) {
-    gx += GRID_STEP[g][0]; gy += GRID_STEP[g][1];
+    legendaryDeed += GRID_STEP[g][0]; gy += GRID_STEP[g][1];
     const v = isoScreenVector(g); sx += v.x; sy += v.y;
   }
-  out.netScreen[d] = { gx, gy, sx, sy };
+  out.netScreen[d] = { legendaryDeed, gy, sx, sy };
 }
 out.pairs = Object.fromEntries(
   ["up", "right", "down", "left"].map((d) => [d, isoScreenDirPair(d)]),
@@ -997,7 +997,7 @@ out.animWalk = {
   for (const app of apps) {
     for (const dir8 of DIR8_ALL) {
       for (const frame of [-1, 0, 1, 2, 3, 4, 5, 6, 7]) {
-        drawTrainerPose(rigCtx, app, dir8,
+        drawDuelistPose(rigCtx, app, dir8,
           { frame, idlePhase: 0.3, blink: frame === -1 });
         combos++;
       }
@@ -1008,7 +1008,7 @@ out.animWalk = {
 // Character detail pass: richer faces/outfits/accessories in both
 // rigs, still inside the 32x36 box (small tolerance for the walk
 // rig's planted-foot overshoot and stroke widths), and classic
-// drawTrainer smokes every style/direction/frame too.
+// drawDuelist smokes every style/direction/frame too.
 {
   const mkRec = () => {
     const rec = {
@@ -1076,24 +1076,24 @@ out.animWalk = {
     for (const dir8 of DIR8_ALL) {
       for (const frame of [-1, 0, 2, 4, 6]) {
         const rec = mkRec();
-        drawTrainerPose(rec, app, dir8, { frame, idlePhase: 0.3, blink: frame === -1 });
+        drawDuelistPose(rec, app, dir8, { frame, idlePhase: 0.3, blink: frame === -1 });
         checkBounds(rec, "pose " + app.hairStyle + " " + dir8 + " f" + frame);
       }
     }
     for (const dir of ["down", "up", "left", "right"]) {
       for (const frame of [0, 1, 2]) {
         const rec = mkRec();
-        drawTrainer(rec, app, dir, frame);
+        drawDuelist(rec, app, dir, frame);
         classicCombos++;
         checkBounds(rec, "classic " + app.hairStyle + " " + dir + " f" + frame);
       }
     }
   }
   const poseRec = mkRec();
-  drawTrainerPose(poseRec, CHARACTERS[0].appearance, "down",
+  drawDuelistPose(poseRec, CHARACTERS[0].appearance, "down",
     { frame: -1, idlePhase: 0.3, blink: false });
   const classicRec = mkRec();
-  drawTrainer(classicRec, CHARACTERS[0].appearance, "down", 0);
+  drawDuelist(classicRec, CHARACTERS[0].appearance, "down", 0);
   out.animDetail = {
     classicCombos, boundsOk, worst,
     poseColors: poseRec.colors.size, poseCalls: poseRec.calls,

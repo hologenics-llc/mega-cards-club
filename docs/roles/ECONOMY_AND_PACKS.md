@@ -13,29 +13,29 @@ shortcuts around playing the game.
 - **Coins buy booster packs only.** "I don't want currency to be a cheat
   way." No singles shop, no coin-paid shortcuts.
 - **Sell only copies beyond 4.** Regular: Common 1 / Uncommon 2 /
-  Rare 6 / Ultra 30 / Gold 150. Mega Celebrations tiers: Pikachu 6 /
+  Rare 6 / Ultra 30 / Gold 150. Thirtieth Celebration tiers: Forest Ostard 6 /
   IR 15 / Classic 20 / SIR 40 / Futuristic 80 / RGB 300.
-- **Pack prices:** regular/city typed packs 60, Mega Celebrations 100.
+- **Pack prices:** regular/city typed packs 60, Thirtieth Celebration 100.
   Typed city packs contain that city's new printings only.
 - **Win rewards once per opponent per full 24h** (coins + pack),
   idempotent `resultId`, reward message only after confirmation, stale
   saves can't revert progress. Longer cooldowns before wide sharing;
   keep 24h while testing.
 - **Grind loop must exist:** roaming NPC battlers (weaker than club
-  members, no Mega ex, type-variety lessons) so a walled player can
+  members, no Ascended Alpha, type-variety lessons) so a walled player can
   earn packs. Island circuit ≈74 coins + 6 packs/day.
-- **Forfeit penalty:** loss for everyone; club trainers/masters +1-hour
+- **Forfeit penalty:** loss for everyone; club duelists/masters +1-hour
   lockout (Rusty's choice). Refresh/close mid-duel = forfeit; backing
   out before seeing hand is free. Anti hand-fishing.
-- **Special-pack exclusivity is absolute:** megaTier cards only from
-  Mega Celebrations — explicit exclusion from regular/city packs,
+- **Special-pack exclusivity is absolute:** artTier cards only from
+  Thirtieth Celebration — explicit exclusion from regular/city packs,
   rewards, quests, shop, secrets, starters; grant guards + leak tests
   (14,000 seeded rolls, zero leaks). Evolution bases go in regular
   packs so full-arts are playable.
 - **Gold chase 0.001%** (~1/100,000 packs) with celebration flare;
-  future trading value rationale. RGB Mew ~1/200 packs.
+  future trading value rationale. RGB Imp Prince ~1/200 packs.
 - Quest rewards: choice where players differ (Island Circuit: Boss's
-  Orders / Arven / Iono / Ultra Ball), idempotent, pre-accept progress
+  Orders / Quartermaster Blythe / Tamsin, Bard of the Blue Boar / Summoning Crystal), idempotent, pre-accept progress
   counts, invalid/no-choice claim refused — never default.
 
 ## Checklist
@@ -58,4 +58,4 @@ shortcuts around playing the game.
 
 ## Current state pointers
 - `src/game/card-economy.ts`, pack logic in `src/App.tsx`/`src/local-api.ts`
-- `scripts/test-mega-pack.mjs`, `test-island-battlers.mjs`
+- `scripts/test-ascended-pack.mjs`, `test-island-battlers.mjs`

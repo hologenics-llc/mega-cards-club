@@ -15,9 +15,9 @@ teaching now, his voice pass later. Never overwrite his script.
   town prompts and master decks for new cities; design-then-approve.
 - **NPCs teach the game:** matchup advice (Fire>Grass for Fern,
   Darkness>Psychic for Stillfist), economy, deckbuilding, rules
-  (gust Shaymin Active; Flower Curtain only protects Bench). Advice is
+  (gust Grove Sprite Active; Flower Curtain only protects Bench). Advice is
   medal/progress-aware and cooldown/quest-aware.
-- **Tutorial teaches legal play:** coin toss, setup, Energy, evolving,
+- **Tutorial teaches legal play:** coin toss, setup, Reagent, evolving,
   Weakness, KOs, Prizes — and first-turn restrictions correctly.
   Professor/Mom/signs teach both-medals-before-ferry explicitly.
 - **Quest structure per city:** main quest + 2 side quests + secret.

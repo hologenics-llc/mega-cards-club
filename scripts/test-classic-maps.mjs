@@ -275,8 +275,8 @@ check("classic: paint branch is canvas background/foreground, iso branch separat
     && overworld.includes("paintIsoTown(bg, fg, scene,"));
 check("classic: idle repaint timer is iso-only (Classic idle = 0 frames)",
   overworld.includes("isoActiveRef.current && !isFrozen() && tierRef.current < 2"));
-check("classic: player/NPC sprites are canvas drawTrainer (no pose = no Blender sheet)",
-  overworld.includes("drawTrainer(ctx, a, dir, frame);"));
+check("classic: player/NPC sprites are canvas drawDuelist (no pose = no Blender sheet)",
+  overworld.includes("drawDuelist(ctx, a, dir, frame);"));
 const app = readFileSync(join(root, "src/App.tsx"), "utf8");
 check("toggle UI: Classic labeled default, isometric labeled optional",
   app.includes("Town view — Classic (default)")

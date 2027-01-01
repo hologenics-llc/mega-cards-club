@@ -12,6 +12,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { walkPoseParams, type Dir8 } from "./iso-anim";
+import { CARD_MAP } from "./game/cards";
 
 const K = "#1b2340"; // selective outline navy
 
@@ -91,7 +92,7 @@ function goldSwap(gold: boolean, normal: string, goldColor: string): string {
 }
 
 // First attempt, kept only for the gallery before/after comparison.
-function drawLucarioLegacy(ctx: Ctx, gold: boolean) {
+function drawSerLegacy(ctx: Ctx, gold: boolean) {
   const B = goldSwap(gold, "#2f6fd0", "#d9a514");
   const DB = goldSwap(gold, "#1d4480", "#8a6508");
   const LB = goldSwap(gold, "#8fc0f5", "#ffe873");
@@ -136,12 +137,12 @@ function drawLucarioLegacy(ctx: Ctx, gold: boolean) {
   eye(ctx, 27.5, 11.8, R);
 }
 
-// --- Lucario line redo (2026-12-26, Lucario-first) ---
+// --- Ser of Virtue line redo (2026-12-26, Ser of Virtue-first) ---
 // Lessons from the user's references, applied to original poses:
 // instantly readable silhouette, bold blue/black/cream color blocking,
 // confident fighting stance, crisp selective outline, simple cel
 // shading. Drawn on a larger 64x64 canvas for cleaner detail than the
-// first 48x48 attempt (kept below as drawLucarioLegacy for the
+// first 48x48 attempt (kept below as drawSerLegacy for the
 // gallery before/after only).
 
 function eyeBig(ctx: Ctx, x: number, y: number, iris: string) {
@@ -167,7 +168,7 @@ function arcLine(ctx: Ctx, x: number, y: number, r: number, a0: number, a1: numb
   ctx.stroke();
 }
 
-function drawMegaLucario(ctx: Ctx, gold: boolean) {
+function drawAscendedSer(ctx: Ctx, gold: boolean) {
   const B = goldSwap(gold, "#1f7fc1", "#d9a514"); // teal-blue fur
   const DB = goldSwap(gold, "#14406e", "#8a6508");
   const LB = goldSwap(gold, "#7fd0f2", "#ffe873");
@@ -296,13 +297,13 @@ function drawRiolu(ctx: Ctx, gold: boolean) {
   eyeBig(ctx, 38.5, 18, R);
 }
 
-// Mega Lucario Z: original dancing/parrying composition (aura ribbon
+// Ser of Virtue, Forge-Blessed: original dancing/parrying composition (aura ribbon
 // arcs overhead; not the reference sheet's staff pose). Gunmetal head,
 // ears, arms, thighs and tail; teal forearms and legs; bright blue
 // eyes; silver circle/crescent face pattern; two long clumped head
 // appendages reaching toward the knees; long cream torso fur flaring
 // to one side; fan-shaped tail; steel-hardened hand/shin backs.
-function drawMegaLucarioZ(ctx: Ctx, gold: boolean) {
+function drawAscendedPreset2(ctx: Ctx, gold: boolean) {
   const GM = goldSwap(gold, "#3d4654", "#a87b0a"); // gunmetal
   const DGM = goldSwap(gold, "#232a35", "#6e5106");
   const TEAL = goldSwap(gold, "#1597a5", "#e8b90f");
@@ -387,7 +388,7 @@ function drawMegaLucarioZ(ctx: Ctx, gold: boolean) {
   ctx.globalAlpha = 1;
 }
 
-// Makuhita (Lucario deck supporting line): round yellow body, cream
+// Pit Grappler (Ser of Virtue deck supporting line): round yellow body, cream
 // head with two leaf-like topknot tufts, closed determined eyes, pink
 // cheek marks, dark gray chest patch and boxing-glove hands, tiny
 // feet, sumo stance with one glove thrust forward. Original pose.
@@ -435,7 +436,7 @@ function drawMakuhita(ctx: Ctx, gold: boolean) {
   line(ctx, [[28, 27.5], [36, 27.5]], "#8a6d3b", 1.8);
 }
 
-// Hariyama (Makuhita's evolution): bulky sumo body, cream/tan head
+// Pit Grapple-Master (Pit Grappler's evolution): bulky sumo body, cream/tan head
 // with a dark blue V stripe, small determined eyes, orange neck
 // marking, yellow skirt-like lower body over dark blue legs, and
 // oversized orange three-fingered hands raised in a palm-strike
@@ -495,7 +496,7 @@ function drawHariyama(ctx: Ctx, gold: boolean) {
   hariyamaHand(ctx, 51, 25, -1, OR, DOR);
 }
 
-// Lunatone (Lucario deck): pale yellow crescent-moon body with crater
+// Moonstone Idol (Ser of Virtue deck): pale yellow crescent-moon body with crater
 // ring markings, one large red eye with a vertical slit pupil inside
 // a thick black ring, and a small pointed beak on the inner curve.
 // Original orientation: crescent opening to the upper left.
@@ -540,7 +541,7 @@ function drawLunatone(ctx: Ctx, gold: boolean) {
   dot(ctx, 39.5, 28.5, 1.3, "#ffffff");
 }
 
-// Solrock (Lunatone's partner): round orange sun-rock body with small
+// Sunstone Idol (Moonstone Idol's partner): round orange sun-rock body with small
 // pale shards, eight large pale-yellow pointed rock spikes radiating
 // around it, and pale-yellow eyes with black ring markings,
 // horizontal black bands, and small red pupils. Original spike angle.
@@ -607,7 +608,7 @@ function drawSolrock(ctx: Ctx, gold: boolean) {
   dot(ctx, 34.5, 28.5, 1.1, "#ffffff");
 }
 
-// Sudowoodo (Lucario deck): brown tree-trunk body with lighter spots,
+// Stonewood Mimic (Ser of Virtue deck): brown tree-trunk body with lighter spots,
 // forked branch on top of the head, thin branch arms ending in three
 // green spherical "leaf" balls each, dot eyes, straight mouth, and
 // root-like feet in a waddling lean. Original pose.
@@ -657,7 +658,7 @@ function drawSudowoodo(ctx: Ctx, gold: boolean) {
   ball(56, 35, 5.5);
 }
 
-// Stonjourner (legacy card ID "terrakion"): trilithon stone arch on two
+// Standing-Stone Warden (legacy card ID "aelder-0009"): trilithon stone arch on two
 // pillar legs, one fist pumped higher than the other.
 function drawStonjourner(ctx: Ctx, gold: boolean) {
   const STONE = goldSwap(gold, "#9aa79b", "#d9a514");
@@ -715,7 +716,7 @@ function drawStonjourner(ctx: Ctx, gold: boolean) {
   ell(ctx, 59.5, 13.5, 2.4, 2, DSTONE, null);
 }
 
-function drawGardevoir(ctx: Ctx, gold: boolean) {
+function drawPixieQueen(ctx: Ctx, gold: boolean) {
   const G = goldSwap(gold, "#2e9e5b", "#d9a514");
   const DG = goldSwap(gold, "#1c6b3a", "#8a6508");
   const LG = goldSwap(gold, "#7fd6a4", "#ffe873");
@@ -744,7 +745,7 @@ function drawGardevoir(ctx: Ctx, gold: boolean) {
   ell(ctx, 22, 4, 4, 1.8, LG, null);
   dot(ctx, 15, 18.5, 1.8, DG);
   dot(ctx, 33, 18.5, 1.8, DG);
-  // Gardevoir's eyes are solid red ovals.
+  // Pixie Queen's eyes are solid red ovals.
   ell(ctx, 21.5, 12, 1.6, 2.4, R, null);
   ell(ctx, 26.5, 12, 1.6, 2.4, R, null);
   dot(ctx, 21, 10.8, 0.6, "#ffffff");
@@ -754,7 +755,7 @@ function drawGardevoir(ctx: Ctx, gold: boolean) {
   dot(ctx, 29, 14.5, 0.9, "#f6c9d4");
 }
 
-function drawCharizard(ctx: Ctx, gold: boolean) {
+function drawWhiteWyrm(ctx: Ctx, gold: boolean) {
   const N = goldSwap(gold, "#343a47", "#c9930a");
   const LN = goldSwap(gold, "#6b7488", "#ffe873");
   const BL = goldSwap(gold, "#7fd4f7", "#fff3b0");
@@ -798,7 +799,7 @@ function drawCharizard(ctx: Ctx, gold: boolean) {
   poly(ctx, [[36, 17], [34, 21], [38, 19]], BL, null);
 }
 
-function drawGreninja(ctx: Ctx, gold: boolean) {
+function drawPreset1(ctx: Ctx, gold: boolean) {
   const B = goldSwap(gold, "#2f6fd0", "#d9a514");
   const DB = goldSwap(gold, "#1d4480", "#8a6508");
   const LB = goldSwap(gold, "#8fc0f5", "#ffe873");
@@ -849,59 +850,59 @@ function drawGreninja(ctx: Ctx, gold: boolean) {
 }
 
 const SPRITE_DRAW: Record<string, (ctx: Ctx, gold: boolean) => void> = {
-  riolu: drawRiolu,
-  makuhita: drawMakuhita,
-  hariyama: drawHariyama,
-  lunatone: drawLunatone,
-  solrock: drawSolrock,
-  sudowoodo: drawSudowoodo,
-  terrakion: drawStonjourner, // Stonjourner, legacy ID kept for saves
-  "mega-lucario-ex": drawMegaLucario,
-  "mega-lucario-z-ex": drawMegaLucarioZ,
-  "mega-gardevoir-ex": drawGardevoir,
-  "mega-charizard-x-ex": drawCharizard,
-  "mega-greninja-ex": drawGreninja,
+  "aelder-0001": drawRiolu,
+  "aelder-0004": drawMakuhita,
+  "aelder-0005": drawHariyama,
+  "aelder-0006": drawLunatone,
+  "aelder-0007": drawSolrock,
+  "aelder-0008": drawSudowoodo,
+  "aelder-0009": drawStonjourner, // Standing-Stone Warden, legacy ID kept for saves
+  "aelder-0002": drawAscendedSer,
+  "aelder-0003": drawAscendedPreset2,
+  "aelder-0012": drawPixieQueen,
+  "aelder-0020": drawWhiteWyrm,
+  "aelder-0052": drawPreset1,
 };
 
 export const SPRITE_IDS = Object.keys(SPRITE_DRAW);
 
 export function hasSpriteArt(cardId: string): boolean {
-  return cardId.replace(/-gold$/, "") in SPRITE_DRAW;
+  return (CARD_MAP[cardId]?.baseId ?? cardId) in SPRITE_DRAW;
 }
 
-// The Lucario line is drawn on a larger 64x64 canvas for cleaner detail.
+// The Ser of Virtue line is drawn on a larger 64x64 canvas for cleaner detail.
 const SPRITE_GRID: Record<string, number> = {
-  riolu: 64,
-  makuhita: 64,
-  hariyama: 64,
-  lunatone: 64,
-  solrock: 64,
-  sudowoodo: 64,
-  terrakion: 64,
-  "mega-lucario-ex": 64,
-  "mega-lucario-z-ex": 64,
+  "aelder-0001": 64,
+  "aelder-0004": 64,
+  "aelder-0005": 64,
+  "aelder-0006": 64,
+  "aelder-0007": 64,
+  "aelder-0008": 64,
+  "aelder-0009": 64,
+  "aelder-0002": 64,
+  "aelder-0003": 64,
 };
 
 const BACKDROPS: Record<string, [string, string]> = {
-  riolu: ["#cdeffd", "#7ec8f7"],
-  makuhita: ["#fdf0c0", "#e8c95a"],
-  hariyama: ["#f7d9a8", "#d98a4b"],
-  lunatone: ["#2b3358", "#5e6bb0"],
-  solrock: ["#f7d9a8", "#e07b2e"],
-  sudowoodo: ["#d8f3c8", "#7fb069"],
-  terrakion: ["#e8e4d0", "#a8a888"],
-  "mega-lucario-ex": ["#f7d9a8", "#e8a35c"],
-  "mega-lucario-z-ex": ["#c8f2f0", "#3d8b96"],
-  "mega-gardevoir-ex": ["#e6d7f7", "#b794e0"],
-  "mega-charizard-x-ex": ["#f7c4a8", "#e0684a"],
-  "mega-greninja-ex": ["#bfe6f7", "#5aa9d6"],
+  "aelder-0001": ["#cdeffd", "#7ec8f7"],
+  "aelder-0004": ["#fdf0c0", "#e8c95a"],
+  "aelder-0005": ["#f7d9a8", "#d98a4b"],
+  "aelder-0006": ["#2b3358", "#5e6bb0"],
+  "aelder-0007": ["#f7d9a8", "#e07b2e"],
+  "aelder-0008": ["#d8f3c8", "#7fb069"],
+  "aelder-0009": ["#e8e4d0", "#a8a888"],
+  "aelder-0002": ["#f7d9a8", "#e8a35c"],
+  "aelder-0003": ["#c8f2f0", "#3d8b96"],
+  "aelder-0012": ["#e6d7f7", "#b794e0"],
+  "aelder-0020": ["#f7c4a8", "#e0684a"],
+  "aelder-0052": ["#bfe6f7", "#5aa9d6"],
 };
 
 export function SpritePortrait({ cardId, size = 64, backdrop = true, label }: {
   cardId: string; size?: number; backdrop?: boolean; label?: string;
 }) {
-  const base = cardId.replace(/-gold$/, "");
-  const gold = cardId.endsWith("-gold");
+  const base = CARD_MAP[cardId]?.baseId ?? cardId;
+  const gold = !!CARD_MAP[cardId]?.gold;
   const grid = SPRITE_GRID[base] ?? 48;
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -956,8 +957,8 @@ export function SpritePortrait({ cardId, size = 64, backdrop = true, label }: {
 }
 
 
-// The retired first Mega Lucario sprite, gallery comparison only.
-export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
+// The retired first Ascended Ser of Virtue sprite, gallery comparison only.
+export function LegacySerPortrait({ size = 64 }: { size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -965,7 +966,7 @@ export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, 48, 48);
-    drawLucarioLegacy(ctx, false);
+    drawSerLegacy(ctx, false);
   }, []);
   return (
     <span style={{
@@ -974,7 +975,7 @@ export function LegacyLucarioPortrait({ size = 64 }: { size?: number }) {
       background: "linear-gradient(180deg, #e8e3d3, #b8b0a0)", filter: "grayscale(.45)",
     }}>
       <canvas ref={ref} width={48} height={48} role="img"
-        aria-label="Retired first Mega Lucario ex pixel sprite"
+        aria-label="Retired first Ser of Virtue pixel sprite"
         style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />
     </span>
   );
@@ -1340,8 +1341,8 @@ export function BoosterPackArt({ size = 92 }: { size?: number }) {
   );
 }
 
-// ---------- Trainer characters (player select + overworld) ----------
-// Original chibi trainers in the same pixel language as the NPCs. Each
+// ---------- Duelist characters (player select + overworld) ----------
+// Original chibi duelists in the same pixel language as the NPCs. Each
 // appearance is data (skin/hair/outfit/hair style) so future characters
 // and multiplayer avatars are new entries, not new drawing code. Drawn
 // in a 32x36 box with 4-direction facing and a 2-frame walk cycle.
@@ -1354,11 +1355,11 @@ export interface Appearance {
   hairStyle: HairStyle; glasses?: boolean; dress?: boolean;
 }
 
-export interface TrainerCharacter {
+export interface DuelistCharacter {
   id: string; name: string; tagline: string; appearance: Appearance;
 }
 
-export const CHARACTERS: TrainerCharacter[] = [
+export const CHARACTERS: DuelistCharacter[] = [
   {
     id: "ace", name: "Ace", tagline: "Red cap, blue jacket — always first through the club door.",
     appearance: { skin: "#f6c89f", hair: "#5a3a22", top: "#2f6fd0", bottom: "#33415c", accent: "#d93a3a", shoes: "#d93a3a", hairStyle: "cap" },
@@ -1381,17 +1382,17 @@ export const CHARACTERS: TrainerCharacter[] = [
   },
 ];
 
-export function characterById(id: string): TrainerCharacter {
-  return CHARACTERS.find((c) => c.id === id) ?? (CHARACTERS[0] as TrainerCharacter);
+export function characterById(id: string): DuelistCharacter {
+  return CHARACTERS.find((c) => c.id === id) ?? (CHARACTERS[0] as DuelistCharacter);
 }
 
 // frame: 0 = standing, 1/2 = walk steps.
-export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number) {
+export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number) {
   if (dir === "right") {
     ctx.save();
     ctx.translate(32, 0);
     ctx.scale(-1, 1);
-    drawTrainer(ctx, a, "left", frame);
+    drawDuelist(ctx, a, "left", frame);
     ctx.restore();
     return;
   }
@@ -1662,7 +1663,7 @@ export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
 }
 
 // ---------- 8-direction / 8-frame pose (isometric town) ----------
-// Same 32x36 box and appearance data as drawTrainer, but a real
+// Same 32x36 box and appearance data as drawDuelist, but a real
 // walk rig: legs swing fore/aft along the travel axis with knee
 // lift on swing-through and a planted stance foot, arms counter-
 // swing, body bobs twice per cycle with side sway and forward
@@ -1673,10 +1674,10 @@ export function drawTrainer(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
 // on back diagonals, near/far limbs shaded apart). Idle
 // (frame -1) breathes, blinks, and shifts weight subtly.
 // Left-side directions mirror the canonical right-side rig, the
-// same trick classic drawTrainer uses for "right". Classic
-// drawTrainer above is untouched and remains the classic view.
+// same trick classic drawDuelist uses for "right". Classic
+// drawDuelist above is untouched and remains the classic view.
 
-export interface TrainerPoseInput {
+export interface DuelistPoseInput {
   frame: number; // 0..7 walk, -1 idle
   idlePhase: number; // breathing 0..1 when idle
   blink: boolean;
@@ -1691,14 +1692,14 @@ function shadeHex(hex: string, f: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
-export function drawTrainerPose(
-  ctx: Ctx, a: Appearance, dir8: Dir8, pose: TrainerPoseInput,
+export function drawDuelistPose(
+  ctx: Ctx, a: Appearance, dir8: Dir8, pose: DuelistPoseInput,
 ) {
   if (dir8 === "left" || dir8 === "down-left" || dir8 === "up-left") {
     ctx.save();
     ctx.translate(32, 0);
     ctx.scale(-1, 1);
-    drawTrainerPose(
+    drawDuelistPose(
       ctx, a,
       dir8 === "left" ? "right" : dir8 === "down-left" ? "down-right" : "up-right",
       pose,
@@ -2522,16 +2523,16 @@ export function drawTrainerPose(
   }
 }
 
-// Draw a trainer into an arbitrary canvas rect (overworld tiles).
-export function drawTrainerAt(ctx: Ctx, a: Appearance, x: number, y: number, w: number, dir: Facing, frame: number) {
+// Draw a duelist into an arbitrary canvas rect (overworld tiles).
+export function drawDuelistAt(ctx: Ctx, a: Appearance, x: number, y: number, w: number, dir: Facing, frame: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(w / 32, w / 32);
-  drawTrainer(ctx, a, dir, frame);
+  drawDuelist(ctx, a, dir, frame);
   ctx.restore();
 }
 
-export function TrainerSprite({ character, appearance, size = 48, dir = "down", frame = 0, label }: {
+export function DuelistSprite({ character, appearance, size = 48, dir = "down", frame = 0, label }: {
   character?: string; appearance?: Appearance; size?: number; dir?: Facing; frame?: number; label?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -2545,7 +2546,7 @@ export function TrainerSprite({ character, appearance, size = 48, dir = "down", 
     // size, never a smeared/chunky upscale of the 32x36 source.
     ctx.setTransform(4, 0, 0, 4, 0, 0);
     ctx.clearRect(0, 0, 32, 36);
-    drawTrainer(ctx, app, dir, frame);
+    drawDuelist(ctx, app, dir, frame);
   }, [app, dir, frame]);
   return (
     <canvas
@@ -2553,7 +2554,7 @@ export function TrainerSprite({ character, appearance, size = 48, dir = "down", 
       width={128}
       height={144}
       role="img"
-      aria-label={label ?? "Trainer sprite"}
+      aria-label={label ?? "Duelist sprite"}
       style={{ width: size, height: (size * 36) / 32, display: "block", flex: "0 0 auto" }}
     />
   );

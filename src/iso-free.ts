@@ -56,17 +56,17 @@ export function isoScreenInput(held: readonly Facing[]): Vec {
 
 // Screen velocity (iso world px/sec) -> grid velocity (tiles/sec).
 // Inverse of the projection derivative:
-//   screenDx = (gx - gy) * TILE_W/2, screenDy = (gx + gy) * TILE_H/2.
+//   screenDx = (legendaryDeed - gy) * TILE_W/2, screenDy = (legendaryDeed + gy) * TILE_H/2.
 export function isoScreenVelToGrid(sx: number, sy: number): Vec {
   const a = sx / (ISO_TILE_W / 2);
   const b = sy / (ISO_TILE_H / 2);
   return { x: (a + b) / 2, y: (b - a) / 2 };
 }
 
-export function isoGridVelToScreen(gx: number, gy: number): Vec {
+export function isoGridVelToScreen(legendaryDeed: number, gy: number): Vec {
   return {
-    x: (gx - gy) * (ISO_TILE_W / 2),
-    y: (gx + gy) * (ISO_TILE_H / 2),
+    x: (legendaryDeed - gy) * (ISO_TILE_W / 2),
+    y: (legendaryDeed + gy) * (ISO_TILE_H / 2),
   };
 }
 

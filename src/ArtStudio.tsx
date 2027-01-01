@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import {
-  CARDS, LUCARIO_Z_DECK, MASTER_DECK, MEMBER_DECK, STARTERS, cardDef, type CardDef,
+  CARDS, PRESET_DECK_2, MASTER_DECK, MEMBER_DECK, STARTERS, cardDef, type CardDef,
 } from "./game/cards";
 import { CardFace } from "./components";
 import { PixelIcon } from "./sprites";
@@ -20,24 +20,24 @@ import {
 // Nothing official is bundled or fetched — custom art is only what the
 // player uploads here, stored against their own save. Every card ships
 // with built-in generated art (gold chases get gold/rainbow art;
-// Trainers and Energy, incl. Jet Energy, have painterly base art).
+// Duelists and Reagent, incl. Swiftwind Rune, have painterly base art).
 // Uploads override the
 // built-in art for the chosen scope; removing one reverts to it.
 
 const DECK_FILTERS: { key: string; label: string; deck: string[] }[] = [
   ...STARTERS.map((s) => ({ key: `deck:${s.key}`, label: `${s.name} deck`, deck: s.deck })),
-  { key: "deck:lucario-z", label: "Aura Seeker (Mega Lucario Z) deck", deck: LUCARIO_Z_DECK },
+  { key: "deck:preset-2", label: "Seeker of Virtue (Ser of Virtue, Forge-Blessed) deck", deck: PRESET_DECK_2 },
   { key: "deck:fern", label: "Fern's deck (opponent)", deck: MEMBER_DECK },
   { key: "deck:skyler", label: "Master Skyler's deck (opponent)", deck: MASTER_DECK },
 ];
-const TYPES = ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal", "Dragon", "Colorless"];
+const TYPES = ["Wild", "Ember", "Tide", "Storm", "Arcane", "War", "Grave", "Forge", "Dragon", "Mundane"];
 
 function siblingsOf(card: CardDef): CardDef[] {
   return CARDS.filter((c) => c.name === card.name);
 }
 
 function printingLabel(card: CardDef): string {
-  return card.rarity === "Mega Hyper Rare" ? `${card.name} (gold chase)` : card.name;
+  return card.rarity === "Gilded Hyper Rare" ? `${card.name} (gold chase)` : card.name;
 }
 
 // ---------- Bulk filename matching ----------
@@ -64,7 +64,7 @@ export function matchFilename(filename: string): MatchResult {
   const scored: { card: CardDef; score: number }[] = [];
   for (const card of CARDS) {
     const keys = [normalizeName(card.id), normalizeName(card.name)];
-    if (card.rarity === "Mega Hyper Rare") keys.push(`${normalizeName(card.name)}gold`);
+    if (card.rarity === "Gilded Hyper Rare") keys.push(`${normalizeName(card.name)}gold`);
     let score = 0;
     for (const k of keys) {
       if (!k) continue;
@@ -91,7 +91,7 @@ export function matchFilename(filename: string): MatchResult {
   const sibs = siblingsOf(top.card);
   let defaultTarget: string;
   if (wantsGold) {
-    const gold = sibs.find((c) => c.rarity === "Mega Hyper Rare");
+    const gold = sibs.find((c) => c.rarity === "Gilded Hyper Rare");
     defaultTarget = gold ? gold.id : top.card.id;
   } else if (sibs.length > 1) {
     defaultTarget = `all:${top.card.name}`;
@@ -380,8 +380,8 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
         <details>
           <summary className="cursor-pointer text-sm font-black">How Art Studio works (tap to expand)</summary>
         <p className="mt-2 text-sm leading-relaxed">
-          <b>Every card ships with generated artwork</b> — painterly art for Pokémon, Trainers, and
-          Energy (Jet Energy included), etched-gold-on-rainbow art for the gold chases. Upload your
+          <b>Every card ships with generated artwork</b> — painterly art for creature, Duelists, and
+          Reagent (Swiftwind Rune included), etched-gold-on-rainbow art for the gold chases. Upload your
           own artwork for any card and it shows everywhere that card
           appears: battle, hand, Collection, Deck Lab, booster packs, and the title screen. Your art
           always wins: scoped to one printing it overrides only that printing, scoped to all
@@ -426,7 +426,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      <div className="gbc-box art-toolbar mt-3 flex flex-wrap items-end gap-2 p-3">
+      <div className="gbc-box art-gearbar mt-3 flex flex-wrap items-end gap-2 p-3">
         <div className="w-full text-xs font-black" role="status">
           {loading ? "Loading your art…" : `${withArt} your uploads · ${withBuiltIn} built-in · ${missingArt} missing · showing ${filtered.length} of ${CARDS.length}`}
           {" · "}Storage {formatBytes(totalBytes)} of {formatBytes(maxBytes)}
@@ -448,9 +448,9 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
               {DECK_FILTERS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
             </optgroup>
             <optgroup label="By category">
-              <option value="cat:Pokemon">Pokémon</option>
-              <option value="cat:Trainer">Trainers</option>
-              <option value="cat:Energy">Energy</option>
+              <option value="cat:Creature">creature</option>
+              <option value="cat:Duelist">Duelists</option>
+              <option value="cat:Reagent">Reagent</option>
             </optgroup>
             <optgroup label="By type">
               {TYPES.map((t) => <option key={t} value={`type:${t}`}>{t}</option>)}
@@ -463,9 +463,9 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
         <summary className="gbc-title cursor-pointer text-sm">Bulk import — a whole deck at once (tap to expand)</summary>
         <p className="mt-1 text-sm leading-relaxed">
           Select many image files at once. Files are matched to cards by filename — name them after
-          the card (<span className="font-mono text-xs">mega-lucario-ex.png</span>,{" "}
-          <span className="font-mono text-xs">Riolu.jpg</span>,{" "}
-          <span className="font-mono text-xs">mega greninja ex gold.png</span> for the gold chase).
+          the card (<span className="font-mono text-xs">ascended-lucario-ex.png</span>,{" "}
+          <span className="font-mono text-xs">Knight Errant.jpg</span>,{" "}
+          <span className="font-mono text-xs">aelder-0178.png</span> for the gold chase).
           You'll review every match before anything is applied.
         </p>
         <input ref={bulkInputRef} type="file" accept="image/*" multiple className="sr-only"
@@ -592,8 +592,8 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
                       ✓ Your art{entry.sharedWith > 1 ? ` · shared by ${entry.sharedWith} printings` : " · this printing only"}
                     </span>
                   ) : hasDefaultArt(c.id) ? (
-                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Mega Hyper Rare" ? "#ffe873" : "#cfe8f7", color: "#1b2340" }}>
-                      {c.rarity === "Mega Hyper Rare" ? "Built-in gold/rainbow chase art" : "Built-in generated art"}
+                    <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: c.rarity === "Gilded Hyper Rare" ? "#ffe873" : "#cfe8f7", color: "#1b2340" }}>
+                      {c.rarity === "Gilded Hyper Rare" ? "Built-in gold/rainbow chase art" : "Built-in generated art"}
                     </span>
                   ) : (
                     <span className="inline-block rounded-md border-2 border-[#1b2340] px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#f3e9c8" }}>
@@ -725,7 +725,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
     try {
       const next = await api.removeCustomArt({ cardIds: [card.id] });
       void removeCustomArtFromCloud([card.id]);
-      onDone(`${printingLabel(card)} is back to the built-in ${hasBuiltIn ? (card.rarity === "Mega Hyper Rare" ? "gold/rainbow chase" : "generated") : "fallback"} art.`, next);
+      onDone(`${printingLabel(card)} is back to the built-in ${hasBuiltIn ? (card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase" : "generated") : "fallback"} art.`, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -768,7 +768,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
               </div>
               <p className="mt-1 text-xs font-bold">Drag the image to reposition it.</p>
               {pending && <p className="text-xs font-bold">New image: {pending.width}×{pending.height} · {formatBytes(pending.byteSize)} after resizing</p>}
-              {showingBuiltIn && <p className="text-xs font-bold">This is the built-in {card.rarity === "Mega Hyper Rare" ? "gold/rainbow chase" : "generated"} art. Upload your own to replace it — removing yours later brings this back.</p>}
+              {showingBuiltIn && <p className="text-xs font-bold">This is the built-in {card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase" : "generated"} art. Upload your own to replace it — removing yours later brings this back.</p>}
             </>
           ) : (
             <p className="py-4 text-sm font-bold">
@@ -861,7 +861,7 @@ function ArtEditor({ card, entry, onClose, onDone }: {
         {entry && confirmRemove && (
           <div className="mt-2 rounded-lg border-[3px] border-[#9d0208] bg-[#ffe8ec] p-3">
             <p className="text-sm font-black">
-              Remove your art from {printingLabel(card)}? It reverts to the built-in {hasBuiltIn ? (card.rarity === "Mega Hyper Rare" ? "gold/rainbow chase art" : "generated art") : "pixel fallback"}.
+              Remove your art from {printingLabel(card)}? It reverts to the built-in {hasBuiltIn ? (card.rarity === "Gilded Hyper Rare" ? "gold/rainbow chase art" : "generated art") : "pixel fallback"}.
               {entry.sharedWith > 1 ? " Other printings sharing this image keep theirs." : ""}
             </p>
             <div className="mt-2 flex gap-2">

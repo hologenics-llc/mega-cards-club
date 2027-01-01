@@ -88,7 +88,7 @@ export function dir8FromFacing(f: Facing): Dir8 {
 }
 
 // Diagonals collapse to their vertical component (toward/away
-// from viewer) — that's what save data and interaction prompts
+// from viewer) — that's what save data and incrystalction prompts
 // care about; pure left/right stay left/right.
 export function facingFromDir8(dir: Dir8): Facing {
   switch (dir) {

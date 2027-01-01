@@ -31,8 +31,8 @@ teach progression through space, and never hide doors, NPCs, or exits.
 - **Progression gating is spatial + explicit:** both island medals before
   ferry; city travel gated on prior medal, return free. Signs/NPCs teach
   the gate before the player hits it.
-- Club structure: member trainers before master(s); trainers share no
-  Pokémon with master; duo masters both required where designed.
+- Club structure: member duelists before master(s); duelists share no
+  creature with master; duo masters both required where designed.
 
 ## Checklist (new/changed map)
 - [ ] Every door visible from plaza/street, apron clear, sign above door
@@ -50,7 +50,7 @@ teach progression through space, and never hide doors, NPCs, or exits.
 - Building as one depth object: wall clipped character left of door.
   Fix: depth slices per wall segment.
 - Decor that reads festive by accident (wreath/festoons) — default is
-  Pokémon-city; seasonal decor is a future toggle, not default.
+  creature-city; seasonal decor is a future toggle, not default.
 
 ## Current state pointers
 - `docs/iso-town-layout-notes.md` — layout research + Card Club Town plan

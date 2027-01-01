@@ -40,10 +40,10 @@ assignment so parallel work doesn't collide.
   reverse.
 
 ## Blender pipeline (approved Dec 31)
-- Blender 4.2.3 portable at `~/workspace/tools/blender/`; procedural
+- Blender 4.2.3 portable at `~/workspace/gears/blender/`; procedural
   bpy scripts (re-runnable, saved beside the .blend + renders under
   `~/workspace/mega-card-clubs-blender/<asset>/`).
-- **Cycles CPU only** (no GPU/Eevee headless here): tuned low samples
+- **Cycles CPU only** (no GPU/Wildwood Kit headless here): tuned low samples
   (16 + adaptive + denoiser, limited bounces) — flat storybook
   materials denoise cleanly; ~90 s per building render. Don't crank
   samples/resolution without a reason.
@@ -67,18 +67,18 @@ assignment so parallel work doesn't collide.
   paraphrased text. Art Studio uploads override per-player, never served
   publicly or shared unless Rusty exports an art pack.
 - **Approved card style:** painterly originals; gold/rainbow chase style
-  (etched gold Pokemon on deep prismatic rainbow) for chase printings.
+  (etched gold Creature on deep prismatic rainbow) for chase printings.
   Pixel art was tried and rejected by Rusty — sprites are fallback only.
 - **Town vibe (Dec 31 reference):** vibrant saturated pixel-adjacent
   storybook isometric — detailed signed buildings, timber/plaster/stone,
   tiled gabled roofs as caps (walls dominate: wall >=3x roof rise),
-  props, pond/bridge, lush low decor, landmark horizon. Pokemon-themed
+  props, pond/bridge, lush low decor, landmark horizon. Creature-themed
   adaptation, original execution.
-- **Pokemon-city decor by default.** Seasonal (Christmas etc.) is a
+- **Creature-city decor by default.** Seasonal (Christmas etc.) is a
   future toggle behind the season flag; don't let wreaths/festoons/
   red-green creep into the default town.
-- **Form accuracy matters:** Mega forms must read as Mega (Venusaur
-  forehead flower, Greninja inverted shuriken, Gengar third eye,
+- **Form accuracy matters:** Ascended forms must read as Ascended (Venusaur
+  forehead flower, Lizardman Shaman inverted shuriken, Gengar third eye,
   Zygarde green humanoid — not a dragon). Rusty catches these.
 - **Animation:** 8-frame x 8-direction walk, distance-tied stride
   (no foot sliding), arm counter-swing, bob, hair sway; idle breathing
@@ -95,7 +95,7 @@ assignment so parallel work doesn't collide.
 - [ ] Asset claimed by name; no parallel edits to the same asset
 - [ ] Shared palette/proportion/camera/lighting spec followed; matches
       Card Shop prototype settings unless Aria approves a change
-- [ ] Identity/form check each piece (species, Mega traits, fingers)
+- [ ] Identity/form check each piece (species, Ascended traits, fingers)
 - [ ] Sign readable at sprite size; door visible, in wall plane, clear apron
 - [ ] Render settings tuned (Cycles CPU, low samples + denoiser);
       sprite WebP near ~38 KB/building benchmark
@@ -115,20 +115,37 @@ assignment so parallel work doesn't collide.
 - Double/stacked signs, props blocking paths, fences as double rows —
   Lena/Quinn lessons; art never seals a route.
 - Seasonal creep in default decor; red/green holiday combos unflagged.
-- Optional redos flagged, none requested: Medicham too human (weakest),
-  Mega Emboar/Pyroar crest, Ninetales tails, Hariyama finger, Drakloak,
-  Ogerpon, Oricorio, Volcanion, Raichu surfboard, Arven, Nest Ball.
+- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+  Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
+  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
-  question, parked — don't decide unilaterally.
+  question, parked — don't decide unilacrystallly.
 
 ## Current state pointers
 - Art Director: [ART_DIRECTOR.md](ART_DIRECTOR.md) — Aria reviews all
   art-team output for consistency.
-- Blender: `~/workspace/tools/blender/` (4.2.3); Card Shop prototype
+- Blender: `~/workspace/gears/blender/` (4.2.3); Card Shop prototype
   `~/workspace/mega-card-clubs-blender/card-shop/` (script, .blend,
   renders, README with tuned Cycles settings).
 - Art masters: `~/workspace/mega-card-clubs-art/`; variants/manifests
-  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Mega Celebrations)
+  `~/workspace/mega-card-clubs-supabase/art-v<N>/` (v6 = Thirtieth Celebration)
 - `src/art.tsx`, `src/default-art.ts`, `src/iso-town.ts`, `src/sprites.tsx`,
   `src/iso-anim.ts`; `scripts/test-art-coverage.mjs`
 - Pool 372 printings, art coverage 372/372 (Dec 29).
+
+## Artist skill pack mapping — Nina = character artist
+- Follow [art-direction/character-artist.md](art-direction/character-artist.md)
+  for craft, adapted per
+  [art-direction/MCC-ADAPTATION.md](art-direction/MCC-ADAPTATION.md):
+  named individual with a role over generic icon, one memorable prop
+  or garment, diversity of age/build/skin tone across roles, waves by
+  town/guild, identity lock before sheets, contact sheet at actual
+  size, defringe QA, honest note of direction drift in delivery.
+- MCC scope: player options + NPC kinds, hair/outfits/accessories,
+  8x8 walk (+ idle) Blender sprites (existing specialization).
+- **Conflicts:** pack's "people, not mascots / no chibi / weathered
+  Britannia NPC" look, Britannia cast/town flavor, duelist-portrait
+  counts, and humanoid-body/AnimBake recipe are ServUO-only. MCC keeps
+  chibi storybook characters, flush zero-thickness face decals on a
+  normal round face, flush pockets, no nose bump, and the Blender
+  walk-sheet pipeline.

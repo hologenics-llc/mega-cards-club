@@ -1,7 +1,7 @@
 # Mega Card Clubs — Agent Guide
 
-Fan-made Pokémon TCG GBC recreation with current cards. Live:
-https://hologenics-llc.github.io/mega-cards-club/
+Fan-made creature TCG GBC recreation with current cards. Live:
+https://hologenics-llc.github.io/ascended-cards-club/
 
 ## Roles
 Specialist role MDs live in [`docs/roles/`](docs/roles/README.md).
@@ -14,6 +14,14 @@ reviews consistency, Quinn walkthroughs after integration):
 **Lila** (buildings), **Mina** (props/trees/terrain), **Nina**
 (characters/animation), **Rosa** (interiors), **Tessa** (seasonal
 variants/card-adjacent art) — `docs/roles/ART_<NAME>.md`.
+
+Artist skill pack (Britannia 1999/ServUO origin, installed 2027-01-01):
+`docs/roles/art-direction/` — Aria = artist lead, Tessa = creature,
+Nina = character, Lila/Mina/Rosa = environment. Read
+`docs/roles/art-direction/MCC-ADAPTATION.md` before applying it;
+locked MCC art decisions (original art only, non-festive default,
+Classic 2D default, Blender sprites, flush face decals) win over
+pack conflicts.
 
 ## Ground rules
 - Original art only, paraphrased card text, fan disclaimer. Art Studio

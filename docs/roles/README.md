@@ -31,6 +31,19 @@ Aria reviews consistency, Quinn walkthroughs after integration.
 | **Rosa** | Interiors | [ART_ROSA.md](ART_ROSA.md) | Club/shop/house/lab inside scenes, furniture, displays |
 | **Tessa** | Seasonal variants & card-adjacent art | [ART_TESSA.md](ART_TESSA.md) | Season-flag variants, pack art, emblems/banners |
 
+### Artist skill pack (art-direction/)
+
+Installed 2027-01-01 from `artist-skill-mds.zip`, copied verbatim into
+[art-direction/](art-direction/README.md): artist-lead, creature-artist,
+character-artist, environment-artist. It was written for Britannia 1999
+(ServUO reskin), so read
+[art-direction/MCC-ADAPTATION.md](art-direction/MCC-ADAPTATION.md) first —
+mapping (Aria = artist lead, Tessa = creature, Nina = character,
+Lila/Mina/Rosa = environment) and the conflict register. Locked MCC
+decisions win over pack text: original art only, vibrant creature-city
+(non-festive default, seasonal flag), Classic 2D default, Blender
+sprites/CDN pipeline, flush face decals.
+
 ## Shared ground rules (every role)
 
 - Fan-made, no money planned. **Original art only** in the shareable game:
@@ -41,7 +54,7 @@ Aria reviews consistency, Quinn walkthroughs after integration.
   change nothing until he says done.
 - Verify as the player experiences it (enter the screens, tap the menus)
   before claiming fixed. Own flaws plainly, add a guard test.
-- Live: https://hologenics-llc.github.io/mega-cards-club/ ·
-  Repo: hologenics-llc/mega-cards-club (SHA-256) ·
+- Live: https://hologenics-llc.github.io/ascended-cards-club/ ·
+  Repo: hologenics-llc/ascended-cards-club (SHA-256) ·
   Source: this repo (`src/`, tests in `scripts/`, `npm test`).
 - Project memory: `~/memory/topics/mega-card-clubs.md` (outside repo).
