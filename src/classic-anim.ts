@@ -24,9 +24,11 @@
 // steps/sec, and profile is where the full leg swing shows.
 // Profile facings now run a 1.5-tile cycle (24 frames at the
 // same 2px/frame density, ~6 steps/sec) with stance shortened
-// to 40% of the cycle. Ground-lock still holds exactly:
-// stance travel +AMP -> -AMP over stance distance
-// stride*0.40, so AMP = stride*0.40/2. The brief double-swing
+// to 40% of the cycle. Exact ground-lock would need
+// AMP = stride*0.40/2 = 9.6 ground px, but that split read
+// as legs far too long (see drawn amp below), so profile
+// accepts ~63% town ground-lock for chibi proportions.
+// The brief double-swing
 // gap reads as the passing moment; arms/bob/sway are calmed
 // so the upper body stops pumping at leg frequency.
 
@@ -56,10 +58,14 @@ export const CLASSIC_PROFILE_STANCE_FRACTION = 0.40;
 export const CLASSIC_PROFILE_FOOT_AMP_GROUND_PX =
   CLASSIC_TILE_PX * CLASSIC_PROFILE_STRIDE_TILES
   * CLASSIC_PROFILE_STANCE_FRACTION / 2; // 9.6
-// Same town/interior ground-lock ratios as the front/back amp.
-export const CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX =
-  CLASSIC_FOOT_AMP_SPRITE_PX
-  * CLASSIC_PROFILE_FOOT_AMP_GROUND_PX / CLASSIC_FOOT_AMP_GROUND_PX; // 9.84
+// Drawn profile amplitude, deliberately BELOW exact ground
+// lock (Rusty Jan 1 2027: at 9.84px the legs read as splits,
+// extending far forward/backward for chibi proportions).
+// 6.5 sprite px = ~63% of exact town ground-lock, ~54%
+// interior — a documented slight-skate tradeoff for look;
+// cadence (1.5-tile/24-frame) and stance trajectory stay
+// calm/linear. North/south unchanged.
+export const CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX = 6.5;
 
 export function classicIsProfile(dir: ClassicFacing): boolean {
   return dir === "left" || dir === "right";

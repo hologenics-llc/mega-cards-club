@@ -1434,8 +1434,9 @@ export function drawDuelist(
   let shoeLScale = 1, shoeRScale = 1;
   if (side) {
     // Facing left: forward is -x. Left leg forward at contact.
-    // Profile stride is longer (1.5-tile cycle) so amplitude
-    // grows to keep stance velocity at -ground speed; lift and
+    // Profile cycle is longer (1.5 tiles) for calm cadence;
+    // drawn amplitude is capped at 6.5px so legs don't split
+    // (slight skate tradeoff, classic-anim.ts); lift and
     // knee break stay low so it reads as walking, not jogging.
     shoeLx = cx - footL.travel * CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX - 0.6;
     shoeRx = cx - footR.travel * CLASSIC_PROFILE_FOOT_AMP_SPRITE_PX + 0.6;

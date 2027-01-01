@@ -172,8 +172,10 @@ assignment so parallel work doesn't collide.
   footfalls/tile at ~4.6 tiles/sec is ~9 steps/sec, fully
   visible only in profile. East/west now runs a 1.5-tile,
   24-frame cycle (same 2px/frame density, ~6 steps/sec),
-  stance 40% of cycle, amplitude 9.84 sprite px so stance
-  velocity stays exactly -ground speed (AMP = stride x
-  stance / 2; longer cycle without wider amplitude or
-  shorter stance reintroduces skate). Arms/bob/sway/lean/
-  hair calmed in profile; front/back unchanged 16f/1 tile.
+  stance 40% of cycle. Arms/bob/sway/lean/hair calmed in
+  profile; front/back unchanged 16f/1 tile.
+- Profile legs-too-long fix (Jan 1 2027): exact ground-lock
+  amplitude 9.84 sprite px read as splits. Drawn profile amp
+  capped at 6.5px (~63% town / ~54% interior ground-lock,
+  documented slight-skate tradeoff; look over perfect lock
+  at chibi proportions). Cadence stays calm 1.5-tile/24f.

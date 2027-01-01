@@ -133,7 +133,8 @@ out.stanceLiftMax = Math.max(...poses.flatMap((p) =>
   [p.footL, p.footR].filter((f) => f.stance).map((f) => f.lift)));
 
 // Profile (east/west): 24 frames over 1.5 tiles, stance 40%,
-// exact ground-lock at the wider amplitude, calmer arms/bob.
+// drawn amp capped 6.5px (legs too long at exact lock),
+// calmer arms/bob. Normalized stance trajectory stays linear.
 out.profileFrames = CLASSIC_PROFILE_WALK_FRAMES;
 out.profileStrideTiles = CLASSIC_PROFILE_STRIDE_TILES;
 out.profileStance = CLASSIC_PROFILE_STANCE_FRACTION;
@@ -300,11 +301,11 @@ check("frame is distance-tied: 2px/frame, wraps at stride, negative safe",
 check("interior tile size (40px) keeps two footfalls per tile",
   JSON.stringify(out.frameAtInterior) === JSON.stringify([1, 2, 9, 16, 1]),
   JSON.stringify(out.frameAtInterior));
-check("profile cycle: 24 frames over 1.5 tiles, stance 40%, wider amp",
+check("profile cycle: 24 frames over 1.5 tiles, stance 40%, capped amp",
   out.profileFrames === 24 && out.profileStrideTiles === 1.5
     && out.profileStance === 0.40
     && Math.abs(out.profileAmpGround - 9.6) < 1e-9
-    && Math.abs(out.profileAmpSprite - 9.84) < 1e-9
+    && Math.abs(out.profileAmpSprite - 6.5) < 1e-9
     && JSON.stringify(out.framesFor) === JSON.stringify([16, 16, 24, 24]));
 check("profile frame distance-tied: 2px/frame, wraps at 48px (1.5 tiles)",
   JSON.stringify(out.profileFrameAt) === JSON.stringify([1, 2, 16, 24, 24, 1, 1, 24])
@@ -331,9 +332,10 @@ check("profile contacts at 1/13, arms + bob calmer than front/back",
     && out.profileArmPeak < out.frontArmPeak * 0.7
     && out.profileBobRange < out.frontBobRange,
   `arm ${out.profileArmPeak.toFixed(2)} vs ${out.frontArmPeak.toFixed(2)}`);
-check("profile drawn amplitude keeps town 96% / interior 82% ground-lock",
-  Math.abs(out.profileAmpSprite * (30 / 32) / out.profileAmpGround - 0.96) < 0.01
-    && Math.abs(out.profileAmpSprite / (40 * 1.5 * 0.40 / 2) - 0.82) < 0.01);
+check("profile drawn amp capped for chibi legs: town ~63% / interior ~54% ground-lock (documented skate tradeoff)",
+  Math.abs(out.profileAmpSprite * (30 / 32) / out.profileAmpGround - 0.63) < 0.01
+    && Math.abs(out.profileAmpSprite / (40 * 1.5 * 0.40 / 2) - 0.54) < 0.01
+    && 2 * out.profileAmpSprite + 1.2 < 15); // max shoe split px
 check("stance foot ground-locked: relative velocity exactly -ground speed",
   out.stanceVelocities.length >= 12
     && out.stanceVelocities.every((v) => Math.abs(v + 1) < 1e-9),
