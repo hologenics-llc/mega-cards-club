@@ -114,3 +114,22 @@ teach progression through space, and never hide doors, NPCs, or exits.
   path (13,10), pond/vent sign off ring path (12,17),
   stillfist/emberloft side yards sealed with pines (x1/x28,
   y1-5). Classic parity: same tiles paint in both views.
+
+## Tidehaven redesign + exit hardening (Dec 31, Rusty bug)
+- **Entry spawn is a sightline, not just a tile.** Old harbor
+  entry (2,7) sat directly north of the cottage (2,9): cottage
+  sprite painted over the player on arrival. Audit entry/fallback/
+  ferry spawns against building sprite overlap + slice depth
+  (Quinn test), not just walkability. South-row buildings need
+  the town-house gap (street y7-8, building y11) or the street
+  behind them is occluded. Lighthouse was ON the street row.
+- **Exits are deliberate, never incidental:** entry well inside
+  where sprites allow (harbor x5; town x27 because shop sprite
+  occludes x24-26, protected by arming), iso trigger only in
+  outer third of exit tile + armed (been >2.5 tiles away) or
+  explicit exit tap; tap BFS never routes through exit/door
+  tiles unless explicit goal; saved near-exit positions sanitize
+  to the entry tile. Classic discrete step onto exit stays
+  deliberate; BFS exclusion covers tap routing there too.
+- Harbor mirrors town layout: north landmarks, central plaza,
+  south cottage/lighthouse onto beachfront, pier/sea foreground.

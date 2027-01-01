@@ -93,8 +93,8 @@ export const DOOR_FRONT: Record<BuildingDest, { x: number; y: number; facing: Fa
   house: { x: 4, y: 15, facing: "down" },
   shop: { x: 25, y: 15, facing: "down" },
   harborClub: { x: 14, y: 6, facing: "down" },
-  lighthouse: { x: 25, y: 14, facing: "down" },
-  cottage: { x: 4, y: 13, facing: "down" },
+  lighthouse: { x: 25, y: 15, facing: "down" },
+  cottage: { x: 4, y: 15, facing: "down" },
   stillfistClub: { x: 14, y: 6, facing: "down" },
   mindMuscle: { x: 4, y: 5, facing: "down" },
   scrollHall: { x: 25, y: 5, facing: "down" },
@@ -280,15 +280,15 @@ const HARBOR_BUILDINGS: Building[] = [
   { dest: "shop", name: "Harbor Card Shop", sign: "CARD SHOP", x: 2, y: 1, w: 5, h: 4, doorX: 4, doorY: 4, wall: "#fdf6df", roof: "#2e9fd8", accent: "#ef476f", hint: "Booster packs 60 Club Coins, same as town — the sea air is free." },
   { dest: "harborClub", name: "Tidal Club", sign: "TIDAL CLUB", x: 11, y: 1, w: 7, h: 5, doorX: 14, doorY: 5, wall: "#bfe6f7", roof: "#1565c0", accent: "#ffd60a", hint: "Duel Marina, Reef, and Master Coralie for packs and the Tidal Medal." },
   { dest: "center", name: "Harbor Card Center", sign: "CARD CENTER", x: 23, y: 1, w: 5, h: 4, doorX: 25, doorY: 4, wall: "#ffe8d6", roof: "#ef476f", accent: "#2e9fd8", hint: "Collection, Deck Lab, and Art Studio with a sea view." },
-  { dest: "cottage", name: "Fisher's Cottage", sign: "COTTAGE", x: 2, y: 9, w: 5, h: 4, doorX: 4, doorY: 12, wall: "#f7d9a0", roof: "#8a5a33", accent: "#2e9fd8", hint: "Old Salty's cottage. He naps; the gulls keep watch." },
-  { dest: "lighthouse", name: "Tidehaven Lighthouse", sign: "LIGHTHOUSE", x: 23, y: 8, w: 5, h: 5, doorX: 25, doorY: 12, wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a", hint: "The light that guides duelists home. Keeper Pearl loves visitors." },
+  { dest: "cottage", name: "Fisher's Cottage", sign: "COTTAGE", x: 2, y: 11, w: 5, h: 4, doorX: 4, doorY: 14, wall: "#f7d9a0", roof: "#8a5a33", accent: "#2e9fd8", hint: "Old Salty's cottage. He naps; the gulls keep watch." },
+  { dest: "lighthouse", name: "Tidehaven Lighthouse", sign: "LIGHTHOUSE", x: 23, y: 10, w: 5, h: 5, doorX: 25, doorY: 14, wall: "#ffffff", roof: "#d93a3a", accent: "#ffd60a", hint: "The light that guides duelists home. Keeper Pearl loves visitors." },
 ];
 
 function buildHarborTerrain() {
   const path = new Set<string>(); // boardwalk
   const water = new Set<string>(); // the sea
   const trees = new Set<string>(); // palms
-  const fences = new Set<string>(); // pier rails / crates row
+  const fences = new Set<string>(); // pier rails
   const flowers = new Set<string>(); // shells + beach grass tufts
   const sand = new Set<string>();
   const dock = new Set<string>();
@@ -296,41 +296,53 @@ function buildHarborTerrain() {
   const addRect = (set: Set<string>, x0: number, y0: number, x1: number, y1: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set.add(key(x, y));
   };
-  // Boardwalk main street + door paths + avenue to the pier.
-  addRect(path, 2, 7, 27, 8);
+  // 2026-12-31 Lena redesign (Quinn/Rusty bug report): the old
+  // cottage at (2,9) stood directly south of the west entry
+  // spawn (2,7), so its sprite painted over the player on
+  // arrival, and the lighthouse at (23,8) sat ON the main
+  // street row. Harbor now mirrors Card Club Town's proven
+  // layout: north-row landmarks, central boardwalk plaza,
+  // south-row cottage/lighthouse with doors onto the
+  // beachfront walk, open low foreground (sand + pier + sea).
+  // Entry spawn (5,7/8) is open boardwalk, clear of every
+  // building sprite; exits are a deliberate walk west.
+  addRect(path, 1, 7, 28, 8); // main boardwalk street + west exit
+  addRect(path, 10, 7, 19, 11); // central plaza
   // 3-wide door aprons (Lena): south doors onto clear boardwalk.
-  addRect(path, 3, 5, 5, 6);
-  addRect(path, 12, 6, 16, 6);
-  addRect(path, 14, 6, 14, 13);
-  addRect(path, 24, 5, 26, 6);
-  addRect(path, 4, 13, 25, 13); // beachfront walk
-  addRect(path, 7, 8, 7, 13);
-  addRect(path, 22, 8, 22, 13);
-  addRect(path, 1, 7, 1, 8); // west exit: boardwalk -> Card Club Town
-  // Sand band + beach.
-  addRect(sand, 1, 9, 28, 15);
-  // Sea: everything south of the beach, lapping at y=16.
-  addRect(water, 0, 16, 29, 20);
-  addRect(water, 0, 15, 5, 15);
-  addRect(water, 24, 15, 29, 15);
-  // Pier/dock out into the sea (walkable planks).
-  addRect(dock, 13, 14, 16, 18);
-  addRect(path, 13, 14, 16, 18);
+  addRect(path, 3, 5, 5, 6); // shop apron (door x4)
+  addRect(path, 12, 6, 16, 6); // club apron (door x14)
+  addRect(path, 24, 5, 26, 6); // center apron (door x25)
+  addRect(path, 3, 15, 5, 15); // cottage apron (door x4)
+  addRect(path, 24, 15, 26, 15); // lighthouse apron (door x25)
+  addRect(path, 2, 15, 27, 15); // beachfront walk
+  addRect(path, 14, 11, 15, 15); // pier avenue plaza -> beachfront
+  addRect(path, 7, 8, 7, 15); // west lane
+  addRect(path, 22, 8, 22, 15); // east lane
+  // Sand band + beach (low foreground, nothing occludes).
+  addRect(sand, 1, 9, 28, 16);
+  // Sea south of the beach; pier/dock planks out into it.
+  addRect(water, 0, 17, 29, 20);
+  addRect(dock, 13, 16, 16, 19);
+  addRect(path, 13, 16, 16, 19);
   for (const k of dock) water.delete(k);
-  // Shells / beach grass.
-  addRect(flowers, 8, 10, 10, 11);
-  addRect(flowers, 18, 10, 20, 11);
-  addRect(flowers, 3, 14, 6, 14);
-  addRect(flowers, 19, 14, 22, 14);
-  // Pier rails.
-  for (let y = 15; y <= 18; y++) { fences.add(key(12, y)); fences.add(key(17, y)); }
-  fences.delete(key(12, 15)); fences.delete(key(17, 15));
-  // Palms: border north/west/east + clusters on sand.
+  // Shells / beach grass (ground decor, walkable).
+  addRect(flowers, 8, 10, 9, 11);
+  addRect(flowers, 20, 10, 21, 11);
+  addRect(flowers, 8, 16, 10, 16);
+  addRect(flowers, 18, 16, 21, 16);
+  addRect(flowers, 10, 12, 12, 12); // plaza south flower beds
+  addRect(flowers, 17, 12, 19, 12);
+  // Pier rails (gap at the beachfront row y16 where you board).
+  for (let y = 17; y <= 19; y++) { fences.add(key(12, y)); fences.add(key(17, y)); }
+  // Palms: border + sparse clusters in north gaps / mid sand.
+  // Never south of a door, NPC patrol, street, or entry spawn.
   for (let x = 0; x < MAP_W; x++) trees.add(key(x, 0));
-  for (let y = 0; y < 16; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  for (let y = 1; y < 17; y++) { trees.add(key(0, y)); trees.add(key(MAP_W - 1, y)); }
+  // Side yards behind shop/center sealed with palms (no
+  // unreachable walkable pocket, no parallel fence row).
+  for (let y = 1; y <= 6; y++) { trees.add(key(1, y)); trees.add(key(28, y)); }
   const clusters: [number, number][] = [
-    [8, 2], [9, 4], [19, 3], [20, 5], [1, 6], [28, 6], [9, 12], [20, 12],
-    [2, 14], [27, 14], [10, 14], [18, 15], [6, 11], [23, 11],
+    [8, 2], [20, 2], [9, 13], [20, 13],
   ];
   for (const [x, y] of clusters) trees.add(key(x, y));
   for (const b of HARBOR_BUILDINGS) {
@@ -346,12 +358,11 @@ function buildHarborTerrain() {
 const HARBOR_TERRAIN = buildHarborTerrain();
 
 const HARBOR_SIGNS: Record<string, { title: string; text: string }> = {
-  "17,6": { title: "Tidal Club", text: "TIDAL CLUB — Members Marina and Reef, Master Coralie. Beat both members to challenge the Master for the Tidal Medal — one of this island's two club medals." },
-  "13,9": { title: "Town Sign", text: "TIDEHAVEN (harbor district) — North: Tidal Club. West: boardwalk path to Card Club Town and the Verdant Club. South: the pier and Captain June's ferry off the island (both medals required)." },
+  "9,6": { title: "Town Sign", text: "TIDEHAVEN (harbor district) — North: Harbor Card Shop, Tidal Club, Harbor Card Center. Plaza center. South: Fisher's Cottage west, lighthouse east, beachfront walk and the pier. West: boardwalk to Card Club Town. Captain June's ferry off the island sails from the pier (both medals required)." },
   "2,6": { title: "Town Path", text: "WEST TO CARD CLUB TOWN — follow the boardwalk off the edge of the harbor to the west district and its Verdant Club. Same island, just walk. Earn BOTH the Tidal and Verdant Medals, then Captain June's ferry at this pier sails you off the island." },
-  "12,14": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to Stillfist Sanctuary. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here)." },
-  "26,14": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle across the island." },
-  "5,14": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
+  "12,16": { title: "Pier Sign", text: "TIDEHAVEN PIER — Captain June's ferry to Stillfist Sanctuary. Boarding requires BOTH island medals: Verdant (Master Skyler, Card Club Town) and Tidal (Master Coralie, here)." },
+  "27,16": { title: "Lighthouse Sign", text: "TIDEHAVEN LIGHTHOUSE — keeper Pearl. On clear nights you can see Card Club Town's pond sparkle across the island." },
+  "6,16": { title: "Cottage Sign", text: "OLD SALTY'S COTTAGE — retired club duelist. Knock softly; the gulls are napping." },
 };
 
 const HARBOR_NPCS: NpcDef[] = [
@@ -363,12 +374,12 @@ const HARBOR_NPCS: NpcDef[] = [
   {
     id: "salty", name: "Old Salty",
     appearance: { skin: "#f2c49b", hair: "#e8e3d3", top: "#2e9fd8", bottom: "#7a5a3a", accent: "#ef476f", shoes: "#4a3220", hairStyle: "bucket" },
-    start: [8, 13], facing: "down", patrol: [[8, 13], [9, 13], [10, 13], [9, 13]], pauseMs: 2200,
+    start: [9, 15], facing: "down", patrol: [[8, 15], [9, 15], [10, 15], [9, 15]], pauseMs: 2200,
   },
   {
     id: "pearl", name: "Pearl",
     appearance: { skin: "#ffd9b8", hair: "#5a3a22", top: "#ef476f", bottom: "#1565c0", accent: "#ffffff", shoes: "#f8f7ee", hairStyle: "ponytail" },
-    start: [21, 13], facing: "left", patrol: [[20, 13], [21, 13], [22, 13], [21, 13]], pauseMs: 1800,
+    start: [21, 15], facing: "left", patrol: [[20, 15], [21, 15], [22, 15], [21, 15]], pauseMs: 1800,
   },
   {
     id: "cove", name: "Cove",
@@ -380,7 +391,7 @@ const HARBOR_NPCS: NpcDef[] = [
   {
     id: "bram", name: "Fisher Bram",
     appearance: { skin: "#e8a97e", hair: "#3a2a1a", top: "#1c6b5e", bottom: "#33415c", accent: "#f2c418", shoes: "#4a3220", hairStyle: "bucket" },
-    start: [18, 14], facing: "down",
+    start: [18, 16], facing: "down",
   },
   // Roaming island battlers (harbor).
   {
@@ -391,12 +402,12 @@ const HARBOR_NPCS: NpcDef[] = [
   {
     id: "opal", name: "Opal",
     appearance: { skin: "#ffd9b8", hair: "#ef6aa5", top: "#e6dcff", bottom: "#7b2ff7", accent: "#ffffff", shoes: "#f8f7ee", hairStyle: "bob", glasses: true },
-    start: [22, 10], facing: "down", patrol: [[22, 9], [22, 10], [22, 11], [22, 10]], pauseMs: 2000,
+    start: [22, 10], facing: "down", patrol: [[22, 9], [22, 10], [22, 9]], pauseMs: 2000,
   },
   {
     id: "kade", name: "Kade",
     appearance: { skin: "#8a5a3b", hair: "#3a2a1a", top: "#c96f2e", bottom: "#33415c", accent: "#fdf6df", shoes: "#4a3220", hairStyle: "spiky" },
-    start: [24, 13], facing: "left", patrol: [[23, 13], [24, 13]], pauseMs: 1600,
+    start: [22, 13], facing: "left", patrol: [[22, 12], [22, 13], [22, 12]], pauseMs: 1600,
   },
 ];
 
@@ -750,6 +761,97 @@ const curSigns = () => activeCity.signs;
 const exitAt = (x: number, y: number): DistrictExit | undefined =>
   activeCity.exits.find((e) => e.x === x && e.y === y);
 
+// District entry/exit hardening (Quinn/Rusty, Dec 31): walking
+// Tidehaven teleported Rusty back to Card Club Town. Root
+// causes: (1) exit tiles were ordinary walkable tiles, so
+// tap-to-move BFS happily routed THROUGH them (west street ->
+// cottage path crossed (1,7)) and free-movement center-entry
+// fired the instant the center grazed the tile; (2) the entry
+// spawn sat ONE tile inside the exit, so any westward drift
+// re-triggered it. Fixes, all cities: entry spawns well inside
+// the district on open street/plaza; BFS never routes through
+// an exit tile unless the exit IS the tapped goal; iso exit
+// triggers only in the OUTER third of the exit tile (a
+// deliberate push to the map edge) and only once armed —
+// exits arm after the player has been >2.5 tiles away, so
+// arrival momentum / saved positions near the edge can't
+// bounce straight back. Tapping the exit itself is explicit
+// intent and bypasses arming (exitIntent).
+export const DISTRICT_ENTRY_X: Record<string, number> = {
+  harbor: 5, // open boardwalk, clear of shop/cottage sprites
+  // Town entry stays x27: x24-26 on the east street sit behind
+  // the Card Shop's east corner sprite (Quinn depth audit).
+  // Adjacency to the exit is safe now: exits start unarmed on
+  // arrival and only fire on an outer-third push after the
+  // player has been >2.5 tiles away (or explicit exit tap).
+  town: 27,
+};
+export function districtEntry(exit: DistrictExit): { x: number; y: number; facing: Facing } {
+  return exit.to === "harbor"
+    ? { x: DISTRICT_ENTRY_X.harbor as number, y: exit.y, facing: "right" }
+    : { x: DISTRICT_ENTRY_X.town as number, y: exit.y, facing: "left" };
+}
+// Iso exit trigger: armed + center in the outer third of the
+// exit tile (west exits cx<=1.42, east exits cx>=28.58;
+// collision radius 0.3 bounds centers to [1.3, 28.7]).
+export function isoExitTrigger(
+  cx: number, cy: number, exits: readonly DistrictExit[], armed: boolean,
+): DistrictExit | undefined {
+  if (!armed) return undefined;
+  return exits.find((e) => Math.floor(cy) === e.y
+    && (e.x <= 1 ? cx <= e.x + 0.42 : cx >= e.x + 0.58));
+}
+export function exitArmDistance(
+  cx: number, cy: number, exits: readonly DistrictExit[],
+): number {
+  if (!exits.length) return Infinity;
+  return Math.min(...exits.map((e) => Math.hypot(cx - (e.x + 0.5), cy - (e.y + 0.5))));
+}
+// Tap-to-move BFS that never routes through a district exit
+// tile (or a door tile) unless that tile is an explicit goal —
+// pathing to a cottage must not cross to the other district.
+export function findDistrictPath(
+  city: CityId, start: [number, number], goals: ReadonlySet<string>,
+  extraBlocked: ReadonlySet<string> = new Set(),
+): [number, number][] | null {
+  const C = CITIES[city];
+  const exitTiles = new Set(C.exits.map((e) => key(e.x, e.y)));
+  const doorTiles = new Set(C.buildings.map((b) => key(b.doorX, b.doorY)));
+  const walk = (x: number, y: number) => {
+    const k = key(x, y);
+    if (extraBlocked.has(k)) return false;
+    if ((exitTiles.has(k) || doorTiles.has(k)) && !goals.has(k)) return false;
+    return cityTileWalkable(city, x, y);
+  };
+  const startK = key(start[0], start[1]);
+  if (goals.has(startK)) return [];
+  const prev = new Map<string, string>();
+  const queue: [number, number][] = [start];
+  const seen = new Set([startK]);
+  while (queue.length) {
+    const [cx, cy] = queue.shift() as [number, number];
+    for (const dir of ["up", "down", "left", "right"] as Facing[]) {
+      const [dx, dy] = DIRS[dir];
+      const nx = cx + dx, ny = cy + dy, nk = key(nx, ny);
+      if (seen.has(nk) || !walk(nx, ny)) continue;
+      seen.add(nk);
+      prev.set(nk, key(cx, cy));
+      if (goals.has(nk)) {
+        const path: [number, number][] = [[nx, ny]];
+        let cur = nk;
+        while (prev.get(cur) && prev.get(cur) !== startK) {
+          cur = prev.get(cur) as string;
+          const [px, py] = cur.split(",").map(Number) as [number, number];
+          path.unshift([px, py]);
+        }
+        return path;
+      }
+      queue.push([nx, ny]);
+    }
+  }
+  return null;
+}
+
 // Tile walkability for Card Club Town ignoring NPC occupancy —
 // exported so the iso prototype's parity test can prove the iso
 // view walks exactly the classic grid (same doors/signs/exits).
@@ -944,6 +1046,23 @@ function isoCityProps(p: OverworldProps): IsoScene["cityProps"] {
   return [];
 }
 
+// Saved positions from older layouts can sit on/adjacent to an
+// exit tile (old harbor entry was (2,7), one tile from the
+// exit, behind the old cottage). Nudge those to the open
+// entry tile so arrival is always visible and never bounces.
+function sanitizeSpawn(
+  city: CityId, spawn: { x: number; y: number; facing: Facing },
+): { x: number; y: number; facing: Facing } {
+  const exits = CITIES[city].exits;
+  const nearExit = exits.some((e) =>
+    Math.abs(spawn.x - e.x) <= 1 && Math.abs(spawn.y - e.y) <= 1);
+  if (!nearExit) return spawn;
+  const row = spawn.y <= 7 ? 7 : 8;
+  return city === "harbor"
+    ? { x: DISTRICT_ENTRY_X.harbor as number, y: row, facing: "right" }
+    : { x: DISTRICT_ENTRY_X.town as number, y: row, facing: "left" };
+}
+
 export function Overworld(props: OverworldProps) {
   activeCity = CITIES[props.city];
   // Two stacked canvases: low-res static background + crisp
@@ -1009,6 +1128,7 @@ export function Overworld(props: OverworldProps) {
     cam: { camX: number; camY: number } | null;
     pendingInteract: [number, number] | null;
     npcs: NpcState[]; lastSaved: string; saveAt: number; entered: boolean;
+    exitArmed: boolean; exitIntent: boolean;
     transition: (DoorTransitionSpec & { building: Building }) | null;
   } | null>(null);
   if (!world.current) {
@@ -1017,9 +1137,9 @@ export function Overworld(props: OverworldProps) {
     const spawn = arrival && arrival.city === props.city && Date.now() - arrival.at < 15000
       ? { x: arrival.x, y: arrival.y, facing: arrival.facing }
       : isWalkable(props.spawn.x, props.spawn.y, [])
-        ? props.spawn
+        ? sanitizeSpawn(props.city, props.spawn)
         : props.city === "harbor"
-          ? { x: 14, y: 12, facing: "down" as Facing }
+          ? { x: 14, y: 10, facing: "down" as Facing }
           : props.city === "stillfist" || props.city === "emberloft"
             ? { x: 14, y: 17, facing: "up" as Facing }
             : { x: 14, y: 10, facing: "down" as Facing }; // plaza fallback if saved tile blocked by new layout
@@ -1062,6 +1182,8 @@ export function Overworld(props: OverworldProps) {
       })),
       lastSaved: `${spawn.x},${spawn.y},${spawn.facing}`, saveAt: 0,
       entered: Boolean(exitTransition), transition: exitTransition,
+      exitArmed: exitArmDistance(spawn.x + 0.5, spawn.y + 0.5, CITIES[props.city].exits) > 2.5,
+      exitIntent: false,
     };
   }
 
@@ -1454,7 +1576,7 @@ export function Overworld(props: OverworldProps) {
                     ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! No deck yet? Professor's in Card Club Town — west, keep running!"
                     : bothMedals
                       ? "I run the boardwalk every day! Cardio AND card-io, harbor edition! Both medals — the pier's south, Captain June's waiting, GO GO GO!"
-                      : "I run the boardwalk every day! Cardio AND card-io, harbor edition! West end walks to Card Club Town; east end's the lighthouse. Two clubs, one island, zero excuses!",
+                      : "I run the boardwalk every day! Cardio AND card-io, harbor edition! West end walks to Card Club Town; lighthouse is southeast on the beachfront. Two clubs, one island, zero excuses!",
                   `Economy at sprint speed: packs ${PACK_PRICE} coins at either shop, spare copies beyond 4 sell from your Collection, duel rewards refresh every 24 hours. Duel, sell, rip, repeat!`,
                   "The pier planks creak in B-flat. The gulls judge everyone's deck. Mine's all Water, obviously — and yes, I put my own art on it in the Art Studio."],
         };
@@ -1711,8 +1833,11 @@ export function Overworld(props: OverworldProps) {
         const front = doorFront(propsRef.current.city, door.dest);
         w.tx = front.x; w.ty = front.y;
       } else if (exit) {
-        // Just inside the exit edge (town exits east, harbor west).
-        w.tx = exit.x > MAP_W / 2 ? exit.x - 1 : exit.x + 1; w.ty = exit.y;
+        // Well inside the exit edge (entry tile, never adjacent).
+        w.tx = exit.x > MAP_W / 2
+          ? DISTRICT_ENTRY_X.town as number
+          : DISTRICT_ENTRY_X.harbor as number;
+        w.ty = exit.y;
       }
     }
     const sig = `${w.tx},${w.ty},${w.facing}`;
@@ -1772,15 +1897,13 @@ export function Overworld(props: OverworldProps) {
     const w = world.current;
     if (!w || w.entered) return;
     w.entered = true; // freeze input + suppress the unmount position save
-    const entry = exit.to === "harbor"
-      ? { x: 2, y: exit.y, facing: "right" as Facing }
-      : { x: 27, y: exit.y, facing: "left" as Facing };
+    const entry = districtEntry(exit);
     pendingArrival = { city: exit.to, ...entry, at: Date.now() };
     // Persist "just inside this edge" for this district, so a reload
     // or a later return lands by the path, not on the exit tile.
     const inside = propsRef.current.city === "town"
-      ? { x: 27, y: exit.y, facing: "right" as Facing }
-      : { x: 2, y: exit.y, facing: "left" as Facing };
+      ? { x: DISTRICT_ENTRY_X.town as number, y: exit.y, facing: "right" as Facing }
+      : { x: DISTRICT_ENTRY_X.harbor as number, y: exit.y, facing: "left" as Facing };
     propsRef.current.onSavePosition(inside.x, inside.y, inside.facing);
     propsRef.current.onTravel(exit.to);
     // If the travel somehow doesn't remount us (rejected upstream),
@@ -1916,9 +2039,11 @@ export function Overworld(props: OverworldProps) {
       consider({ kind: "special", x: rx, y: ry, label: "A: Peer into the Ash Roost" },
         rx + 0.5, ry + 0.5, 1.2, 0.02);
     }
-    for (const exit of activeCity.exits) {
-      consider({ kind: "exit", exit, label: `${exit.label} — walk on, or press A` },
-        exit.x + 0.5, exit.y + 0.5, 1.15, 0.1);
+    if (w.exitArmed || w.exitIntent) {
+      for (const exit of activeCity.exits) {
+        consider({ kind: "exit", exit, label: `${exit.label} — walk on, or press A` },
+          exit.x + 0.5, exit.y + 0.5, 0.9, 0.1);
+      }
     }
     scored.sort((a, b) => a.score - b.score);
     return scored[0]?.c ?? null;
@@ -2051,6 +2176,7 @@ export function Overworld(props: OverworldProps) {
         w.pathQueue = [];
         w.waypoints = [];
         w.pendingInteract = null;
+        w.exitIntent = false;
         // Classic: a quick tap turns and steps one tile; holding
         // walks on, step starts in the handler. Iso: `dir` is a
         // screen direction; held combos (▲+▶) move diagonally and
@@ -2103,35 +2229,13 @@ export function Overworld(props: OverworldProps) {
     else return;
     if (gx === w.tx && gy === w.ty && !isoActiveRef.current) return;
 
-    const bfs = (goals: Set<string>): [number, number][] | null => {
-      const start = key(w.tx, w.ty);
-      if (goals.has(start)) return [];
-      const prev = new Map<string, string>();
-      const queue: [number, number][] = [[w.tx, w.ty]];
-      const seen = new Set([start]);
-      while (queue.length) {
-        const [cx, cy] = queue.shift() as [number, number];
-        for (const dir of ["up", "down", "left", "right"] as Facing[]) {
-          const [dx, dy] = DIRS[dir];
-          const nx = cx + dx, ny = cy + dy, nk = key(nx, ny);
-          if (seen.has(nk) || !isWalkable(nx, ny, w.npcs)) continue;
-          seen.add(nk);
-          prev.set(nk, key(cx, cy));
-          if (goals.has(nk)) {
-            const path: [number, number][] = [[nx, ny]];
-            let cur = nk;
-            while (prev.get(cur) && prev.get(cur) !== start) {
-              cur = prev.get(cur) as string;
-              const [px, py] = cur.split(",").map(Number) as [number, number];
-              path.unshift([px, py]);
-            }
-            return path;
-          }
-          queue.push([nx, ny]);
-        }
-      }
-      return null;
-    };
+    // BFS never routes through exit/door tiles unless explicit
+    // goal (findDistrictPath) — pathing west must not teleport.
+    const npcTiles = new Set(w.npcs.map((n) => key(n.tx, n.ty)));
+    const bfs = (goals: Set<string>): [number, number][] | null =>
+      findDistrictPath(propsRef.current.city, [w.tx, w.ty], goals, npcTiles);
+    const tappedExit = exitAt(gx, gy);
+    w.exitIntent = Boolean(tappedExit && goal);
 
     let path: [number, number][] | null = null;
     if (interactTarget) {
@@ -2139,7 +2243,8 @@ export function Overworld(props: OverworldProps) {
       const adjacent = new Set(
         (["up", "down", "left", "right"] as Facing[])
           .map((d) => [ix + DIRS[d][0], iy + DIRS[d][1]] as [number, number])
-          .filter(([x, y]) => isWalkable(x, y, w.npcs) || (x === w.tx && y === w.ty))
+          .filter(([x, y]) => !exitAt(x, y)
+            && (isWalkable(x, y, w.npcs) || (x === w.tx && y === w.ty)))
           .map(([x, y]) => key(x, y)),
       );
       path = bfs(adjacent);
@@ -2155,14 +2260,22 @@ export function Overworld(props: OverworldProps) {
       // line-of-sight smoothed into diagonals. A tapped exact
       // point (validated collision-free) is the final waypoint.
       const waypoints: Vec[] = (path ?? []).map(([x, y]) => ({ x: x + 0.5, y: y + 0.5 }));
-      if (goal && exact && !isoCircleCollides(exact.x, exact.y, 0.3, townBlocked)) {
+      if (tappedExit && goal) {
+        // Explicit exit tap: steer to the outer edge so the
+        // deliberate-push trigger fires on arrival.
+        const outer = { x: tappedExit.x <= 1 ? 1.32 : 28.68, y: tappedExit.y + 0.5 };
+        if (waypoints.length) waypoints[waypoints.length - 1] = outer;
+        else waypoints.push(outer);
+      } else if (goal && exact && !isoCircleCollides(exact.x, exact.y, 0.3, townBlocked)) {
         if (waypoints.length) waypoints[waypoints.length - 1] = exact;
         else if (Math.hypot(exact.x - w.free.cx, exact.y - w.free.cy) > 0.08) {
           waypoints.push(exact);
         }
       }
+      const smoothBlocked = (x: number, y: number) =>
+        townBlocked(x, y) || (!w.exitIntent && Boolean(exitAt(x, y)));
       w.waypoints = isoSmoothPath(
-        { x: w.free.cx, y: w.free.cy }, waypoints, townBlocked, npcCircles(),
+        { x: w.free.cx, y: w.free.cy }, waypoints, smoothBlocked, npcCircles(),
       );
       w.pathQueue = [];
       if (w.waypoints.length === 0 && w.pendingInteract) {
@@ -2676,9 +2789,16 @@ export function Overworld(props: OverworldProps) {
       const camSettled = Math.abs(camTarget.camX - w.cam.camX) < 0.4 &&
         Math.abs(camTarget.camY - w.cam.camY) < 0.4;
       if (camSettled) w.cam = camTarget;
-      // Door/exit triggers: center entering the tile.
+      // Exit trigger: deliberate push to the outer third of the
+      // exit tile, armed (been >2.5 tiles away) or explicit tap
+      // intent. Grazing the tile / arrival momentum never fires.
+      if (!w.exitArmed
+        && exitArmDistance(w.free.cx, w.free.cy, activeCity.exits) > 2.5) {
+        w.exitArmed = true;
+      }
       const tile = isoNearestTile(w.free.cx, w.free.cy);
-      const exit = exitAt(tile.x, tile.y);
+      const exit = isoExitTrigger(
+        w.free.cx, w.free.cy, activeCity.exits, w.exitArmed || w.exitIntent);
       if (exit) { paint(); travelOnFoot(exit); return; }
       const door = doorAt(tile.x, tile.y);
       if (door) { paint(); enterBuilding(door.dest); return; }
@@ -2890,7 +3010,7 @@ export function Overworld(props: OverworldProps) {
         e.preventDefault();
         const w = world.current;
         if (!w || w.transition || dialogueRef.current || menuRef.current) return;
-        w.pathQueue = []; w.waypoints = []; w.pendingInteract = null;
+        w.pathQueue = []; w.waypoints = []; w.pendingInteract = null; w.exitIntent = false;
         // Iso: `dir` is a screen direction; holding two D-pad
         // buttons (multi-touch) moves diagonally.
         if (!isoActiveRef.current) { w.facing = dir; w.queuedDir = dir; }

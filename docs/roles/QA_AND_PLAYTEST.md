@@ -98,3 +98,13 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   character slug coverage, paint smoke Full+Lite+winter, SSR
   iso all cities. Caught sealed side yards + signs on paths
   on first run; Lena fixed, re-walk clean.
+
+## Exit/spawn walkthrough guard (Dec 31, Tidehaven teleport)
+- Reproduce first: exit tiles walkable => BFS routed through
+  them; center-entry trigger fired on graze; entry 1 tile from
+  exit. Guard in test-iso-cities: entry visibility depth audit,
+  trigger math (graze/unarmed/wrong-row never fire, outer+armed
+  fires), BFS in-district paths contain no exit/door tiles,
+  explicit exit goal still paths, harbor layout asserts.
+- Spawn audit every city entry/fallback/ferry tile for sprite
+  occlusion, not only walkability/reachability.

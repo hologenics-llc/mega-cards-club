@@ -47,6 +47,8 @@ import {
 } from ${JSON.stringify(join(root, "src/iso-town.ts"))};
 import {
   Overworld, CITY_ISO_DATA, cityTileWalkable, doorFront,
+  DISTRICT_ENTRY_X, districtEntry, isoExitTrigger, exitArmDistance,
+  findDistrictPath,
   STANCE_STONES, BRAZIERS, ASH_ROOST,
 } from ${JSON.stringify(join(root, "src/Overworld.tsx"))};
 import { CHARACTERS, characterById } from ${JSON.stringify(join(root, "src/sprites.tsx"))};
@@ -74,7 +76,7 @@ const store = {};
 (globalThis as any).fetch = async () => { throw new Error("offline in harness"); };
 
 const out = { cities: {} };
-const SPAWN = { town: [14, 10], harbor: [14, 12], stillfist: [14, 17], emberloft: [14, 17] };
+const SPAWN = { town: [14, 10], harbor: [14, 10], stillfist: [14, 17], emberloft: [14, 17] };
 
 for (const city of ["town", "harbor", "stillfist", "emberloft"]) {
   const D = CITY_ISO_DATA[city];
@@ -253,6 +255,85 @@ out.charSheets = {
 out.propUrls = Object.entries(BLENDER_PROPS).map(([kind, m]) => ({ kind, src: m.src }));
 out.fillerUrls = Object.entries(BLENDER_FILLERS).map(([kind, m]) => ({ kind, src: m.src }));
 
+// Exit/entry hardening + harbor redesign audit (Quinn/Rusty
+// Dec 31: Tidehaven walk teleported back to town; entry spawn
+// hidden behind the old cottage).
+out.exits = {};
+const key = (x, y) => x + "," + y;
+for (const city of ["town", "harbor"]) {
+  const D = CITY_ISO_DATA[city];
+  const entryTiles = [7, 8].map((y) => ({ x: DISTRICT_ENTRY_X[city], y }));
+  // districtEntry agrees: town exit -> harbor entry, harbor exit -> town entry.
+  const entryAgree = D.exits.every((e) => districtEntry(e).x === DISTRICT_ENTRY_X[e.to]);
+  // Entry visible: no building slice that overlaps the sprite
+  // (center +-16px) paints over it, and entry is >=2.5 tiles
+  // from every exit (armed immediately, no bounce).
+  const entryVisible = entryTiles.every((t) => {
+    const depth = isoCharacterDepth(t.x, t.y, D.buildings);
+    const cx = isoProject(t.x + 0.5, t.y + 0.5).x;
+    return D.buildings.every((b) => {
+      // Only buildings whose footprint diamond actually overlaps
+      // the sprite horizontally can occlude it (outer slices are
+      // infinite strips for sign overhang).
+      const xs = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]
+        .map(([x, y]) => isoProject(x, y).x);
+      if (cx + 16 < Math.min(...xs) || cx - 16 > Math.max(...xs)) return true;
+      return isoBuildingSlices(b).every((sl) =>
+        !(cx + 16 >= sl.x0 && cx - 16 < sl.x1) || depth > sl.depth);
+    });
+  });
+  // Harbor entry is far from exits (armed at once); town entry
+  // is adjacent (shop sprite blocks x24-26) but starts UNARMED,
+  // so arrival can never bounce back.
+  const entryFar = entryTiles.every((t) => cityTileWalkable(city, t.x, t.y)
+    && (city === "harbor"
+      ? exitArmDistance(t.x + 0.5, t.y + 0.5, D.exits) > 2.5
+      : exitArmDistance(t.x + 0.5, t.y + 0.5, D.exits) <= 2.5));
+  // Trigger math: graze (tile center) never fires; outer third
+  // fires only when armed.
+  const e0 = D.exits[0];
+  const outerCx = e0.x <= 1 ? 1.32 : 28.68;
+  const trigger = {
+    graze: isoExitTrigger(e0.x + 0.5, e0.y + 0.5, D.exits, true) === undefined,
+    outerArmed: isoExitTrigger(outerCx, e0.y + 0.5, D.exits, true)?.to === e0.to,
+    outerUnarmed: isoExitTrigger(outerCx, e0.y + 0.5, D.exits, false) === undefined,
+    wrongRow: isoExitTrigger(outerCx, e0.y + 2.5, D.exits, true) === undefined,
+  };
+  // BFS: paths between in-district goals never cross an exit
+  // (or door) tile; explicit exit goal still paths there.
+  const exitKeys = new Set(D.exits.map((e) => key(e.x, e.y)));
+  const doorKeys = new Set(D.buildings.map((b) => key(b.doorX, b.doorY)));
+  const goals = city === "harbor"
+    ? [[[5, 7], [4, 15]], [[5, 8], [25, 15]], [[14, 10], [14, 17]], [[25, 7], [4, 5]]]
+    : [[[25, 7], [4, 15]], [[25, 8], [15, 6]], [[14, 10], [25, 15]]];
+  const bfsClean = goals.every(([a, b]) => {
+    const path = findDistrictPath(city, a, new Set([key(b[0], b[1])]));
+    return path && path.every(([x, y]) =>
+      !exitKeys.has(key(x, y)) && !doorKeys.has(key(x, y)));
+  });
+  const bfsExitGoal = (() => {
+    const path = findDistrictPath(city, entryTiles[0] && [entryTiles[0].x, entryTiles[0].y],
+      new Set([key(e0.x, e0.y)]));
+    return path && path.length > 0
+      && path[path.length - 1][0] === e0.x && path[path.length - 1][1] === e0.y;
+  })();
+  out.exits[city] = { entryVisible: entryVisible && entryAgree, entryFar, trigger, bfsClean, bfsExitGoal,
+    entryX: DISTRICT_ENTRY_X[city] };
+}
+out.harborLayout = (() => {
+  const D = CITY_ISO_DATA.harbor;
+  const byDest = Object.fromEntries(D.buildings.map((b) => [b.dest, b]));
+  return {
+    cottageSouth: byDest.cottage.y === 11 && byDest.cottage.doorY === 14,
+    lighthouseOffStreet: byDest.lighthouse.y === 10 && byDest.lighthouse.doorY === 14,
+    noBuildingOnStreet: D.buildings.every((b) => b.y + b.h <= 7 || b.y >= 10),
+    noDuplicateClubSign: !Object.values(D.signs).some((sg) => sg.title === "Tidal Club"),
+    plazaPath: D.terrain.path.has("14,10") && D.terrain.path.has("5,7"),
+    pierWalkable: cityTileWalkable("harbor", 14, 17) && cityTileWalkable("harbor", 15, 19),
+    seaBlocked: !cityTileWalkable("harbor", 14, 20) && !cityTileWalkable("harbor", 5, 18),
+  };
+})();
+
 // Render smoke per city (fake recording ctx, canvas fallback
 // since no images load in node) at Full + Lite, plus winter.
 const grad = { addColorStop() {} };
@@ -422,5 +503,17 @@ check("classic harbor SSR unchanged renders",
   typeof out.ssr["classic:harbor"] === "number" && out.ssr["classic:harbor"] > 500,
   String(out.ssr["classic:harbor"]));
 
+for (const city of ["town", "harbor"]) {
+  const x = out.exits[city];
+  check(`${city}: entry spawn visible (no building paints over player) + exit arming safe on arrival`,
+    x.entryVisible && x.entryFar, JSON.stringify(x));
+  check(`${city}: iso exit trigger = outer third + armed only (graze/unarmed/wrong-row never fire)`,
+    x.trigger.graze && x.trigger.outerArmed && x.trigger.outerUnarmed && x.trigger.wrongRow,
+    JSON.stringify(x.trigger));
+  check(`${city}: tap BFS never routes through exit/door tiles; explicit exit goal paths`,
+    x.bfsClean && x.bfsExitGoal, JSON.stringify(x));
+}
+check("harbor redesign: cottage/lighthouse south row, street clear, plaza+pier, no duplicate club sign",
+  Object.values(out.harborLayout).every(Boolean), JSON.stringify(out.harborLayout));
 console.log(failures ? `\n${failures} FAILURES` : "\nALL PASS");
 process.exit(failures ? 1 : 0);
