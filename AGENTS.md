@@ -1,6 +1,8 @@
-# Mega Card Clubs — Agent Guide
+# Creatures of Aeldermark — Agent Guide
 
-Fan-made creature TCG GBC recreation with current cards. Live:
+Trading Card Game. Fan-made creature card adventure (renamed from
+Mega Card Clubs, locked by Rusty Jan 1 2027; repo/URL unchanged
+pending his approval). Live:
 https://hologenics-llc.github.io/ascended-cards-club/
 
 ## Roles
@@ -19,7 +21,7 @@ Artist skill pack (Britannia 1999/ServUO origin, installed 2027-01-01):
 `docs/roles/art-direction/` — Aria = artist lead, Tessa = creature,
 Nina = character, Lila/Mina/Rosa = environment. Read
 `docs/roles/art-direction/MCC-ADAPTATION.md` before applying it;
-locked MCC art decisions (original art only, non-festive default,
+locked art decisions (original art only, non-festive default,
 Classic 2D default, Blender sprites, flush face decals) win over
 pack conflicts.
 

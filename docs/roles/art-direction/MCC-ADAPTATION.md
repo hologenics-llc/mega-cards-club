@@ -1,4 +1,4 @@
-# Artist skill pack — Mega Card Clubs adaptation & conflict register
+# Artist skill pack — Creatures of Aeldermark adaptation & conflict register
 
 Installed 2027-01-01 from `artist-skill-mds.zip`. The four pack files in
 this folder are copied **verbatim**:
@@ -14,7 +14,7 @@ this folder are copied **verbatim**:
 The pack was written for **Britannia 1999**, Rusty's private 1999-era
 Ultima Online / ServUO shard and its card-game reskin (original Britannia
 creatures/characters/places replacing temporary creature-themed imports).
-It is **not** a Mega Card Clubs style bible. Its transferable craft —
+It is **not** a Creatures of Aeldermark style bible. Its transferable craft —
 silhouette-first, thumbnail test, identity lock, wave planning, contact
 sheets at actual size, evolution-reads-as-growth, defringe/chroma QA,
 one subject / simple darker background / warm rim light, no baked text —
@@ -37,7 +37,7 @@ Specialization remains a default assignment, not a silo (existing rule).
 
 ## Locked MCC decisions the pack does NOT override
 
-Flagged conflicts — pack text loses to these in Mega Card Clubs work
+Flagged conflicts — pack text loses to these in Creatures of Aeldermark work
 until Rusty explicitly changes them:
 
 1. **Original art only** — agrees in spirit, different reason: MCC is a

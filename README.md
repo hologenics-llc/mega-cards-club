@@ -1,7 +1,8 @@
-# Mega Card Clubs
+# Creatures of Aeldermark
 
-A fan-made web recreation of the Game Boy Color creature Trading Card Game,
-played with current Ascension Rising-era cards and modern rules: walkable
+**Trading Card Game**
+
+A fan-made creature card adventure with modern rules: walkable
 Card Club Town, story opening with a Professor tutorial duel, starter decks
 (Ophidian Matriarch / White Wyrm / Ser of Virtue), club duels,
 booster packs, a Club Coins economy, deck building with shareable deck

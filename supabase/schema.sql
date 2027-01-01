@@ -1,4 +1,4 @@
--- ============ Mega Card Clubs, phase 1 ============
+-- ============ Creatures of Aeldermark, phase 1 ============
 create extension if not exists pgcrypto;
 
 -- Player profile (display identity; save lives in `saves`)

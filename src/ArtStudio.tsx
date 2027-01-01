@@ -129,7 +129,9 @@ interface PackEntry {
   dataBase64: string;
 }
 
-const PACK_FORMAT = "mega-card-clubs-art-pack";
+const PACK_FORMAT = "creatures-of-aeldermark-art-pack";
+// Legacy packs exported before the Jan 1 2027 rename still import.
+const LEGACY_PACK_FORMATS = ["mega-card-clubs-art-pack"];
 const MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
@@ -271,7 +273,7 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "mega-card-clubs-art-pack.json";
+      a.download = "creatures-of-aeldermark-art-pack.json";
       a.click();
       queueMicrotask(() => URL.revokeObjectURL(url));
       setNotice(`Art pack exported: ${packEntries.length} card printing(s). Keep the file somewhere safe — importing it restores this exact art.`);
@@ -286,8 +288,8 @@ export function ArtStudioScreen({ onBack }: { onBack: () => void }) {
     setError("");
     try {
       const parsed = JSON.parse(await file.text()) as { format?: string; entries?: unknown };
-      if (parsed.format !== PACK_FORMAT || !Array.isArray(parsed.entries)) {
-        throw new Error("That file isn't a Mega Card Clubs art pack.");
+      if ((parsed.format !== PACK_FORMAT && !LEGACY_PACK_FORMATS.includes(parsed.format ?? "")) || !Array.isArray(parsed.entries)) {
+        throw new Error("That file isn't a Creatures of Aeldermark art pack.");
       }
       const entries: PackEntry[] = [];
       const skipped: string[] = [];

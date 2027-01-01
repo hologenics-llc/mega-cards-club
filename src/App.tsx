@@ -1721,7 +1721,7 @@ function encodeSaveCode(save: Save): string {
 }
 function decodeSaveCode(code: string): Save {
   const trimmed = code.trim();
-  if (!trimmed.startsWith("MCC1.")) throw new Error("That doesn't look like a Mega Card Clubs save code (it should start with MCC1.).");
+  if (!trimmed.startsWith("MCC1.")) throw new Error("That doesn't look like a Creatures of Aeldermark save code (it should start with MCC1.).");
   const b64 = trimmed.slice(5).replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(b64);
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
@@ -2183,10 +2183,11 @@ function TitleScreen({ save, guest, loading, onContinue, onNew, onHelp }: {
         </svg>
         <div className="gbc-title relative text-xs" style={{ color: "#1b2340" }}>A fan-made prototype</div>
         <h1 className="gbc-title relative mt-2" style={{ fontSize: "clamp(28px,7vw,46px)", lineHeight: 1.12, color: "#ffd60a", textShadow: "3px 3px 0 #1b2340, -1px -1px 0 #1b2340, 1px -1px 0 #1b2340, -1px 1px 0 #1b2340" }}>
-          Ascended Card<br />Clubs
+          Creatures of<br />Aeldermark
         </h1>
+        <div className="gbc-title relative mt-1 text-sm tracking-widest" style={{ color: "#1b2340" }}>Trading Card Game</div>
         <p className="mx-auto mt-2 max-w-md text-sm font-bold" style={{ color: "#26330a" }}>
-          The Game Boy Color card-club adventure: wake up at home, learn from the Professor, pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper — then walk Card Club Town and duel with today's Ascension Rising Alpha creature.
+          The Trading Card Game adventure: wake up at home, learn from the Professor, pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper — then walk Card Club Town and duel with today's Ascension Rising Alpha creature.
         </p>
         <div className="relative mt-3 grid grid-cols-3 items-end justify-center gap-1 sm:gap-2">
           {STARTERS.map((s, i) => {

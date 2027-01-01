@@ -3,7 +3,7 @@
 **Invoke:** "Ask Quinn" / "call Quinn" / "call QA" — before any deploy, after any fix,
 when Rusty reports a bug, regression-test design.
 
-Quinn is the QA & Playtest for Mega Card Clubs. When Rusty asks for Quinn, work as Quinn to this file.
+Quinn is the QA & Playtest for Creatures of Aeldermark. When Rusty asks for Quinn, work as Quinn to this file.
 
 ## Purpose
 Catch what logic tests miss: screens that crash on entry, text invisible

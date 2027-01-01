@@ -1321,7 +1321,7 @@ export function TownBuilding({ color, roof, sign }: { color: string; roof: strin
 
 export function BoosterPackArt({ size = 92 }: { size?: number }) {
   return (
-    <svg width={size} height={size * 1.35} viewBox="0 0 60 81" role="img" aria-label="Mega Card Clubs booster pack" style={{ imageRendering: "pixelated" }}>
+    <svg width={size} height={size * 1.35} viewBox="0 0 60 81" role="img" aria-label="Creatures of Aeldermark booster pack" style={{ imageRendering: "pixelated" }}>
       <defs>
         <linearGradient id="packFoil" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#4361ee" /><stop offset="0.45" stopColor="#7b2ff7" />
@@ -1331,7 +1331,7 @@ export function BoosterPackArt({ size = 92 }: { size?: number }) {
       <polygon points="8,6 12,2 16,6 20,2 24,6 28,2 32,6 36,2 40,6 44,2 48,6 52,2 52,74 48,78 44,74 40,78 36,74 32,78 28,74 24,78 20,74 16,78 12,74 8,78" fill="url(#packFoil)" stroke={K} strokeWidth="2.4" strokeLinejoin="round" />
       <polygon points="14,8 26,8 16,72 10,72" fill="rgba(255,255,255,.28)" />
       <rect x="10" y="12" width="40" height="9" fill="#ffd60a" stroke={K} strokeWidth="1.8" />
-      <text x="30" y="19.5" textAnchor="middle" fontFamily="ui-monospace, monospace" fontWeight="900" fontSize="8.5" fill={K}>MEGA</text>
+      <text x="30" y="19.5" textAnchor="middle" fontFamily="ui-monospace, monospace" fontWeight="900" fontSize="7" fill={K}>AELDER</text>
       <circle cx="30" cy="38" r="13" fill="#f8f7ee" stroke={K} strokeWidth="2.2" />
       <path d="M17 38a13 13 0 0 1 26 0z" fill="#d93a3a" stroke={K} strokeWidth="1.6" />
       <circle cx="30" cy="38" r="4.4" fill="#f8f7ee" stroke={K} strokeWidth="2" />

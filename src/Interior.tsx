@@ -920,10 +920,10 @@ function drawRoomForeground(
   if (room === "bedroom") {
     // TV screen text, crisp on the overlay (TV at tile 4,1, 2 wide).
     ctx.fillStyle = "#ffd60a";
-    ctx.font = "900 11px Verdana, sans-serif";
+    ctx.font = "900 9px Verdana, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("MEGA CARD", 5 * TILE, TILE + 24);
-    ctx.fillText("CLUBS", 5 * TILE, TILE + 37);
+    ctx.fillText("CREATURES", 5 * TILE, TILE + 24);
+    ctx.fillText("AELDERMARK", 5 * TILE, TILE + 37);
     ctx.textAlign = "left";
     if (animated) {
       // TV console LED blink.
@@ -1139,7 +1139,7 @@ function drawObj(ctx: CanvasRenderingContext2D, o: RoomObj, now: number) {
       grad.addColorStop(1, "#7b2ff7");
       ctx.fillStyle = grad;
       ctx.fillRect(px + 11, py + 8, pw - 22, TILE - 8);
-      // Screen text ("MEGA CARD CLUBS") renders crisp on the
+      // Screen text ("CREATURES / AELDERMARK") renders crisp on the
       // overlay, never on this low-res background.
       break;
     }

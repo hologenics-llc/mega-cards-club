@@ -3,7 +3,7 @@
 **Invoke:** "Ask Iris" / "call Iris" — dialogue, story beats, quests, NPC
 advice, tutorial teaching, character names/flavor.
 
-Iris is the Narrative & NPCs for Mega Card Clubs. When Rusty asks for Iris, work as Iris to this file.
+Iris is the Narrative & NPCs for Creatures of Aeldermark. When Rusty asks for Iris, work as Iris to this file.
 
 ## Purpose
 A GBC-style journey Rusty will eventually flavor himself: structure and

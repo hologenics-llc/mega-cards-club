@@ -1954,7 +1954,7 @@ export const CARDS: CardDef[] = [
     attacks: [{ name: "Fire Spin", cost: ["Ember", "Ember", "Ember", "Ember"], damage: 100, text: "Discard 2 Reagent from this creature.", effects: [{ kind: "discardReagentSelf", n: 2 }] }],
   }),
   T("aelder-0303", "Mistress of the Harbor", "Patron", "Heritage Collection",
-    "Discard 2 other cards from your hand. During this turn, attacks used by your Tide creature do 20 more damage to your opponent's Active creature. (Adapted for Mega Card Clubs: the original boosted Mistress of the Harbor's creature, which aren't in this game.)",
+    "Discard 2 other cards from your hand. During this turn, attacks used by your Tide creature do 20 more damage to your opponent's Active creature. (Adapted for Creatures of Aeldermark: the original boosted Mistress of the Harbor's creature, which aren't in this game.)",
     { kind: "harborMistBonus", discardCost: 2 }, { artTier: "Heritage", setLabel: "Classic Collection · Gym Heroes 18" }),
   P("aelder-0304", "Song Sprite of the Blue Boar", "Basic", "Mundane", 50, {
     ...M_CLASSIC, weakness: "War", resistance: "Arcane", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Gym Challenge 69",
@@ -2084,13 +2084,13 @@ export const CARDS: CardDef[] = [
   P("aelder-0320", "Clockwork Scythe-Mantis", "Basic", "Wild", 170, {
     ...M_CLASSIC, weakness: "Ember", retreat: 1, prize: 2, ruleBox: true, setLabel: "Classic Collection · Plasma Blast 11",
     ability: A("Red Signal", "activated",
-      "Once during your turn, you may attach a Mandrake Root card from your hand to this creature. If you do, switch 1 of your opponent's Benched creature with their Active creature. (Adapted for Mega Card Clubs: the original used Plasma Reagent, which isn't in this game.)",
+      "Once during your turn, you may attach a Mandrake Root card from your hand to this creature. If you do, switch 1 of your opponent's Benched creature with their Active creature. (Adapted for Creatures of Aeldermark: the original used Plasma Reagent, which isn't in this game.)",
       { kind: "signalOfTheHunt" }),
     attacks: [{ name: "Ascendedlo Cannon", cost: ["Wild", "Wild", "Mundane"], damage: 100, text: "This attack also does 20 damage to 1 of your opponent's Benched creature.", effects: [{ kind: "benchDamage", n: 20 }] }],
   }),
   P("aelder-0321", "Pixie Queen Ascendant", "Ascended", "Arcane", 210, {
     ...M_CLASSIC, evolvesFrom: "Pixie Duchess", weakness: "Forge", resistance: "Grave", retreat: 2, prize: 2, ruleBox: true, setLabel: "Classic Collection · Clash of Ancients 106",
-    attacks: [{ name: "Brilliant Arrow", cost: ["Arcane", "Mundane", "Mundane"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage for each Arcane Reagent attached to all of your creature. (Fairy is Arcane in Mega Card Clubs, and Ascended Evolving doesn't end your turn.)", effects: [{ kind: "scaleReagentInPlay", reagent: "Arcane", per: 30 }] }],
+    attacks: [{ name: "Brilliant Arrow", cost: ["Arcane", "Mundane", "Mundane"], damage: 0, damageLabel: "30×", text: "This attack does 30 damage for each Arcane Reagent attached to all of your creature. (Fairy is Arcane in Creatures of Aeldermark, and Ascended Evolving doesn't end your turn.)", effects: [{ kind: "scaleReagentInPlay", reagent: "Arcane", per: 30 }] }],
   }),
   P("aelder-0322", "Lizardman Battle-Shaman", "Sundered", "Tide", 170, {
     ...M_CLASSIC, evolvesFrom: "Lizardman Shaman", retreat: 1, ruleBox: false, inheritsUnder: true, setLabel: "Classic Collection · Sundering Point 41",
@@ -2138,7 +2138,7 @@ export const CARDS: CardDef[] = [
   P("aelder-0328", "Imp King", "Legendary Ascendant", "Arcane", 310, {
     ...M_CLASSIC, evolvesFrom: "Imp Prince, Veiled", weakness: "Grave", resistance: "War", retreat: 0, prize: 3, ruleBox: true, setLabel: "Classic Collection · The Guildbond 114",
     attacks: [
-      { name: "Cross The Guildbond", cost: ["Mundane", "Mundane"], damage: 0, damageLabel: "—", text: "Choose 1 of your Benched creature's attacks and use it as this attack. (Adapted for Mega Card Clubs: the original copied The Guildbond creature, which aren't in this game.)", effects: [{ kind: "copyBenchAttack" }] },
+      { name: "Cross The Guildbond", cost: ["Mundane", "Mundane"], damage: 0, damageLabel: "—", text: "Choose 1 of your Benched creature's attacks and use it as this attack. (Adapted for Creatures of Aeldermark: the original copied The Guildbond creature, which aren't in this game.)", effects: [{ kind: "copyBenchAttack" }] },
       { name: "Max Miracle", cost: ["Arcane", "Arcane"], damage: 130, ignoreEffects: true, text: "This attack's damage isn't affected by any effects on your opponent's Active creature." },
     ],
   }),
@@ -2147,7 +2147,7 @@ export const CARDS: CardDef[] = [
     ability: A("Starbirth", "activated",
       "During your turn, you may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck. (You can't use more than 1 Legendary Power in a game.)",
       { kind: "birthOfStars" }, { legendaryDeed: true }),
-    attacks: [{ name: "Trinity Nova", cost: ["Mundane", "Mundane", "Mundane"], damage: 200, text: "Search your deck for up to 3 Basic Reagent cards and attach them to your creature in any way you like. Then, shuffle your deck. (Adapted for Mega Card Clubs: the original attached only to creature V.)", effects: [{ kind: "searchAttachReagentDeck", n: 3, target: "any" }] }],
+    attacks: [{ name: "Trinity Nova", cost: ["Mundane", "Mundane", "Mundane"], damage: 200, text: "Search your deck for up to 3 Basic Reagent cards and attach them to your creature in any way you like. Then, shuffle your deck. (Adapted for Creatures of Aeldermark: the original attached only to creature V.)", effects: [{ kind: "searchAttachReagentDeck", n: 3, target: "any" }] }],
   }),
   P("aelder-0330", "Harbor Carp", "Basic", "Tide", 30, {
     ...M_CLASSIC, weakness: "Storm", retreat: 1, ruleBox: false, setLabel: "Classic Collection · Evolved Realms 203",
@@ -2155,7 +2155,7 @@ export const CARDS: CardDef[] = [
   }),
 
   // ---------- Thirtieth Celebration: 30 Forest Ostard rares (all distinct) ----------
-  // Deck rule (Mega Card Clubs): the 4-copy limit applies per Forest Ostard
+  // Deck rule (Creatures of Aeldermark): the 4-copy limit applies per Forest Ostard
   // printing here (and per Forest Ostard Alpha Day/Night printing), not across
   // all 30 Forest Ostard — see validateDeckCounts.
   P("aelder-0331", "Forest Ostard", "Basic", "Storm", 70, { ...M_CELEB, weakness: "War", retreat: 1, setLabel: "Thirtieth Celebration Forest Ostard 01/30",
@@ -2342,7 +2342,7 @@ export const CELEBRATION_BASE_IDS: string[] = [
 ];
 
 // Deck copy limits. Default: 4 copies by card NAME (Basic Reagent
-// exempt). Mega Card Clubs exceptions, documented on the cards:
+// exempt). Creatures of Aeldermark exceptions, documented on the cards:
 //  - the 30 Forest Ostard rares and Forest Ostard Alpha Day/Night: 4 per PRINTING
 //    (otherwise 30 distinct Forest Ostard would cap a deck at 4 Forest Ostard total);
 //  - Radiant Grove Sprite: 1 per deck; each Legend half: 2 per deck.

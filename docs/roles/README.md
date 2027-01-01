@@ -1,4 +1,4 @@
-# Mega Card Clubs — Role MDs
+# Creatures of Aeldermark — Role MDs
 
 Named specialists for this project. Rusty (or Koda) invokes one by their
 human name — "Ask Lena", "call Aria", "Quinn, QA this" — and the agent
