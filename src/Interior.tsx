@@ -18,6 +18,10 @@ import {
   SMOOTH_PLAYER_STEP_MS, STEP_BUCKETS,
   fitOverlayCanvas, getQualityPref, isSmooth,
 } from "./perf";
+import {
+  classicIdlePoseAt, classicSpriteCacheKey,
+  classicWalkFrameFromDistance, type ClassicIdleOptions,
+} from "./classic-anim";
 
 export type HomeRoom = "bedroom" | "downstairs";
 export type HomeSpawn = "bed" | "stairs" | "door";
@@ -81,6 +85,7 @@ const DIRS: Record<Facing, [number, number]> = {
 // One tile-to-tile step in flight (see Overworld/perf.ts).
 interface Step {
   fx: number; fy: number; startAt: number; dur: number; bucket: number;
+  baseDist: number; // classic walk distance at step start
 }
 
 interface Engine {
@@ -161,7 +166,7 @@ export function Interior(props: InteriorProps) {
 
   const world = useRef<{
     px: number; py: number; tx: number; ty: number; facing: Facing;
-    moving: boolean; frame: number; step: Step | null;
+    moving: boolean; frame: number; step: Step | null; walkDist: number;
     held: Facing[]; queuedDir: Facing | null; pathQueue: [number, number][];
     pendingIncrystalct: [number, number] | null; wakeDone: boolean; left: boolean;
   } | null>(null);
@@ -169,7 +174,7 @@ export function Interior(props: InteriorProps) {
     const s = spawnFor(props.initialRoom, props.spawn);
     world.current = {
       px: s.x, py: s.y, tx: s.x, ty: s.y, facing: s.facing,
-      moving: false, frame: 0, step: null,
+      moving: false, frame: 0, step: null, walkDist: 0,
       held: [], queuedDir: null, pathQueue: [], pendingIncrystalct: null,
       wakeDone: false, left: false,
     };
@@ -593,10 +598,11 @@ export function Interior(props: InteriorProps) {
       w.step = {
         fx: w.tx, fy: w.ty, startAt: now,
         dur: smooth ? SMOOTH_PLAYER_STEP_MS : PLAYER_STEP_MS, bucket: 0,
+        baseDist: w.walkDist,
       };
       w.tx = nextTile[0]; w.ty = nextTile[1];
       w.moving = true;
-      w.frame = w.frame === 1 ? 2 : 1;
+      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE);
       paint(); // first sub-frame now: zero input latency
       ensureLoop();
     } else if (w.facing !== facingBefore) {
@@ -624,9 +630,12 @@ export function Interior(props: InteriorProps) {
       const f = Math.max(0, Math.min(1, (now - step.startAt) / step.dur));
       w.px = step.fx + (w.tx - step.fx) * f;
       w.py = step.fy + (w.ty - step.fy) * f;
+      w.walkDist = step.baseDist + f * TILE;
+      w.frame = classicWalkFrameFromDistance(w.walkDist, TILE);
       const bucket = f >= 1 ? STEP_BUCKETS - 1 : Math.floor(f * STEP_BUCKETS);
       if (bucket !== step.bucket) { step.bucket = bucket; dirty = true; }
       if (f >= 1) {
+        w.walkDist = step.baseDist + TILE;
         w.px = w.tx; w.py = w.ty;
         w.moving = false; w.frame = 0; w.step = null;
         dirty = true;
@@ -870,7 +879,7 @@ export function Interior(props: InteriorProps) {
 // ---------------- Canvas drawing ----------------
 
 interface WorldView {
-  px: number; py: number; facing: Facing; frame: number;
+  px: number; py: number; facing: Facing; frame: number; moving: boolean;
 }
 
 // Two layers, same model as town. Background: the room (floor,
@@ -944,7 +953,8 @@ function drawRoomForeground(
   // Mother.
   if (room === "downstairs") {
     ctx.drawImage(shadowSprite(), MOM_POS[0] * TILE + 7, MOM_POS[1] * TILE + 31, 26, 10);
-    ctx.drawImage(spriteFor("mom", MOM_APPEARANCE, "down", 0), MOM_POS[0] * TILE + 4, MOM_POS[1] * TILE - 6, 32, 36);
+    ctx.drawImage(spriteFor("mom", MOM_APPEARANCE, "down", 0,
+      classicIdlePoseAt(now, "mom")), MOM_POS[0] * TILE + 4, MOM_POS[1] * TILE - 6, 32, 36);
     if (!momTagCache) momTagCache = nameTagSprite("Mother", false);
     const tw = momTagCache.width / SPRITE_SCALE;
     ctx.drawImage(momTagCache, Math.round(MOM_POS[0] * TILE + 20 - tw / 2), MOM_POS[1] * TILE - 15, tw, 13);
@@ -956,7 +966,9 @@ function drawRoomForeground(
     playerAppearanceCache = { id: p.character, appearance: characterById(p.character).appearance };
   }
   ctx.drawImage(
-    spriteFor(`player:${p.character}`, playerAppearanceCache.appearance, w.facing, w.frame),
+    spriteFor(`player:${p.character}`, playerAppearanceCache.appearance,
+      w.facing, w.moving ? w.frame : 0,
+      w.moving ? undefined : classicIdlePoseAt(now, "player")),
     Math.round(w.px * TILE + 4), Math.round(w.py * TILE - 6), 32, 36,
   );
   if (!playerTagCache || playerTagCache.name !== p.playerName) {
@@ -984,8 +996,12 @@ function shadowSprite(): HTMLCanvasElement {
 }
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
-function spriteFor(id: string, a: Appearance, dir: Facing, frame: number): HTMLCanvasElement {
-  const k = `${id}|${dir}|${frame}`;
+const SPRITE_CACHE_MAX = 256; // bounded, oldest-first eviction
+function spriteFor(
+  id: string, a: Appearance, dir: Facing, frame: number,
+  idle?: ClassicIdleOptions,
+): HTMLCanvasElement {
+  const k = `${id}|${classicSpriteCacheKey(dir, frame, idle)}`;
   let c = spriteCache.get(k);
   if (!c) {
     c = document.createElement("canvas");
@@ -993,8 +1009,16 @@ function spriteFor(id: string, a: Appearance, dir: Facing, frame: number): HTMLC
     c.height = 36 * SPRITE_SCALE;
     const ctx = c.getContext("2d") as CanvasRenderingContext2D;
     ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
-    drawDuelist(ctx, a, dir, frame);
+    const qIdle = idle && frame === 0
+      ? { ...idle, idlePhase: Math.round(idle.idlePhase * 8) / 8 }
+      : idle;
+    drawDuelist(ctx, a, dir, frame, qIdle);
     spriteCache.set(k, c);
+    while (spriteCache.size > SPRITE_CACHE_MAX) {
+      const oldest = spriteCache.keys().next().value;
+      if (oldest === undefined) break;
+      spriteCache.delete(oldest);
+    }
   }
   return c;
 }

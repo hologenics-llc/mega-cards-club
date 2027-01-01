@@ -34,7 +34,7 @@ import {
 } from "./supabase";
 import { ArtStudioScreen } from "./ArtStudio";
 import { BoosterPackArt, CHARACTERS, NpcSprite, PixelIcon, PixelTree, DuelistSprite, characterById, type Facing, type NpcKind } from "./sprites";
-import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId, type TownView } from "./Overworld";
+import { Overworld, DOOR_FRONT, doorFront, type BuildingDest, type CityId, type IslandOpponentId, type MenuDest, type QuestChoice, type QuestId } from "./Overworld";
 import { Interior, objectiveFor, type HomeRoom, type HomeSpawn } from "./Interior";
 import { getQualityPref, loadPerfStats, setQualityPref, type QualityPref } from "./perf";
 
@@ -559,15 +559,6 @@ export function App() {
     mutationFn: (args: { character: string; playerName: string }) => api.setCharacter(args),
     onSuccess: () => invalidate(),
     onError: (e) => setNotice(`Couldn't save character: ${String(e)}`),
-  });
-  const setTownView = useMutation({
-    mutationFn: (townView: TownView) => api.setTownView({ townView }),
-    onSuccess: (res) => {
-      queryClient.setQueryData(["save"], (old: { save: Save | null; guest: boolean } | undefined) =>
-        old ? { ...old, save: res.save } : old);
-      invalidate();
-    },
-    onError: (e) => setNotice(`Couldn't save town view: ${String(e)}`),
   });
   const savePosition = useMutation({
     mutationFn: (args: { posX: number; posY: number; facing: Facing; city?: string }) => api.savePosition(args),
@@ -1255,8 +1246,6 @@ export function App() {
               lastPosRef.current = { x, y, facing };
               savePosition.mutate({ posX: x, posY: y, facing, city: save.city });
             }}
-            townView={save.settings?.townView ?? "classic"}
-            onTownViewChange={(view) => setTownView.mutate(view)}
           />
         )}
         {screen === "club" && save && (
@@ -1397,7 +1386,6 @@ export function App() {
         {screen === "help" && (
           <HelpScreen
             save={save}
-            onTownViewChange={save ? (view) => setTownView.mutate(view) : undefined}
             onEditCharacter={save ? () => editCharacter("help") : undefined}
             onBack={() => setScreen(save ? "hub" : "title")}
           />
@@ -5559,9 +5547,8 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
   );
 }
 
-function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
+function HelpScreen({ onBack, save, onEditCharacter }: {
   onBack: () => void; save?: Save | null; onEditCharacter?: () => void;
-  onTownViewChange?: (view: TownView) => void;
 }) {
   const [quality, setQuality] = useState<QualityPref>(() => getQualityPref());
   const [perfStats] = useState(() => loadPerfStats());
@@ -5577,7 +5564,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       "Ashenmere Heights (City 3) is an Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Roost Club at the top. Captain June's updraft lift at the Warhaven dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 tokens), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Ashenmere Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Courage, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
       "Townsfolk: Milo by the Packwright duels for a pack + tokens and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Oreholm Harbour) duel for a pack + 10-15 tokens each once per 24 hours; Granny Bea in the plaza has a one-time welcome pack.",
       "Your character and name can be changed any time here at Aldric's Hall or at your house — progress is never touched.",
-      "Smoothest play: town movement steps tile-to-tile — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Atelier, and packs.",
+      "Smoothest play: town movement steps tile-to-tile — each step paints eight sub-frames for the 16-frame walk cycle, then the town rests. The header chip shows paints per second: about 38 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Atelier, and packs.",
     ]],
     ["The adventure", [
       "Your journey starts at home: wake up in your bedroom, talk to Mother downstairs, then visit Master Aldric for a tutorial duel (coin toss, setup, Reagent, evolving, Weakness, Prize cards). After that you pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. Starters are fairly weak on purpose; booster packs strengthen them.",
@@ -5649,32 +5636,6 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
         </div>
       )}
       <CloudSaveSection />
-      {save && onTownViewChange && (
-        <section className="gbc-box mt-3 p-4" aria-label="Town view">
-          <h2 className="gbc-title text-sm">Town view — Classic (default)</h2>
-          <p className="mt-2 text-sm leading-relaxed">
-            Classic 2D is the default view for every city. Isometric is
-            still available here if you want it: Kingsport, Oreholm Harbour,
-            Warhaven Sanctuary, and Ashenmere Heights can render as a top-down isometric
-            town (diamond tiles, buildings
-            with roofs, walk behind trees and houses). Same towns, same save,
-            same doors and people — only the view changes; interiors and
-            battles stay classic. In isometric view movement is free and
-            diagonal: the D-pad/WASD moves in screen direction (▲ = screen-up,
-            ▶ = screen-right), and holding two directions at once (▲+▶)
-            moves on the diagonal. You slide along walls and around people,
-            and tap-to-move steers smoothly to where you tap. Recall Rune back
-            any time — nothing about your progress moves.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Town view">
-            {([["classic", "Classic (default)"], ["isometric", "Isometric (optional)"]] as [TownView, string][]).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={(save.settings?.townView ?? "classic") === v}
-                className={`gbc-btn flex-1 ${(save.settings?.townView ?? "classic") === v ? "gbc-btn-primary" : ""}`}
-                onClick={() => onTownViewChange(v)}>{label}</button>
-            ))}
-          </div>
-        </section>
-      )}
       <section className="gbc-box mt-3 p-4" aria-label="Town render quality">
         <h2 className="gbc-title text-sm">Town render quality</h2>
         <p className="mt-2 text-sm leading-relaxed">
@@ -5699,7 +5660,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
             Diagnostics — last town/house session: {perfStats.paints} paints,{" "}
             avg {perfStats.avgPaintMs}ms, worst {perfStats.maxPaintMs}ms per paint,{" "}
             {perfStats.smooth ? "smooth" : "step"} movement, background tier {perfStats.tier}{" "}
-            ({perfStats.pref}). Idle town paints 0 frames; walking paints about 19/sec in step mode.
+            ({perfStats.pref}). Idle town paints 0 frames; walking paints about 38/sec in step mode.
           </p>
         )}
       </section>

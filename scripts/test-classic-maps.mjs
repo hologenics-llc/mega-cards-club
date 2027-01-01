@@ -1,6 +1,6 @@
-// Classic-default + Classic map audit (Lena/Quinn, Jan 1 2027):
-// Rusty made Classic 2D the default again; isometric stays
-// behind the settings toggle on the same save/grid.
+// Classic-only + Classic map audit (Lena/Quinn, Jan 1 2027):
+// Rusty turned the isometric toggle off; Classic 2D only, iso
+// code dormant on the same save/grid.
 //
 // Lena (layout): every city on the shared grid — arrival spawns
 // visible/safe, door fronts + aprons clear, no unreachable
@@ -10,9 +10,8 @@
 // sanitization (door/exit/blocked/NPC tiles never strand),
 // tap BFS never routes through exit/door tiles, Classic paint
 // branch is canvas-only (no Blender preload/paint), idle
-// repaint is iso-only, and the save migration defaults every
-// pre-existing save to Classic once while respecting an
-// explicit isometric toggle afterwards.
+// repaint is iso-only (and iso is off), and the save migration
+// forces every save to Classic, even explicit isometric.
 // Run: node scripts/test-classic-maps.mjs
 import { execSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -189,7 +188,7 @@ out.migration = {
     ?.settings.townView === "classic",
   explicitIsoPersists: normalizeSave({ ...base,
     settings: { townView: "isometric", townViewDefaultVersion: 1 } })
-    ?.settings.townView === "isometric",
+    ?.settings.townView === "classic",
   explicitClassicPersists: normalizeSave({ ...base,
     settings: { townView: "classic", townViewDefaultVersion: 1 } })
     ?.settings.townView === "classic",
@@ -261,7 +260,7 @@ check("migration: legacy + pre-migration isometric + junk saves default Classic,
   out.migration.legacyClassic && out.migration.isoMigratesClassic
     && out.migration.junkClassic && out.migration.progressKept,
   JSON.stringify(out.migration));
-check("migration: explicit toggle after migration persists (iso and classic)",
+check("migration: Classic-only — explicit isometric also loads Classic",
   out.migration.explicitIsoPersists && out.migration.explicitClassicPersists);
 
 // Source guards: Classic paint is canvas-only and idle-cheap.
@@ -271,18 +270,18 @@ check("classic: Blender preload gated to isometric only",
     && (overworld.match(/preloadBlenderForCity/g) ?? []).length === 3); // import + mount + toggle-to-iso
 check("classic: paint branch is canvas background/foreground, iso branch separate",
   overworld.includes("drawBackground(bg, w, t0,")
-    && overworld.includes("drawForeground(fg, w);")
+    && overworld.includes("drawForeground(fg, w, t0);")
     && overworld.includes("paintIsoTown(bg, fg, scene,"));
 check("classic: idle repaint timer is iso-only (Classic idle = 0 frames)",
   overworld.includes("isoActiveRef.current && !isFrozen() && tierRef.current < 2"));
 check("classic: player/NPC sprites are canvas drawDuelist (no pose = no Blender sheet)",
-  overworld.includes("drawDuelist(ctx, a, dir, frame);"));
+  overworld.includes("drawDuelist(ctx, a, dir, frame, qIdle);"));
 const app = readFileSync(join(root, "src/App.tsx"), "utf8");
-check("toggle UI: Classic labeled default, isometric labeled optional",
-  app.includes("Town view — Classic (default)")
-    && app.includes('"Classic (default)"')
-    && app.includes('"Isometric (optional)"')
-    && overworld.includes('"Classic (default)"'));
+check("toggle UI removed: no way to select isometric in Help/quick menu",
+  !app.includes("Isometric (optional)")
+    && !app.includes("onTownViewChange")
+    && !overworld.includes("tap to switch")
+    && overworld.includes("const isoActive = false;"));
 
 console.log(failures ? `\n${failures} FAILURES` : "\nALL PASS");
 process.exit(failures ? 1 : 0);

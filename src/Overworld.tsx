@@ -11,7 +11,8 @@
 // engine code. Rendering is two stacked canvases — a low-res static
 // background plus a display-resolution overlay for sprites, name
 // tags, and signs (crisp at every quality tier). Movement is
-// discrete tile-to-tile stepping with a 2-frame walk cycle (smooth
+// discrete tile-to-tile stepping with a 16-frame distance-tied
+// walk cycle (smooth
 // in Full quality); the rAF loop runs only while a step animates,
 // so an idle town paints zero frames. See perf.ts.
 //
@@ -53,6 +54,10 @@ import {
   doorThreshold, doorTransitionAt, type DoorTransitionSpec,
 } from "./door-transition";
 import { preloadBlenderForCity } from "./blender-sprites";
+import {
+  classicIdlePoseAt, classicSpriteCacheKey,
+  classicWalkFrameFromDistance, type ClassicIdleOptions,
+} from "./classic-anim";
 
 export type TownView = "classic" | "isometric";
 
@@ -897,6 +902,9 @@ export const CITY_ISO_DATA = Object.fromEntries(
 // sub-frame (discrete mode paints STEP_BUCKETS sub-frames per step).
 interface Step {
   fx: number; fy: number; startAt: number; dur: number; bucket: number;
+  // Classic walk distance (px) when the step began; the walk
+  // frame derives from baseDist + travelled fraction of a tile.
+  baseDist: number;
 }
 
 interface NpcState {
@@ -1118,9 +1126,11 @@ export function Overworld(props: OverworldProps) {
   const qualityRef = useRef<AutoQuality | null>(null);
   if (!qualityRef.current) qualityRef.current = new AutoQuality(getQualityPref());
   const smooth = isSmooth(qualityRef.current.pref);
-  // Isometric view in all four cities. Toggle off = the classic
-  // renderer, untouched (same grid either way).
-  const isoActive = props.townView === "isometric";
+  // Classic-only for now (Jan 1, 2027): the isometric toggle is
+  // turned off. Iso renderer/free-movement code below stays
+  // dormant — nothing can select it, whatever townView says.
+  const isoActive = false;
+  void props.townView;
   const isoActiveRef = useRef(isoActive);
   isoActiveRef.current = isoActive;
   const [tier, setTier] = useState(qualityRef.current.tier);
@@ -1151,6 +1161,7 @@ export function Overworld(props: OverworldProps) {
   const world = useRef<{
     px: number; py: number; tx: number; ty: number; facing: Facing;
     moving: boolean; frame: number; step: Step | null;
+    walkDist: number; // classic distance travelled, drives walk frame
     held: Facing[]; queuedDir: Facing | null; pathQueue: [number, number][];
     // Isometric free movement (iso town only): float center
     // position/velocity, tap-to-move waypoints (tile centers),
@@ -1193,7 +1204,7 @@ export function Overworld(props: OverworldProps) {
       py: exitTransition ? exitTransition.from.y - 0.5 : spawn.y,
       tx: spawn.x, ty: spawn.y,
       facing: exitTransition ? "down" : spawn.facing,
-      moving: false, frame: 0, step: null,
+      moving: false, frame: 0, step: null, walkDist: 0,
       held: [], queuedDir: null, pathQueue: [], pendingIncrystalct: null,
       free: exitTransition
         ? { ...isoFreeSpawn(spawn.x, spawn.y, "down"),
@@ -2512,7 +2523,7 @@ export function Overworld(props: OverworldProps) {
       });
     } else {
       drawBackground(bg, w, t0, BG_SCALES[tierRef.current] as number, smooth);
-      drawForeground(fg, w);
+      drawForeground(fg, w, t0);
     }
     if (fadeRef.current) {
       const fade = w.transition
@@ -2537,13 +2548,16 @@ export function Overworld(props: OverworldProps) {
 
   interface StepEnt {
     px: number; py: number; tx: number; ty: number;
-    moving: boolean; frame: number; step: Step | null;
+    moving: boolean; frame: number; step: Step | null; walkDist: number;
   }
   const beginStep = (ent: StepEnt, nx: number, ny: number, dur: number, now: number) => {
-    ent.step = { fx: ent.tx, fy: ent.ty, startAt: now, dur, bucket: 0 };
+    ent.step = {
+      fx: ent.tx, fy: ent.ty, startAt: now, dur, bucket: 0,
+      baseDist: ent.walkDist,
+    };
     ent.tx = nx; ent.ty = ny;
     ent.moving = true;
-    ent.frame = ent.frame === 1 ? 2 : 1;
+    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE);
   };
   // Advance a step's render position; true when a new sub-frame
   // bucket was crossed (discrete mode paints only then).
@@ -2553,12 +2567,17 @@ export function Overworld(props: OverworldProps) {
     const f = Math.max(0, Math.min(1, (now - step.startAt) / step.dur));
     ent.px = step.fx + (ent.tx - step.fx) * f;
     ent.py = step.fy + (ent.ty - step.fy) * f;
+    // Distance-tied walk frame: one footfall per tile, 16 frames
+    // per two-tile stride, identical in discrete/smooth modes.
+    ent.walkDist = step.baseDist + f * TILE;
+    ent.frame = classicWalkFrameFromDistance(ent.walkDist, TILE);
     const bucket = f >= 1 ? STEP_BUCKETS - 1 : Math.floor(f * STEP_BUCKETS);
     const changed = bucket !== step.bucket;
     step.bucket = bucket;
     return changed;
   };
   const finishStep = (ent: StepEnt) => {
+    if (ent.step) ent.walkDist = ent.step.baseDist + TILE;
     ent.px = ent.tx; ent.py = ent.ty;
     ent.moving = false; ent.frame = 0; ent.step = null;
   };
@@ -2669,6 +2688,7 @@ export function Overworld(props: OverworldProps) {
       } else {
         // Offscreen: advance silently — zero paints, zero loop.
         npc.tx = nxt[0]; npc.ty = nxt[1]; npc.px = nxt[0]; npc.py = nxt[1]; npc.frame = 0;
+        npc.walkDist += TILE;
         npc.waitUntil = now + (npc.def.pauseMs ?? 1000) * (0.7 + Math.random() * 0.7);
       }
     }
@@ -3116,7 +3136,7 @@ export function Overworld(props: OverworldProps) {
           <span className="gbc-box px-2 py-0.5">{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0)} unopened pack{p.stats.unopenedPacks + (p.stats.unopenedStillfistPacks ?? 0) + (p.stats.unopenedEmberloftPacks ?? 0) === 1 ? "" : "s"}{(p.stats.unopenedStillfistPacks ?? 0) > 0 ? ` (${p.stats.unopenedStillfistPacks} Stillfist)` : ""}{(p.stats.unopenedEmberloftPacks ?? 0) > 0 ? ` (${p.stats.unopenedEmberloftPacks} Ashenmere Heights)` : ""}</span>
           <span className="gbc-box px-2 py-0.5">{p.stats.tokens} Duel Tokens</span>
           <span className="gbc-box px-2 py-0.5" role="status" aria-label="Town paint rate"
-              title="Paints per second. Classic town steps tile-to-tile (tile-step style): about 19 paints/sec while walking, 0 when idle. Isometric town repaints about 7/sec when idle so characters can breathe and blink (0 in Lite) — that's by design, not lag. “lite” means background resolution stepped down; characters and text stay crisp. Pin quality in Help at Master Aldric's Hall."><span ref={fpsRef}>idle · 0 fps</span></span>
+              title="Paints per second. Classic town steps tile-to-tile: about 38 paints/sec while walking (8 sub-frames per tile for the 16-frame walk cycle), 0 when idle. lite means background resolution stepped down; characters and text stay crisp. Pin quality in Help at Master Aldric's Hall."><span ref={fpsRef}>idle · 0 fps</span></span>
           <span className="gbc-box px-2 py-0.5">{p.city === "emberloft" ? (p.emberMedal ? "Updraft Medal won!" : "Rise on what burns — Ashenmere Roost Club") : p.city === "stillfist" ? (p.stillfistMedal ? "Open Palm Medal won — lift to Ashenmere Heights!" : "Two masters, one medal — Stillfist Tower") : p.storyStage < 6 ? "No deck yet — Master Aldric first!" : p.medal && p.harborMedal ? "Both medals — ferry to Stillfist at Oreholm pier!" : p.city === "harbor" ? (p.harborMedal ? "Tide Medal won — Kingsport Grove Club is west" : "Duel Marina & Reef at the Oreholm Tide Club") : p.medal ? "Grove Medal won — Oreholm Tide Club is east in Oreholm Harbour" : p.memberWins > 0 ? "Master Skyler awaits" : "Duel Fern at the Kingsport Grove Club"}</span>
         </div>
 
@@ -3206,12 +3226,6 @@ export function Overworld(props: OverworldProps) {
                   <button type="button" className="gbc-btn" onClick={() => menuNav("art")}>Portrait Studio</button>
                   <button type="button" className="gbc-btn" disabled={p.storyStage < 6} onClick={() => menuNav("shop")}>Packwright · Packs{p.storyStage < 6 ? " (after starter)" : ""}</button>
                   <button type="button" className="gbc-btn" onClick={() => menuNav("help")}>Help · Aldric's Hall</button>
-                  {p.onTownViewChange && (
-                    <button type="button" className="gbc-btn" aria-pressed={isoActive}
-                      onClick={() => p.onTownViewChange?.(isoActive ? "classic" : "isometric")}>
-                      Town view: {isoActive ? "Isometric (optional)" : "Classic (default)"} — tap to switch
-                    </button>
-                  )}
                   <button type="button" className="gbc-btn gbc-btn-primary" onClick={() => setMenuOpen(false)}>Back to town</button>
                 </div>
                 <p className="mt-2 text-[11px] font-bold leading-snug">
@@ -3225,9 +3239,7 @@ export function Overworld(props: OverworldProps) {
 
         <div className="mt-2 flex min-h-[34px] items-center justify-between gap-2">
           <span className="gbc-box px-2.5 py-1 text-[13px] font-black" role="status">
-            {prompt || (isoActive
-              ? "Isometric: free movement — D-pad/WASD in screen direction, hold two for diagonals. Tap where to go."
-              : "Walk with the D-pad, arrows/WASD, or tap where to go.")}
+            {prompt || "Walk with the D-pad, arrows/WASD, or tap where to go."}
           </span>
           <span className="hidden text-[11px] font-black sm:block" style={{ color: "#26330a" }}>
             Enter/Z: talk · Esc/X: menu
@@ -3288,7 +3300,8 @@ function hash(x: number, y: number) {
 }
 
 interface WorldState {
-  px: number; py: number; tx: number; ty: number; facing: Facing; frame: number; npcs: NpcState[];
+  px: number; py: number; tx: number; ty: number; facing: Facing;
+  frame: number; moving: boolean; npcs: NpcState[];
 }
 
 // ---- Rendering ----
@@ -3492,16 +3505,18 @@ function renderStatic(medal: boolean, harborMedal: boolean, stillfistMedal = fal
 // walk-frame at SPRITE_SCALE (128x144), then blitted down to display
 // size on the overlay — crisp, never re-vectored per paint. Keyed
 // by stable id, not a JSON.stringify of the appearance per paint.
-// Iso poses key on dir8 + walk frame, or dir8 + quantized idle
-// breathing step + blink (see poseCacheKey), so per character the
-// cache holds at most 8 dirs x (8 walk + 16 idle) = 192 entries;
+// Classic sprites key on dir + walk frame (1..16), or dir +
+// quantized idle breathing step + blink, so per character the
+// cache holds at most 4 dirs x (16 walk + 16 idle) = 128 entries;
 // the whole cache is bounded with oldest-first eviction.
 const spriteCache = new Map<string, HTMLCanvasElement>();
 const SPRITE_CACHE_MAX = 768;
 function spriteFor(
   id: string, a: Appearance, dir: Facing, frame: number, pose?: IsoPose,
+  idle?: ClassicIdleOptions,
 ): HTMLCanvasElement {
-  const k = pose ? `${id}|${poseCacheKey(pose)}` : `${id}|${dir}|${frame}`;
+  const k = pose ? `${id}|${poseCacheKey(pose)}`
+    : `${id}|${classicSpriteCacheKey(dir, frame, idle)}`;
   let c = spriteCache.get(k);
   if (!c) {
     c = document.createElement("canvas");
@@ -3517,7 +3532,12 @@ function spriteFor(
         : { ...pose, idlePhase: quantizeIdlePhase(pose.idlePhase) };
       drawDuelistPose(ctx, a, p.dir8, p);
     } else {
-      drawDuelist(ctx, a, dir, frame);
+      // Quantized breath so a cached idle frame never depends on
+      // which paint created it.
+      const qIdle = idle && frame === 0
+        ? { ...idle, idlePhase: Math.round(idle.idlePhase * 8) / 8 }
+        : idle;
+      drawDuelist(ctx, a, dir, frame, qIdle);
     }
     spriteCache.set(k, c);
     while (spriteCache.size > SPRITE_CACHE_MAX) {
@@ -3573,7 +3593,7 @@ const entScratch: { py: number; npc: NpcState | null }[] = [];
 let playerAppearanceCache: { id: string; appearance: Appearance } | null = null;
 let playerTagCache: { name: string; tag: HTMLCanvasElement } | null = null;
 
-function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
+function drawForeground(canvas: HTMLCanvasElement, w: WorldState, nowMs: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const p = currentProps;
@@ -3615,7 +3635,9 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
       const s2 = npc.def.scale ?? 1;
       const wpx = 30 * s2;
       ctx.drawImage(
-        spriteFor(npc.def.id, npc.def.appearance, npc.facing, npc.moving ? npc.frame : 0),
+        spriteFor(npc.def.id, npc.def.appearance, npc.facing,
+          npc.moving ? npc.frame : 0, undefined,
+          npc.moving ? undefined : classicIdlePoseAt(nowMs, npc.def.id)),
         Math.round(npc.px * TILE + (TILE - wpx) / 2),
         Math.round(npc.py * TILE + TILE - wpx * 1.125 + 2),
         wpx, wpx * 36 / 32,
@@ -3629,7 +3651,9 @@ function drawForeground(canvas: HTMLCanvasElement, w: WorldState) {
         playerAppearanceCache = { id: p.character, appearance: characterById(p.character).appearance };
       }
       ctx.drawImage(
-        spriteFor(`player:${p.character}`, playerAppearanceCache.appearance, w.facing, w.frame),
+        spriteFor(`player:${p.character}`, playerAppearanceCache.appearance,
+          w.facing, w.moving ? w.frame : 0, undefined,
+          w.moving ? undefined : classicIdlePoseAt(nowMs, "player")),
         Math.round(w.px * TILE + 1), Math.round(w.py * TILE - 4), 30, 30 * 36 / 32,
       );
       if (!playerTagCache || playerTagCache.name !== p.playerName) {

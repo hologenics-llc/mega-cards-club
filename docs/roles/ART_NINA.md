@@ -149,3 +149,12 @@ assignment so parallel work doesn't collide.
   chibi storybook characters, flush zero-thickness face decals on a
   normal round face, flush pockets, no nose bump, and the Blender
   walk-sheet pipeline.
+
+## Classic walk cycle (Jan 1, 2027)
+- Classic characters use a recreated 16-frame, distance-tied
+  walk cycle (`src/classic-anim.ts` + `drawDuelist`): two-segment
+  legs with knee lift, counter-swing arms with elbow bend,
+  bob/sway/lean, hair + dress-hem lag, seeded idle breathing/
+  blink (advances on paints only — Classic idle stays 0 frames).
+- Iso toggle is off; Classic is the only view. Blender/iso
+  character work is dormant, not deleted.

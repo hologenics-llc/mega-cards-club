@@ -130,11 +130,11 @@ export interface Save {
   posY: number;
   facing: string;
   flags: Record<string, number>;
-  // Player settings (not progress): Classic 2D is the default
-  // again (Jan 1, 2027); isometric stays behind the toggle.
-  // townViewDefaultVersion marks saves that have taken the
-  // one-time Classic-default migration, so an explicit toggle
-  // to isometric afterwards is respected.
+  // Player settings (not progress): Classic 2D only for now
+  // (Jan 1, 2027) — the isometric toggle is turned off and its
+  // code dormant. townViewDefaultVersion marks saves that have
+  // taken the Classic-only migration (version 2); the field is
+  // kept so old saves/cloud rows load unchanged.
   settings: { townView: "classic" | "isometric"; townViewDefaultVersion: number };
   // Medal ledger + display title (see MEDAL_DEFS). Derived in
   // normalizeSave from the gate booleans; never revokes a medal.
@@ -311,14 +311,14 @@ export function normalizeSave(raw: unknown): Save | null {
       const version = typeof raw?.townViewDefaultVersion === "number"
         && Number.isFinite(raw.townViewDefaultVersion)
         ? Math.trunc(raw.townViewDefaultVersion) : 0;
-      // One-time migration (Jan 1, 2027): every pre-existing save
-      // — including one left in isometric — loads in Classic.
-      // The toggle remains available; choosing isometric after
-      // this migration stamps the version and persists.
+      // Classic-only migration (Jan 1, 2027): the isometric
+      // toggle is turned off, so every save — including one
+      // explicitly left in isometric — loads in Classic. The
+      // iso code stays dormant; progress is untouched.
+      void raw;
       return {
-        townView: version >= 1 && raw?.townView === "isometric"
-          ? "isometric" as const : "classic" as const,
-        townViewDefaultVersion: Math.max(1, version),
+        townView: "classic" as const,
+        townViewDefaultVersion: Math.max(2, version),
       };
     })(),
   };
@@ -499,7 +499,7 @@ function storyStartSave(
     posY: 13,
     facing: "down",
     flags: { ...extraFlags, [STORY_RESET_FLAG]: 1, story: 1 },
-    settings: { townView: "classic", townViewDefaultVersion: 1 },
+    settings: { townView: "classic", townViewDefaultVersion: 2 },
     medals: {},
     activeTitle: "",
   };
@@ -700,7 +700,7 @@ export const localApi = {
       playerName: args.playerName ?? "Ally",
       posX: 4, posY: 13, facing: "down",
       flags: { [STORY_RESET_FLAG]: 1, story: 6 },
-      settings: { townView: "classic", townViewDefaultVersion: 1 },
+      settings: { townView: "classic", townViewDefaultVersion: 2 },
       medals: {},
       activeTitle: "",
     };
@@ -929,14 +929,17 @@ export const localApi = {
     };
   },
 
+  // Dormant while Classic-only: kept for save/API compatibility,
+  // but no UI calls it and it can no longer select isometric.
   async setTownView(args: { townView: "classic" | "isometric" }): Promise<{ save: Save }> {
+    void args;
     const current = requireSave();
     return {
       save: storeSave({
         ...current,
         settings: {
-          townView: args.townView === "isometric" ? "isometric" : "classic",
-          townViewDefaultVersion: 1,
+          townView: "classic",
+          townViewDefaultVersion: 2,
         },
       }),
     };

@@ -119,3 +119,18 @@ Full-map walk as automated guard (`scripts/test-iso-town.mjs`):
   Blender/iso paths (Classic idle stays 0 frames).
 - Quinn classic walkthrough found the exit/door-tile spawn
   trap class; Lena resolved via `sanitizeSpawn`; re-walk clean.
+
+## Classic-only + 16-frame walk guard (Jan 1, 2027)
+- Rusty turned the iso toggle off: Classic only, iso code
+  dormant. Guard in `scripts/test-classic-anim.mjs`: render
+  layer `isoActive` constant false, no toggle UI in Help/quick
+  menu, save layer forces Classic even for explicit isometric,
+  `setTownView` cannot select iso, progress preserved.
+- Walk cycle recreated: 16 frames / two-tile stride, distance-
+  tied (`src/classic-anim.ts`), discrete paints 8 sub-frames per
+  tile (~38/sec walking, 0 idle). Guard: pose continuity,
+  contact/passing map, all players/hair/dress/glasses draw
+  idle+16 frames distinct, idle breath/blink seeded +
+  cache-bounded (128/character), town+interior frame from
+  travelled distance. Contact sheet:
+  `scripts/make-walk-contact-sheet.mjs`.

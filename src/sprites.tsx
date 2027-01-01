@@ -12,6 +12,9 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { walkPoseParams, type Dir8 } from "./iso-anim";
+import {
+  classicWalkPoseParams, type ClassicIdleOptions,
+} from "./classic-anim";
 import { CARD_MAP } from "./game/cards";
 
 const K = "#1b2340"; // selective outline navy
@@ -1345,7 +1348,8 @@ export function BoosterPackArt({ size = 92 }: { size?: number }) {
 // Original chibi duelists in the same pixel language as the NPCs. Each
 // appearance is data (skin/hair/outfit/hair style) so future characters
 // and multiplayer avatars are new entries, not new drawing code. Drawn
-// in a 32x36 box with 4-direction facing and a 2-frame walk cycle.
+// in a 32x36 box with 4-direction facing and a 16-frame,
+// distance-tied walk cycle (see classic-anim.ts).
 
 export type Facing = "up" | "down" | "left" | "right";
 export type HairStyle = "cap" | "long" | "beanie" | "ponytail" | "bun" | "spiky" | "bob" | "bucket" | "swept";
@@ -1386,72 +1390,123 @@ export function characterById(id: string): DuelistCharacter {
   return CHARACTERS.find((c) => c.id === id) ?? (CHARACTERS[0] as DuelistCharacter);
 }
 
-// frame: 0 = standing, 1/2 = walk steps.
-export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number) {
+// frame: 0 = idle (breathing/blink via `idle`), 1..16 = the
+// 16-frame walk cycle from classic-anim.ts, driven by distance
+// travelled so feet stay planted at any paint rate.
+export function drawDuelist(
+  ctx: Ctx, a: Appearance, dir: Facing, frame: number,
+  idle?: ClassicIdleOptions,
+) {
   if (dir === "right") {
     ctx.save();
     ctx.translate(32, 0);
     ctx.scale(-1, 1);
-    drawDuelist(ctx, a, "left", frame);
+    drawDuelist(ctx, a, "left", frame, idle);
     ctx.restore();
     return;
   }
-  const step = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-  const bob = frame === 0 ? 0 : -0.6;
+  const walking = frame > 0;
+  const wp = walking ? classicWalkPoseParams(frame) : null;
+  const breath = walking || !idle ? 0
+    : 0.5 - 0.5 * Math.cos(idle.idlePhase * Math.PI * 2);
+  const blink = !walking && (idle?.blink ?? false);
+  const bob = wp ? wp.bobY : -breath * 0.35;
+  const sway = wp ? wp.swayX
+    : idle ? 0.35 * Math.sin(idle.idlePhase * Math.PI * 2) : 0;
+  const hairSway = wp ? wp.hairSway
+    : idle ? 0.4 * Math.sin(idle.idlePhase * Math.PI * 2 - 0.9) : 0;
   const side = dir === "left";
   const cx = side ? 15 : 16;
-  // legs + shoes (walk cycle swings them fore/aft)
-  if (a.dress) {
-    limb(ctx, [[cx - 2, 28], [cx - 2 - step * 1.6, 33.4]], a.skin, 3.4);
-    limb(ctx, [[cx + 2, 28], [cx + 2 + step * 1.6, 33.4]], a.skin, 3.4);
-  } else if (side) {
-    limb(ctx, [[cx, 27], [cx - 2.6 * step - 0.5, 33]], a.bottom, 4);
-    limb(ctx, [[cx + 1, 27], [cx + 2.6 * step + 0.5, 33]], a.bottom, 4);
+  // Legs + shoes: two-segment limbs. The stance foot plants,
+  // the swing foot lifts through with a bent knee; side view
+  // swings fore/aft along the travel axis, front/back view
+  // alternates foot lift with a slight stance spread.
+  const legSwing = wp?.legSwing ?? 0;
+  const kneeL = wp?.kneeL ?? 0;
+  const kneeR = wp?.kneeR ?? 0;
+  let shoeLx: number, shoeRx: number, shoeLy: number, shoeRy: number;
+  if (side) {
+    // Facing left: forward is -x. Left leg forward at contact.
+    shoeLx = cx - legSwing * 4.4 - 0.6;
+    shoeRx = cx + legSwing * 4.4 + 0.6;
+    shoeLy = 34.2 - kneeL * 2.3;
+    shoeRy = 34.2 - kneeR * 2.3;
+    const legColor = a.dress ? a.skin : a.bottom;
+    const legW = a.dress ? 3.4 : 4;
+    // Far leg first (shaded), then near leg.
+    limb(ctx, [[cx + 0.8, 27 + bob * 0.4],
+      [(cx + 0.8 + shoeRx) / 2 - 1 - kneeR * 1.5, 30.4 - kneeR * 1.2],
+      [shoeRx + 0.6, shoeRy - 1]], shadeHex(legColor, 0.82), legW);
+    limb(ctx, [[cx - 0.8, 27 + bob * 0.4],
+      [(cx - 0.8 + shoeLx) / 2 - 1 - kneeL * 1.5, 30.4 - kneeL * 1.2],
+      [shoeLx + 0.6, shoeLy - 1]], legColor, legW);
   } else {
-    limb(ctx, [[14, 27], [13 - step * 0.8, 33 + Math.max(0, step) * 0.8]], a.bottom, 4);
-    limb(ctx, [[18, 27], [19 + step * 0.8, 33 + Math.max(0, -step) * 0.8]], a.bottom, 4);
+    shoeLx = 12.6 - Math.abs(legSwing) * 0.5 + sway * 0.3;
+    shoeRx = 19.4 + Math.abs(legSwing) * 0.5 + sway * 0.3;
+    shoeLy = 34.2 - kneeL * 1.9;
+    shoeRy = 34.2 - kneeR * 1.9;
+    const legColor = a.dress ? a.skin : a.bottom;
+    const legW = a.dress ? 3.4 : 4;
+    const hipY = (a.dress ? 28 : 27) + bob * 0.4;
+    limb(ctx, [[14, hipY],
+      [(14 + shoeLx) / 2 - kneeL * 0.7, 30.6 - kneeL * 1.1],
+      [shoeLx + 0.5, shoeLy - 1]], legColor, legW);
+    limb(ctx, [[18, hipY],
+      [(18 + shoeRx) / 2 + kneeR * 0.7, 30.6 - kneeR * 1.1],
+      [shoeRx - 0.5, shoeRy - 1]], legColor, legW);
   }
-  const shoeLx = side ? cx - 2.6 * step - 1 : 12.5 - step * 0.8;
-  const shoeRx = side ? cx + 2.6 * step + 1 : 19.5 + step * 0.8;
-  ell(ctx, shoeLx, 34.2, 3, 1.6, a.shoes);
-  ell(ctx, shoeRx, 34.2, 3, 1.6, a.shoes);
-  for (const shoeX of [shoeLx, shoeRx]) {
-    line(ctx, [[shoeX - 2.4, 35.25], [shoeX + 2.4, 35.25]],
+  ell(ctx, shoeRx, shoeRy, 3, 1.6, shadeHex(a.shoes, side ? 0.85 : 1));
+  ell(ctx, shoeLx, shoeLy, 3, 1.6, a.shoes);
+  for (const [shoeX, shoeY] of [[shoeLx, shoeLy], [shoeRx, shoeRy]] as const) {
+    line(ctx, [[shoeX - 2.4, shoeY + 1.05], [shoeX + 2.4, shoeY + 1.05]],
       shadeHex(a.shoes, 0.6), 0.9);
-    line(ctx, [[shoeX - 0.8, 33.3], [shoeX - 0.1, 33.9]], "#f8f7ee", 0.75);
+    line(ctx, [[shoeX - 0.8, shoeY - 0.9], [shoeX - 0.1, shoeY - 0.3]],
+      "#f8f7ee", 0.75);
   }
   if (!a.dress) {
-    // Pant cuffs.
-    line(ctx, [[shoeLx - 1.6, 32.3], [shoeLx + 1.6, 32.3]],
+    // Pant cuffs follow the ankle.
+    line(ctx, [[shoeLx - 1.1, shoeLy - 1.9], [shoeLx + 2.1, shoeLy - 1.9]],
       shadeHex(a.bottom, 0.72), 1.3);
-    line(ctx, [[shoeRx - 1.6, 32.3], [shoeRx + 1.6, 32.3]],
+    line(ctx, [[shoeRx - 2.1, shoeRy - 1.9], [shoeRx + 1.1, shoeRy - 1.9]],
       shadeHex(a.bottom, 0.72), 1.3);
   }
-  // arms swing opposite the legs
+  // Upper body rides the weight shift (sway) and, in profile,
+  // a slight forward lean toward travel.
+  ctx.save();
+  ctx.translate(sway + (side && wp ? -wp.lean * 0.55 : 0), 0);
+  // Arms counter-swing against the legs with bent elbows.
+  const armSwing = wp?.armSwing ?? 0;
   if (side) {
-    limb(ctx, [[cx, 19 + bob], [cx + 3.4 * step, 25 + bob]], a.top, 4);
-    line(ctx, [[cx + 2.4 * step, 23.6 + bob], [cx + 3.1 * step, 24.8 + bob]],
-      a.accent, 3.9);
-    dot(ctx, cx + 3.6 * step, 26 + bob, 1.8, a.skin);
+    const handX = cx - armSwing * 3.9;
+    const handY = 25.6 + bob - Math.abs(armSwing) * 0.5;
+    limb(ctx, [[cx, 19 + bob],
+      [(cx + handX) / 2 + 0.7, 22.6 + bob],
+      [handX, handY]], a.top, 4);
+    line(ctx, [[handX + (cx - handX) * 0.22, handY - 1.5],
+      [handX + (cx - handX) * 0.08, handY - 0.4]], a.accent, 3.9);
+    dot(ctx, handX, handY + 0.7, 1.8, a.skin);
   } else {
-    limb(ctx, [[11, 19 + bob], [7.5, 25 + bob - step * 1.4]], a.top, 4);
-    limb(ctx, [[21, 19 + bob], [24.5, 25 + bob + step * 1.4]], a.top, 4);
-    line(ctx, [[8.3, 23.9 + bob - step * 1.2], [7.8, 24.8 + bob - step * 1.37]],
-      a.accent, 3.9);
-    line(ctx, [[23.7, 23.9 + bob + step * 1.2], [24.2, 24.8 + bob + step * 1.37]],
-      a.accent, 3.9);
-    dot(ctx, 7.2, 26 + bob - step * 1.4, 1.8, a.skin);
-    dot(ctx, 24.8, 26 + bob + step * 1.4, 1.8, a.skin);
+    const handLy = 25.8 + bob + armSwing * 1.9;
+    const handRy = 25.8 + bob - armSwing * 1.9;
+    limb(ctx, [[11, 19 + bob], [8.2, 22.8 + bob + armSwing * 0.8],
+      [7.5, handLy]], a.top, 4);
+    limb(ctx, [[21, 19 + bob], [23.8, 22.8 + bob - armSwing * 0.8],
+      [24.5, handRy]], a.top, 4);
+    line(ctx, [[8, handLy - 1.5], [7.6, handLy - 0.4]], a.accent, 3.9);
+    line(ctx, [[24, handRy - 1.5], [24.4, handRy - 0.4]], a.accent, 3.9);
+    dot(ctx, 7.3, handLy + 0.7, 1.8, a.skin);
+    dot(ctx, 24.7, handRy + 0.7, 1.8, a.skin);
   }
   // body
   if (a.dress) {
-    poly(ctx, [[11, 17 + bob], [21, 17 + bob], [24, 29 + bob], [8, 29 + bob]], a.top);
-    poly(ctx, [[18.4, 17 + bob], [21, 17 + bob], [24, 29 + bob], [21.6, 29 + bob]],
+    const hem = hairSway * 1.1;
+    poly(ctx, [[11, 17 + bob], [21, 17 + bob], [24 + hem, 29 + bob], [8 + hem, 29 + bob]], a.top);
+    poly(ctx, [[18.4, 17 + bob], [21, 17 + bob], [24 + hem, 29 + bob], [21.6 + hem, 29 + bob]],
       shadeHex(a.top, 0.82), null);
-    poly(ctx, [[11, 24 + bob], [21, 24 + bob], [22.4, 29 + bob], [9.6, 29 + bob]], a.accent, null);
+    poly(ctx, [[11, 24 + bob], [21, 24 + bob], [22.4 + hem, 29 + bob], [9.6 + hem, 29 + bob]], a.accent, null);
     for (const dx of [-4.6, -2.3, 0, 2.3, 4.6]) {
-      dot(ctx, 16 + dx, 27.9 + bob, 0.6, "#f8f7ee");
-      line(ctx, [[16 + dx * 0.62, 24.3 + bob], [16 + dx, 28.6 + bob]],
+      dot(ctx, 16 + dx + hem * 0.85, 27.9 + bob, 0.6, "#f8f7ee");
+      line(ctx, [[16 + dx * 0.62, 24.3 + bob], [16 + dx + hem * 0.9, 28.6 + bob]],
         shadeHex(a.accent, 0.74), 0.8);
     }
     poly(ctx, [[10.8, 23.1 + bob], [21.2, 23.1 + bob], [21.4, 24.2 + bob],
@@ -1518,12 +1573,17 @@ export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
   const hy = 10 + bob;
   ell(ctx, cx, hy, 7, 6.5, a.skin);
   if (dir === "down") {
-    ell(ctx, 13.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
-    ell(ctx, 18.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
-    dot(ctx, 13.5, hy + 0.6, 0.95, K);
-    dot(ctx, 18.5, hy + 0.6, 0.95, K);
-    dot(ctx, 13.8, hy + 0.1, 0.35, "#ffffff");
-    dot(ctx, 18.8, hy + 0.1, 0.35, "#ffffff");
+    if (blink) {
+      line(ctx, [[12.4, hy + 0.7], [14.6, hy + 0.7]], K, 1);
+      line(ctx, [[17.4, hy + 0.7], [19.6, hy + 0.7]], K, 1);
+    } else {
+      ell(ctx, 13.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+      ell(ctx, 18.5, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+      dot(ctx, 13.5, hy + 0.6, 0.95, K);
+      dot(ctx, 18.5, hy + 0.6, 0.95, K);
+      dot(ctx, 13.8, hy + 0.1, 0.35, "#ffffff");
+      dot(ctx, 18.8, hy + 0.1, 0.35, "#ffffff");
+    }
     line(ctx, [[12.4, hy - 1.7], [14.6, hy - 1.9]], shadeHex(a.hair, 0.85), 0.85);
     line(ctx, [[17.4, hy - 1.9], [19.6, hy - 1.7]], shadeHex(a.hair, 0.85), 0.85);
     arcLine(ctx, 16, hy + 2.7, 1.45, Math.PI * 0.22, Math.PI * 0.78, "#b06a4a", 1);
@@ -1538,9 +1598,13 @@ export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
       line(ctx, [[17.4, hy + 1.4], [18.5, hy - 0.2]], "rgba(255,255,255,.45)", 0.7);
     }
   } else if (side) {
-    ell(ctx, cx - 3.4, hy + 0.5, 1.2, 1.45, "#ffffff", null);
-    dot(ctx, cx - 3.4, hy + 0.6, 0.95, K);
-    dot(ctx, cx - 3.1, hy + 0.1, 0.35, "#ffffff");
+    if (blink) {
+      line(ctx, [[cx - 4.5, hy + 0.7], [cx - 2.3, hy + 0.7]], K, 1);
+    } else {
+      ell(ctx, cx - 3.4, hy + 0.5, 1.2, 1.45, "#ffffff", null);
+      dot(ctx, cx - 3.4, hy + 0.6, 0.95, K);
+      dot(ctx, cx - 3.1, hy + 0.1, 0.35, "#ffffff");
+    }
     line(ctx, [[cx - 4.5, hy - 1.7], [cx - 2.4, hy - 1.9]],
       shadeHex(a.hair, 0.85), 0.85);
     dot(ctx, cx - 6.8, hy + 1.8, 1.1, a.skin); // nose
@@ -1554,8 +1618,12 @@ export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
         "rgba(255,255,255,.45)", 0.7);
     }
   }
-  // hair / headwear per style; from behind, hair covers the head
+  // hair / headwear per style; from behind, hair covers the head.
+  // Hair trails the body sway with lag (ponytail/long/bob read
+  // it most; caps/hats move as one with the head).
   const back = dir === "up";
+  ctx.save();
+  ctx.translate(hairSway * (a.hairStyle === "ponytail" || a.hairStyle === "long" ? 0.9 : 0.45), 0);
   switch (a.hairStyle) {
     case "cap":
       poly(ctx, [[9, hy - 2], [10, hy - 7], [22, hy - 7], [23, hy - 2]], a.accent);
@@ -1660,6 +1728,8 @@ export function drawDuelist(ctx: Ctx, a: Appearance, dir: Facing, frame: number)
       line(ctx, [[18.6, hy - 3.4], [18.6, hy + 4.2]], hairDark, 0.8);
     }
   }
+  ctx.restore(); // hair lag
+  ctx.restore(); // upper-body sway/lean
 }
 
 // ---------- 8-direction / 8-frame pose (isometric town) ----------

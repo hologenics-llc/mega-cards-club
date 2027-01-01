@@ -1,8 +1,10 @@
 // Town/interior render quality + movement pacing.
 //
 // Perf round 3: movement is discrete tile-to-tile stepping (GBC
-// authentic) in Auto and Lite — a step animates in 4 painted
-// sub-frames over ~210ms, then everything stops. There is no
+// authentic) in Auto and Lite — a step animates in 8 painted
+// sub-frames over ~210ms, then everything stops. 8 sub-frames
+// per tile is exactly half the 16-frame classic walk cycle
+// (one footfall per tile), so every walk frame paints once. There is no
 // continuous rAF loop: the loop runs only while a step is animating,
 // NPCs step on a low-frequency scheduler (offscreen NPCs don't even
 // paint), and an idle town paints zero frames. Full keeps the old
@@ -49,15 +51,15 @@ export function fitOverlayCanvas(
   return canvas.width / logicalW;
 }
 
-// Step durations. Discrete: ~4.8 tiles/sec held, painted at 4
-// sub-frames per step (~19 paints/sec while walking, 0 idle).
+// Step durations. Discrete: ~4.8 tiles/sec held, painted at 8
+// sub-frames per step (~38 paints/sec while walking, 0 idle).
 // Smooth (Full): same speeds, painted every display frame.
 export const PLAYER_STEP_MS = 210;
 export const NPC_STEP_MS = 240;
 export const SMOOTH_PLAYER_STEP_MS = 217; // ~4.6 tiles/sec
 export const SMOOTH_NPC_STEP_MS = 455; // ~2.2 tiles/sec
-// Painted sub-frames per discrete step (buckets 0..3).
-export const STEP_BUCKETS = 4;
+// Painted sub-frames per discrete step (buckets 0..7).
+export const STEP_BUCKETS = 8;
 
 const PREF_KEY = "mcc-quality";
 const STATS_KEY = "mcc-perf-stats";

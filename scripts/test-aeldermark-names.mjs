@@ -93,7 +93,7 @@ check("legacy activeTitle = highest", migrated.activeTitle === "Rider of the Upd
 check("legacy progress preserved", migrated.currency === 123 && migrated.city === "emberloft" &&
   migrated.unopenedEmberloftPacks === 3 && migrated.totalWins === 40 &&
   migrated.collection["aelder-0001"] === 2 && migrated.emberPosX === 9);
-check("explicit isometric toggle preserved", migrated.settings.townView === "isometric");
+check("Classic-only: explicit isometric save loads classic", migrated.settings.townView === "classic");
 // Idempotent: second normalization is a no-op for the ledger.
 const again = normalizeSave(JSON.parse(JSON.stringify(migrated)));
 check("migration idempotent", JSON.stringify(again.medals) === JSON.stringify(migrated.medals) &&
