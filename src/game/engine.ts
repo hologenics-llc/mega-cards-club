@@ -25,10 +25,10 @@ export interface InPlay {
   // Thirtieth Celebration state (optional so older saves/tests still load)
   crystalType?: Family; // Silver Roc of the Strait Crystal Type, until end of turn
   crystalUntilTurn?: number;
-  weaknessOverride?: Family; // Forest Ostard 18 Overwriting Bolt
+  weaknessOverride?: Family; // Forest Strider 18 Overwriting Bolt
   weaknessOverrideUntilTurn?: number;
   reagentBurnUntilTurn?: number; // Greater Dragon Reagent Burn
-  poisonCounters?: number; // Greater Mongbat Toxic Fang: counters between turns (default 1)
+  poisonCounters?: number; // Greater Gloomwing Toxic Fang: counters between turns (default 1)
   lastDamageTaken?: number; // Dire Wolf Counter: attack damage taken…
   lastDamageTurn?: number; // …during this turnCount
   preventEffectsUntilTurn?: number; // Agility: prevent damage + effects
@@ -96,7 +96,7 @@ export const nameOf = (p: InPlay) => defOf(p).name;
 export function maxHp(p: InPlay): number {
   const gearBonus = p.gear ? (cardDef(p.gear.cardId).gearEffect?.hpBonus ?? 0) : 0;
   let hp = (defOf(p).hp ?? 0) + gearBonus;
-  // Magincian Palm Reaper Scale Up: +250 HP with 6+ Wild Reagent attached.
+  // Ashenmere Palm Reaper Scale Up: +250 HP with 6+ Wild Reagent attached.
   const scale = abilitiesOf(p).find((a) => a.effect.kind === "toweringGrowth")?.effect;
   if (scale && scale.kind === "toweringGrowth") {
     const n = p.reagent.filter((e) => providedTypes(e).includes(scale.reagent)).length;
@@ -412,7 +412,7 @@ function checkKOs(g: Game, cause: KoCause = {}, depth = 0): boolean {
           const [reagent] = victim.reagent.splice(li, 1);
           if (reagent) {
             ostardElder.reagent.push(reagent);
-            log(g, `Frenzied Ostard's Electrical Grounding moved a Storm Reagent from ${vDef.name} to Frenzied Ostard!`);
+            log(g, `Frenzied Strider's Electrical Grounding moved a Storm Reagent from ${vDef.name} to Frenzied Strider!`);
           }
         }
       }
@@ -623,8 +623,8 @@ function lonelyReduction(g: Game, attackerPi: number, attacker?: InPlay): number
   const atkPlayer = g.players[attackerPi] as PlayerState;
   const defActive = (g.players[1 - attackerPi] as PlayerState).active;
   if (!defActive || atkPlayer.active?.uid !== attacker.uid) return 0;
-  const gaze = abilitiesOf(defActive).find((a) => a.effect.kind === "lonelyOstardGaze")?.effect;
-  return gaze && gaze.kind === "lonelyOstardGaze" ? gaze.n : 0;
+  const gaze = abilitiesOf(defActive).find((a) => a.effect.kind === "lonelyStriderGaze")?.effect;
+  return gaze && gaze.kind === "lonelyStriderGaze" ? gaze.n : 0;
 }
 function diamondCoatReduction(target: InPlay): number {
   const coat = abilitiesOf(target).find((a) => a.effect.kind === "crystalCoat")?.effect;
@@ -700,7 +700,7 @@ export function benchDamageProtection(
 
 // Damage to a Benched creature from an attack. Weakness/Resistance do
 // NOT apply on the Bench. Prevention: Crystal rule, Grove Sprite's Flower
-// Curtain (non-Rule-Box only), Ostard-Shrouded Imp's Shroud Guard (vs ex), turn
+// Curtain (non-Rule-Box only), Strider-Shrouded Imp's Shroud Guard (vs ex), turn
 // shields; Crystal Coat reduces. Damage COUNTERS bypass all of this
 // (separate code paths). Deep Sea Serpent's Gushing Pump adds 30 when the
 // attacker is a Tide creature and its owner has Deep Sea Serpent in play.
@@ -819,7 +819,7 @@ export function playBasic(g0: Game, pi: number, handUid: string, choice: Choice 
   for (const a of abilitiesOf(ip)) {
     if (a.kind === "passive") log(g, `${nameOf(ip)}'s ${a.name} is now in effect.`);
   }
-  // Sprite of Honesty Set Up / Greater Mongbat Flash Bite / Pearl Sea Wyrm Transback (triggered
+  // Sprite of Candor Set Up / Greater Gloomwing Flash Bite / Pearl Sea Wyrm Transback (triggered
   // on play to Bench). "__skip" declines Set Up/Flash Bite;
   // choice.count 0 declines Transback.
   if (toBench && hasAbility(ip, "spritesPreparation") && choice.cardId !== "__skip") {
@@ -1151,7 +1151,7 @@ export function allyNeedsChoice(def: CardDef): string | null {
   if (!e) return null;
   switch (e.kind) {
     case "gust": case "gustAndSwitch": return "targetOpponentBench";
-    case "switchOwn": case "healCreature": case "healerAnselmaOfBritain": case "switchOwnDrawUntil": case "healAndCure": return "targetOwn";
+    case "switchOwn": case "healCreature": case "healerAnselmaOfKingsport": case "switchOwnDrawUntil": case "healAndCure": return "targetOwn";
     case "searchTwoFamilies": return "searchTwoFamilies";
     case "docksideSeine": return "recover";
     case "searchCreature": case "searchItemOrGear": return "search";
@@ -1413,7 +1413,7 @@ export function playAlly(g0: Game, pi: number, handUid: string, choice: Choice =
       log(g, `Dockside Seine shuffled ${pokes} Tide creature and ${reagents} Spring Water back into the deck.`);
       break;
     }
-    case "healerAnselmaOfBritain": {
+    case "healerAnselmaOfKingsport": {
       const ascendeds = allInPlay(p).filter((x) => defOf(x).prize === 3 && isAlphaCreature(defOf(x)));
       const target = (choice.targetUid ? ascendeds.find((x) => x.uid === choice.targetUid) : undefined) ??
         [...ascendeds].sort((a, b) => b.damage - a.damage)[0];
@@ -1421,9 +1421,9 @@ export function playAlly(g0: Game, pi: number, handUid: string, choice: Choice =
         target.damage = 0;
         const returned = target.reagent.splice(0, target.reagent.length);
         p.hand.push(...returned);
-        log(g, `Healer Anselma of Britain healed all damage from ${nameOf(target)} and returned ${returned.length} Reagent to hand.`);
+        log(g, `Healer Anselma of Kingsport healed all damage from ${nameOf(target)} and returned ${returned.length} Reagent to hand.`);
       } else {
-        log(g, "Healer Anselma of Britain had no damaged Ascension Rising Alpha creature to heal.");
+        log(g, "Healer Anselma of Kingsport had no damaged Ascension Rising Alpha creature to heal.");
       }
       break;
     }
@@ -1501,7 +1501,7 @@ export function playAlly(g0: Game, pi: number, handUid: string, choice: Choice =
 
 // Elixir of Growth chain, derived from card data (never a hardcoded list —
 // a hand-maintained map silently missed Deep Sea Serpent/Greater Dragon Y/
-// Archmage of Moonglow/...): Stage 2 evolvesFrom a Stage 1 name; that Stage 1's
+// Archmage of Runemere/...): Stage 2 evolvesFrom a Stage 1 name; that Stage 1's
 // evolvesFrom is the Basic Elixir of Growth can target.
 export function stage2BasicName(stage2: CardDef): string | null {
   if (stage2.sub !== "Stage 2" || !stage2.evolvesFrom) return null;
@@ -1628,7 +1628,7 @@ function abilityUsableFor(g: Game, pi: number, ip: InPlay, ab: Ability): boolean
     case "mortalThrowingStar":
       return (ab.effect.activeOnly === false || p.active?.uid === ip.uid) &&
         p.hand.some((c) => isBasicReagentOf(c, "Tide")) && allInPlay(opp).length > 0;
-    case "seekerOfVirtue":
+    case "seekerOfCourage":
       // Active Spot only, once per turn (abilityUsedTurn gate above),
       // and only while a Patron remains in the deck.
       return p.active?.uid === ip.uid &&
@@ -1668,7 +1668,7 @@ function abilityUsableFor(g: Game, pi: number, ip: InPlay, ab: Ability): boolean
       return opp.bench.length > 0 && p.hand.some((c) => isBasicReagentOf(c, "Wild"));
     case "roadOfTheSun":
       return !!p.active && p.bench.length > 0;
-    case "intrepidValoriteSword":
+    case "intrepidEmbersteelSword":
       return p.deck.length > 0;
     case "birthOfStars":
       return p.deck.length > 0;
@@ -1875,7 +1875,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       }
       break;
     }
-    case "seekerOfVirtue": {
+    case "seekerOfCourage": {
       const isPatron = (d: CardDef) => d.category === "Ally" && d.sub === "Patron";
       const pick = choice.cardId ?? aiBestSearchPick(g, pi, isPatron);
       searchDeck(g, pi, isPatron, { cardId: pick ?? SEARCH_FAIL }, "hand", true);
@@ -1907,7 +1907,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
           const [reagent] = p.hand.splice(idx, 1);
           if (reagent) { target.reagent.push(reagent); attached++; }
         }
-        if (attached > 0) log(g, `Golden Flame attached ${attached} Sulfurous Ash to Benched ${nameOf(target)}.`);
+        if (attached > 0) log(g, `Golden Flame attached ${attached} Brimstone Ash to Benched ${nameOf(target)}.`);
       }
       break;
     }
@@ -2034,14 +2034,14 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
       }
       break;
     }
-    case "intrepidValoriteSword": {
+    case "intrepidEmbersteelSword": {
       const top = p.deck.splice(0, Math.min(3, p.deck.length));
       let attached = 0;
       for (const c of top) {
         if (isBasicReagentOf(c, "Forge")) { ip.reagent.push(c); attached++; }
         else p.hand.push(c);
       }
-      log(g, `Intrepid Sword attached ${attached} Valorite Ingot to ${nameOf(ip)} and put the rest into ${p.name}'s hand.`);
+      log(g, `Intrepid Sword attached ${attached} Embersteel Ingot to ${nameOf(ip)} and put the rest into ${p.name}'s hand.`);
       break;
     }
     case "birthOfStars": {
@@ -2068,7 +2068,7 @@ export function useAbility(g0: Game, pi: number, ipUid: string, choice: Choice =
   cureConfusionCheck(g, pi);
   checkKOs(g);
   // Intrepid Sword ends the turn.
-  if (ab.effect.kind === "intrepidValoriteSword" && g.phase === "main") {
+  if (ab.effect.kind === "intrepidEmbersteelSword" && g.phase === "main") {
     log(g, `${p.name}'s turn ends (Intrepid Sword).`);
     endTurnFlow(g);
   }
@@ -2113,7 +2113,7 @@ export function useGrounds(g0: Game, pi: number, choice: Choice = {}): Game {
         p.bench.find((b) => hasType(b, "Tide"));
       if (target && p.active && hasType(p.active, "Tide")) {
         switchActive(g, pi, target.uid);
-        log(g, `Minoc Strait Shallows switched ${nameOf(target)} into the Active Spot.`);
+        log(g, `Oreholm Strait Shallows switched ${nameOf(target)} into the Active Spot.`);
       }
       break;
     }
@@ -2358,7 +2358,7 @@ export function estimateAttackDamage(g: Game, pi: number, attack: Attack): numbe
   if (dmg > 0 && hasType(p.active, "War")) {
     dmg += 30 * allInPlay(p).filter((x) => hasAbility(x, "powerOfSalt")).length;
   }
-  // Danger Perception (Crystalthan Avenger) + Mistress of the Harbor Water bonus, before Weakness.
+  // Danger Perception (Spiderfolk Avenger) + Mistress of the Harbor Water bonus, before Weakness.
   const danger = abilitiesOf(p.active).find((a) => a.effect.kind === "dungeonSenses")?.effect;
   if (dmg > 0 && danger && danger.kind === "dungeonSenses" && remainingHp(p.active) <= danger.hpAtMost) {
     dmg += danger.bonus;
@@ -3949,7 +3949,7 @@ function aiChoiceForDuelist(g: Game, pi: number, def: CardDef): Choice {
       const t = rareCandyTargets(g, pi)[0];
       return t ? { targetUid: t.basic.uid, secondaryUid: t.stage2.uid } : {};
     }
-    case "healerAnselmaOfBritain": {
+    case "healerAnselmaOfKingsport": {
       const target = allInPlay(p).filter((x) => defOf(x).prize === 3)
         .sort((a, b) => b.damage - a.damage)[0];
       return { targetUid: target?.uid };
@@ -4012,7 +4012,7 @@ function aiWantsDuelist(g: Game, pi: number, def: CardDef): boolean {
       return p.discard.some((c) =>
         (cardDef(c.cardId).category === "Creature" && cardDef(c.cardId).type === "Tide" && cardDef(c.cardId).prize >= 2) ||
         isBasicReagentOf(c, "Tide")) && p.deck.length <= 25;
-    case "healerAnselmaOfBritain":
+    case "healerAnselmaOfKingsport":
       return allInPlay(p).some((x) => defOf(x).prize === 3 && x.damage >= 150);
     case "switchOwnDrawUntil":
       return !!p.active && p.bench.length > 0 && p.hand.length <= 3 &&
@@ -4096,7 +4096,7 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay, abIn?: Ability): Choic
       return {};
     case "keenSearch":
       return { cardId: aiBestSearchPick(g, pi, () => true) };
-    case "seekerOfVirtue": {
+    case "seekerOfCourage": {
       // Fetch the Patron this turn actually wants: Captain Rowan's Orders to
       // drag up a target, draw when the hand is thin, Master Aldric for the
       // next evolution, otherwise the best remaining Patron.
@@ -4195,7 +4195,7 @@ function aiAbilityChoice(g: Game, pi: number, ip: InPlay, abIn?: Ability): Choic
       if (remainingHp(active) > 80 && active.statuses.length === 0) return null;
       return { targetUid: candidate.uid };
     }
-    case "intrepidValoriteSword": {
+    case "intrepidEmbersteelSword": {
       // Ends the turn: only when no damaging attack is available.
       const canAttack = p.active && attacksOf(g, pi, p.active).some((a) =>
         attackUsable(g, pi, a).ok && estimateAttackDamage(g, pi, a) >= 60);

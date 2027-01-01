@@ -1,6 +1,6 @@
-# Character Artist — Britannia 1999
+# Character Artist — Aeldermark 1999
 
-Owns humanoid card art: Patron/Duelist cards reskinned to Britannia
+Owns humanoid card art: Patron/Duelist cards reskinned to Aeldermark
 NPCs, guilds, and town roles, plus humanoid creature lines (brigands,
 mages, knights, necromancers). Reports to artist-lead.
 
@@ -15,7 +15,7 @@ mages, knights, necromancers). Reports to artist-lead.
 
 ## References
 
-- Britannia's own cast first: Master Aldric, Captain Rowan, Bess,
+- Aeldermark's own cast first: Master Aldric, Captain Rowan, Bess,
   Thomas the Town Crier, Guildmaster Harrow, Quartermaster Blythe, the
   16 quest guides, town champions (Elowen, Isolde, Hester, Morwenna…).
   Patron cards should feel like people you'd meet at the bank.
@@ -24,10 +24,10 @@ mages, knights, necromancers). Reports to artist-lead.
   (Paladin consecrated shield, Cleric holy symbol, Necromancer soul
   skull, Druid grove totem, Bard war lute, Craftsman master tongs,
   Ranger quiver, Mage scrying orb, Rogue twin sais).
-- Town flavor: Britain blue-and-gold, Trinsic paladin white, Moonglow
-  mage robes, Minoc miner soot, Vesper merchant finery, Yew druid
-  greens, Skara ranger leathers, Magincia scholar silks, Jhelom pit
-  fighter scars, Buccaneer's Den pirate swagger.
+- Town flavor: Kingsport blue-and-gold, Valorgate paladin white, Runemere
+  mage robes, Oreholm miner soot, harbor merchant finery, grove druid
+  greens, coast ranger leathers, Ashenmere scholar silks, Warhaven pit
+  fighter scars, freeport pirate swagger.
 - In-game paperdoll/item art and statuettes (warrior/arcanist statues
   already used for brigand/mage lines) for era rendering.
 
@@ -37,10 +37,10 @@ mages, knights, necromancers). Reports to artist-lead.
   Weathered, specific, one memorable prop or garment per character.
 - Patron = named individual with a role ("Sister Anselma, Guild
   Cleric"), not a generic class icon. Item/Gear art shows the object in
-  a Britannian hand or on a workbench where that helps reading.
+  a Aeldermarkn hand or on a workbench where that helps reading.
 - Named boss cards get menace + history: scars, trophies, signature
   gear matching their quest finale item where applicable.
-- Diversity of age/build/skin tone as Britannia would have; women and
+- Diversity of age/build/skin tone as Aeldermark would have; women and
   men across all roles (champions already set the precedent).
 - No copied likenesses from temp duelist art; no real-person likeness.
 - One subject, three-quarter view, family/town gradient background,

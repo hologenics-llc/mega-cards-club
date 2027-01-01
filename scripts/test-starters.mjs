@@ -176,7 +176,7 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   check("Excited Turbo locked without Ember Ascended Alpha", !engine.abilityUsable(g2, 0, g2.players[0].bench[0]));
 }
 {
-  // Steam Beast of Hythloth Singe burns; Backfire returns 2 Fire to hand
+  // Steam Beast of the Emberdeep Singe burns; Backfire returns 2 Fire to hand
   let g = board({ active: "aelder-0023" });
   give(g.players[0].active, "aelder-0366");
   g = engine.doAttack(g, 0, 0, {});
@@ -317,16 +317,16 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
 
 // ================= Elixir of Growth (all lines) =================
 // Regression: hardcoded Stage2->Basic map missed Deep Sea Serpent/Greater Dragon Y/
-// Archmage of Moonglow/Elder Salt Golem/Elder Coal Golem/Sand Wyrm. Chain now derived from data.
+// Archmage of Runemere/Elder Salt Golem/Elder Coal Golem/Sand Wyrm. Chain now derived from data.
 {
   const lines = [
     ["aelder-0062", "aelder-0064", "Deep Sea Serpent"], ["aelder-0018", "aelder-0021", "Ancient Wyrm"],
     ["aelder-0018", "aelder-0020", "White Wyrm"], ["aelder-0028", "aelder-0030", "Elder Reaper"],
     ["aelder-0010", "aelder-0012", "Pixie Queen"], ["aelder-0010", "aelder-0013", "Pixie Courtier"],
-    ["aelder-0097", "aelder-0099", "Archmage of Moonglow"], ["aelder-0113", "aelder-0115", "Elder Salt Golem"],
+    ["aelder-0097", "aelder-0099", "Archmage of Runemere"], ["aelder-0113", "aelder-0115", "Elder Salt Golem"],
     ["aelder-0116", "aelder-0118", "Elder Coal Golem"], ["aelder-0127", "aelder-0129", "Sand Wyrm"],
     ["aelder-0065", "aelder-0067", "Elder Alligator"], ["aelder-0040", "aelder-0042", "Harpy Queen"],
-    ["aelder-0047", "aelder-0049", "Ancient Lich"], ["aelder-0050", "aelder-0052", "Ophidian Matriarch"],
+    ["aelder-0047", "aelder-0049", "Ancient Lich"], ["aelder-0050", "aelder-0052", "Serpentfolk Matriarch"],
     ["aelder-0058", "aelder-0060", "Skeletal Knight Commander"],
   ];
   for (const [basic, stage2, name] of lines) {
@@ -352,7 +352,7 @@ const logHas = (g, s) => g.log.some((l) => l.includes(s));
   g = board({ active: "aelder-0062", hand: ["aelder-0215"] });
   check("Elixir of Growth no-Stage2 reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("No Stage 2"));
   g = board({ active: "aelder-0062", hand: ["aelder-0215", "aelder-0099"] });
-  check("Elixir of Growth mismatch reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("Archmage of Moonglow needs Moonglow Apprentice"));
+  check("Elixir of Growth mismatch reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("Archmage of Runemere needs Runemere Apprentice"));
   g = board({ active: "aelder-0062", hand: ["aelder-0215", "aelder-0064"] });
   g.players[0].active.playedTurn = g.turnCount;
   check("Elixir of Growth played-this-turn reason", (engine.rareCandyBlockReason(g, 0) ?? "").includes("played this turn"));

@@ -72,8 +72,8 @@ const tierLabelOf = (d: CardDef) => {
   return t ? ART_TIER_LABEL[t] : "";
 };
 const rarityLabelOf = (d: CardDef) => tierLabelOf(d) || d.rarity;
-const MEGA_SELL_LINE = "Thirtieth Celebration spares sell by tier: Forest Ostard Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
-const MEGA_ODDS_LINE = "Slot 1 is always a Forest Ostard Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
+const MEGA_SELL_LINE = "Thirtieth Celebration spares sell by tier: Forest Strider Rare 6 · Illustration Rare 15 · Classic 20 · Special Illustration Rare 40 · Futuristic Rare 80 · RGB 300.";
+const MEGA_ODDS_LINE = "Slot 1 is always a Forest Strider Rare. Slots 2–6: 70% Illustration Rare / 30% Classic. Slots 7–9: 50% Illustration Rare / 35% Classic / 15% Special Illustration Rare. Slot 10, the chase: 50% Special Illustration Rare / 30% Classic / 12% Futuristic Rare / 7.5% Illustration Rare / 0.5% RGB (about 1 in 200 packs). Within a tier every printing is equally likely.";
 // Gold chase odds: the chase slot is an Ultra Rare, except for this
 // extremely rare gold/rainbow Gilded Hyper Rare printing.
 const GOLD_ODDS = "0.001%";
@@ -259,7 +259,7 @@ const OPPONENTS: Record<OpponentKey, {
   },
   islandTess: {
     name: "Tess", title: "Roaming Battler · Storm", deck: ISLAND_TESS_DECK, skill: 1, npc: "tess", spriteType: "Storm",
-    pre: "Storm lane, best lane. Forest Ostard pokes the Bench, Frenzied Ostard drops the thunder. Pack + 12 coins if you can ground me.",
+    pre: "Storm lane, best lane. Forest Strider pokes the Bench, Frenzied Strider drops the thunder. Pack + 12 coins if you can ground me.",
     win: "Short-circuited. Pack and coins in your Packs — the Tidal Club fears this exact type, you know.",
     lose: "Zapped. War hits Storm for double, if you're shopping for answers.",
   },
@@ -277,9 +277,9 @@ const OPPONENTS: Record<OpponentKey, {
   },
   islandOpal: {
     name: "Opal", title: "Roaming Battler · Arcane", deck: ISLAND_OPAL_DECK, skill: 1, npc: "opal", spriteType: "Arcane",
-    pre: "Arcane by the lighthouse lane. Pixie Handmaiden draws, Ostard-Shrouded Imp refuses Alpha, Soul Barge explodes politely. Pack + 12 coins.",
+    pre: "Arcane by the lighthouse lane. Pixie Handmaiden draws, Strider-Shrouded Imp refuses Alpha, Soul Barge explodes politely. Pack + 12 coins.",
     win: "Out-thought. Pack and coins are in your Packs — Grave is my type's fear, for the record.",
-    lose: "The mind wanders, the duel slips. Attack Ostard-Shrouded Imp with a regular creature, not an Alpha.",
+    lose: "The mind wanders, the duel slips. Attack Strider-Shrouded Imp with a regular creature, not an Alpha.",
   },
   islandKade: {
     name: "Kade", title: "Roaming Battler · War", deck: ISLAND_KADE_DECK, skill: 1, npc: "kade", spriteType: "War",
@@ -307,15 +307,15 @@ const OPPONENTS: Record<OpponentKey, {
   },
   stillfistWren: {
     name: "Novice Wren", title: "Serene's Path · Duelist", deck: STILLFIST_WREN_DECK, skill: 1, npc: "wren", spriteType: "Arcane",
-    pre: "Novice Wren, first step on Master Serene's path. Lycaeum Sage Ape reads the bench like a scroll — Sage's Command grows with every Ascended Alpha sitting behind it. Breathe in. Duel.",
+    pre: "Novice Wren, first step on Master Serene's path. Lyceum Sage Ape reads the bench like a scroll — Sage's Command grows with every Ascended Alpha sitting behind it. Breathe in. Duel.",
     win: "The first palm opens a little. Stillfist Pack and coins are in your Packs — Archivist Pell is next on Serene's path.",
     lose: "Still mind, still hand. Sit with your deck a while and try again.",
   },
   stillfistPell: {
     name: "Archivist Pell", title: "Serene's Path · Duelist", deck: STILLFIST_PELL_DECK, skill: 2, npc: "pell", spriteType: "Arcane",
-    pre: "Archivist Pell. My Archmage of Moonglow counts the cards in your hand and places damage counters for every one — Powerful Hand. Hoard nothing. Show me an empty, ready mind.",
+    pre: "Archivist Pell. My Archmage of Runemere counts the cards in your hand and places damage counters for every one — Powerful Hand. Hoard nothing. Show me an empty, ready mind.",
     win: "Catalogued: a duelist ready for Master Serene. Pack and coins in your Packs — the tower's Arcane master awaits.",
-    lose: "Filed under 'not yet'. Trim your hand, or trim my Archmage of Moonglow first.",
+    lose: "Filed under 'not yet'. Trim your hand, or trim my Archmage of Runemere first.",
   },
   stillfistBram: {
     name: "Stonebreaker Bram", title: "Kaito's Path · Duelist", deck: STILLFIST_BRAM_DECK, skill: 1, npc: "bram", spriteType: "War",
@@ -337,13 +337,13 @@ const OPPONENTS: Record<OpponentKey, {
   },
   stillfistKaito: {
     name: "Master Kaito", title: "Stillfist Master · War", deck: STILLFIST_KAITO_DECK, skill: 2, npc: "kaito", spriteType: "War",
-    pre: "Master Kaito. Ser of Virtue sets up from the Bench, Pit Grapple-Master drags your engine forward, Moonstone Idol and Sunstone Idol keep the Reagent flowing. Beat Serene too, or the Open Palm Medal stays shut.",
+    pre: "Master Kaito. Ser of Courage sets up from the Bench, Pit Grapple-Master drags your engine forward, Waystone Idol and Sunstone Idol keep the Reagent flowing. Beat Serene too, or the Open Palm Medal stays shut.",
     win: "Clean stance, clean win. Pack and coins are yours. Serene's mind is the other half of the medal.",
     lose: "Your footing broke first. Plant it, rebuild, come back.",
   },
   emberPippa: {
     name: "Pippa Larkspur", title: "Updraft Club · Post-Runner", deck: EMBER_PIPPA_DECK, skill: 1, npc: "pippa", spriteType: "Mundane",
-    pre: "Pippa Larkspur, Britain Starling post, fastest wings on the lower terraces! My whole deck flies — Starling Hawk, Eagle of Valor, Flame Falcon. Catch the mail if you can!",
+    pre: "Pippa Larkspur, Kingsport Starling post, fastest wings on the lower terraces! My whole deck flies — Starling Hawk, Eagle of Courage, Flame Falcon. Catch the mail if you can!",
     win: "Delivered! Emberloft Pack and coins are in your Packs — Dario's kilns are next. Mind the heat down there!",
     lose: "Return to sender! Shuffle up and try the route again.",
   },
@@ -355,7 +355,7 @@ const OPPONENTS: Record<OpponentKey, {
   },
   emberJuno: {
     name: "Captain Juno Reyes", title: "Updraft Club · Sky-Racer Ace", deck: EMBER_JUNO_DECK, skill: 2, npc: "juno", spriteType: "Mundane",
-    pre: "Captain Juno Reyes, sky-racer. Flame Falcon, Eagle of Valor, Library Night Owl reading your Duelists like weather. The glider's fixed and the braziers burn — now show me you can climb.",
+    pre: "Captain Juno Reyes, sky-racer. Flame Falcon, Eagle of Courage, Library Night Owl reading your Duelists like weather. The glider's fixed and the braziers burn — now show me you can climb.",
     win: "Clean line, no wasted altitude. Pack and coins in your Packs — Master Aurelia waits at the top of the column.",
     lose: "You flew straight into my thermal. Watch the wind, then come back.",
   },
@@ -520,7 +520,7 @@ export function App() {
     mutationFn: () => api.unlockPreset1({ deck: PRESET_DECK_1 }),
     onSuccess: () => {
       invalidate();
-      setNotice("New deck unlocked: Ophidian Matriarch (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
+      setNotice("New deck unlocked: Serpentfolk Matriarch (Water)! Load it in the Deck Lab — your current deck is untouched. Add your own art for it in the Art Studio.");
     },
     onError: (e) => setNotice(`Couldn't unlock the Lizardman Shaman deck: ${String(e)}`),
   });
@@ -536,9 +536,9 @@ export function App() {
     mutationFn: () => api.unlockPreset2({ deck: PRESET_DECK_2 }),
     onSuccess: () => {
       invalidate();
-      setNotice("Fists of the Current preview unlocked: Ser of Virtue, Forge-Blessed (Forge) + the “Seeker of Virtue” preset deck in the Deck Lab — your current deck is untouched.");
+      setNotice("Fists of the Current preview unlocked: Ser of Courage, Forge-Blessed (Forge) + the “Seeker of Courage” preset deck in the Deck Lab — your current deck is untouched.");
     },
-    onError: (e) => setNotice(`Couldn't unlock the Ser of Virtue, Forge-Blessed preview: ${String(e)}`),
+    onError: (e) => setNotice(`Couldn't unlock the Ser of Courage, Forge-Blessed preview: ${String(e)}`),
   });
   const lucarioZTriedRef = useRef(false);
   useEffect(() => {
@@ -681,7 +681,7 @@ export function App() {
     return quest === "islandCircuit"
       ? "Quest accepted: Island Circuit. Beat 3 distinct roaming battlers — Sasha, Tess, Hollis in Card Club Town; Sable, Opal, Kade in Tidehaven (wins you already had count) — then return to Milo or the Quest Log to choose Captain Rowan's Orders, Quartermaster Blythe, Tamsin, Bard of the Blue Boar, or Summoning Crystal."
       : quest === "main"
-      ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Pixie Courtier or Ser of Virtue."
+      ? "Quest accepted: Two Palms, One Medal. Beat Wren + Pell, then Master Serene; Bram + Aya, then Master Kaito. Return to Abbess Lian to choose Pixie Courtier or Ser of Courage."
       : quest === "tetsu"
         ? "Quest accepted: win 3 duels without retreating. Progress is in your Quest Log."
         : quest === "noa"
@@ -689,7 +689,7 @@ export function App() {
           : quest === "emberMain"
             ? "Quest accepted: The Cold Column. Beat Pippa and Dario, relight the 3 terrace braziers, have Wicket repair the glider, then beat Juno and Master Aurelia for the Updraft Medal."
             : quest === "glassFeathers"
-              ? "Quest accepted: Glass Feathers. Own a Starling Hawk, a Eagle of Valor, and a Flame Falcon (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
+              ? "Quest accepted: Glass Feathers. Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) — Emberloft Packs at Kiln & Feather are where they fly."
               : "Quest accepted: Post Haste. Deliver Quill's 3 parcels to Wicket, Sister Bell, and Fenn within 10 minutes, before the wind shifts.";
   };
   const claimQuest = async (quest: QuestId, choice?: QuestChoice): Promise<string> => {
@@ -701,7 +701,7 @@ export function App() {
   const touchStanceStone = async (stone: number): Promise<string> => {
     const res = await api.touchStanceStone({ stone });
     setSaveCache(res.save);
-    if (res.solved) return "The fourth stone hums. Beneath it, a hollow: a Empath Abbey Novice card, and a lore tablet — 'When both palms open, look beyond the pond. The next shore studies what the tide left behind.' Empath Abbey Novice added to your Collection!";
+    if (res.solved) return "The fourth stone hums. Beneath it, a hollow: a Abbey of Mercy Novice card, and a lore tablet — 'When both palms open, look beyond the pond. The next shore studies what the tide left behind.' Abbey of Mercy Novice added to your Collection!";
     if (res.progress === 0) return "The stone is cool and silent. Somewhere, a bell almost rings. The order resets.";
     return `The stone warms under your palm. ${res.progress} of 4 — the pond holds its breath.`;
   };
@@ -2544,7 +2544,7 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
           <div>
             <div className="gbc-title flex items-center gap-2 text-sm"><PixelIcon kind="sparkle" size={20} /> Thirtieth Celebration Pack</div>
             <p className="mt-1 max-w-md text-sm font-bold">
-              10 full-art celebration cards, a guaranteed Forest Ostard Rare in slot 1, and an RGB Imp Prince chase in slot 10.
+              10 full-art celebration cards, a guaranteed Forest Strider Rare in slot 1, and an RGB Imp Prince chase in slot 10.
               These printings come only from this pack — never from duel rewards, quests, or other packs.
               {" "}{CELEBRATION_PACK_PRICE} coins · Unopened: {save.unopenedCelebrationPacks}
               {save.currency < CELEBRATION_PACK_PRICE ? ` · ${CELEBRATION_PACK_PRICE - save.currency} more coins to buy one` : ""}
@@ -2566,11 +2566,11 @@ function ShopScreen({ save, stillfist = false, emberloft = false, onDuelMilo, on
           <h2 className="gbc-title text-sm">{packName} odds (10 cards)</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-bold leading-relaxed">
             {emberloft ? (<>
-              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Sulfurous Ash, and a chase slot. creature slots are Fire and Mundane-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Duelist slots include Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost.</li>
+              <li>Every Emberloft Pack: 5 Commons, 3 Uncommons, 1 Brimstone Ash, and a chase slot. creature slots are Fire and Mundane-flying printings from Emberloft only — 42 new printings, no repeats from the earlier towns. Duelist slots include Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost.</li>
               <li>The chase slot is an Emberloft Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare (5 Emberloft golds: Hell Cat Alpha, Lava Beast, Ember Boar Lord, Phoenix Alpha, Salamander Queen). Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Emberloft duels pay in Emberloft Packs: Pippa 35 coins, Dario 40, Juno 45, Master Aurelia 90 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : stillfist ? (<>
-              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Arcane or War Reagent, and a chase slot. creature slots are Arcane/War printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Duelist slots include Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, and Empath Abbey Garden.</li>
+              <li>Every Stillfist Pack: 5 Commons, 3 Uncommons, 1 Basic Arcane or War Reagent, and a chase slot. creature slots are Arcane/War printings from Stillfist Sanctuary only — 44 printings, no repeats from the island towns. Duelist slots include Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden.</li>
               <li>The chase slot is a Stillfist Ultra Rare ex — or, with a {GOLD_ODDS} chance, a gold/rainbow Gilded Hyper Rare. Extremely rare: about 1 in 100,000 packs. The Ultra Rare chase is otherwise unchanged.</li>
               <li>Stillfist duels pay in Stillfist Packs: Wren 25 coins, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 — once per opponent per 24 hours, rematches still count as wins.</li>
             </>) : (<>
@@ -2655,7 +2655,7 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
           {card("emberloft", save.unopenedEmberloftPacks, "Emberloft Pack",
             `Fire and Mundane-flying printings only, plus Emberloft Duelists. Gold chase ${GOLD_ODDS_LONG} in the last slot.`)}
           {card("ascended", save.unopenedCelebrationPacks, "Thirtieth Celebration Pack",
-            "10 full-art celebration cards: a guaranteed Forest Ostard Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Imp Prince (0.5%). Only from this pack — never a duel reward.")}
+            "10 full-art celebration cards: a guaranteed Forest Strider Rare, Illustration Rares and Classics, and a chase slot that can hide a Futuristic Rare or an RGB Imp Prince (0.5%). Only from this pack — never a duel reward.")}
         </div>
         <div className="mx-auto mt-3 grid max-w-2xl gap-2">
           <button type="button" className="gbc-btn" onClick={onCollection}>
@@ -2665,7 +2665,7 @@ function PacksScreen({ save, onOpenPack, openBusy, onBuyPack, buyBusy, onCollect
         <div className="gbc-box mx-auto mt-3 max-w-2xl p-3 text-[13px] font-bold leading-relaxed">
           <span className="gbc-title block text-xs">How coins work</span>
           Sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 ·
-          Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Ostard 6, Illustration Rare 15,
+          Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Strider 6, Illustration Rare 15,
           Classic 20, SIR 40, Futuristic 80, RGB 300), and win duels for a pack + coins — Milo 5, Fern 15,
           Skyler 40, Marina 20, Reef 25, Coralie 60, Wren 25, Pell 30, Bram 25, Aya 30,
           Serene 70, Kaito 70, Pippa 35, Dario 40, Juno 45, Aurelia 90, once per opponent
@@ -2725,10 +2725,10 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
           <div className="gbc-box mt-3 flex flex-wrap items-center gap-3 p-3" style={{ background: "#dff6f3" }}>
             <CreatureArt cardId="aelder-0003" size={64} />
             <div className="min-w-[200px] flex-1">
-              <div className="gbc-title text-sm">Fists of the Current preview: Ser of Virtue, Forge-Blessed</div>
+              <div className="gbc-title text-sm">Fists of the Current preview: Ser of Courage, Forge-Blessed</div>
               <p className="text-sm font-bold">
-                Seeker of Virtue fetches a Patron every turn from the Active Spot, and Dancing Fist hits
-                Alpha creature for 240. Load the “Seeker of Virtue” preset in the Deck Lab — your active deck
+                Seeker of Courage fetches a Patron every turn from the Active Spot, and Dancing Fist hits
+                Alpha creature for 240. Load the “Seeker of Courage” preset in the Deck Lab — your active deck
                 stays as-is until you save.
               </p>
             </div>
@@ -2741,7 +2741,7 @@ function CenterScreen({ save, scrollHall = false, roostHall = false, go, onBack 
             <div className="min-w-[200px] flex-1">
               <div className="gbc-title text-sm">Mortal Shuriken Deck</div>
               <p className="text-sm font-bold">
-                Ophidian Matriarch + Ascended Gazer. Load the preset in the Deck Lab and save to make
+                Serpentfolk Matriarch + Ascended Gazer. Load the preset in the Deck Lab and save to make
                 it your active deck.
               </p>
             </div>
@@ -3159,7 +3159,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
       desc: "Defeat both Stillfist masters: Master Serene (beat Wren + Pell first) and Master Kaito (beat Bram + Aya first).",
       progress: `Serene ${serene ? "defeated" : "undefeated"} · Kaito ${kaito ? "defeated" : "undefeated"}${save.stillfistMedal ? " · Open Palm Medal won" : ""}`,
       state: save.flags.questMain ?? 0, complete: serene && kaito,
-      reward: "Choice: Pixie Courtier OR Ser of Virtue",
+      reward: "Choice: Pixie Courtier OR Ser of Courage",
     },
     {
       id: "tetsu", title: "Stand Where You Stand", giver: "Old Monk Tetsu, meditation huts",
@@ -3173,7 +3173,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
       desc: "Own 10 different Arcane printings (duplicates don't count). Stillfist Packs help.",
       progress: `${arcaneOwned} of 10 different Arcane printings owned`,
       state: save.flags.questNoa ?? 0, complete: arcaneOwned >= 10,
-      reward: "Bell of Empath Abbey ×2 + 50 Club Coins",
+      reward: "Bell of the Abbey of Mercy ×2 + 50 Club Coins",
     },
     {
       id: "emberMain", title: "The Cold Column", giver: "Sister Bell, Emberloft club plaza",
@@ -3184,8 +3184,8 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
     },
     {
       id: "glassFeathers", title: "Glass Feathers", giver: "Old Tam, Emberloft market terrace",
-      desc: "Own a Starling Hawk, a Eagle of Valor, and a Flame Falcon (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
-      progress: `${feathers} of 3 birds owned (Starling Hawk · Eagle of Valor · Flame Falcon)`,
+      desc: "Own a Starling Hawk, a Eagle of Courage, and a Flame Falcon (any printing) so Old Tam can blow glass feathers from their likeness. Emberloft Packs at Kiln & Feather are where they fly.",
+      progress: `${feathers} of 3 birds owned (Starling Hawk · Eagle of Courage · Flame Falcon)`,
       state: save.flags.questGlassFeathers ?? 0, complete: feathers >= 3,
       reward: "Cinder Pellet ×2 + glass feather keepsake (Tam then sells Ember Pellets)",
     },
@@ -3233,7 +3233,7 @@ function QuestLogScreen({ save, onAccept, onClaim, onBack }: {
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
                     onClick={() => void run(() => onClaim("main", "aelder-0013"))}>Claim Pixie Courtier</button>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
-                    onClick={() => void run(() => onClaim("main", "aelder-0002"))}>Claim Ser of Virtue</button>
+                    onClick={() => void run(() => onClaim("main", "aelder-0002"))}>Claim Ser of Courage</button>
                 </>)}
                 {q.state === 1 && q.complete && q.id === "islandCircuit" && (<>
                   <button type="button" className="gbc-btn gbc-btn-primary" disabled={busy}
@@ -3393,7 +3393,7 @@ function BoosterScreen({ pack, onDone, onViewCollection, playerName }: {
         <p className="text-sm font-bold" style={{ color: "#26330a" }}>
           {playerName ? `${playerName}, ` : ""}these {cards.length} cards are already added to your collection — tap each card to reveal it.
           {pack.source === "Thirtieth Celebration Pack"
-            ? " Slot 1 was your guaranteed Forest Ostard Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Imp Prince!"
+            ? " Slot 1 was your guaranteed Forest Strider Rare — the last slot is the chase: SIR, Classic, Futuristic Rare, or the 0.5% RGB Imp Prince!"
             : ` The last slot can hide an Ultra Rare — or an extremely rare gold Gilded Hyper Rare (${GOLD_ODDS_LONG})!`}
         </p>
         <p className="gbc-box mx-auto mt-2 max-w-md px-3 py-1.5 text-sm font-black" role="status">
@@ -3820,13 +3820,13 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       const targets = def.sub === "Gear" ? ownInPlay.filter((ip) => !ip.gear)
         : def.allyEffect?.kind === "healAndCure" ? ownInPlay.filter((ip) => ip.damage > 0 || ip.statuses.length > 0)
         : def.allyEffect?.kind === "healCreature" ? ownInPlay.filter((ip) => ip.damage > 0)
-        : def.allyEffect?.kind === "healerAnselmaOfBritain"
+        : def.allyEffect?.kind === "healerAnselmaOfKingsport"
           ? ownInPlay.filter((ip) => defOf(ip).prize === 3 && ip.damage > 0)
         : me.bench;
       const title = def.sub === "Gear" ? `Attach ${def.name} to which of your creature?`
         : def.allyEffect?.kind === "healAndCure" ? `${def.name}: heal 30 and remove Special Conditions from which of your creature?`
         : def.allyEffect?.kind === "healCreature" ? `${def.name}: heal which of your creature?`
-        : def.allyEffect?.kind === "healerAnselmaOfBritain"
+        : def.allyEffect?.kind === "healerAnselmaOfKingsport"
           ? `${def.name}: heal all damage from which Ascension Rising Alpha creature? (its Reagent returns to your hand)`
         : `${def.name}: switch your Active with which Benched creature?`;
       ask({ title, options: inPlayOptions(targets), onPick: ([k]) => withDiscard({ targetUid: k }) });
@@ -4145,7 +4145,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
             (k) => finish({ cardId: k })),
         });
         break;
-      case "seekerOfVirtue":
+      case "seekerOfCourage":
         confirmSearch({
           title: `Use ${ab.name} and search your deck?`,
           commitLabel: `Use ${ab.name} — search my deck`,
@@ -4268,7 +4268,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       case "fireReading": {
         const fires = me.hand.filter((c) => cardDef(c.cardId).sub === "Basic Reagent" && cardDef(c.cardId).type === "Ember");
         ask({
-          title: `${ab.name}: discard a Sulfurous Ash to draw until you have 7 cards`,
+          title: `${ab.name}: discard a Brimstone Ash to draw until you have 7 cards`,
           options: fires.map((c) => ({ key: c.uid, label: cardDef(c.cardId).name, cardId: c.cardId })),
           onPick: ([k]) => finish({ discardUids: [k as string] }),
         });
@@ -4277,7 +4277,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
       case "goldenPhoenixFlame": {
         const targets = me.bench.filter((b) => defOf(b).bondGroup === "ember-bond");
         ask({
-          title: `${ab.name}: attach up to 2 Sulfurous Ash from your hand to which Benched bonded creature?`,
+          title: `${ab.name}: attach up to 2 Brimstone Ash from your hand to which Benched bonded creature?`,
           options: inPlayOptions(targets),
           onPick: ([k]) => finish({ targetUid: k }),
         });
@@ -4376,7 +4376,7 @@ function BattleScreen({ game, setGame, opponent, origin, playerName, character, 
         break;
       case "birdFlapping":
       case "stokeTheInnerFire":
-      case "intrepidValoriteSword":
+      case "intrepidEmbersteelSword":
         // No choice: attach/convert/resolve automatically (Intrepid
         // Sword also ends the turn, in the engine).
         finish({});
@@ -5389,7 +5389,7 @@ function DeckScreen({ save, onSave, busy, onSavePreset, onArt, onBack }: {
   if (deck.length !== 60) problems.push(`Deck has ${deck.length}/60 cards.`);
   if (byCategory.Basics === 0) problems.push("Deck needs at least 1 Basic creature.");
   // Copy limits incl. Thirtieth Celebration exceptions (Shining 1,
-  // Legend halves 2, Forest Ostard printings 4 each) — single source of
+  // Legend halves 2, Forest Strider printings 4 each) — single source of
   // truth in cards.ts, shared with deck-code import.
   problems.push(...validateDeckCounts(deck));
   for (const [id, n] of Object.entries(counts)) {
@@ -5573,7 +5573,7 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       "One starting island, two districts: the Verdant Club is in Card Club Town and the Tidal Club is in Tidehaven, the harbor district — both on the island where your journey starts. Walk between town and the harbor district freely, both ways, forever; no medal and no ferry are needed for district travel. The Tidal Club is Water: Marina (White Witch of the Strait) pays 20 coins, Reef (Deep Shark) 25, and Master Coralie (Elder Alligator) 60 + the Tidal Medal — beat both members before Coralie will duel. Tidehaven also has its own Card Shop, Card Center, Fisher's Cottage, and a lighthouse to climb. Your position in each district is remembered separately.",
       "Leaving the island: Captain June's ferry at the Tidehaven pier sails to Stillfist Sanctuary — but only once you hold BOTH island medals, Verdant and Tidal. The return ferry is free, and your position in each town is remembered separately.",
       "Stillfist Sanctuary (City 2) is a Arcane + War Zen monastery town: Stillfist Tower club, Mind & Muscle Card Shop (Stillfist Packs), Scroll Hall (Collection / Deck Lab / Art Studio / Quest Log), meditation huts, training yard, and a reflecting pond with four stance stones. The Stillfist Club has TWO masters — Serene (Arcane) and Kaito (War) — and the Open Palm Medal needs both. Beat Wren + Pell to face Serene, Bram + Aya to face Kaito. Quests: Abbess Lian (Two Palms, One Medal), Old Monk Tetsu (3 wins without retreating), Scribe Noa (own 10 different Arcane printings) — track them in the Quest Log (quick menu or Scroll Hall).",
-      "Emberloft (City 3) is a Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Valor, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
+      "Emberloft (City 3) is a Ember + Mundane-flying cliff town stacked in terraces around a permanent thermal updraft — kilns and glassworks below, market terraces, roost rooftops, and the Updraft Club at the top. Captain June's updraft lift at the Stillfist dock carries Open Palm Medal holders up; the ride back down is free, and your position in each town is remembered separately. The club climb is sequential: Pippa Larkspur (35 coins), Dario Flint (40), Captain Juno Reyes (45) — Juno only duels once the 3 terrace braziers are relit and Wicket's glider is repaired — then Master Aurelia Vane and her White Wyrm (90 + the Updraft Medal). Kiln & Feather sells Emberloft Packs; the Roost Hall keeps your binder, deck, art, and quest log. Quests: Sister Bell (The Cold Column), Old Tam (Glass Feathers — own Starling Hawk, Eagle of Courage, and Flame Falcon), Postmaster Quill (Post Haste — 3 parcels in 10 minutes, then a daily errand). Fenn by the main street has a Harpy Feather Talisman for you, and medal holders may find something roosting behind the top brazier…",
       "Townsfolk: Milo by the Card Shop duels for a pack + coins and runs the Island Circuit quest; six roaming battlers (Sasha, Tess, Hollis in town; Sable, Opal, Kade in Tidehaven) duel for a pack + 10-15 coins each once per 24 hours; Granny Bea in the plaza has a one-time welcome pack.",
       "Your character and name can be changed any time here at the Lab or at your house — progress is never touched.",
       "Smoothest play: town movement steps tile-to-tile, Game Boy style — each step paints a few sub-frames, then the town rests. The header chip shows paints per second: about 19 while walking and “idle · 0 fps” when standing still is exactly right, not lag. If paints run expensive on your device, background resolution steps down automatically (chip adds “lite”) while characters, name tags, and signs stay crisp — no need to close tabs. You can also pin quality below: Full restores smooth continuous movement. Tap-to-move still walks for you, and the quick menu (Esc/X) skips walking entirely for Collection, Deck Lab, and packs.",
@@ -5582,15 +5582,15 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       "Your journey starts at home: wake up in your bedroom, talk to Mom downstairs, then visit the Professor for a tutorial duel (coin toss, setup, Reagent, evolving, Weakness, Prize cards). After that you pick a starter deck — Deep Sea Serpent, Ancient Wyrm, or Elder Reaper. Starters are fairly weak on purpose; booster packs strengthen them.",
       "Win a duel and a 10-card booster pack + Club Coins land in your Packs inventory (Milo 5 coins, roaming island battlers 10-15, Fern 15, Skyler 40, Marina 20, Reef 25, Coralie 60 — once per opponent per 24 hours; rematches inside the cooldown still count as wins). Every duelist and master tracks your W–L record against them (club roster, street dialogue, your house profile). Forfeiting — including abandoning a duel after seeing your opening hand — counts as a loss; against club duelists/masters it also locks that opponent for 1 hour, while Milo and the roaming battlers never lock. Open packs whenever you like from My Packs. The last slot is the chase slot: an Ultra Rare — or, with a 0.001% chance, a gold/rainbow Gilded Hyper Rare chase card. Gold is extremely rare, about 1 in 100,000 packs; the Ultra Rare chase is otherwise unchanged. The pool is 372 printings, including the Tidehaven Water lines, the Kanto starter trio, 44 Stillfist Arcane/War printings, 47 Emberloft Fire/flying printings (42 new cards plus their 5 gold chases), and 117 Thirtieth Celebration printings.",
       "The island journey: earn the Verdant Medal at the Verdant Club in Card Club Town, walk to the Tidehaven harbor district, and earn the Tidal Medal at the Tidal Club. With both medals, Captain June's ferry sails to Stillfist Sanctuary, where two masters guard the Open Palm Medal. Stillfist wins pay Stillfist Packs (Wren 25, Pell 30, Bram 25, Aya 30, Serene 70, Kaito 70 coins). With the Open Palm Medal, Captain June's lift rises to Emberloft, where Master Aurelia Vane guards the Updraft Medal. Emberloft wins pay Emberloft Packs (Pippa 35, Dario 40, Juno 45, Aurelia 90 coins).",
-      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Reagent; Thirtieth Celebration exceptions: Radiant Grove Sprite 1 per deck, each Legend half 2, and the Forest Ostard printings 4 per printing).",
-      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Ostard Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Thirtieth Celebration packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Arcane/War printings only in the creature slots, plus Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, and Empath Abbey Garden. Emberloft Packs (Kiln & Feather) hold Fire and Mundane-flying printings only, plus Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
+      "Cards you pull go to your collection. Rebuild your 60-card deck in the Deck Lab (max 4 copies per card name, except Basic Reagent; Thirtieth Celebration exceptions: Radiant Grove Sprite 1 per deck, each Legend half 2, and the Forest Strider printings 4 per printing).",
+      "Club Coins: sell copies beyond 4 of a printing in your Collection (Common 1 · Uncommon 2 · Rare 6 · Ultra Rare 30 · Gilded Chase 150; Thirtieth Celebration by tier — Forest Strider Rare 6, Illustration Rare 15, Classic 20, Special Illustration Rare 40, Futuristic Rare 80, RGB 300; copies your deck uses are always kept). Coins buy packs — booster packs at 60 coins and Thirtieth Celebration packs at 100, in My Packs or the shops. Stillfist Packs (Mind & Muscle) hold Arcane/War printings only in the creature slots, plus Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, and Abbey of Mercy Garden. Emberloft Packs (Kiln & Feather) hold Fire and Mundane-flying printings only, plus Cinder Pellet, Forge-Tender's Stoke, Harpy Feather Talisman, and Thermals of the Ash Roost. The one exception to coins-buy-packs: after Glass Feathers, Old Tam sells Ember Pellets for 10 coins.",
       "Deck presets and shareable deck codes live in the Deck Lab: copy a code, send it to a friend, and they can import the exact 60 cards. That is the first step toward sharing and multiplayer.",
-      "Fists of the Current preview: Deep Sea Serpent (the Tide starter) and Ser of Virtue, Forge-Blessed (Forge, expected Feb 2027) arrive ahead of the set; Ser of Virtue, Forge-Blessed is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Seeker of Virtue — Ser of Virtue, Forge-Blessed” preset stays in your Deck Lab.",
+      "Fists of the Current preview: Deep Sea Serpent (the Tide starter) and Ser of Courage, Forge-Blessed (Forge, expected Feb 2027) arrive ahead of the set; Ser of Courage, Forge-Blessed is not a starter deck, but both its regular and gold printings can drop from booster packs, and a previously saved “Seeker of Courage — Ser of Courage, Forge-Blessed” preset stays in your Deck Lab.",
     ]],
     ["Thirtieth Celebration pack", [
       "A 100-coin, 10-card pack of full-art celebration printings, sold in every card shop and in My Packs. It is never a duel, quest, or gift reward, and its printings never appear in regular, Stillfist, or Emberloft packs, starter decks, or shop singles — this pack is the only source. Evolution bases for celebration cards live in the regular pool like any other card.",
       `Odds: ${MEGA_ODDS_LINE}`,
-      "Tiers: Forest Ostard Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Imp Prince chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Thirtieth Celebration tier to browse them.",
+      "Tiers: Forest Strider Rare (slot 1, guaranteed), Illustration Rare, Classic (gold-border reprints of beloved old cards), Special Illustration Rare, Futuristic Rare, and the RGB Imp Prince chase — revealing a Futuristic Rare or RGB celebrates like a gold chase. Filter the Collection or Deck Lab by Thirtieth Celebration tier to browse them.",
       "Adaptations note: celebration cards span 30 years of printings, so some are adapted to modern rules — old mechanics with no modern equivalent are reworded, and a few cards are simplified. The card text shown in your Collection and Deck Lab is the ruling for this game; where it differs from the original printing, the in-game text wins.",
     ]],
     ["Duel basics (modern rules)", [
@@ -5607,12 +5607,12 @@ function HelpScreen({ onBack, save, onEditCharacter, onTownViewChange }: {
       "Weakness doubles damage; Resistance subtracts 30. Bench damage ignores both.",
     ]],
     ["Abilities (★)", [
-      "Every creature is aligned to a real current printing, Ability included — some Ascension Rising Alpha (Ser of Virtue, Pixie Queen, Greater Dragon X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
+      "Every creature is aligned to a real current printing, Ability included — some Ascension Rising Alpha (Ser of Courage, Pixie Queen, Greater Dragon X) are attack-only on the real card, so their decks run on the supporting lines' Abilities instead.",
       "Activated Abilities you can use right now appear as red ★ buttons above your hand. Some are once per turn, some can't be used more than once per turn by name (Lunar Cycle, Quick Search, Flip the Script), and some are as often as you like (Arcane Embrace, Excited Turbo, Sapflow).",
       "Passive Abilities are always on: Shroud Guard, Petal Ward, Curative Bower, Skyliner, Agile, Vamoose, Boosted Evolution, Shadowy Concealment, Damp — plus the Crystal rule (no Bench damage). The battle log calls out when they apply. White Harbor Seal's Wash Out moves Tide Reagent from your Bench to your Active as often as you like, and Bombard Shrimp's Fall Back to Reload attaches up to 2 Basic Water from hand when it switches to the Bench.",
       "Triggered Abilities fire on events: Heave-Ho Catcher when Pit Grapple-Master evolves, Ruler's Roar when Skeletal Dragon hits the Bench, Electrical Grounding when your creature is Knocked Out, and One-Eyed Tom, Alley Alpha's Last-Ditch Catch searches a Patron when it lands on the Bench.",
-      "Ophidian Matriarch's Mortal Shuriken works from the Active Spot: discard a Spring Water from hand to place 6 damage counters on any opposing creature — counters ignore Shroud Guard, Petal Ward, and the Crystal rule. Minoc Strait Shallows then swaps it out for Ascended Gazer's Jetting Blow.",
-      "Ser of Virtue, Forge-Blessed's Seeker of Virtue also works from the Active Spot: once per turn, search your deck for the exact Patron you need. Its Dancing Fist does 120, or 240 against a Alpha creature — Captain Rowan's Orders drags one up for the KO.",
+      "Serpentfolk Matriarch's Mortal Shuriken works from the Active Spot: discard a Spring Water from hand to place 6 damage counters on any opposing creature — counters ignore Shroud Guard, Petal Ward, and the Crystal rule. Oreholm Strait Shallows then swaps it out for Ascended Gazer's Jetting Blow.",
+      "Ser of Courage, Forge-Blessed's Seeker of Courage also works from the Active Spot: once per turn, search your deck for the exact Patron you need. Its Dancing Fist does 120, or 240 against a Alpha creature — Captain Rowan's Orders drags one up for the KO.",
       "Filter the Collection with “★ Has Ability” to see every Ability creature in the pool.",
     ]],
     ["Special Conditions", [

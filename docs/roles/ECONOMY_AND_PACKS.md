@@ -13,7 +13,7 @@ shortcuts around playing the game.
 - **Coins buy booster packs only.** "I don't want currency to be a cheat
   way." No singles shop, no coin-paid shortcuts.
 - **Sell only copies beyond 4.** Regular: Common 1 / Uncommon 2 /
-  Rare 6 / Ultra 30 / Gold 150. Thirtieth Celebration tiers: Forest Ostard 6 /
+  Rare 6 / Ultra 30 / Gold 150. Thirtieth Celebration tiers: Forest Strider 6 /
   IR 15 / Classic 20 / SIR 40 / Futuristic 80 / RGB 300.
 - **Pack prices:** regular/city typed packs 60, Thirtieth Celebration 100.
   Typed city packs contain that city's new printings only.

@@ -26,7 +26,7 @@ import {
 
 const DECK_FILTERS: { key: string; label: string; deck: string[] }[] = [
   ...STARTERS.map((s) => ({ key: `deck:${s.key}`, label: `${s.name} deck`, deck: s.deck })),
-  { key: "deck:preset-2", label: "Seeker of Virtue (Ser of Virtue, Forge-Blessed) deck", deck: PRESET_DECK_2 },
+  { key: "deck:preset-2", label: "Seeker of Courage (Ser of Courage, Forge-Blessed) deck", deck: PRESET_DECK_2 },
   { key: "deck:fern", label: "Fern's deck (opponent)", deck: MEMBER_DECK },
   { key: "deck:skyler", label: "Master Skyler's deck (opponent)", deck: MASTER_DECK },
 ];

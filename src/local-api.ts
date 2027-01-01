@@ -828,7 +828,7 @@ export const localApi = {
     return {
       save: storeSave({
         ...current, collection, preset2Unlocked: true,
-        presets: { ...current.presets, "Seeker of Virtue — Ser of Virtue, Forge-Blessed": [...args.deck] },
+        presets: { ...current.presets, "Seeker of Courage — Ser of Courage, Forge-Blessed": [...args.deck] },
       }),
     };
   },
@@ -991,7 +991,7 @@ export const localApi = {
       if (!serene || !kaito) return { save: current, claimed: false, rewardText: "" };
       const pick = args.choice === "aelder-0002" ? "aelder-0002" : "aelder-0013";
       grant(pick, 1);
-      rewardText = pick === "aelder-0013" ? "Pixie Courtier" : "Ser of Virtue";
+      rewardText = pick === "aelder-0013" ? "Pixie Courtier" : "Ser of Courage";
     } else if (args.quest === "tetsu") {
       if ((current.flags.questTetsuProgress ?? 0) < 3) return { save: current, claimed: false, rewardText: "" };
       grant("aelder-0231", 2);
@@ -1001,7 +1001,7 @@ export const localApi = {
       if (arcaneOwned < 10) return { save: current, claimed: false, rewardText: "" };
       grant("aelder-0227", 2);
       currency += 50;
-      rewardText = "Bell of Empath Abbey ×2 + 50 Club Coins";
+      rewardText = "Bell of the Abbey of Mercy ×2 + 50 Club Coins";
     } else if (args.quest === "emberMain") {
       // The Cold Column: medal earned, braziers lit, glider repaired.
       const braziers = [1, 2, 3].filter((n) => current.flags[`brazier${n}`]).length;

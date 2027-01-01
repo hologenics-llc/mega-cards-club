@@ -1,7 +1,7 @@
-# Creature Artist — Britannia 1999
+# Creature Artist — Aeldermark 1999
 
 Owns card portraits for creatures: the 320 creature printings being
-reskinned from temp creature names/art to the Britannia bestiary
+reskinned from temp creature names/art to the Aeldermark bestiary
 (`design/britannia-reskin.md`). Reports to artist-lead.
 
 ## Scope
@@ -27,7 +27,7 @@ reskinned from temp creature names/art to the Britannia bestiary
   ostard, frenzied ostard, ridgeback, swamp dragon, horse, mare.
 - In-game statuettes/item art and clone gumps for era rendering style.
 - Lore-master for habitat/flavor (where it lives, what it eats, what
-  Britannians call it) — one flavor line per line, not per card.
+  Aeldermarkns call it) — one flavor line per line, not per card.
 
 ## Rules
 
@@ -59,7 +59,7 @@ reskinned from temp creature names/art to the Britannia bestiary
 ## In-world creature sprites (Gloomwing recipe, live 2027-01-01)
 
 Beyond card portraits, creature-artist owns custom body animation sets.
-Reference build: Gloomwing body 32, friendly showcase at Britain bank.
+Reference build: Gloomwing body 32, friendly showcase at Kingsport bank.
 Full technical recipe: `gears/AnimBake/CUSTOM-FRAMES.md`; design/status:
 `design/gloomwing-creature.md`.
 

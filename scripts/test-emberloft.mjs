@@ -66,7 +66,7 @@ for (const [name, deck] of Object.entries(DECKS)) {
 }
 {
   const master = deckSpecies(DECKS.Aurelia);
-  check("Aurelia shell species", ["Drake", "Dragon", "White Wyrm", "Phoenix Dancer Alpha", "Steam Beast of Hythloth", "Lava Lizard", "Magma Elemental"]
+  check("Aurelia shell species", ["Drake", "Dragon", "White Wyrm", "Phoenix Dancer Alpha", "Steam Beast of the Emberdeep", "Lava Lizard", "Magma Elemental"]
     .every((n) => master.has(n)) && master.size === 7, [...master].join(","));
   for (const name of ["Pippa", "Dario", "Juno"]) {
     const shared = [...deckSpecies(DECKS[name])].filter((n) => master.has(n));

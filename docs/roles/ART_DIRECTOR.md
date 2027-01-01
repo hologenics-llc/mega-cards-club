@@ -48,9 +48,9 @@ shareable without copyrighted assets.
 
 ## Anti-patterns / known flaws
 - Roof-as-facade hip roofs → tent look. Gabled cap, tall walls.
-- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+- Optional redos flagged, none requested: Abbey of Mercy Monk too human (weakest),
   Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
-  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
+  Ogerpon, Oricorio, Steam Beast of the Emberdeep, Frenzied Strider surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
   question, parked until tokens reset — don't decide unilacrystallly.
 
@@ -112,9 +112,9 @@ shareable without copyrighted assets.
   Lila/Mina/Rosa = environment artist (buildings / props-items /
   interiors-UI). See adaptation file.
 - **Conflicts flagged, locked MCC decisions win:** the pack is a
-  Britannia 1999/ServUO reskin bible (muted parchment-and-iron, no
+  Aeldermark 1999/ServUO reskin bible (muted parchment-and-iron, no
   chibi/anime, 180x126 UOP bake, gump IDs, AnimBake). It does not
   override MCC original-art-only creature-city vibrancy, non-festive
   default/seasonal flag, Classic 2D default, Blender-sprite CDN
-  pipeline, or flush face decals. Britannia style/pipeline applies
-  only to explicitly Britannia/ServUO tasks.
+  pipeline, or flush face decals. Aeldermark style/pipeline applies
+  only to explicitly Aeldermark/ServUO tasks.

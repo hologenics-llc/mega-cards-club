@@ -196,7 +196,7 @@ for (const item of ["aelder-0213", "aelder-0222"]) {
     cards.cardDef(handIds(g)[0]).sub !== "Basic" && cards.cardDef(handIds(g)[0]).category === "Creature",
     JSON.stringify(handIds(g)));
 }
-// Abilities: Keen Search / Seeker of Virtue / Hearth Call fail = used.
+// Abilities: Keen Search / Seeker of Courage / Hearth Call fail = used.
 {
   let g = board({ active: "aelder-0042", hand: ["aelder-0061"], deck: DECK20 });
   g = engine.useAbility(g, 0, "me-active", { cardId: FAIL });
@@ -206,7 +206,7 @@ for (const item of ["aelder-0213", "aelder-0222"]) {
     sorted(handIds(g)) === "aelder-0061" && logHas(g, "took no card"));
   g = board({ active: "aelder-0003", hand: ["aelder-0061"], deck: DECK20 });
   g = engine.useAbility(g, 0, "me-active", { cardId: FAIL });
-  check("Seeker of Virtue fail: Ability used, Patron stays in deck",
+  check("Seeker of Courage fail: Ability used, Patron stays in deck",
     g.players[0].active.abilityUsedTurn === 5 && deckIds(g).includes("aelder-0208") &&
     sorted(handIds(g)) === "aelder-0061");
   g = board({ active: "aelder-0164", hand: ["aelder-0061"], deck: DECK20 });

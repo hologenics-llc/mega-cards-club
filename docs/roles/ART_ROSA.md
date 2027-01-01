@@ -115,9 +115,9 @@ assignment so parallel work doesn't collide.
 - Double/stacked signs, props blocking paths, fences as double rows —
   Lena/Quinn lessons; art never seals a route.
 - Seasonal creep in default decor; red/green holiday combos unflagged.
-- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+- Optional redos flagged, none requested: Abbey of Mercy Monk too human (weakest),
   Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
-  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
+  Ogerpon, Oricorio, Steam Beast of the Emberdeep, Frenzied Strider surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
   question, parked — don't decide unilacrystallly.
 
@@ -144,7 +144,7 @@ assignment so parallel work doesn't collide.
 - MCC scope: club/shop/house/lab interiors, furniture, counters,
   displays (existing specialization), matching each exterior's
   palette and identity.
-- **Conflicts:** Britannia parchment/iron/gold gump language, exact
+- **Conflicts:** Aeldermark parchment/iron/gold gump language, exact
   gump sizes, and UOP bake are ServUO-only. MCC keeps its storybook
   interior look, iOS contrast/badge rules, Classic 2D default, and
   existing render/CDN pipeline.

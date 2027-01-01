@@ -1,4 +1,4 @@
-# Environment Artist — Britannia 1999
+# Environment Artist — Aeldermark 1999
 
 Owns everything that isn't a creature or a person: Reagent/mana-school
 art, Grounds locations, Item/Gear objects, card frames, and card-game
@@ -9,7 +9,7 @@ servuo-expert owns bake/deploy.
 
 - 12 Reagent printings → mana schools (reskin doc §3): 8 basic schools +
   4 special (Jet/Luminous/Mist/Bubbly equivalents).
-- 6 Grounds cards → Britannia locations (Minoc Strait Shallows → Minoc Strait
+- 6 Grounds cards → Aeldermark locations (Oreholm Strait Shallows → Oreholm Strait
   shallows tier of specificity: real places Pwnt can walk to).
 - Item/Gear object art shared with character-artist (objects here,
   hands/people there).
@@ -20,9 +20,9 @@ servuo-expert owns bake/deploy.
 
 ## References
 
-- Britannia geography via lore-master: Britain bank square, Blue Boar,
-  Unicorn's Horn, Oaken Oar docks, Blackthorn Castle gates, Britain
-  graveyard, Despise/Hythloth/Deceit entrances, Minoc island bridge and
+- Aeldermark geography via lore-master: Kingsport bank square, Blue Boar,
+  Unicorn's Horn, Oaken Oar docks, the old castle gates, Kingsport
+  graveyard, dungeon entrances, Oreholm island bridge and
   straits, test moat, farmlands, east forest, NE grove, harpy cliffs.
 - Era item art: reagents (black pearl, bloodmoss, garlic, ginseng,
   mandrake root, nightshade, spider's silk, sulfurous ash), spellbooks,

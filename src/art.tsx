@@ -75,7 +75,7 @@ export const INK_PORTRAITS: Record<string, Portrait> = {
     ],
   },
   "aelder-0052": {
-    name: "Ophidian Matriarch",
+    name: "Serpentfolk Matriarch",
     bg: ["#16324f", "#256b8a", "#a8e6f0"],
     palette: { K, N: "#4a7dd6", D: "#2a4d8f", B: "#7ce7ff", R: "#ff4757", C: "#ffe8a3", W: "#ffffff" },
     rows: [

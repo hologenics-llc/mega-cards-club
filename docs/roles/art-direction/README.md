@@ -1,16 +1,16 @@
-# Britannia 1999 — Agent Team
+# Aeldermark 1999 — Agent Team
 
 Role briefs for working on Pwnt's private 1999-era Ultima Online shard.
 
 | File | Role | Owns |
 | --- | --- | --- |
-| `lead-vesper.md` | Lead (Vesper) | Direction, integration, deployment approval, memory, user communication |
+| `lead-vesper.md` | Lead | Direction, integration, deployment approval, memory, user communication |
 | `servuo-expert.md` | ServUO expert | Custom scripts, server config, world building, deployment, server troubleshooting |
 | `client-expert.md` | Client expert | ClassicUO client, profiles/settings, client files, launcher, options/macros, client troubleshooting |
 | `lore-master.md` | Lore master | Ultima lore & geography, place/coordinate verification, naming/flavor review, directions text, gazetteer |
 | `artist-lead.md` | Artist lead | Style bible, card-art pipeline (CardArtBake UOP, 180×126), wave planning, quality bar |
 | `creature-artist.md` | Creature artist | Bestiary card portraits, evolution/apex lines |
-| `character-artist.md` | Character artist | Humanoid/patron art, Britannia NPCs/guilds/town roles, duelist portraits |
+| `character-artist.md` | Character artist | Humanoid/patron art, Aeldermark NPCs/guilds/town roles, duelist portraits |
 | `environment-artist.md` | Environment artist | Reagent schools, grounds places, item objects, frames/UI art |
 
 ## How to use

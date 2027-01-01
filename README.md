@@ -4,7 +4,7 @@
 
 A fan-made creature card adventure with modern rules: walkable
 Card Club Town, story opening with a Professor tutorial duel, starter decks
-(Ophidian Matriarch / White Wyrm / Ser of Virtue), club duels,
+(Serpentfolk Matriarch / White Wyrm / Ser of Courage), club duels,
 booster packs, a Club Coins economy, deck building with shareable deck
 codes, and an Art Studio for uploading your own card art.
 

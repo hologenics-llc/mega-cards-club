@@ -86,7 +86,7 @@ for (let p = 0; p < N; p++) {
   });
   pikachuPicks[pack[0]] = (pikachuPicks[pack[0]] ?? 0) + 1;
 }
-check("every pack 10 cards, slot 1 guaranteed Forest Ostard", guaranteeOk);
+check("every pack 10 cards, slot 1 guaranteed Forest Strider", guaranteeOk);
 const expectedPerPack = { Celebration: 1, Illustrated: 5.075, Heritage: 2.85, "Special Illustrated": 0.95, Visionary: 0.12, Prism: 0.005 };
 const tolerances = { Celebration: 0, Illustrated: 0.02, Heritage: 0.02, "Special Illustrated": 0.01, Visionary: 0.005, Prism: 0.0008 };
 for (const tier of Object.keys(expectedPerPack)) {
@@ -111,13 +111,13 @@ check("slot 10 chase 50 SIR/30 Classic/12 FUR/7.5 IR/0.5 RGB",
   Math.abs(slotRate(9, "Visionary") - 0.12) < 0.01 && Math.abs(slotRate(9, "Illustrated") - 0.075) < 0.01 &&
   Math.abs(slotRate(9, "Prism") - 0.005) < 0.001,
   `SIR ${slotRate(9, "Special Illustrated").toFixed(3)} Classic ${slotRate(9, "Heritage").toFixed(3)} FUR ${slotRate(9, "Visionary").toFixed(3)} IR ${slotRate(9, "Illustrated").toFixed(3)} RGB ${slotRate(9, "Prism").toFixed(4)}`);
-check("no Forest Ostard/RGB/FUR outside their slots",
+check("no Forest Strider/RGB/FUR outside their slots",
   slotTier.every((counts, slot) =>
     (slot === 0 || !counts.Celebration) && (slot === 9 || (!counts.Prism && !counts.Visionary))));
 {
   const picks = Object.values(pikachuPicks);
   const mean = N / 30;
-  check("uniform within Forest Ostard tier (30 printings)",
+  check("uniform within Forest Strider tier (30 printings)",
     picks.length === 30 && picks.every((c) => Math.abs(c - mean) < mean * 0.06),
     `min ${Math.min(...picks)} max ${Math.max(...picks)} mean ${mean.toFixed(0)}`);
 }
@@ -243,7 +243,7 @@ console.log(`INFO artTier printings in CARDS: ${realAscended.length}` +
   if (realAscended.length > 0 && economy.celebrationPoolComplete(economy.buildCelebrationPool(cards.CARDS))) {
     const before = (await api.getSave({})).save;
     const opened = await api.openPack({ packType: "ascended", requestId: "ascended-open-1" });
-    check("open Ascended pack: 10 artTier cards, slot 1 Forest Ostard tier",
+    check("open Ascended pack: 10 artTier cards, slot 1 Forest Strider tier",
       opened.cards.length === 10 && opened.cards.every((id) => realAscendedIds.has(id)) &&
       economy.artTierOf(cards.cardDef(opened.cards[0])) === "Celebration",
       opened.cards.join(","));

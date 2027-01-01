@@ -385,7 +385,7 @@ export const PACK_POOL: Record<string, string[]> = {"Common":["aelder-0001","ael
 export const STILLFIST_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0097","aelder-0101","aelder-0104","aelder-0106","aelder-0108","aelder-0111","aelder-0113","aelder-0114","aelder-0116","aelder-0117","aelder-0122","aelder-0123","aelder-0125","aelder-0127","aelder-0128"],"Uncommon":["aelder-0098","aelder-0107","aelder-0109","aelder-0110","aelder-0112","aelder-0119","aelder-0120","aelder-0121","aelder-0124","aelder-0126","aelder-0227","aelder-0231","aelder-0242"],"Rare":["aelder-0099","aelder-0100","aelder-0115","aelder-0118","aelder-0129","aelder-0228"],"Ultra":["aelder-0102","aelder-0103","aelder-0105","aelder-0130","aelder-0131"],"Gold":["aelder-0195","aelder-0196","aelder-0197","aelder-0198","aelder-0199"],"Reagent":["aelder-0369","aelder-0370"]};
 
 // Emberloft Pack: Ember + Mundane-flying new printings in
-// creature/Duelist slots, Sulfurous Ash in the Reagent slot,
+// creature/Duelist slots, Brimstone Ash in the Reagent slot,
 // same odds.
 export const EMBERLOFT_PACK_POOL: Record<string, string[]> = {"Common":["aelder-0135","aelder-0137","aelder-0139","aelder-0140","aelder-0142","aelder-0144","aelder-0146","aelder-0150","aelder-0153","aelder-0155","aelder-0157","aelder-0158","aelder-0160","aelder-0161","aelder-0164","aelder-0165","aelder-0168","aelder-0229"],"Uncommon":["aelder-0136","aelder-0138","aelder-0147","aelder-0159","aelder-0162","aelder-0166","aelder-0167","aelder-0170","aelder-0243","aelder-0237","aelder-0230"],"Rare":["aelder-0133","aelder-0134","aelder-0141","aelder-0149","aelder-0151","aelder-0156","aelder-0163","aelder-0169"],"Ultra":["aelder-0143","aelder-0145","aelder-0148","aelder-0152","aelder-0154"],"Gold":["aelder-0201","aelder-0202","aelder-0203","aelder-0204","aelder-0205"],"Reagent":["aelder-0366"]};
 
@@ -457,7 +457,7 @@ export const CELEBRATION_SELL_VALUE: Record<ArtTier, number> = {
   Celebration: 6, Illustrated: 15, Heritage: 20, "Special Illustrated": 40, Visionary: 80, Prism: 300,
 };
 // Slot odds, one entry per slot (10). Within a tier the pick is
-// uniform over that tier's printings. Expected per pack: 1 Forest Ostard,
+// uniform over that tier's printings. Expected per pack: 1 Forest Strider,
 // 5.075 IR, 2.85 Classic, 0.95 SIR, 0.12 FUR, 0.005 RGB (RGB is
 // about 1 in 200 packs; a specific color about 1 in 600).
 export const CELEBRATION_PACK_SLOTS: readonly (readonly { tier: ArtTier; rate: number }[])[] = [

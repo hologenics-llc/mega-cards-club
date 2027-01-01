@@ -651,7 +651,7 @@ const EMBERLOFT_SIGNS: Record<string, { title: string; text: string }> = {
   "27,5": { title: "Roost Hall", text: "ROOST HALL — Collection, Deck Lab, Art Studio, and the quest log. Mind the perch-rails; the Starling Hawk bends them." },
   "13,10": { title: "Town Sign", text: "EMBERLOFT — Rise on what burns. North: Updraft Club. West: Kiln & Feather. East: Roost Hall. Center: the thermal vent. South: Captain June's updraft lift back to Stillfist (free)." },
   "6,15": { title: "Kiln Yards", text: "KILN YARDS — glassworks and firing kilns keep the thermal column rising. Old Tam blows glass feathers here; the west brazier stands by the lane." },
-  "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Britain Starling. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
+  "22,15": { title: "Roost Terraces", text: "ROOST TERRACES — perch-rails instead of porches, post by Kingsport Starling. The east brazier stands by the lane; Wicket keeps the tally of bent rails." },
   "12,17": { title: "Thermal Vent", text: "THERMAL VENT — the column that lifts every glider in town. When it runs cold, the club arena might as well be on the moon. Relight the three terrace braziers." },
   "12,18": { title: "Lift Platform", text: "UPDRAFT LIFT — Captain June runs it down to Stillfist Sanctuary. Always free; your medals travel with you." },
 };
@@ -1304,7 +1304,7 @@ export function Overworld(props: OverworldProps) {
         lesson: "Fire hits Wild for double — Weakness is printed on every card. And when Grove Sprite's Petal Ward shields Fern's Bench, don't splash the Bench: Captain Rowan's Orders Grove Sprite itself to the Active Spot and Knock it Out there. The Curtain only protects Benched creature." },
       tess: { opponent: "islandTess", coins: 12,
         intro: `Tess, Storm lane. I duel anyone passing the Card Center — pack + 12 Club Coins if you win, once a day.`,
-        lesson: "Storm is the Tidal Club answer: Elder Alligator and Ascended Gazer are weak to it, so one good hit lands for double. Forest Ostard's Random Spark can also poke a Benched creature — small damage, right target, big Prize swing." },
+        lesson: "Storm is the Tidal Club answer: Elder Alligator and Ascended Gazer are weak to it, so one good hit lands for double. Forest Strider's Random Spark can also poke a Benched creature — small damage, right target, big Prize swing." },
       hollis: { opponent: "islandHollis", coins: 10,
         intro: `Hollis. Birds, Slumbering Hill Bear, and no type loyalty — Mundane attacks run on any Reagent. Pack + 10 Club Coins says you can't outlast the flock.`,
         lesson: "Retreat math wins street duels: retreating costs Reagent off your Active, so Recall Rune and Dockside Lifeboard save a damaged attacker for free. And a 1-Prize creature trading into a 2-Prize Alpha is a good trade even when yours falls." },
@@ -1313,7 +1313,7 @@ export function Overworld(props: OverworldProps) {
         lesson: "Grave hits Arcane for double — remember that when a Arcane club ever walls you. Wild is my deck's fear: Reef Shark Pup, Dread Dock Crab, and Hell Hound are all weak to it. Every deck has a printed Weakness; read it before you build." },
       opal: { opponent: "islandOpal", coins: 12,
         intro: `Opal, Arcane duelist by the lighthouse lane. Pack + 12 Club Coins if your deck can think as fast as mine draws.`,
-        lesson: "Arcane hits War for double, and Ostard-Shrouded Imp's Shroud Guard stops Alpha creature cold — attack it with a regular creature or don't attack it at all. Pixie Handmaiden's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
+        lesson: "Arcane hits War for double, and Strider-Shrouded Imp's Shroud Guard stops Alpha creature cold — attack it with a regular creature or don't attack it at all. Pixie Handmaiden's Refinement turns a dead card into two fresh ones; draw Abilities are quiet power." },
       kade: { opponent: "islandKade", coins: 15,
         intro: `Kade. War deck, beachfront dojo, no roof required. Pack + 15 Club Coins — earn them standing up.`,
         lesson: "War hits Grave and Mundane for double — Reef's Deep Shark and Hell Hound hate seeing me. Pit Grapple-Master even drags a Benched creature forward when it evolves: gust effects like Captain Rowan's Orders pick your target instead of accepting theirs." },
@@ -1625,10 +1625,10 @@ export function Overworld(props: OverworldProps) {
         if (q === 1 && serene && kaito) return {
           speaker: "Abbess Lian", appearance: npc.def.appearance,
           lines: ["Both palms open. Serene's mind and Kaito's muscle — you answered each in kind, and the Open Palm Medal is yours.",
-                  "One gift remains, duelist. Choose the palm that closes around your deck: Pixie Courtier, or Ser of Virtue."],
+                  "One gift remains, duelist. Choose the palm that closes around your deck: Pixie Courtier, or Ser of Courage."],
           choices: [
             { label: "Pixie Courtier", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "aelder-0013"), "Abbess Lian", npc.def.appearance); } },
-            { label: "Ser of Virtue", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "aelder-0002"), "Abbess Lian", npc.def.appearance); } },
+            { label: "Ser of Courage", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("main", "aelder-0002"), "Abbess Lian", npc.def.appearance); } },
             { label: "Decide later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Abbess Lian", appearance: npc.def.appearance, lines: [
@@ -1637,7 +1637,7 @@ export function Overworld(props: OverworldProps) {
         return {
           speaker: "Abbess Lian", appearance: npc.def.appearance,
           lines: [`Welcome to Stillfist Sanctuary, ${name}. I am Abbess Lian. Here we study two disciplines: the Arcane mind and the War body.`,
-                  "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Pixie Courtier or Ser of Virtue."],
+                  "Our club has two masters — Serene and Kaito — and the Open Palm Medal is given only to a duelist who defeats BOTH. Take the quest, and when both palms open, choose a gift: Pixie Courtier or Ser of Courage."],
           choices: [
             { label: "Accept: Two Palms, One Medal", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("main"), "Abbess Lian", npc.def.appearance); } },
             { label: "Just visiting", action: closeDialogue },
@@ -1682,7 +1682,7 @@ export function Overworld(props: OverworldProps) {
           "Duplicates do not count; the archive wants variety."] };
         return {
           speaker: "Scribe Noa", appearance: npc.def.appearance,
-          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Arcane printing a duelist can own — own 10 different Arcane cards and I will reward you: Bell of Empath Abbey ×2 and 50 Club Coins.",
+          lines: ["Scribe Noa, Scroll Hall archive. I am cataloguing every Arcane printing a duelist can own — own 10 different Arcane cards and I will reward you: Bell of the Abbey of Mercy ×2 and 50 Club Coins.",
                   "Stillfist Packs help; so do the club duelists' reward packs."],
           choices: [
             { label: "Accept Noa's catalogue", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("noa"), "Scribe Noa", npc.def.appearance); } },
@@ -1692,14 +1692,14 @@ export function Overworld(props: OverworldProps) {
       case "suki":
         return { speaker: "Gardener Suki", appearance: npc.def.appearance, lines: [
           "Mind the raked gravel, love — every line is a breath. The pond reflects whatever you bring to it.",
-          "Deck advice from the garden: Empath Abbey Garden Grounds makes Arcane and War retreat for 1 less. Roots and footwork, both."] };
+          "Deck advice from the garden: Abbey of Mercy Garden Grounds makes Arcane and War retreat for 1 less. Roots and footwork, both."] };
       case "tam":
         return { speaker: "Bell-ringer Tam", appearance: npc.def.appearance, lines: [
           "I ring the tower bell at dawn, noon, and whenever someone pulls an Ultra Rare. So, mostly dawn and noon.",
           `Gold chases are ${GOLD_ODDS} in the last slot — if you pull one, I will ring this bell until the pond ripples. The stance stones? Four corners, old order. I say nothing more.`] };
       case "oro":
         return { speaker: "Merchant Oro", appearance: npc.def.appearance, lines: [
-          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Arcane and War printings only, plus the new Duelists: Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, Empath Abbey Garden.`,
+          `Mind & Muscle, best prices on the mainland — Stillfist Packs ${PACK_PRICE} coins, Arcane and War printings only, plus the new Duelists: Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, Abbey of Mercy Garden.`,
           "Coins buy packs and only packs, same as the island. Sell spare copies beyond 4 in your Collection. Oro guarantees it."] };
       case "captain-stillfist":
         return {
@@ -1726,18 +1726,18 @@ export function Overworld(props: OverworldProps) {
           ] };
         if (q === 1 && owned >= 3) return {
           speaker: "Old Tam", appearance: npc.def.appearance,
-          lines: ["Starling Hawk, Eagle of Valor, Flame Falcon — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
+          lines: ["Starling Hawk, Eagle of Courage, Flame Falcon — a real feather from each, just like I asked. Hold them to the light… yes. Yes! I can copy these.",
                   "Take two Ember Pellets and a glass feather keepsake. And from now on, my shop sells Ember Pellets to you for 10 coins."],
           choices: [
             { label: "Claim Cinder Pellet ×2", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
             { label: "Later", action: closeDialogue },
           ] };
         if (q === 1) return { speaker: "Old Tam", appearance: npc.def.appearance, lines: [
-          `Feathers copied so far: ${owned} of 3. I need to see a Starling Hawk, a Eagle of Valor, and a Flame Falcon in your collection — any printing.`,
+          `Feathers copied so far: ${owned} of 3. I need to see a Starling Hawk, a Eagle of Courage, and a Flame Falcon in your collection — any printing.`,
           "Emberloft Packs at Kiln & Feather are Fire and flying printings only. The birds you need all fly out of those."] };
         return {
           speaker: "Old Tam", appearance: npc.def.appearance,
-          lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Starling Hawk, a Eagle of Valor, and a Flame Falcon — any printing — and let me study their feathers.",
+          lines: ["Old Tam, glassblower. Forty years I've blown glass feathers, and never once copied a real one true. Help an old man: own a Starling Hawk, a Eagle of Courage, and a Flame Falcon — any printing — and let me study their feathers.",
                   "Reward: Cinder Pellet ×2, a glass feather keepsake, and my shop will sell you Ember Pellets after."],
           choices: [
             { label: "Accept: Glass Feathers", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("glassFeathers"), "Old Tam", npc.def.appearance); } },
@@ -1813,7 +1813,7 @@ export function Overworld(props: OverworldProps) {
         }
         if (q === 1 && delivered >= 3) return {
           speaker: "Postmaster Quill", appearance: npc.def.appearance,
-          lines: ["Three parcels, three rooftops, before the wind shifted. The Britain Starling are jealous and the Hearth Imp is pretending it helped.",
+          lines: ["Three parcels, three rooftops, before the wind shifted. The Kingsport Starling are jealous and the Hearth Imp is pretending it helped.",
                   "Your pay: Forge-Tender's Stoke — pull 2 Basic Reagent back from your discard. And there's a daily one-parcel errand here whenever you want 10 coins."],
           choices: [
             { label: "Claim Forge-Tender's Stoke", action: () => { void questAction(() => propsRef.current.onClaimQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },
@@ -1824,7 +1824,7 @@ export function Overworld(props: OverworldProps) {
           "Talk to each of them and hand the parcel over. Go, go!"] };
         return {
           speaker: "Postmaster Quill", appearance: npc.def.appearance,
-          lines: ["Postmaster Quill, Britain Starling post. My Hearth Imp keeps rearranging the mail with its fan, and three parcels need rooftop delivery before the wind shifts: Wicket, Sister Bell, and Fenn.",
+          lines: ["Postmaster Quill, Kingsport Starling post. My Hearth Imp keeps rearranging the mail with its fan, and three parcels need rooftop delivery before the wind shifts: Wicket, Sister Bell, and Fenn.",
                   "Ten minutes, no battles, just legs and terraces. Pay is Forge-Tender's Stoke, plus a daily coin errand after."],
           choices: [
             { label: "Accept: Post Haste", action: () => { void questAction(() => propsRef.current.onAcceptQuest?.("postHaste"), "Postmaster Quill", npc.def.appearance); } },

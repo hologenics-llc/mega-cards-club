@@ -17,7 +17,7 @@ reviews consistency, Quinn walkthroughs after integration):
 (characters/animation), **Rosa** (interiors), **Tessa** (seasonal
 variants/card-adjacent art) — `docs/roles/ART_<NAME>.md`.
 
-Artist skill pack (Britannia 1999/ServUO origin, installed 2027-01-01):
+Artist skill pack (Aeldermark 1999/ServUO origin, installed 2027-01-01):
 `docs/roles/art-direction/` — Aria = artist lead, Tessa = creature,
 Nina = character, Lila/Mina/Rosa = environment. Read
 `docs/roles/art-direction/MCC-ADAPTATION.md` before applying it;

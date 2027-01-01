@@ -35,7 +35,7 @@ Aria reviews consistency, Quinn walkthroughs after integration.
 
 Installed 2027-01-01 from `artist-skill-mds.zip`, copied verbatim into
 [art-direction/](art-direction/README.md): artist-lead, creature-artist,
-character-artist, environment-artist. It was written for Britannia 1999
+character-artist, environment-artist. It was written for Aeldermark 1999
 (ServUO reskin), so read
 [art-direction/MCC-ADAPTATION.md](art-direction/MCC-ADAPTATION.md) first —
 mapping (Aria = artist lead, Tessa = creature, Nina = character,

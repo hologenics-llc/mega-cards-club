@@ -137,7 +137,7 @@ function drawSerLegacy(ctx: Ctx, gold: boolean) {
   eye(ctx, 27.5, 11.8, R);
 }
 
-// --- Ser of Virtue line redo (2026-12-26, Ser of Virtue-first) ---
+// --- Ser of Courage line redo (2026-12-26, Ser of Courage-first) ---
 // Lessons from the user's references, applied to original poses:
 // instantly readable silhouette, bold blue/black/cream color blocking,
 // confident fighting stance, crisp selective outline, simple cel
@@ -297,7 +297,7 @@ function drawRiolu(ctx: Ctx, gold: boolean) {
   eyeBig(ctx, 38.5, 18, R);
 }
 
-// Ser of Virtue, Forge-Blessed: original dancing/parrying composition (aura ribbon
+// Ser of Courage, Forge-Blessed: original dancing/parrying composition (aura ribbon
 // arcs overhead; not the reference sheet's staff pose). Gunmetal head,
 // ears, arms, thighs and tail; teal forearms and legs; bright blue
 // eyes; silver circle/crescent face pattern; two long clumped head
@@ -388,7 +388,7 @@ function drawAscendedPreset2(ctx: Ctx, gold: boolean) {
   ctx.globalAlpha = 1;
 }
 
-// Pit Grappler (Ser of Virtue deck supporting line): round yellow body, cream
+// Pit Grappler (Ser of Courage deck supporting line): round yellow body, cream
 // head with two leaf-like topknot tufts, closed determined eyes, pink
 // cheek marks, dark gray chest patch and boxing-glove hands, tiny
 // feet, sumo stance with one glove thrust forward. Original pose.
@@ -496,7 +496,7 @@ function drawHariyama(ctx: Ctx, gold: boolean) {
   hariyamaHand(ctx, 51, 25, -1, OR, DOR);
 }
 
-// Moonstone Idol (Ser of Virtue deck): pale yellow crescent-moon body with crater
+// Waystone Idol (Ser of Courage deck): pale yellow crescent-moon body with crater
 // ring markings, one large red eye with a vertical slit pupil inside
 // a thick black ring, and a small pointed beak on the inner curve.
 // Original orientation: crescent opening to the upper left.
@@ -541,7 +541,7 @@ function drawLunatone(ctx: Ctx, gold: boolean) {
   dot(ctx, 39.5, 28.5, 1.3, "#ffffff");
 }
 
-// Sunstone Idol (Moonstone Idol's partner): round orange sun-rock body with small
+// Sunstone Idol (Waystone Idol's partner): round orange sun-rock body with small
 // pale shards, eight large pale-yellow pointed rock spikes radiating
 // around it, and pale-yellow eyes with black ring markings,
 // horizontal black bands, and small red pupils. Original spike angle.
@@ -608,7 +608,7 @@ function drawSolrock(ctx: Ctx, gold: boolean) {
   dot(ctx, 34.5, 28.5, 1.1, "#ffffff");
 }
 
-// Stonewood Mimic (Ser of Virtue deck): brown tree-trunk body with lighter spots,
+// Stonewood Mimic (Ser of Courage deck): brown tree-trunk body with lighter spots,
 // forked branch on top of the head, thin branch arms ending in three
 // green spherical "leaf" balls each, dot eyes, straight mouth, and
 // root-like feet in a waddling lean. Original pose.
@@ -870,7 +870,7 @@ export function hasSpriteArt(cardId: string): boolean {
   return (CARD_MAP[cardId]?.baseId ?? cardId) in SPRITE_DRAW;
 }
 
-// The Ser of Virtue line is drawn on a larger 64x64 canvas for cleaner detail.
+// The Ser of Courage line is drawn on a larger 64x64 canvas for cleaner detail.
 const SPRITE_GRID: Record<string, number> = {
   "aelder-0001": 64,
   "aelder-0004": 64,
@@ -957,7 +957,7 @@ export function SpritePortrait({ cardId, size = 64, backdrop = true, label }: {
 }
 
 
-// The retired first Ascended Ser of Virtue sprite, gallery comparison only.
+// The retired first Ascended Ser of Courage sprite, gallery comparison only.
 export function LegacySerPortrait({ size = 64 }: { size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -975,7 +975,7 @@ export function LegacySerPortrait({ size = 64 }: { size?: number }) {
       background: "linear-gradient(180deg, #e8e3d3, #b8b0a0)", filter: "grayscale(.45)",
     }}>
       <canvas ref={ref} width={48} height={48} role="img"
-        aria-label="Retired first Ser of Virtue pixel sprite"
+        aria-label="Retired first Ser of Courage pixel sprite"
         style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />
     </span>
   );

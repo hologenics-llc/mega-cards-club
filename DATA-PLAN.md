@@ -16,7 +16,7 @@ IDs stable so existing saves (collection counts + 60-card deck) stay valid:
 - `terrakion` → Standing-Stone Warden (Ascension Rising 81)
 - `heatran` → Storm Ogre Elder (Delta Sovereignty 31), Magma Elemental's Buddy Boost partner; Storm Ogre (Delta Sovereignty 30) added to the pool
 - `rayquaza` → Plague Pheasant Alpha (The Shrouded Tale 38); Skeletal Dragon is now the real Basic (Delta Sovereignty 84) with Ruler's Roar, and Skyler's deck was rebuilt around Fire/Storm Reagent
-- Headline Ascension Rising ex with no printed Ability stay attack-only (Ser of Virtue MEG 77, Pixie Queen MEG 60, White Wyrm PFL 13); Ability presence comes from supporting lines, as in the real decks.
+- Headline Ascension Rising ex with no printed Ability stay attack-only (Ser of Courage MEG 77, Pixie Queen MEG 60, White Wyrm PFL 13); Ability presence comes from supporting lines, as in the real decks.
 - Every printed Ability in the pool is implemented in `engine.ts`:
   activated (Lunar Cycle, Refinement, Psychic Embrace, Adrena-Brain,
   Excited Turbo, Buddy Boost, Solar Transfer, Teal Dance, Run Away Draw,
@@ -46,7 +46,7 @@ IDs stable so existing saves (collection counts + 60-card deck) stay valid:
 - https://www.creature.com/us/creature-tcg/creature-cards/series/me02/110
 - https://www.creature.com/uk/creature-tcg/creature-cards/sv/sv01/86
 - https://www.creature.com/us/creature-tcg/creature-cards/series/me2pt5/99
-- https://bulbapedia.bulbagarden.net/wiki/Ostard-Shrouded Imp_(SV-P_Promo_134)
+- https://bulbapedia.bulbagarden.net/wiki/Strider-Shrouded Imp_(SV-P_Promo_134)
 - https://www.creature.com/uk/creature-tcg/creature-cards/series/sv06/25
 - https://www.creature.com/us/creature-tcg/creature-cards/series/sv10/10
 - https://www.creature.com/us/creature-tcg/creature-cards/series/sv08/239
@@ -92,14 +92,14 @@ card DB is local code.
   **Why rejected**: user asked for the real cards' Abilities; the real headline Ascendeds are attack-only, so supporting lines carry the Ability engine.
 
 ## Ascended Lizardman Shaman deck + alternate art (2026-12-26 edit)
-- User direction: shareable/multiplayer foundation (no official scans, illustrations, sprites, logos, or pixelated/traced official art; paraphrased card text; fan disclaimer in Help; stable card IDs + serializable deck data), a new Tide deck around Ophidian Matriarch, and an alternate art style for its creature to test.
-- Deck core follows the real Ophidian Matriarch League Battle Deck creature line: Lizardman Scout/Lizardman Warrior/Ophidian Matriarch (Chaos Unbound 20/21/22; gold chase 122), Lesser Gazer/Ascended Gazer (The Perfected Order 20/21), Tide Ray (Ascension Rising 32), One-Eyed Tom, Alley Alpha (The Perfected Order 62). Ophidian Matriarch: Stage 2 Water, 350 HP, Storm Weakness, Retreat 1, Ability Mortal Shuriken, attack Ninja Spinner 120+ — all implemented for player and AI, plus Summoning Jutsu, Jetting Blow, Nebula Beam, Call for Family, Last-Ditch Catch, Tuck Tail.
-- New Duelists: Adventurers' Guild Roster (The Perfected Order 81), Minoc Strait Shallows (Ascension Rising 129), Boots of Fleetness (Ebon Bolt 79). Remaining slots use existing pool Duelists (Mira, Guild Scribe, Captain Rowan's Orders, Master Aldric, Summoning Crystal, Elixir of Growth, Recall Rune, Reagent Pouch, Resurrection Scroll, Soul Vessel) at 12 Spring Water — a prototype adaptation of the League list, not the exact product list.
+- User direction: shareable/multiplayer foundation (no official scans, illustrations, sprites, logos, or pixelated/traced official art; paraphrased card text; fan disclaimer in Help; stable card IDs + serializable deck data), a new Tide deck around Serpentfolk Matriarch, and an alternate art style for its creature to test.
+- Deck core follows the real Serpentfolk Matriarch League Battle Deck creature line: Lizardman Scout/Lizardman Warrior/Serpentfolk Matriarch (Chaos Unbound 20/21/22; gold chase 122), Lesser Gazer/Ascended Gazer (The Perfected Order 20/21), Tide Ray (Ascension Rising 32), One-Eyed Tom, Alley Alpha (The Perfected Order 62). Serpentfolk Matriarch: Stage 2 Water, 350 HP, Storm Weakness, Retreat 1, Ability Mortal Shuriken, attack Ninja Spinner 120+ — all implemented for player and AI, plus Summoning Jutsu, Jetting Blow, Nebula Beam, Call for Family, Last-Ditch Catch, Tuck Tail.
+- New Duelists: Adventurers' Guild Roster (The Perfected Order 81), Oreholm Strait Shallows (Ascension Rising 129), Boots of Fleetness (Ebon Bolt 79). Remaining slots use existing pool Duelists (Mira, Guild Scribe, Captain Rowan's Orders, Master Aldric, Summoning Crystal, Elixir of Growth, Recall Rune, Reagent Pouch, Resurrection Scroll, Soul Vessel) at 12 Spring Water — a prototype adaptation of the League list, not the exact product list.
 - Existing Lizardman Scout/Lizardman Warrior IDs were realigned from Masquerade at Dusk to Chaos Unbound printings (names unchanged, saves stay valid).
 - Existing saves get a one-time idempotent unlock (collection += deck, "Ascended Lizardman Shaman" preset stored, active deck untouched; "Previous deck" preset stashed on load). New games see it as a fourth starter and do not also receive the unlock.
 - Deck codes: `MCC-DECK-1` header + "<count> <card-id>" lines; import validates 60 cards, max 4 per name (except Basic Reagent), ≥1 Basic, known IDs; owned-copy shortfalls are flagged in the Deck Lab before saving.
-- Alternate art: original ink-wash pixel portraits (hand-authored pixel maps in `client/src/art.tsx`, new poses, limited palettes, dithered wave backgrounds) for Lizardman Scout, Lizardman Warrior, Ophidian Matriarch (+ gold palette), Lesser Gazer, Ascended Gazer, Tide Ray, One-Eyed Tom, Alley Alpha. Other decks keep placeholder sprites for comparison. Gallery in the Art direction test screen.
-- Balance: 300 AI-vs-AI simulated duels, no stuck games; Mortal Shuriken / Last-Ditch Catch / Minoc Strait Shallows / Tuck Tail all fired. Lizardman Shaman beats Skyler and Greater Dragon (Weakness), loses more often to Fern — real-card power level kept.
+- Alternate art: original ink-wash pixel portraits (hand-authored pixel maps in `client/src/art.tsx`, new poses, limited palettes, dithered wave backgrounds) for Lizardman Scout, Lizardman Warrior, Serpentfolk Matriarch (+ gold palette), Lesser Gazer, Ascended Gazer, Tide Ray, One-Eyed Tom, Alley Alpha. Other decks keep placeholder sprites for comparison. Gallery in the Art direction test screen.
+- Balance: 300 AI-vs-AI simulated duels, no stuck games; Mortal Shuriken / Last-Ditch Catch / Oreholm Strait Shallows / Tuck Tail all fired. Lizardman Shaman beats Skyler and Greater Dragon (Weakness), loses more often to Fern — real-card power level kept.
 
 ### Sources used for the Lizardman Shaman deck (verbatim URLs)
 - https://creaturecardpricing.com/cards/chaos-rising-ascended-preset-1-ex-122-86
@@ -117,7 +117,7 @@ card DB is local code.
 - https://www.creature.com/us/creature-tcg/creature-cards/series/30th/126
 
 ## Style Test v2 — Gen 5-style sprites + whole-game visual system (2026-12-26 edit)
-- User sent a style-reference image (Forest Ostard sprite evolution GEN 1 → GEN 3 → GEN 5,
+- User sent a style-reference image (Forest Strider sprite evolution GEN 1 → GEN 3 → GEN 5,
   `workspace/user/media_library/image/image-32f9e588.png`) and asked for the whole game
   to follow that art style, replacing/improving the ink-wash direction, while keeping
   the game fully playable. Target interpreted as the Gen 5 end: clean detailed pixel
@@ -125,8 +125,8 @@ card DB is local code.
   colors, dynamic three-quarter poses, readable silhouettes, minimal backdrops.
 - Reference used as STYLE only: no official sprite/illustration copied, traced,
   pixelated, or recreated. All art original and self-contained; no external assets.
-- Sample batch: new sprites for Ser of Virtue, Pixie Queen, White Wyrm,
-  and a Ophidian Matriarch redo (gold chase palette swaps included), drawn as original
+- Sample batch: new sprites for Ser of Courage, Pixie Queen, White Wyrm,
+  and a Serpentfolk Matriarch redo (gold chase palette swaps included), drawn as original
   vector poses on a 48×48 canvas in `client/src/sprites.tsx`, nearest-neighbor upscaled
   (`image-rendering: pixelated`), soft ground shadow, type-tinted backdrop in card windows.
   Applied in battle, hand, card detail, Collection, Deck Lab, starter/title previews.
@@ -144,14 +144,14 @@ card DB is local code.
 
 ## Lucario-first redo + Ascended Lucario Z Fists of the Current preview (2026-12-26 edit)
 - User feedback: Ascended Lucario sprite "looks really bad", others need touch-ups; focus Lucario first, add Ascended Lucario Z ahead of Fists of the Current. Three Lucario references sent (`workspace/user/media_library/image/image-45c8417c.png`, `image-17c650ab.png`, `image-9a1997ab.png`) plus three Knight Errant references (`image-68800845.png`, `image-2e9447f8.png`, `image-5f31df40.png`) — used as form/style reference only; none embedded, traced, pixelated, or copied. All sprites original poses drawn from scratch.
-- Ser of Virtue redrawn on a larger 64×64 canvas (teal-blue fur, longer cream torso fur, crimson paw/foot spikes, longer crimson-tipped aura appendages, orange eyes, guard stance); gold chase = gold palette variant. Knight Errant matching sprite (big head, wide black mask, floppy black appendages, small yellow collar knot, black chest stripe, blue shorts thighs, long tail). Old Lucario sprite retained only in the gallery as labeled before/after.
-- Ser of Virtue, Forge-Blessed playable preview, verified card data: Fists of the Current 058/080, Metal, Stage 1 Ascension Rising ex from Knight Errant, 330 HP, Weakness Fire ×2, Resistance Grass −30, Retreat 2, 3 Prizes; Ability Aura Seeker (Active Spot, once per turn, search deck for a Patron); attack Dancing Fist (Metal+Metal, 120, +120 vs creature ex). Text paraphrased, labeled "Fists of the Current 058 · Preview" (English set expected Feb 6, 2027). Ability + conditional attack implemented for player and AI with button/log narration.
-- Valorite Ingot already existed in the pool (deck builder/collection/booster/deck codes handle it, unlimited copies).
-- Idempotent one-time unlock (`lucario_z_unlocked`, migration 0005) sequenced after the Lizardman Shaman unlock: adds the 60-card "Aura Seeker — Ascended Lucario Z" preset deck's cards (incl. 12 Valorite Ingot) to the collection and stores the preset, active deck untouched, "Previous deck" stash on preset load. Ser of Virtue, Forge-Blessed in booster Ultra slot + gold Gilded Hyper Rare chase variant (gold palette sprite, labeled preview since English gold unannounced); Collection search/filter covers it (name/Ability/set/type).
+- Ser of Courage redrawn on a larger 64×64 canvas (teal-blue fur, longer cream torso fur, crimson paw/foot spikes, longer crimson-tipped aura appendages, orange eyes, guard stance); gold chase = gold palette variant. Knight Errant matching sprite (big head, wide black mask, floppy black appendages, small yellow collar knot, black chest stripe, blue shorts thighs, long tail). Old Lucario sprite retained only in the gallery as labeled before/after.
+- Ser of Courage, Forge-Blessed playable preview, verified card data: Fists of the Current 058/080, Metal, Stage 1 Ascension Rising ex from Knight Errant, 330 HP, Weakness Fire ×2, Resistance Grass −30, Retreat 2, 3 Prizes; Ability Aura Seeker (Active Spot, once per turn, search deck for a Patron); attack Dancing Fist (Metal+Metal, 120, +120 vs creature ex). Text paraphrased, labeled "Fists of the Current 058 · Preview" (English set expected Feb 6, 2027). Ability + conditional attack implemented for player and AI with button/log narration.
+- Embersteel Ingot already existed in the pool (deck builder/collection/booster/deck codes handle it, unlimited copies).
+- Idempotent one-time unlock (`lucario_z_unlocked`, migration 0005) sequenced after the Lizardman Shaman unlock: adds the 60-card "Aura Seeker — Ascended Lucario Z" preset deck's cards (incl. 12 Embersteel Ingot) to the collection and stores the preset, active deck untouched, "Previous deck" stash on preset load. Ser of Courage, Forge-Blessed in booster Ultra slot + gold Gilded Hyper Rare chase variant (gold palette sprite, labeled preview since English gold unannounced); Collection search/filter covers it (name/Ability/set/type).
 - Ascended Lucario Z sprite: original dancing/parrying pose with overhead aura ribbon (not the reference sheet's staff pose), gunmetal head/ears/arms/thighs/tail, teal forearms/legs, bright blue eyes, silver crescent face pattern, long clumped appendages toward the knees, cream torso fur flaring left, fan tail, steel hand/shin backs.
 - Gallery updated: Lucario before/after + Knight Errant + gold, Ascended Lucario Z large/battle/gold + card, other Ascendeds kept for their touch-up pass, Lizardman Shaman before/after kept. Saves/deck codes/stable IDs/per-player saves/fan disclaimer preserved; no official assets.
 
-### Sources used for Ser of Virtue, Forge-Blessed (verbatim URLs)
+### Sources used for Ser of Courage, Forge-Blessed (verbatim URLs)
 - https://press.creature.com/en/MEDIA-ALERT-Z-Ascended-Evolution-Creature-to-Debut-in-New-Creature-Trading-C
 - https://www.creature.com/us/news/the-creature-tcg-ascended-evolution-flowing-fists-expansion-arrives-february-6-2027
 - https://folio.fyi/licences/creature/en/flowing-fists
@@ -159,8 +159,8 @@ card DB is local code.
 - https://www.serebii.net/card/flowingfists
 - Pit Grappler sprite added in the same pass from three user references (`image-d98a1e87.png`, `image-c5258a75.png`, `image-706e463f.png`, form/style only, not embedded/traced/copied): round yellow body, cream head, leaf topknot, closed determined eyes, pink cheeks, dark gray chest patch and glove hands, tiny feet, sumo stance; shown in the gallery with the Lucario line and used everywhere Pit Grappler appears.
 - Pit Grapple-Master sprite added from three user references (`image-06d12471.png`, `image-03e38e14.png`, `image-e24daa1b.png`, form/style only, not embedded/traced/copied): bulky sumo body, cream head with dark blue V stripe, orange neck marking, yellow skirt over dark blue legs, oversized orange three-fingered palm-strike hands; gallery next to Pit Grappler, used everywhere Pit Grapple-Master appears.
-- Moonstone Idol sprite added from three user references (`image-33f29173.png`, `image-4e4cbf5c.png`, `image-11f53b5a.png`, form/style only, not embedded/traced/copied): pale yellow crescent body, crater rings, large red slit-pupil eye in a thick black ring, beak on the inner curve, original orientation; gallery with the Lucario deck sprites, used everywhere Moonstone Idol appears.
-- Sunstone Idol sprite added from three user references (`image-fb4b81fc.png`, `image-456bdff2.png`, `image-c38debdf.png`, form/style only, not embedded/traced/copied): orange sun-rock body, pale shards, eight pale-yellow spikes, ringed pale eyes with horizontal black bands and red pupils; gallery beside Moonstone Idol, used everywhere Sunstone Idol appears.
+- Waystone Idol sprite added from three user references (`image-33f29173.png`, `image-4e4cbf5c.png`, `image-11f53b5a.png`, form/style only, not embedded/traced/copied): pale yellow crescent body, crater rings, large red slit-pupil eye in a thick black ring, beak on the inner curve, original orientation; gallery with the Lucario deck sprites, used everywhere Waystone Idol appears.
+- Sunstone Idol sprite added from three user references (`image-fb4b81fc.png`, `image-456bdff2.png`, `image-c38debdf.png`, form/style only, not embedded/traced/copied): orange sun-rock body, pale shards, eight pale-yellow spikes, ringed pale eyes with horizontal black bands and red pupils; gallery beside Waystone Idol, used everywhere Sunstone Idol appears.
 - Stonewood Mimic sprite added from three user references (`image-acb73327.png`, `image-fe430477.png`, `image-e0613ab1.png`, form/style only, not embedded/traced/copied): brown trunk body with spots, forked head branch, three green leaf balls per branch arm, dot eyes, root feet; gallery with the Lucario deck sprites, used everywhere Stonewood Mimic appears.
 - Standing-Stone Warden sprite added from three user references (`image-b4cecf27.png`, `image-ebaccf47.png`, `image-432ac450.png`, form/style only, not embedded/traced/copied): gray-green trilithon arch body on two pillar legs, small head with pale rectangular eyes, thin raised arms with round rock fists (one pumped higher), mossy spots, brown lower legs with pale X markings; registered under legacy card ID `terrakion`, shown in the gallery completing the Lucario deck set, used everywhere Standing-Stone Warden appears.
 
@@ -170,7 +170,7 @@ card DB is local code.
   art direction; built-in pixel sprites/placeholders are fallback only, and
   the pixel town/UI/battle arena styling stays.
 - Art Studio: every printing listed (104, incl. gold chase, Duelists, Reagent,
-  Ser of Virtue, Forge-Blessed) with search + All/Has/Missing/deck/category/type filters
+  Ser of Courage, Forge-Blessed) with search + All/Has/Missing/deck/category/type filters
   and progress count; per-card upload (file picker + drag-and-drop), previews
   at card/hand/battle sizes, cover/contain, zoom, drag/sliders to pan,
   replace/remove; scope this-printing vs all-printings-of-name (shared blob,
@@ -187,8 +187,8 @@ card DB is local code.
   untouched; starting a new game keeps custom art.
 - Generated defaults: user chose Koda-generated original card art for the
   Lucario deck; 9 verified 1600×1600 PNGs at
-  `workspace/mega-card-clubs-art/lucario-deck/` (Knight Errant, Ser of Virtue,
-  Ser of Virtue, Forge-Blessed, Pit Grappler, Pit Grapple-Master, Moonstone Idol, Sunstone Idol, Stonewood Mimic,
+  `workspace/mega-card-clubs-art/lucario-deck/` (Knight Errant, Ser of Courage,
+  Ser of Courage, Forge-Blessed, Pit Grappler, Pit Grapple-Master, Waystone Idol, Sunstone Idol, Stonewood Mimic,
   Standing-Stone Warden — original art, no text/watermark; no official scans, and the
   user's earlier reference images were not embedded). Downscaled to 768px
   WebP (~120–180 KB each) under `client/src/assets/lucario-deck/`, mapped in
@@ -201,7 +201,7 @@ card DB is local code.
   copy of a creature they were choosing (e.g. the Benched one with Reagent
   already attached, or a Captain Rowan's Orders target).
 - Every in-play creature choice (Captain Rowan's Orders/gust, Bailiff's Summons second
-  step, retreat/Recall Rune/Minoc Strait Shallows, promotion, Ability and attack
+  step, retreat/Recall Rune/Oreholm Strait Shallows, promotion, Ability and attack
   targets, heal, Reagent/Gear attach, evolution incl. Elixir of Growth and
   Heave-Ho Catcher) now shows a rich mini-card: artwork, board position
   (Active / Bench 1–5, side included), HP remaining/max with bar and
@@ -262,7 +262,7 @@ card DB is local code.
   vs built-in gold/rainbow chase art.
 
 ## Corrected Ascended art (2026-12-26 edit)
-- User flagged Elder Reaper / Ophidian Matriarch illustrations as regular
+- User flagged Elder Reaper / Serpentfolk Matriarch illustrations as regular
   forms; Ancient Lich was also wrong (not half-sunk). Corrected generated
   PNGs overwrote the same source paths in
   `workspace/mega-card-clubs-art/full-roster/` and
@@ -387,7 +387,7 @@ card DB is local code.
   heatran=Storm Ogre Elder, rayquaza=Plague Pheasant Alpha) and corrected Ascended
   Venusaur/Lizardman Shaman/Gengar forms. No broken/wrong mappings found.
   Known illustration flaws from earlier passes remain (Bone Knight
-  shark-like, Frenzied Ostard surfboard, Oricorio swan neck, etc.) — not
+  shark-like, Frenzied Strider surfboard, Oricorio swan neck, etc.) — not
   mapping bugs. Fixed: Special Reagent rendering (see above).
 - Starters weakened: Lizardman Shaman/Greater Dragon/Lucario only (Gardevoir cards
   stay in pool/boosters, no longer a starter); Ascended x2, supporting ex
@@ -452,7 +452,7 @@ card DB is local code.
   searched card only when card text says "reveal it" (Summoning Crystal, Master Aldric,
   Adventurers' Guild Roster, Quartermaster Blythe, Aura Seeker, Last-Ditch Catch, Summoning Jutsu,
   Gather Strength) or it lands on the Bench (public); Quick Search,
-  Soul Vessel, The Dueling Pit of Jhelom, Shinobi Blade, Recon Directive stay
+  Soul Vessel, The Dueling Pit of Warhaven, Shinobi Blade, Recon Directive stay
   private (count only). Discard recovery named (discard is public).
   Draw/mulligan logs were already count-only.
 - Packs inventory + currency (migration 0008: `currency`,

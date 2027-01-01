@@ -1,9 +1,9 @@
 // Thirtieth Celebration cards + engine (2026-12-29).
 // 93 artTier printings (18 IR / 10 SIR / 2 FUR / 30 Classic /
-// 30 Forest Ostard / 3 RGB), evolution bases in the regular pool, Legend
+// 30 Forest Strider / 3 RGB), evolution bases in the regular pool, Legend
 // two-card, Sundered/Ascendant inheritance, Lost Zone, GX/Legendary flags, dual
 // types, Crystal Type, Helix of Memory / Cross Fusion copy, Fainting
-// Spell, Golden Vault Lord exactly-30, Shining 1-per-deck, Forest Ostard 4-per-
+// Spell, Golden Vault Lord exactly-30, Shining 1-per-deck, Forest Strider 4-per-
 // printing, and the documented dead-text adaptations (Mistress of the Harbor,
 // Genesect Red Signal, Trinity Nova, Cross Fusion).
 // Run: node scripts/test-celebration.mjs
@@ -85,7 +85,7 @@ const tails = (n = 1) => { coinQueue = Array(n).fill(0.9); };
     cardDef("aelder-0320").ability.text.includes("Adapted") &&
     cardDef("aelder-0329").attacks[0].text.includes("Adapted") &&
     cardDef("aelder-0328").attacks[0].text.includes("Adapted") &&
-    cardDef("aelder-0321").attacks[0].text.includes("Arcane in Britannia"));
+    cardDef("aelder-0321").attacks[0].text.includes("Arcane in Aeldermark"));
 }
 
 // ---------- Deck copy limits ----------
@@ -96,15 +96,15 @@ const tails = (n = 1) => { coinQueue = Array(n).fill(0.9); };
     "aelder-0306",
     "aelder-0316","aelder-0316","aelder-0317","aelder-0317",
   ];
-  check("Forest Ostard 4-per-printing + Day/Night + Shining 1 + Legend 2+2 legal",
+  check("Forest Strider 4-per-printing + Day/Night + Shining 1 + Legend 2+2 legal",
     validateDeckCounts(pikaDeck).length === 0, validateDeckCounts(pikaDeck).join("; "));
-  check("5 of one Forest Ostard printing illegal",
+  check("5 of one Forest Strider printing illegal",
     validateDeckCounts(Array(5).fill("aelder-0331")).length > 0);
   check("2 Radiant Grove Sprite illegal (1-per-deck)",
     validateDeckCounts(["aelder-0306","aelder-0306"]).length > 0);
   check("3 Legend tops illegal",
     validateDeckCounts(Array(3).fill("aelder-0316")).length > 0);
-  check("name limit still applies (classic + regular Forest Ostard)",
+  check("name limit still applies (classic + regular Forest Strider)",
     validateDeckCounts([...Array(3).fill("aelder-0301"), ...Array(2).fill("aelder-0043")]).length > 0);
   check("Imp Prince Alpha SIR+FUR share name limit",
     validateDeckCounts([...Array(3).fill("aelder-0291"), ...Array(2).fill("aelder-0297")]).length > 0);
@@ -219,7 +219,7 @@ const LUM = Array(8).fill("aelder-0362");
     bench: [inPlay("aelder-0061")], hand: ["aelder-0326", "aelder-0367", "aelder-0338"],
   });
   let g = board(me, opp);
-  g = engine.doAttack(g, 0, 1); // Cursed Drop 4 counters -> KO Forest Ostard (50 HP, 40 dmg)
+  g = engine.doAttack(g, 0, 1); // Cursed Drop 4 counters -> KO Forest Strider (50 HP, 40 dmg)
   check("Catastrophe: KO'd creature goes to Lost Zone, not discard",
     g.players[1].lostZone.some((c) => c.cardId === "aelder-0339") &&
     !g.players[1].discard.some((c) => c.cardId === "aelder-0339"));

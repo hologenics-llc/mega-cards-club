@@ -67,8 +67,8 @@ for (const [name, deck] of Object.entries(DECKS)) {
   }
   check("Serene core Pixie Queen/Nightshade Monkey/Soul Barge",
     ["Pixie Queen", "Pixie Courtier", "Nightshade Monkey", "Soul Barge"].every((n) => creatureNames(DECKS.Serene).has(n)));
-  check("Kaito core Ser of Virtue/Pit Grapple-Master/Moonstone Idol/Sunstone Idol",
-    ["Ser of Virtue", "Pit Grapple-Master", "Moonstone Idol", "Sunstone Idol"].every((n) => creatureNames(DECKS.Kaito).has(n)));
+  check("Kaito core Ser of Courage/Pit Grapple-Master/Waystone Idol/Sunstone Idol",
+    ["Ser of Courage", "Pit Grapple-Master", "Waystone Idol", "Sunstone Idol"].every((n) => creatureNames(DECKS.Kaito).has(n)));
 }
 
 // ---- Typed pack contents + odds boundaries ----
@@ -173,7 +173,7 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
 {
   const before = (await api.getSave({})).save;
   const claim = await api.claimQuest({ quest: "main", choice: "aelder-0002" });
-  check("main quest grants chosen Ser of Virtue", claim.claimed === true &&
+  check("main quest grants chosen Ser of Courage", claim.claimed === true &&
     claim.save.collection["aelder-0002"] === (before.collection["aelder-0002"] ?? 0) + 1);
   const again = await api.claimQuest({ quest: "main", choice: "aelder-0013" });
   check("main quest claim once only", again.claimed === false &&
@@ -208,13 +208,13 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
   await api.importSave({ save: boosted, force: true });
   const before = (await api.getSave({})).save;
   const claim = await api.claimQuest({ quest: "noa" });
-  check("noa reward Bell of Empath Abbey x2 + 50 coins", claim.claimed === true &&
+  check("noa reward Bell of the Abbey of Mercy x2 + 50 coins", claim.claimed === true &&
     claim.save.collection["aelder-0227"] === (before.collection["aelder-0227"] ?? 0) + 2 &&
     claim.save.currency === before.currency + 50);
   check("noa claim once only", (await api.claimQuest({ quest: "noa" })).claimed === false);
 }
 
-// Secret: wrong order resets, correct order grants Empath Abbey Novice once.
+// Secret: wrong order resets, correct order grants Abbey of Mercy Novice once.
 {
   let t = await api.touchStanceStone({ stone: 2 });
   check("stone wrong first resets", t.progress === 0 && t.solved === false);
@@ -225,7 +225,7 @@ check("Open Palm Medal after both masters", r.save.stillfistMedal === true);
   for (const n of [1, 2, 3]) t = await api.touchStanceStone({ stone: n });
   const before = (await api.getSave({})).save;
   t = await api.touchStanceStone({ stone: 4 });
-  check("stones solved, Empath Abbey Novice granted", t.solved === true && t.progress === 4 &&
+  check("stones solved, Abbey of Mercy Novice granted", t.solved === true && t.progress === 4 &&
     t.save.collection["aelder-0123"] === (before.collection["aelder-0123"] ?? 0) + 1);
   const again = await api.touchStanceStone({ stone: 1 });
   check("secret grants once only", again.solved === false && again.save.collection["aelder-0123"] === t.save.collection["aelder-0123"]);
@@ -498,14 +498,14 @@ const setActive = (g, pi, cardId, over) => { g.players[pi].active = mk(cardId, o
   }
   check("Nullifying Zero 0/150 per opposing Creature", sawShape);
 }
-// Duelists: Bell of Empath Abbey, Sash of Second Wind, Guildmaster's Lesson, Empath Abbey Garden.
+// Duelists: Bell of the Abbey of Mercy, Sash of Second Wind, Guildmaster's Lesson, Abbey of Mercy Garden.
 {
   const g = duel(filler(["aelder-0097", "aelder-0097", "aelder-0097", "aelder-0097"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"], "aelder-0370"));
   const active = g.players[0].active;
   active.damage = 50; active.statuses = ["Poisoned", "Confused"];
   g.players[0].hand = [{ uid: "bell1", cardId: "aelder-0227" }];
   const g2 = engine.playAlly(g, 0, "bell1", { targetUid: active.uid });
-  check("Bell of Empath Abbey heal 30 + cure", g2.players[0].active.damage === 20 && g2.players[0].active.statuses.length === 0);
+  check("Bell of the Abbey of Mercy heal 30 + cure", g2.players[0].active.damage === 20 && g2.players[0].active.statuses.length === 0);
 }
 {
   const g = duel(filler(["aelder-0097", "aelder-0097", "aelder-0097", "aelder-0097"]), filler(["aelder-0061", "aelder-0061", "aelder-0061", "aelder-0061"], "aelder-0370"));
@@ -538,7 +538,7 @@ const setActive = (g, pi, cardId, over) => { g.players[pi].active = mk(cardId, o
   const beforeArcane = engine.retreatCostOf(g, 0, sprite);
   const beforeMundane = engine.retreatCostOf(g, 1, sleeper);
   g.grounds = { inst: { uid: "stad2", cardId: "aelder-0242" }, owner: 0, usedBy: [false, false] };
-  check("Empath Abbey Garden Arcane/War retreat -1 only",
+  check("Abbey of Mercy Garden Arcane/War retreat -1 only",
     engine.retreatCostOf(g, 0, sprite) === Math.max(0, beforeArcane - 1) &&
     engine.retreatCostOf(g, 1, sleeper) === beforeMundane);
 }

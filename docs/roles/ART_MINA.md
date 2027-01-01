@@ -115,9 +115,9 @@ assignment so parallel work doesn't collide.
 - Double/stacked signs, props blocking paths, fences as double rows —
   Lena/Quinn lessons; art never seals a route.
 - Seasonal creep in default decor; red/green holiday combos unflagged.
-- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+- Optional redos flagged, none requested: Abbey of Mercy Monk too human (weakest),
   Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
-  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
+  Ogerpon, Oricorio, Steam Beast of the Emberdeep, Frenzied Strider surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
   question, parked — don't decide unilacrystallly.
 
@@ -144,7 +144,7 @@ assignment so parallel work doesn't collide.
 - MCC scope: props, trees, terrain dressing, item/reagent-adjacent
   objects (existing specialization); solid props never seal a route
   or block a door apron (Lena/Quinn lessons still govern placement).
-- **Conflicts:** Britannia reagents/places, mana-school reskin names,
+- **Conflicts:** Aeldermark reagents/places, mana-school reskin names,
   and ServUO frame/gump pipeline are ServUO-only. MCC keeps its type/
   reagent language, storybook palette, seasonal flag, and Blender
   prop sprites on immutable CDN prefixes.

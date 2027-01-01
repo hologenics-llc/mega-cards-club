@@ -11,16 +11,16 @@ this folder are copied **verbatim**:
 
 ## Scope warning (read first)
 
-The pack was written for **Britannia 1999**, Rusty's private 1999-era
-Ultima Online / ServUO shard and its card-game reskin (original Britannia
+The pack was written for **Aeldermark 1999**, Rusty's private 1999-era
+Ultima Online / ServUO shard and its card-game reskin (original Aeldermark
 creatures/characters/places replacing temporary creature-themed imports).
 It is **not** a Creatures of Aeldermark style bible. Its transferable craft —
 silhouette-first, thumbnail test, identity lock, wave planning, contact
 sheets at actual size, evolution-reads-as-growth, defringe/chroma QA,
 one subject / simple darker background / warm rim light, no baked text —
-is adopted into the MCC playbooks below. Its Britannia-specific style,
+is adopted into the MCC playbooks below. Its Aeldermark-specific style,
 names, counts, and ServUO bake pipeline apply **only** when the task is
-explicitly Britannia/ServUO work.
+explicitly Aeldermark/ServUO work.
 
 ## Mapping to Aria's team
 
@@ -44,12 +44,12 @@ until Rusty explicitly changes them:
    shareable fan game (no official scans/sprites/logos/TCGplayer pulls,
    paraphrased text, Art Studio uploads per-player only). The pack's
    "never copy source-creature silhouettes / reject anything that looks like the
-   temp import" is a Britannia reskin rule; MCC creatures are
+   temp import" is a Aeldermark reskin rule; MCC creatures are
    creature-themed originals and Ascended-form accuracy is required.
 2. **Style** — pack: 1999 UO painterly, muted parchment-and-iron, no
    anime/cel/mobile gloss, no chibi. MCC locked: vibrant saturated
    storybook creature-city, painterly card originals, gold/rainbow chase,
-   chibi Blender characters. Do not mute MCC art toward Britannia.
+   chibi Blender characters. Do not mute MCC art toward Aeldermark.
 3. **Non-festive default / seasonal flag** — pack is silent; MCC rule
    stands (wreaths/festoons/red-green only behind the season flag).
 4. **Classic 2D default (ServUO iso)** — MCC town view default and the
@@ -66,15 +66,15 @@ until Rusty explicitly changes them:
    zero-thickness decals conforming to a normal round face, flush
    pockets, no nose bump (Rusty, Dec 31). Pack's "people, not mascots /
    no chibi / weathered" character rule does not override this in MCC;
-   it governs Britannia humanoid portraits only.
+   it governs Aeldermark humanoid portraits only.
 7. **People/places/counts** — pack references (Pwnt, lead-vesper,
-   lore-master, servuo/client experts, Britannia cast/towns, 320
+   lore-master, servuo/client experts, Aeldermark cast/towns, 320
    creature / 40 Ally printings, 71 duelists, Gloomwing body 32,
-   `~/workspace/britannia-1999/...` paths) are Britannia facts, not MCC
+   `~/workspace/britannia-1999/...` paths) are Aeldermark facts, not MCC
    roster, staffing, or file locations. MCC equivalents: Rusty, Aria,
    Iris (names/flavor), Silas (backend), Lena (placement), Quinn (QA).
 8. **Naming** — pack `card-<engine-id>.png` stable-ID principle is
-   adopted (never shift IDs); the literal Britannia filenames, frame/UI
+   adopted (never shift IDs); the literal Aeldermark filenames, frame/UI
    naming, and "gold is overlay, never new art" do not replace MCC CDN
    versioning (`card-art/v<N>/`, `town-v<N>/`, `chars-v<N>/`, …) or the
    approved gold/rainbow chase printings. Special-pack art-lock remains

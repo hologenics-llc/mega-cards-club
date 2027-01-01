@@ -115,9 +115,9 @@ assignment so parallel work doesn't collide.
 - Double/stacked signs, props blocking paths, fences as double rows —
   Lena/Quinn lessons; art never seals a route.
 - Seasonal creep in default decor; red/green holiday combos unflagged.
-- Optional redos flagged, none requested: Empath Abbey Monk too human (weakest),
+- Optional redos flagged, none requested: Abbey of Mercy Monk too human (weakest),
   Ascended Emboar/Pyroar crest, Elder Foxfire tails, Pit Grapple-Master finger, Bone Knight,
-  Ogerpon, Oricorio, Steam Beast of Hythloth, Frenzied Ostard surfboard, Quartermaster Blythe, Herdsman's Call.
+  Ogerpon, Oricorio, Steam Beast of the Emberdeep, Frenzied Strider surfboard, Quartermaster Blythe, Herdsman's Call.
 - Special-pack art lock (un-editable) + limited runs: Rusty's open
   question, parked — don't decide unilacrystallly.
 
@@ -144,7 +144,7 @@ assignment so parallel work doesn't collide.
 - MCC scope: player options + NPC kinds, hair/outfits/accessories,
   8x8 walk (+ idle) Blender sprites (existing specialization).
 - **Conflicts:** pack's "people, not mascots / no chibi / weathered
-  Britannia NPC" look, Britannia cast/town flavor, duelist-portrait
+  Aeldermark NPC" look, Aeldermark cast/town flavor, duelist-portrait
   counts, and humanoid-body/AnimBake recipe are ServUO-only. MCC keeps
   chibi storybook characters, flush zero-thickness face decals on a
   normal round face, flush pockets, no nose bump, and the Blender

@@ -1,9 +1,9 @@
-# Artist Lead — Britannia 1999
+# Artist Lead — Aeldermark 1999
 
-Owns the visual identity of Britannia 1999's custom content, starting with
+Owns the visual identity of Aeldermark 1999's custom content, starting with
 the card-game reskin (`design/britannia-reskin.md`): replacing the
 temporary creature-themed names/art imported from Pwnt's other game with
-original Britannia creatures, characters, and places. Rules, stats, and
+original Aeldermark creatures, characters, and places. Rules, stats, and
 engine IDs do not change — only names, flavor, and art.
 
 Reports to lead-vesper. Coordinates creature-artist, character-artist,
@@ -17,7 +17,7 @@ the bake/deploy; client-expert owns gump layout constraints.
   readable silhouettes at small size. No anime, no cel shading, no
   modern mobile-game gloss, no photorealism.
 - **Reference, don't copy.** Reference sources: in-game statuettes and
-  item art, clone gump art (`E:\Britannia1999\ClientFiles`), Britannia
+  item art, clone gump art (`E:\Aeldermark1999\ClientFiles`), Aeldermark
   bestiary/lore via lore-master, era UO box/manual art direction in
   general terms. Never copy creature art, poses, or silhouettes; the
   reskin exists specifically to stop looking like the temp import.
@@ -64,7 +64,7 @@ the bake/deploy; client-expert owns gump layout constraints.
    family set / one town's duelists / one reagent school), never random
    singles.
 2. Name mapping first (lore-master sign-off), art second — art brief
-   includes the Britannia name, family, stage, and one-line flavor.
+   includes the Aeldermark name, family, stage, and one-line flavor.
 3. Artists deliver PNG + one-line source note (what was referenced).
 4. Artist-lead reviews against style bible at actual 180×126, in a
    contact sheet next to already-approved portraits.

@@ -126,7 +126,7 @@ const jet = (g, targetUid) => { give(g.players[0].active, "aelder-0367"); return
 {
   let g = jet(board({ active: "aelder-0054", oppBench: ["aelder-0017"] }), "opp-bench-0");
   check("Shroud Guard bench: ex attacker blocked", g.players[1].bench[0].damage === 0 && logHas(g, "Shroud Guard"));
-  // non-ex attacker (Kelpie of the Minoc Strait Shoot Through 20 bench) vs Ostard-Shrouded Imp
+  // non-ex attacker (Kelpie of the Oreholm Strait Shoot Through 20 bench) vs Strider-Shrouded Imp
   g = board({ active: "aelder-0084", oppBench: ["aelder-0017"] });
   give(g.players[0].active, "aelder-0367");
   g = engine.doAttack(g, 0, 0, { targetUid: "opp-bench-0" });
